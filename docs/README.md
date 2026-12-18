@@ -1,0 +1,25 @@
+# Sokudo engineering docs
+
+These documents describe what Sokudo is, how it works, why it is built this way, and what comes next. They are written for contributors and maintainers. The user guide for people building apps with Sokudo is the docs website in [`apps/docs`](../apps/docs).
+
+| Area | Start here | Use it to answer |
+| --- | --- | --- |
+| Product | [specs/00-overview.md](specs/00-overview.md) | Who Sokudo is for, where it must lead, what 1.0 contains, the principles every change is checked against |
+| Specifications | [specs/](specs/) `01`–`07` | What the `.pulse` format, reactivity, rendering, styling, build, CLI and dev server must do, and which issues track the gaps |
+| Delivery | [roadmap.md](roadmap.md) | Where we are, the milestones to 1.0, their exit checks, risks and open questions |
+| Decisions | [decisions/README.md](decisions/README.md) | Why the architecture is the way it is, and which choices are still open |
+| Architecture | [architecture/system.md](architecture/system.md) | How a `.pulse` file becomes HTML, CSS and JS, and how the packages fit together |
+| Compiler–runtime contract | [architecture/compiler-runtime-contract.md](architecture/compiler-runtime-contract.md) | The markup, attributes and expression tables the compiler hands to the runtime |
+| Security | [architecture/security.md](architecture/security.md) | The threat model, the CSP guarantees, and how security reports are handled |
+| Research | [research/competitive-analysis.md](research/competitive-analysis.md) | How Sokudo compares with Solid 2, Svelte 5 and Astro 7, and where it aims to lead |
+| Research | [research/feature-gaps.md](research/feature-gaps.md), [research/benchmarks.md](research/benchmarks.md), [research/bun-vs-vite.md](research/bun-vs-vite.md) | What rivals have that Sokudo lacks, how speed and size are measured, and why Bun is the toolchain |
+| Development | [development/setup.md](development/setup.md) | How to install, test, build, benchmark and release |
+| Reviews | [reviews/2026-12-audit.md](reviews/2026-12-audit.md) | What the December 2026 audit checked, and what it found |
+
+## Keeping these docs true
+
+- Update the relevant spec in the same pull request that changes behavior. A spec describes what the code does; anything the code does wrong is a linked issue, not a spec change.
+- Add a decision record when a choice changes the `.pulse` format, a public API, the compiler–runtime contract, the security guarantees, or the toolchain. Never edit an accepted record's decision: write a new record that supersedes it and update the status column in [decisions/README.md](decisions/README.md).
+- Every speed or size number states its date, machine, browser and method, and links to how it was measured ([principle 4](specs/00-overview.md#product-principles)).
+- When a milestone closes, update *Where we are* in [roadmap.md](roadmap.md) and the status in the root [README](../README.md) in the same commit.
+- Link issues as full URLs or `#N` in this repository. Never describe an unfixed security problem here: report it privately as [SECURITY.md](../SECURITY.md) says.
