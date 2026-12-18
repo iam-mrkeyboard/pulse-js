@@ -1,35 +1,45 @@
 # Specs 07: Development server
 
-**Status** Skeleton: headings only. Content is written in step 3 of the docs plan.
+**Status** Describes v0.18.0 (`packages/sokudo/src/server/dev-server.ts`, `hmr.ts`, `error-overlay.ts`). **Updated** 2026-12-18.
 
-## Scope
+**User story.** I save a file, and the browser shows the change within a moment without losing what I was doing. When I make a mistake, the browser tells me the file, the line and how to fix it.
 
-_What `sokudo dev` serves and how it reloads._
+Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on which network interfaces, is specified in the [security model](../architecture/security.md) after the current security review.
 
-## Routes
+## How it works today
 
-_Pages, runtime, components, modules, public files._
+`sokudo dev` starts `Bun.serve` on port 3000 (`-p` to change it) and watches `.pulse`, `.ts`, `.js` and `.css` files. A request for a page compiles the page and its components on demand and renders it. The browser then loads an external hydration script, `/__sokudo/hydrate.js?page=…`, which imports the runtime from `/runtime/*.js` and the compiled modules from `/__modules/…`. A WebSocket at `/__sokudo_hmr` carries reload messages.
 
-## Reloading
-
-_Full reload today, state-preserving HMR planned (#78)._
-
-## Errors
-
-_Compile and runtime error display (#46)._
-
-## Exposure
-
-_Which files the server may serve and on which interfaces._
+| Route | Serves |
+| --- | --- |
+| `/`, `/<page>` | The page, rendered on request |
+| `/__sokudo/hydrate.js?page=` | The hydration entry for a page |
+| `/__sokudo_client.js`, `/__sokudo/overlay.js` | Reload client and error overlay script |
+| `/__sokudo_hmr` | Reload WebSocket |
+| `/runtime/*` | Runtime modules, served to the browser by URL (no import map) |
+| `/components/*`, `/__modules/*`, `/__component` | Compiled components and modules |
+| `/public/*` | Files from `public/` |
 
 ## Requirements
 
-_DEV-FR-1 and onward._
+| ID | Requirement | Status |
+| --- | --- | --- |
+| DEV-FR-1 | Pages served in development work under `script-src 'self'`: no inline scripts, no import map. | Met (v0.18) |
+| DEV-FR-2 | A page in development renders the same HTML and behaves the same as in production, apart from minification and source maps. | Partial: component CSS and static inline styles differ ([ST-FR-12](04-styling-and-csp.md#where-css-goes), [ST-FR-21](04-styling-and-csp.md#static-and-bound-inline-styles)); public files are served under `/public/` in development and not copied at all in production ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)) |
+| DEV-FR-3 | Saving a `.css` file updates styles without a reload. | Met |
+| DEV-FR-4 | Saving a `.pulse` file replaces only the changed component, and signals keep their values. A change the runtime cannot apply in place falls back to a full reload, with a console message saying why. | Gap: every save is a full reload, [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78). Planned for 1.0. Design input: [Bun's `import.meta.hot`](../research/bun-vs-vite.md#option-c-recommended-bun-now-plus-a-vite-plugin-after-10). |
+| DEV-FR-5 | A compile or render error shows an overlay in the browser with the file, line, a code frame and a suggestion. Fixing the file clears it. | Partial: an overlay exists, but most errors show a bare page, [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) |
+| DEV-FR-6 | The terminal shows one line per change and a correct startup time. | Gap: "Ready in 0ms", [#91](https://github.com/iam-mrkeyboard/pulse-js/issues/91) |
+| DEV-FR-7 | The legacy import specifiers `pulse/runtime*` and `pulse-framework/runtime*` resolve until the release after the rename, with a deprecation warning. | Met (no warning). Removal is tracked with [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) |
+| DEV-FR-8 | A busy port is reported in one line, or the next free port is used. | Gap: [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
+| DEV-FR-9 | `devServer.open: true` opens the browser. | Gap: ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
 
 ## Acceptance checks
 
-_Observable results, each mapped to a test._
-
-## Known gaps
-
-_Open issues against this spec._
+| Situation | Observable result | Test |
+| --- | --- | --- |
+| A page served by `sokudo dev` | External scripts only, no import map; runtime modules served as JS; hydration keeps the server-rendered nodes | `tests/dev-csp.test.ts`, `tests/hydrate-devserver.test.ts` |
+| Load each of the 30 docs pages from `sokudo dev` in a browser | Hydrates with 0 errors and 0 CSP violations under `script-src 'self'` | Checked by hand for v0.18; to automate ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)) |
+| Click the counter to 5, then edit the counter's markup | The new markup shows and the count is still 5 | None yet ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)) |
+| Edit a component's `.css` import | Styles change without a reload | None yet |
+| Save a component with `{a +}` | The overlay names the file and line; fixing it clears the overlay without a manual reload | None yet ([#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46)) |
