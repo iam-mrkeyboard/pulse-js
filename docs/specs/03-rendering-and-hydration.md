@@ -8,8 +8,8 @@ Requirements are numbered `RN-FR-n`. The attributes and tables the compiler pass
 
 ## How a page renders today
 
-1. **Build time.** `sokudo build` imports each page's compiled component inside a simulated DOM (happy-dom) and serializes the result into `<div id="app">`. Lists, Shows and components carry `data-p-*` markers ([decision 0006](../decisions/README.md)).
-2. **Static page.** No component on the page has signals, effects, handlers or `bind:`. The page ships no JS ([decision 0007](../decisions/README.md)).
+1. **Build time.** `sokudo build` imports each page's compiled component inside a simulated DOM (happy-dom) and serializes the result into `<div id="app">`. Lists, Shows and components carry `data-p-*` markers ([decision 0006](../decisions/0006-adopt-and-bind-hydration.md)).
+2. **Static page.** No component on the page has signals, effects, handlers or `bind:`. The page ships no JS ([decision 0007](../decisions/0007-zero-js-static-pages-page-level-hydration.md)).
 3. **Interactive page.** One entry script per page runs `hydrate(Page, document.getElementById('app'))`. The page component walks the server DOM by child paths, attaches its bindings, mounts its Lists and Shows in adopt mode, and hydrates child components it finds by marker.
 4. **Updates.** Each binding is an effect that writes one DOM node: `textContent`, an attribute, a property, or `style.cssText`. Nothing is diffed.
 
@@ -17,7 +17,7 @@ Requirements are numbered `RN-FR-n`. The attributes and tables the compiler pass
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RN-FR-1 | A component builds its DOM by cloning a template parsed once per component, then finds bound nodes by child path. | Met ([decision 0004](../decisions/README.md)) |
+| RN-FR-1 | A component builds its DOM by cloning a template parsed once per component, then finds bound nodes by child path. | Met ([decision 0004](../decisions/0004-template-cloning-with-path-walk.md)) |
 | RN-FR-2 | A text binding writes the node's text, never HTML. | Met |
 | RN-FR-3 | An attribute binding removes the attribute for `false`, `null` and `undefined`, sets it empty for `true`, and sets DOM properties (`value`, `checked`, `selected`) as properties. | Gap: [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14), [#40](https://github.com/iam-mrkeyboard/pulse-js/issues/40) |
 | RN-FR-4 | A `style` binding writes through `style.cssText`, so it needs no `'unsafe-inline'`. | Met (v0.18) |
@@ -37,7 +37,7 @@ Requirements are numbered `RN-FR-n`. The attributes and tables the compiler pass
 
 ## Events
 
-Handlers are not attached per element. The runtime listens once per event type on `document` and finds the handler from the event target ([decision 0011](../decisions/README.md)). The default types are click, input, change, submit, keydown, keyup, focus and blur. A compiled component registers any other type its markup uses.
+Handlers are not attached per element. The runtime listens once per event type on `document` and finds the handler from the event target ([decision 0011](../decisions/0011-event-delegation-on-document.md)). The default types are click, input, change, submit, keydown, keyup, focus and blur. A compiled component registers any other type its markup uses.
 
 | ID | Requirement | Status |
 | --- | --- | --- |

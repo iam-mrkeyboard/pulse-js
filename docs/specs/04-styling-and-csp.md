@@ -8,7 +8,7 @@ Requirements are numbered `ST-FR-n`. "Strict CSP" in this spec means the policy 
 
 ## Scoping
 
-Each component gets a scope id: a hash of its path relative to the project root plus its content ([decision 0010](../decisions/README.md), v0.18). The id is a class on the component's root element. Every selector in the component's `<style>` is prefixed with it.
+Each component gets a scope id: a hash of its path relative to the project root plus its content ([decision 0010](../decisions/0010-strict-style-csp.md), v0.18). The id is a class on the component's root element. Every selector in the component's `<style>` is prefixed with it.
 
 | ID | Requirement | Status |
 | --- | --- | --- |

@@ -1,25 +1,23 @@
 # Decision records
 
-**Status** Skeleton: the records below are planned. Each is written in step 3 of the docs plan from the CHANGELOG, the code and the owner interview of 2026-12-18.
-
 These records explain why Sokudo is built the way it is. Progress on the work they lead to is tracked in the [roadmap](../roadmap.md).
 
 | Record | Status | Decision |
 | --- | --- | --- |
-| 0001 Bun-native toolchain | Accepted | Bun runs the dev server, build, SSR, tests and CLI. See [research](../research/bun-vs-vite.md). |
-| 0002 Signals and direct DOM updates | Accepted | Fine-grained signals update DOM nodes directly. No virtual DOM. |
-| 0003 `.pulse` single-file components | Accepted, extended by 0012 | HTML-first files with `<script>`, template and `<style>`. The extension stays `.pulse` (owner, 2026-12-18). |
-| 0004 Template cloning with path walk | Accepted (v0.16) | Compiled components clone a parsed `<template>` and find bindings by child path. createElement was measured and kept as an option for tiny rows. |
-| 0005 Server rendering at build time with happy-dom | Accepted, to revisit ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75)) | Pages render once at build time inside a simulated DOM. |
-| 0006 Adopt-and-bind hydration | Accepted (v0.16) | The client adopts server-rendered DOM through `data-p-*` markers instead of rebuilding it. |
-| 0007 Zero JS for static pages, page-level hydration | Accepted (v0.17), to be extended by islands ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)) | A page with no reactive code ships no JS. Any other page hydrates as a whole. |
-| 0008 Monorepo layout | Accepted (v0.17) | `packages/`, `apps/`, `examples/`, `benchmarks/` in one Bun workspace. |
-| 0009 Compiled closures instead of `eval` | Accepted (v0.18) | Every template expression compiles to a closure, so pages run under `script-src 'self'`. |
-| 0010 Strict style CSP | Accepted (v0.18) | Component CSS ships as one linked stylesheet per page, and static inline styles become classes. |
-| 0011 Event delegation on the document | Accepted (v0.18), to revisit ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11), [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64), [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65)) | One listener per event type on `document`, with the handler found from the event target. |
-| 0012 Rename to Sokudo | Accepted, amended by the owner on 2026-12-18 | npm packages, CLI and config are Sokudo. The repository and DOM tags are renamed too, and `.pulse` stays. |
-| 0013 Versioning before 1.0 | Accepted (owner, 2026-12-18) | A minor release may break with a CHANGELOG migration note. A patch never breaks. |
-| 0014 Bun now, Vite plugin after 1.0 | Proposed | Keep Bun as the toolchain and isolate Bun calls, then add a Vite plugin after 1.0 for Node users. See [research](../research/bun-vs-vite.md). |
+| [0001 Bun-native toolchain](0001-bun-native-toolchain.md) | Accepted (v0.6.0) | Bun runs the dev server, build, SSR, tests and CLI. See [research](../research/bun-vs-vite.md). |
+| [0002 Signals and direct DOM updates](0002-signals-and-direct-dom-updates.md) | Accepted (v0.6.0) | Fine-grained signals update DOM nodes directly. No virtual DOM. |
+| [0003 `.pulse` single-file components](0003-pulse-single-file-components.md) | Accepted (v0.6.0), extended by 0012 | HTML-first files with `<script>`, template and `<style>`. The extension stays `.pulse` (owner, 2026-12-18). |
+| [0004 Template cloning with path walk](0004-template-cloning-with-path-walk.md) | Accepted (v0.16) | Compiled components clone a parsed `<template>` and find bindings by child path. createElement was measured and kept as an option for tiny rows. |
+| [0005 Server rendering at build time with happy-dom](0005-ssr-at-build-time-with-happy-dom.md) | Accepted (v0.16), to revisit ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75)) | Pages render once at build time inside a simulated DOM. |
+| [0006 Adopt-and-bind hydration](0006-adopt-and-bind-hydration.md) | Accepted (v0.16) | The client adopts server-rendered DOM through `data-p-*` markers instead of rebuilding it. |
+| [0007 Zero JS for static pages, page-level hydration](0007-zero-js-static-pages-page-level-hydration.md) | Accepted (v0.17), to be extended by islands ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)) | A page with no reactive code ships no JS. Any other page hydrates as a whole. |
+| [0008 Monorepo layout](0008-monorepo-layout.md) | Accepted (v0.17) | `packages/`, `apps/`, `examples/`, `benchmarks/` in one Bun workspace. |
+| [0009 Compiled closures instead of `eval`](0009-compiled-closures-instead-of-eval.md) | Accepted (v0.18) | Every template expression compiles to a closure, so pages run under `script-src 'self'`. |
+| [0010 Strict style CSP](0010-strict-style-csp.md) | Accepted (v0.18) | Component CSS ships as one linked stylesheet per page, and static inline styles become classes. |
+| [0011 Event delegation on the document](0011-event-delegation-on-document.md) | Accepted (v0.18), to revisit ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11), [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64), [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65)) | One listener per event type on `document`, with the handler found from the event target. |
+| [0012 Rename to Sokudo](0012-rename-to-sokudo.md) | Accepted (unreleased), amended by the owner on 2026-12-18 | npm packages, CLI and config are Sokudo. The repository and DOM tags are renamed too, and `.pulse` stays. |
+| [0013 Versioning before 1.0](0013-versioning-before-1-0.md) | Accepted (owner, 2026-12-18) | A minor release may break with a CHANGELOG migration note. A patch never breaks. |
+| [0014 Bun now, Vite plugin after 1.0](0014-bun-now-vite-plugin-later.md) | Proposed | Keep Bun as the toolchain and isolate Bun calls, then add a Vite plugin after 1.0 for Node users. See [research](../research/bun-vs-vite.md). |
 
 ## Writing a record
 

@@ -12,7 +12,7 @@
 - Vite is the way to reach Node users and the plugin ecosystem. That is the "Node later" part of the owner's direction, and it should arrive as an add-on, not a rewrite.
 - Preparing for that costs little now. All Bun-specific code is in four files (see [what depends on Bun today](#what-depends-on-bun-today)). The compiler already runs on plain npm packages.
 
-This becomes a decision record once the owner approves it (proposed [0014](../decisions/README.md)).
+This becomes a decision record once the owner approves it (proposed [0014](../decisions/0014-bun-now-vite-plugin-later.md)).
 
 ## The landscape (December 2026)
 

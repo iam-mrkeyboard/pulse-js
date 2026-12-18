@@ -148,7 +148,7 @@ A release ships only after a written review in `docs/reviews/<version>.md` shows
 | Security | 0 CSP violations under `default-src 'self'` on every production page, and under `script-src 'self'` in development. No open security advisory without a fix. |
 | Performance | js-framework-benchmark run on the same machine against the previous release, Solid 2 and vanilla JS, recorded in [benchmarks](research/benchmarks.md). No test regresses more than 5%. |
 | Size | All runtime modules bundled, minified and gzipped are measured and recorded. No growth over the previous release without a stated reason. |
-| Docs | CHANGELOG entry with migration notes for every break ([decision 0013](decisions/README.md)). Specs, README and docs site match the release. |
+| Docs | CHANGELOG entry with migration notes for every break ([decision 0013](decisions/0013-versioning-before-1-0.md)). Specs, README and docs site match the release. |
 | Known issues | Every open bug is listed with its severity. None is crash, data loss or security severity. |
 
 If the review fails, fix the failures and repeat the failed parts.
@@ -191,7 +191,7 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 | The scheduler fix (glitch-free, owned effects) slows the hot paths | Loses the speed lead it is meant to protect | Benchmark before merge; keep `createSelector` and direct DOM writes; study Solid 2 and Preact signals | v0.19 |
 | Rewriting the script compiler (#80) breaks existing components | Regressions across the docs site | Compile every docs page and example before and after and compare the output; add conformance tests from spec 01 | v0.19 |
 | Building SSR on happy-dom hides bugs (fake globals, foster parenting) | Server and client disagree | Decide string SSR vs DOM SSR before v0.22 ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75)) | v0.22 |
-| Bun-only toolchain limits adoption | Node teams cannot try Sokudo | Keep compiler and runtime Bun-free; Vite plugin after 1.0 ([proposed 0014](decisions/README.md)) | After 1.0 |
+| Bun-only toolchain limits adoption | Node teams cannot try Sokudo | Keep compiler and runtime Bun-free; Vite plugin after 1.0 ([proposed 0014](decisions/0014-bun-now-vite-plugin-later.md)) | After 1.0 |
 | A breaking Bun release | Builds fail for users | Pin a minimum; CI on minimum and latest | v0.20 |
 | npm names `sokudo` and `create-sokudo` taken before publishing | Rename again | Claim both names early in v0.20 ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)) | v0.20 |
 | Islands add JS and complexity per page | Larger pages, harder hydration | Islands only where interactive; measure page JS before and after on the docs site | 1.0 |

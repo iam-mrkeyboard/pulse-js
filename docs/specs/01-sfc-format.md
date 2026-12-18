@@ -61,7 +61,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-34 | A boolean attribute (`disabled={x}`, `checked={x}`) is present when truthy and absent when false, `null` or `undefined`, both in server output and in the browser. | Gap: [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14), [#40](https://github.com/iam-mrkeyboard/pulse-js/issues/40) |
 | SFC-FR-35 | `class` and `style` accept objects (`class={{ active: on }}`). | Gap: [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) |
 | SFC-FR-36 | An expression that is not valid JavaScript fails the build with `Sokudo Error: cannot compile template expression {…}`. | Met (v0.18) |
-| SFC-FR-37 | Expressions compile to closures. No expression is ever evaluated from a string in the browser. | Met (v0.18), see [decision 0009](../decisions/README.md) |
+| SFC-FR-37 | Expressions compile to closures. No expression is ever evaluated from a string in the browser. | Met (v0.18), see [decision 0009](../decisions/0009-compiled-closures-instead-of-eval.md) |
 | SFC-FR-38 | `{expr}` inside `<pre>`, `<code>`, `<textarea>` and `<title>` interpolates. `is:raw` on an element keeps its children literal, braces included. | Met (v0.17) |
 
 ## Events and form bindings
