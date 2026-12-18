@@ -17,7 +17,7 @@ These records explain why Sokudo is built the way it is. Progress on the work th
 | [0011 Event delegation on the document](0011-event-delegation-on-document.md) | Accepted (v0.18), to revisit ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11), [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64), [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65)) | One listener per event type on `document`, with the handler found from the event target. |
 | [0012 Rename to Sokudo](0012-rename-to-sokudo.md) | Accepted (unreleased), amended by the owner on 2026-12-18 | npm packages, CLI and config are Sokudo. The repository and DOM tags are renamed too, and `.pulse` stays. |
 | [0013 Versioning before 1.0](0013-versioning-before-1-0.md) | Accepted (owner, 2026-12-18) | A minor release may break with a CHANGELOG migration note. A patch never breaks. |
-| [0014 Bun now, Vite plugin after 1.0](0014-bun-now-vite-plugin-later.md) | Proposed | Keep Bun as the toolchain and isolate Bun calls, then add a Vite plugin after 1.0 for Node users. See [research](../research/bun-vs-vite.md). |
+| [0014 Bun now, Vite plugin after 1.0](0014-bun-now-vite-plugin-later.md) | Accepted (owner, 2026-12-18) | Keep Bun as the toolchain and isolate Bun calls, then add a Vite plugin after 1.0 for Node users. See [research](../research/bun-vs-vite.md). |
 
 ## Writing a record
 

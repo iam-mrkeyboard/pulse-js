@@ -191,7 +191,7 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 | The scheduler fix (glitch-free, owned effects) slows the hot paths | Loses the speed lead it is meant to protect | Benchmark before merge; keep `createSelector` and direct DOM writes; study Solid 2 and Preact signals | v0.19 |
 | Rewriting the script compiler (#80) breaks existing components | Regressions across the docs site | Compile every docs page and example before and after and compare the output; add conformance tests from spec 01 | v0.19 |
 | Building SSR on happy-dom hides bugs (fake globals, foster parenting) | Server and client disagree | Decide string SSR vs DOM SSR before v0.22 ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75)) | v0.22 |
-| Bun-only toolchain limits adoption | Node teams cannot try Sokudo | Keep compiler and runtime Bun-free; Vite plugin after 1.0 ([proposed 0014](decisions/0014-bun-now-vite-plugin-later.md)) | After 1.0 |
+| Bun-only toolchain limits adoption | Node teams cannot try Sokudo | Keep compiler and runtime Bun-free; Vite plugin after 1.0 ([decision 0014](decisions/0014-bun-now-vite-plugin-later.md)) | After 1.0 |
 | A breaking Bun release | Builds fail for users | Pin a minimum; CI on minimum and latest | v0.20 |
 | npm names `sokudo` and `create-sokudo` taken before publishing | Rename again | Claim both names early in v0.20 ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)) | v0.20 |
 | Islands add JS and complexity per page | Larger pages, harder hydration | Islands only where interactive; measure page JS before and after on the docs site | 1.0 |
@@ -208,4 +208,3 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 | Layouts by folder (`_layout.pulse`) or named per page? | Owner | v0.22 |
 | Server rendering: keep happy-dom or move to string rendering ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75))? | Maintainers, with measurements | v0.22 |
 | A strict-CSP mode for `sokudo dev` ([ST-FR-32](specs/04-styling-and-csp.md#csp-guarantees))? | Maintainers | v0.21 |
-| Accept proposed decision 0014 (Bun now, Vite plugin after 1.0)? | Owner | v0.20 |

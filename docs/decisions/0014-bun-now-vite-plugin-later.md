@@ -1,6 +1,6 @@
 # 0014 Bun now, Vite plugin after 1.0
 
-**Status** Proposed (2026-12-18). Awaiting the owner's decision ([roadmap open questions](../roadmap.md#open-questions)). Would extend [0001](0001-bun-native-toolchain.md).
+**Status** Accepted (owner, 2026-12-18). Extends [0001](0001-bun-native-toolchain.md).
 
 **Context.** The owner's direction is "Bun first, Node later" ([product overview](../specs/00-overview.md#platform-scope)). The [research](../research/bun-vs-vite.md) compared three options:
 
