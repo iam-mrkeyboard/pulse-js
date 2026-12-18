@@ -70,7 +70,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 
 **Today** an interactive page hydrates as a whole: one entry per page, one `hydrate()` call on `#app`. The README's claim of an islands architecture is wrong ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)).
 
-**For 1.0** ([product overview](00-overview.md#1-0-scope)):
+**For 1.0** ([product overview](00-overview.md#10-scope)):
 
 | ID | Requirement | Status |
 | --- | --- | --- |
