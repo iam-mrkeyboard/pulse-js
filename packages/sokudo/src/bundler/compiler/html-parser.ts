@@ -79,7 +79,7 @@ export class HTMLParser {
   /** > 0 while parsing inside <pre>/<textarea>: whitespace is kept verbatim. */
   private preserveWs = 0;
 
-  parse(html: string): ParsedNode {
+  parse(html: string, onRootNode?: (node: ParsedNode, start: number, end: number) => void): ParsedNode {
     this.input = html.trim();
     this.pos = 0;
 
@@ -95,8 +95,10 @@ export class HTMLParser {
         console.error('[HTMLParser] Infinite Loop Detected at pos:', this.pos, this.peek(20));
         break;
       }
+      const start = this.pos;
       const node = this.parseNode();
       if (node) {
+        onRootNode?.(node, start, this.pos);
         root.children!.push(node);
       } else {
         // Should not happen unless EOF logic in parseNode failure?
