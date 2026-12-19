@@ -11,7 +11,9 @@ These documents describe what Sokudo is, how it works, why it is built this way,
 | Architecture | [architecture/system.md](architecture/system.md) | How a `.pulse` file becomes HTML, CSS and JS, and how the packages fit together |
 | Compiler–runtime contract | [architecture/compiler-runtime-contract.md](architecture/compiler-runtime-contract.md) | The markup, attributes and expression tables the compiler hands to the runtime |
 | Security | [architecture/security.md](architecture/security.md) | The threat model, the CSP guarantees, and how security reports are handled |
+| Research | [research/big-ideas.md](research/big-ideas.md) | The twelve proposals for getting ahead, with evidence, cost and how to prove each |
 | Research | [research/competitive-analysis.md](research/competitive-analysis.md) | How Sokudo compares with Solid 2, Svelte 5 and Astro 7, and where it aims to lead |
+| Research | [research/performance-techniques.md](research/performance-techniques.md), [research/seo-and-loading.md](research/seo-and-loading.md), [research/routing.md](research/routing.md) | What to take from Preact, Imba, Vue Vapor, alien-signals, Qwik and Marko; how pages load and rank; lessons from React Router, TanStack, Vue Router and Solid Router |
 | Research | [research/feature-gaps.md](research/feature-gaps.md), [research/benchmarks.md](research/benchmarks.md), [research/bun-vs-vite.md](research/bun-vs-vite.md) | What rivals have that Sokudo lacks, how speed and size are measured, and why Bun is the toolchain |
 | Development | [development/setup.md](development/setup.md) | How to install, test, build, benchmark and release |
 | Reviews | [reviews/2026-12-audit.md](reviews/2026-12-audit.md) | What the December 2026 audit checked, and what it found |
