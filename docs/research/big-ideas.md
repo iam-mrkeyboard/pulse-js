@@ -48,9 +48,9 @@ Tracked in [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96).
 
 ## 3. Instant navigation with zero router JavaScript
 
-**Evidence.** Content sites need fast page changes, not a client router. Speculation rules prerender the next page in Chrome and Edge, and other browsers ignore them safely. Cross-document view transitions animate page changes with one CSS rule ([SEO and loading](seo-and-loading.md#instant-navigation-without-a-client-router)). Interactive pages also lose a round trip today because shared chunks are not preloaded.
+**Evidence.** Content sites need fast page changes, not a client router. Speculation rules prerender the next page in Chrome and Edge, and other browsers ignore them safely. Cross-document view transitions animate page changes with one CSS rule ([SEO and loading](seo-and-loading.md#instant-navigation-without-a-client-router)).
 
-**Idea.** `sokudo build` emits speculation rules as a JSON file plus the `Speculation-Rules` header (strict-CSP safe), and an opt-in view transition rule. It also adds `modulepreload` for every chunk. Multi-page Sokudo sites then navigate like single-page apps while shipping 0 KB of router code.
+**Idea.** `sokudo build` emits speculation rules as a JSON file plus the `Speculation-Rules` header (strict-CSP safe), and an opt-in view transition rule. Multi-page Sokudo sites then navigate like single-page apps while shipping 0 KB of router code.
 
 **Prove it.** On the docs site in Chrome, hover-then-click navigation shows the next page in under 100 ms, with no JS added to static pages.
 
@@ -171,7 +171,7 @@ Warnings by default, errors with `--strict`, and JSON output for CI and agents.
 ## Suggested order
 
 - **v0.19:** 8 (core rewrite, as part of correctness)
-- **v0.20:** 1 and 2 (size), 12 (promise), 13 (benchmark entry), preload chunks from 3
+- **v0.20:** 1 and 2 (size), 12 (promise), 13 (benchmark entry)
 - **v0.21:** 6 (`sokudo check`) and 10 (agents), alongside TypeScript and hot reload
 - **v0.22:** 3, 5, 7 and 9, with the router and data loading
 - **1.0:** 4 step 1 (islands)

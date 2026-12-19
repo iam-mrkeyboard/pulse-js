@@ -20,7 +20,7 @@
 | 404 page, dynamic routes, base path | Gap | [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
 | `public/` copied to the site root (favicons, `robots.txt`) | Gap | [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) |
 | No fake browser values in the HTML | Gap: happy-dom's user agent and viewport can leak in | [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) |
-| Preload of shared JS chunks | Gap: each interactive page preloads its entry but not the chunks it imports. The docs `blog` page imports three chunks that the browser finds only after the entry downloads, which adds a round trip. | [#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95) |
+| Preload of shared JS chunks | Done: each interactive page preloads its entry and every chunk it imports statically; lazy chunks stay lazy. The docs `blog` page now preloads its entry and two shared chunks, so the browser no longer finds them only after the entry downloads. The dev server preloads the page module and the hydration runtime. | [#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95), fixed by [#98](https://github.com/iam-mrkeyboard/pulse-js/pull/98) |
 | Precompressed gzip and brotli | Met | — |
 | Render-blocking CSS | One small stylesheet per page. It adds 190–320 ms to a cold first paint at 150 ms RTT ([0010](../decisions/0010-strict-style-csp.md)) | — |
 | Images with dimensions, responsive sizes, lazy loading | Not provided | None yet |
@@ -51,7 +51,7 @@ Meta-tag CSP cannot set `frame-ancestors` or reporting, so the headers file is t
 
 ### Preload what the page will import
 
-Add `<link rel="modulepreload">` for every chunk an interactive page imports, not just the entry. Vite does this by default. **Verdict: Adopt** (v0.20, [#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95)).
+Add `<link rel="modulepreload">` for every chunk an interactive page imports, not just the entry. Vite does this by default. **Verdict: Done** ([#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95), merged in [#98](https://github.com/iam-mrkeyboard/pulse-js/pull/98) on 2026-12-19). `sokudo build` reads Bun's metafile, follows static imports from each page entry, and writes the same ordered list to the HTML and the page manifest. Dynamic imports are not preloaded.
 
 ### Head and metadata API
 
