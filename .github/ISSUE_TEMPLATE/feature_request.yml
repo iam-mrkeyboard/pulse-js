@@ -5,7 +5,7 @@ labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
-      value: Check [ROADMAP.md](https://github.com/iam-mrkeyboard/pulse-js/blob/master/ROADMAP.md) before filing — your idea may already be listed.
+      value: Check the [roadmap](https://github.com/iam-mrkeyboard/pulse-js/blob/master/docs/roadmap.md) and open issues before filing — your idea may already be listed.
   - type: textarea
     id: problem
     attributes:

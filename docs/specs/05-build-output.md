@@ -1,0 +1,76 @@
+# Specs 05: Build and output
+
+**Status** Describes v0.18.0 (`packages/sokudo/src/bundler/`). **Updated** 2026-12-18.
+
+**User story.** I run `sokudo build` and get a folder of static files I can upload anywhere. Pages that don't need JavaScript have none. If anything is wrong, the build tells me where and fails.
+
+Requirements are numbered `BLD-FR-n`.
+
+## What the build does
+
+1. Finds every `.pulse` file under `src/`, builds the import graph, and marks each component static or interactive.
+2. Classifies each page. A page is **interactive** if it, or any component it imports, uses signals, effects, lifecycle functions, the `state` object, browser APIs, `on*` handlers or `bind:`. Otherwise it is **static**.
+3. Bundles one hydration entry per interactive page with `Bun.build`. Shared code goes into `chunk-<hash>.js` files.
+4. Renders every page to HTML at build time ([specs 03](03-rendering-and-hydration.md#server-rendering)).
+5. Writes one stylesheet per page ([specs 04](04-styling-and-csp.md#where-css-goes)).
+6. Compresses files larger than 1 KB to `.gz` and `.br`, writes `manifest.json`, and deletes files from the previous build that this build did not write.
+
+## Output layout
+
+For `src/pages/index.pulse`, `src/pages/counter.pulse` and `src/pages/blog/index.pulse`:
+
+```text
+dist/
+├── index.html                      /
+├── counter/index.html              /counter
+├── blog/index.html                 /blog
+├── assets/
+│   ├── page-counter-<hash>.js      hydration entry (interactive pages only)
+│   ├── page-counter-<hash>.js.gz   and .br, when larger than 1 KB
+│   ├── chunk-<hash>.js             code shared between pages
+│   ├── page-counter-<hash>.css     one stylesheet per page
+│   └── page-index-<hash>.css
+├── manifest.json                   pages, sizes, bundles, build stats
+└── .sokudo-files.json              files written by this build (for cleanup)
+```
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| BLD-FR-1 | Each page `src/pages/<path>.pulse` becomes `dist/<path>/index.html` (`index.pulse` becomes the folder's `index.html`). | Met |
+| BLD-FR-2 | A static page's HTML references no JavaScript file. | Met (v0.17) |
+| BLD-FR-3 | Asset file names carry a content hash, so they can be cached forever. HTML file names do not. | Met |
+| BLD-FR-4 | Files from the previous build that this build did not write are deleted. Files the build never wrote (a `dist/CNAME` you added) are never touched. | Met (v0.18) |
+| BLD-FR-5 | Every file in `public/` is copied to `dist/` unchanged. | Gap: [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) |
+| BLD-FR-6 | Files larger than 1 KB get `.gz` (level 9) and `.br` copies when `optimization.compress` is on. | Met |
+| BLD-FR-7 | Output JavaScript targets the browser matrix in the [product overview](00-overview.md#platform-scope) (ES2022). | Gap: uses Bun's unpinned `browser` target |
+| BLD-FR-8 | A page with dynamic segments (`[slug].pulse`) produces one HTML file per path its `paths()` returns. | Planned for 1.0: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
+| BLD-FR-9 | Interactive pages load only the code of their islands. | Planned for 1.0: [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
+
+## Options
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| BLD-FR-20 | `build.minify` (default on) minifies JavaScript, CSS and HTML. | Met |
+| BLD-FR-21 | Source maps are off by default in production and on with `build.sourcemap: true`, written as external `.map` files. | Gap: on by default, [#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79) |
+| BLD-FR-22 | Every option in `sokudo.config.ts` either works or is removed from the type. | Gap: many are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43). Full list in [specs 06](06-cli-and-config.md#configuration). |
+
+## Errors and exit codes
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Partial: bad expressions do ([SFC-FR-36](01-sfc-format.md#template-expressions)); unterminated expressions do not, [#47](https://github.com/iam-mrkeyboard/pulse-js/issues/47) |
+| BLD-FR-31 | A bundling error shows Bun's real messages, not just "Bundle failed". | Gap: `Bun.build` throws an `AggregateError` that is not unwrapped, [#19](https://github.com/iam-mrkeyboard/pulse-js/issues/19) |
+| BLD-FR-32 | A server-rendering error fails the build with code 1 and names the page. | Gap: exits 0, [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
+| BLD-FR-33 | The build summary shows only meaningful numbers. | Gap: "Cache Hit Rate: NaN%", and "Islands" counts pages, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74), [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
+
+## Acceptance checks
+
+| Situation | Observable result | Test |
+| --- | --- | --- |
+| Build a fixture app with a static and an interactive page | The static page ships no JS; the interactive page has SSR values, markers and one hydration script; nested routes land at `dist/<path>/index.html` | `tests/ssr-build.test.ts` |
+| Rebuild after deleting a page | Its HTML and assets are gone from `dist`; an unrelated file in `dist` survives | `tests/build-output.test.ts` |
+| `sourcemap: true` and `false` | An external `.map` per JS asset, or none | `tests/ssr-build.test.ts` |
+| A page throws during server rendering | Build prints the page and error, exits 1 | None yet ([#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54)) |
+| `public/robots.txt` exists | `dist/robots.txt` is identical | None yet ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)) |
+| Default production build | No `.map` files, no `sourceMappingURL` | None yet ([#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79)) |
+| Docs site build | 30 pages; 17 static pages with 0 JS | Checked by hand for v0.18 ([audit](../reviews/2026-12-audit.md)) |

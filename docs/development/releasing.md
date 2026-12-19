@@ -1,0 +1,85 @@
+# Releasing
+
+**Updated** 2026-12-19. Only the maintainer cuts releases. Contributors never create tags or GitHub releases.
+
+## Versioning policy
+
+Defined in [decision 0013](../decisions/0013-versioning-before-1-0.md):
+
+- A **minor** release (`0.x.0`) may break public APIs, the `.pulse` format or the [compiler–runtime contract](../architecture/compiler-runtime-contract.md). Every break has a migration note in the CHANGELOG.
+- A **patch** release (`0.x.y`) never breaks anything.
+- `sokudo` and `create-sokudo` always share a version. The VS Code extension has its own.
+- After 1.0, Semantic Versioning applies in full.
+
+## Where the version lives
+
+All of these change together, in one commit:
+
+| File | Field |
+| --- | --- |
+| `package.json` (root) | `version` |
+| `packages/sokudo/package.json` | `version` |
+| `packages/create-sokudo/package.json` | `version`, and the `sokudo` dependency range in `templates/basic/package.json` |
+| `packages/sokudo/src/version.ts` | `VERSION` (printed by `sokudo --version`) |
+| `CHANGELOG.md` | A dated `## [x.y.z] - YYYY-MM-DD` section |
+
+`tests/version.test.ts` checks that `VERSION` matches `packages/sokudo/package.json`.
+
+## Release checklist
+
+1. **Milestone done.** Every issue in the milestone is closed or moved, with a reason, to a later one ([roadmap](../roadmap.md)).
+2. **Review written.** Pass the [release review gate](../roadmap.md#release-review-gate) and save it as `docs/reviews/<version>.md`. It covers:
+   - tests and typecheck
+   - the real-browser hydration and CSP check ([testing](testing.md#hydration-and-csp-checks-in-a-real-browser))
+   - sizes against the budgets
+   - docs that match the release
+3. **CHANGELOG.** Move `Unreleased` into a dated section with Added, Changed, Fixed, Security and Removed. List every break with a migration note. Link issues and pull requests.
+4. **Version bump.** Update every file in the table above, in one commit: `chore(release): vX.Y.Z`.
+5. **Verify from a clean checkout:**
+
+   ```bash
+   bun run clean && bun install --frozen-lockfile
+   bun run build && bun run typecheck && bun test
+   ```
+
+6. **Pack and smoke-test.** `bun pm pack` in `packages/sokudo` and `packages/create-sokudo`. In an empty folder:
+   - install the tarballs
+   - scaffold an app with the packed `create-sokudo`
+   - run `sokudo build`
+   - open the result
+
+   This catches files missing from `files` in `package.json`.
+7. **Tag and release.** Tag the release commit `vX.Y.Z`, push the tag, and create a GitHub release from it with the CHANGELOG section as notes.
+8. **Publish to npm** (below).
+9. **After release.** Add an empty `## [Unreleased]` section to the CHANGELOG, update the README and docs site if they quote versions or sizes, and close the milestone.
+
+## Publishing to npm
+
+Not done yet: `sokudo` and `create-sokudo` have never been published ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49), [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50)). The first publish is part of v0.20. Before it:
+
+- Claim both names on npm under an account with two-factor authentication.
+- Fix the package metadata: the engines field, a bogus `bun` peer dependency, and `@types/acorn` in dependencies ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)).
+- Publish from CI with npm provenance (`npm publish --provenance`) using a granular token scoped to the two packages ([#89](https://github.com/iam-mrkeyboard/pulse-js/issues/89)).
+
+Order: publish `sokudo` first, then `create-sokudo`, whose template depends on it. Check the published package with `npm view sokudo@X.Y.Z` and a fresh `bun create sokudo` run.
+
+## Security releases
+
+A fix for a privately reported vulnerability follows [SECURITY.md](../../SECURITY.md):
+
+1. Develop it in a private fork or temporary private branch linked to the advisory.
+2. Release it as a patch.
+3. Publish the advisory at the same time, and link it from the CHANGELOG's Security section.
+
+No details appear in public issues, commits or docs before the release ([security model](../architecture/security.md#reporting-and-disclosure)).
+
+## The VS Code extension
+
+Released separately, when the extension changes, from `packages/vscode-extension`:
+
+1. Bump `version` in its `package.json` and update its own CHANGELOG.
+2. `bun run compile` and `bun run package` to build the `.vsix`.
+3. Install the `.vsix` locally and open `apps/docs` to check highlighting, completions and diagnostics.
+4. `bun run publish` (`vsce publish`) with the publisher token.
+
+The extension is still named `pulse-framework` and is not built in CI ([#59](https://github.com/iam-mrkeyboard/pulse-js/issues/59), [#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87)). Rename it before its next release.

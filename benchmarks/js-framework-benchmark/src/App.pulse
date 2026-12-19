@@ -2,7 +2,7 @@
 // Idiomatic Pulse SFC for js-framework-benchmark (keyed).
 // NOTE: The production build uses src/main.js (Pulse runtime API) because the
 // current SFC compiler has bugs that break select/update for keyed lists
-// (see ../COMPILER_NOTES.md). This file documents the intended component form.
+// (see RESULTS.md). This file documents the intended component form.
 
 const adjectives = ["pretty", "large", "big", "small", "tall", "short", "long", "handsome", "plain", "quaint", "clean", "elegant", "easy", "angry", "crazy", "helpful", "mushy", "odd", "unsightly", "adorable", "important", "inexpensive", "cheap", "expensive", "fancy"];
 const colors = ["red", "yellow", "blue", "green", "pink", "brown", "purple", "brown", "white", "black", "orange"];

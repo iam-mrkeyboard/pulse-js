@@ -1,11 +1,12 @@
 # sokudo
 
 The Sokudo framework package: fine-grained signals, a `.pulse` single-file-component
-compiler, server rendering with in-place hydration, a Bun dev server with HMR, and a
+compiler, server rendering with in-place hydration, a Bun dev server that reloads on change, and a
 production build that ships **zero JavaScript for pages without reactive code**.
 
-> Pre-1.0: APIs can change between minor versions. See the repository
-> [CHANGELOG](../../CHANGELOG.md).
+> Pre-1.0: a minor release may break APIs, with a migration note in the repository
+> [CHANGELOG](../../CHANGELOG.md). Not published to npm yet.
+> Engineering docs: [docs/](../../docs/README.md).
 
 ## Install
 
@@ -19,7 +20,7 @@ bun run build          # dist/index.js, dist/compiler, dist/cli, dist/runtime/*,
 ## CLI
 
 ```bash
-sokudo dev       # dev server + HMR (default port from sokudo.config.ts)
+sokudo dev       # dev server on port 3000; CSS edits apply live, other edits reload the page
 sokudo build     # SSR every page, bundle client JS only where needed
 sokudo preview   # serve dist/
 sokudo analyze   # dependency graph / which components are interactive
@@ -33,11 +34,11 @@ sokudo analyze   # dependency graph / which components are interactive
 | `sokudo/runtime` | `createSignal`, `createEffect`, `createMemo`, `createSelector`, `createRoot`, `batch`, `untrack`, `onCleanup` |
 | `sokudo/runtime/dom` | `walk`, `template`, `mountPrimitives`, `text`, `setAttribute`, `on`, … |
 | `sokudo/runtime/list` / `sokudo/runtime/show` | `List`, `Show` primitives |
-| `sokudo/runtime/hydration` | `hydrate`, `hydrateAll`, `renderToString` |
+| `sokudo/runtime/hydration` | `hydrate`, `renderToString` (`hydrateAll` is an unused leftover, to be removed: #96) |
 | `sokudo/compiler` | `ComponentCompiler`, `TemplateTransformer` |
 | `sokudo/cli` | CLI entry |
 
-The build and dev server also resolve the legacy `pulse-framework/runtime*` specifiers.
+The build and dev server also resolve the legacy `pulse/runtime*` and `pulse-framework/runtime*` specifiers for one release.
 
 ## Template syntax notes
 
@@ -73,31 +74,22 @@ fails the build.
 
 ## When does a page ship JavaScript?
 
-A component is interactive when its script uses signals / effects / lifecycle
-(`createSignal`, `createMemo`, `createEffect`, `createStore`, `createSelector`,
-`createResource`, `createRoot`, `onMount`, `onCleanup`, `batch`, `untrack`), the
-`state` façade, or browser APIs (`window`, `document`, `localStorage`, timers,
-`fetch`, observers, …), or when its markup has event handlers (`onClick={…}`),
-`bind:` or `on:` directives. Interactivity is inherited from imported components.
+A component is interactive when its script uses the reactive API
+(`createSignal`, `createMemo`, `createEffect`, `createSelector`, `createRoot`,
+`onCleanup`, `batch`, `untrack`), the legacy `state` object, or browser APIs
+(`window`, `document`, `localStorage`, timers, `fetch`, observers, …), or when its
+markup has event handlers (`onClick={…}`) or `bind:`. Interactivity is inherited from imported components.
 Everything else, including `let`/`const` data rendered with `List`/`Show`, is
 rendered on the server and ships no JS.
 
 ## Source maps
 
 `build.sourcemap: true` writes an external `.map` next to every JS asset and links it
-with `//# sourceMappingURL`; `false` writes none.
+with `//# sourceMappingURL`; `false` writes none. Source maps are currently **on unless
+set to `false`**, which publishes your source; set `build.sourcemap: false` for public
+sites until the default changes (#79).
 
 ## Layout
 
-```text
-src/
-├── runtime/     # browser runtime (signals, DOM helpers, List/Show, hydration, SSR markers)
-├── compiler/    # public compiler entry (re-exports server/component-compiler)
-├── server/      # SFC compiler, template transformer, SSR, dev server, HMR, Bun plugin
-├── bundler/     # production build: dependency analysis, page SSR, Bun.build, compression
-├── cli/         # `sokudo` command
-├── dev/, llm/   # planned tooling, not wired in yet
-└── index.ts     # library entry
-tests/           # bun test (happy-dom preload via bunfig.toml)
-scripts/         # build-runtime.ts (emits dist/runtime/*)
-```
+See [docs/development/setup.md](../../docs/development/setup.md#repository-layout) and
+[docs/architecture/system.md](../../docs/architecture/system.md).
