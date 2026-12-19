@@ -101,12 +101,50 @@ export function stripLeadingComments(text: string): string {
 // UNIFIED PARSER
 // ----------------------------------------------------------------------------
 
+/** Only root-level component blocks are setup code or component CSS.
+ * Keep template source verbatim between them, including script and style text.
+ */
+export function splitSections(source: string): Sections {
+  const input = stripLeadingComments(source);
+  const markupStart = input.search(/<[A-Za-z\/!]/);
+  const preamble = markupStart > 0 ? input.slice(0, markupStart).trim() : '';
+  const bareScript = /\b(const|let|var|function|import|export)\b/.test(preamble);
+  const markup = bareScript ? input.slice(markupStart) : input;
+  let script: string | undefined;
+  let styles: string | undefined;
+  let template = '';
+  let cursor = 0;
+
+  if (markup.includes('<script') || markup.includes('<style')) {
+    new HTMLParser().parse(markup, (node, start, end) => {
+      if (node.tag === 'script' && script === undefined) {
+        const type = node.attributes?.get('type') ?? '';
+        if (node.attributes?.has('src') || typeof type !== 'string' ||
+            !/^(?:module|(?:application|text)\/(?:java|ecma)script)?$/i.test(type.trim())) return;
+        script = node.children?.[0]?.content ?? '';
+      } else if (node.tag === 'style' && styles === undefined) {
+        styles = node.children?.[0]?.content ?? '';
+      } else {
+        return;
+      }
+      template += markup.slice(cursor, start);
+      cursor = end;
+    });
+  }
+
+  return {
+    script: script ?? (bareScript ? preamble : ''),
+    styles: styles ?? '',
+    template: stripLeadingComments(template + markup.slice(cursor)),
+  };
+}
+
 export class UnifiedParser {
   private htmlParser = new HTMLParser();
 
   parse(source: string, filePath: string): ComponentAST {
     // Step 1: Split sections
-    const sections = this.splitSections(source);
+    const sections = splitSections(source);
 
     // Step 2: Parse each section
     const script = this.parseScript(sections.script, filePath);
@@ -131,58 +169,6 @@ export class UnifiedParser {
     const parts = filePath.split('/');
     const filename = parts[parts.length - 1];
     return filename.replace('.pulse', '');
-  }
-
-  private splitSections(source: string): Sections {
-    const sections: Sections = {
-      script: '',
-      template: '',
-      styles: ''
-    };
-
-    // Extract Script (first <script> block). Everything after is searched for
-    // <style> separately so a "<style>" inside a script string is not treated
-    // as the component's style block.
-    let rest = source;
-    const scriptOpen = source.indexOf('<script');
-    if (scriptOpen !== -1) {
-      const tagEnd = source.indexOf('>', scriptOpen);
-      const scriptClose = source.indexOf('</script>', scriptOpen);
-      if (tagEnd !== -1 && scriptClose !== -1 && tagEnd < scriptClose) {
-        sections.script = source.slice(tagEnd + 1, scriptClose);
-        rest = source.slice(0, scriptOpen) + source.slice(scriptClose + '</script>'.length);
-      }
-    }
-
-    // Extract Style (outside the script block)
-    const styleOpen = rest.indexOf('<style');
-    if (styleOpen !== -1) {
-      const tagEnd = rest.indexOf('>', styleOpen);
-      const styleClose = rest.indexOf('</style>', styleOpen);
-      if (tagEnd !== -1 && styleClose !== -1 && tagEnd < styleClose) {
-        sections.styles = rest.slice(tagEnd + 1, styleClose);
-        rest = rest.slice(0, styleOpen) + rest.slice(styleClose + '</style>'.length);
-      }
-    }
-
-    // Template is everything ELSE, minus a leading file-header comment block
-    // (`// ...` lines, `/* ... */`, `<!-- ... -->` before the first markup), which
-    // is an authoring note, not page text.
-    sections.template = stripLeadingComments(rest);
-
-    // Bare leading script (Counter.pulse style): JS before first markup tag when no <script>
-    if (!sections.script.trim()) {
-      const m = sections.template.match(/<[A-Za-z\/!]/);
-      if (m && m.index && m.index > 0) {
-        const preamble = sections.template.slice(0, m.index).trim();
-        if (/\b(const|let|var|function|import|export)\b/.test(preamble)) {
-          sections.script = preamble;
-          sections.template = sections.template.slice(m.index).trim();
-        }
-      }
-    }
-
-    return sections;
   }
 
   private parseScript(code: string, filePath: string): ScriptAST {

@@ -203,7 +203,13 @@ const {
       <p>
         <code is:raw>{expression}</code> is evaluated everywhere in the template, including inside
         <code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>, <code>&lt;textarea&gt;</code> and <code>&lt;title&gt;</code>.
-        Only <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> bodies are raw.
+        The first top-level inline JavaScript block supplies component setup code. The first top-level
+        <code>&lt;style&gt;</code> supplies component CSS.
+      </p>
+      <p>
+        Nested scripts and styles stay in the markup with their braces intact. Scripts with a
+        <code>src</code> or a data type such as <code>application/ld+json</code> also stay in the
+        markup, even at the top level.
       </p>
       <p>
         To show code samples with literal braces, add <code>is:raw</code> to the element: its children are
