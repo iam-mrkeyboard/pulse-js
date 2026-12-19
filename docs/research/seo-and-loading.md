@@ -20,7 +20,7 @@
 | 404 page, dynamic routes, base path | Gap | [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
 | `public/` copied to the site root (favicons, `robots.txt`) | Gap | [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) |
 | No fake browser values in the HTML | Gap: happy-dom's user agent and viewport can leak in | [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) |
-| Preload of shared JS chunks | Gap: each interactive page preloads its entry but not the chunks it imports. The docs `blog` page imports three chunks that the browser finds only after the entry downloads, which adds a round trip. Found 2026-12-19. | None yet |
+| Preload of shared JS chunks | Gap: each interactive page preloads its entry but not the chunks it imports. The docs `blog` page imports three chunks that the browser finds only after the entry downloads, which adds a round trip. | [#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95) |
 | Precompressed gzip and brotli | Met | — |
 | Render-blocking CSS | One small stylesheet per page. It adds 190–320 ms to a cold first paint at 150 ms RTT ([0010](../decisions/0010-strict-style-csp.md)) | — |
 | Images with dimensions, responsive sizes, lazy loading | Not provided | None yet |
@@ -51,7 +51,7 @@ Meta-tag CSP cannot set `frame-ancestors` or reporting, so the headers file is t
 
 ### Preload what the page will import
 
-Add `<link rel="modulepreload">` for every chunk an interactive page imports, not just the entry. Vite does this by default. **Verdict: Adopt** (v0.20).
+Add `<link rel="modulepreload">` for every chunk an interactive page imports, not just the entry. Vite does this by default. **Verdict: Adopt** (v0.20, [#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95)).
 
 ### Head and metadata API
 

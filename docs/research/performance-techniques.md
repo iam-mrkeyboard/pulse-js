@@ -17,8 +17,8 @@ Preact 11 (stable 2026-09-29, [InfoQ](https://infoq.com/news/2026/12/preact-11-s
 
 | Technique | Measured or estimated effect on the counter page (4,642 B gzip) | Verdict |
 | --- | --- | --- |
-| Split `mountPrimitives` in `dom.ts` into List, Show, child-component and adoption parts, and have the compiler import only the parts a component uses | `dom` is 4,267 B gzip alone; a counter needs template cloning, text bindings, delegation and root adoption. Estimate: page under 2.5 KB gzip | **Adopt** (v0.20) |
-| Remove the dead islands loader in `hydration.ts`, which also runs a DOM query on every page | Removes `hydrateAll` and its strings | **Adopt** (v0.19, part of [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) cleanup) |
+| Split `mountPrimitives` in `dom.ts` into List, Show, child-component and adoption parts, and have the compiler import only the parts a component uses | `dom` is 4,267 B gzip alone; a counter needs template cloning, text bindings, delegation and root adoption. Estimate: page under 2.5 KB gzip | **Adopt** (v0.20, [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)) |
+| Remove the dead islands loader in `hydration.ts`, which also runs a DOM query on every page | Removes `hydrateAll` and its strings | **Adopt** (v0.19, [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)) |
 | Development warnings only in development (`if (__DEV__)` replaced at build time) | −12% measured, with terser | **Adopt** (v0.20) |
 | terser with several compress passes for the final build, or Bun's minifier once it matches | −6% measured | **Spike**: compare build time cost |
 | Mangle internal properties (`_hydrationNode`, `__pulseHandlers`, `__pulseAdopted`), Preact style | Not measured. These names appear 3–8 times each in the counter bundle. | **Adopt** for internal names. Contract names in [the contract](../architecture/compiler-runtime-contract.md) stay readable. |

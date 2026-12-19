@@ -29,6 +29,8 @@ These come from the research in this folder: [benchmarks](benchmarks.md), [perfo
 
 **Idea.** The compiler already knows which features each component uses. Split the runtime into small feature modules (`text`, `attr`, `events`, `list`, `show`, `component`, `adopt`) and import only those. Make it a rule that every future feature (stores, async, transitions, client router) is a module that costs nothing when unused. Add production-only stripping of development warnings and mangling of internal property names (Preact's method).
 
+Tracked in [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96).
+
 **Prove it.** Counter page under 2.5 KB gzip, docs site total JS down at least 30%, all tests green.
 
 ## 2. A size budget that fails the build
