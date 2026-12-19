@@ -1,99 +1,45 @@
 # Contributing to Sokudo
 
-Thanks for helping improve Sokudo. This guide covers local setup, repo layout, tests, commits, PRs, and releases.
+Thanks for helping improve Sokudo. This file covers how to propose a change. How to set up, test and release lives in [`docs/development`](docs/development/setup.md), so it is written down only once.
 
-## Requirements
+## Before you start
 
-- [Bun](https://bun.sh) ≥ 1.1 (workspaces)
-- Git
-- (Optional, for `benchmarks/`) Google Chrome / Chromium
-- (Optional, for packaging `packages/vscode-extension`) Node.js (vsce)
+- **Set up the repository:** [docs/development/setup.md](docs/development/setup.md) (requirements, install, layout).
+- **Run the checks:** [docs/development/testing.md](docs/development/testing.md).
+- **Know what the code must do:** the [specs](docs/specs/) list every requirement and its status. The [roadmap](docs/roadmap.md) says which issues are planned for which release.
+- **Pick an issue,** or open one before starting a large change, so the approach can be agreed first.
 
-## Setup
+## Making a change
 
-```bash
-git clone https://github.com/iam-mrkeyboard/pulse-js.git
-cd pulse-js
-bun install            # one install for every workspace (root bun.lock)
-bun run build:sokudo    # build packages/sokudo (apps use its dist/ CLI and types)
-```
+1. Branch from `master`.
+2. Keep the pull request focused on one issue. Say why the change is needed and how you verified it.
+3. **Bug fixes** add a test that fails before the fix.
+4. **Behavior changes** update the matching spec in `docs/specs/`: status, requirement and the test that checks it.
+5. **Design changes** add a decision record in `docs/decisions/`. This covers changes to the `.pulse` format, a public API, the [compiler–runtime contract](docs/architecture/compiler-runtime-contract.md), the security guarantees or the toolchain.
+6. **Performance claims** include before and after numbers ([benchmarks](docs/research/benchmarks.md)).
+7. Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md). Breaking changes include a migration note.
+8. Wait for CI to pass. Fill out the pull request template and link the issue.
 
-## Repo layout
+Do not force-push shared branches (`master` or integration branches) without maintainer agreement.
 
-```text
-├── packages/
-│   ├── sokudo/              # framework: runtime, compiler, SSR, dev server, build, CLI, tests
-│   ├── create-sokudo/       # bun create sokudo scaffolder
-│   └── vscode-extension/    # VS Code extension (own bun.lock + vsce; not a root workspace)
-├── apps/docs/               # docs / showcase site (.pulse pages, blog)
-├── examples/counter/        # minimal example app
-├── benchmarks/
-│   ├── js-framework-benchmark/  # keyed Sokudo implementation + results
-│   └── micro/               # headless-Chrome microbenchmarks
-├── tsconfig.base.json       # shared TypeScript options (packages extend it)
-└── .github/                 # CI (workflows/ci.yml), issue & PR templates
-```
-
-Workspaces: `packages/sokudo`, `packages/create-sokudo`, `apps/*`, `examples/*`, `benchmarks/micro`. Apps depend on
-the framework with `"sokudo": "workspace:*"`.
-
-## Running tests, typecheck, build, bench
-
-From the repository root:
-
-```bash
-bun test               # framework test suite (happy-dom preload; see bunfig.toml)
-bun run typecheck      # tsc for packages/sokudo, apps/docs and examples
-bun run build          # packages/sokudo → apps/docs → examples
-bun run dev            # docs site dev server
-bun run bench          # microbenchmarks (needs Chrome)
-```
-
-Per package: `cd packages/sokudo && bun test` / `bun run build`; `cd apps/docs && bun run dev`.
-
-After changing `packages/sokudo/src/runtime`, refresh the vendored copy used by the
-js-framework-benchmark implementation: `cd benchmarks/js-framework-benchmark && bun run sync-runtime`.
-
-VS Code extension:
-
-```bash
-cd packages/vscode-extension
-bun install            # own bun.lock; intentionally not a root workspace
-bun run compile        # tsc -b client server; package with `bun run package` (vsce)
-```
-
-## Commit message convention
+## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```text
-feat: add adopt-and-bind hydration markers
-fix: restore state setters on the reactive façade
-docs: reconstruct CHANGELOG from blog posts
-bench: record hydrate vs remount local medians
-chore: bump sokudo to 0.18.0
-test: cover List keyed adopt after hydrate
+feat(compiler): parse <script> with acorn
+fix(runtime): dispose effects created inside effects
+docs(specs): mark RX-FR-12 met
+test: cover keyed List swap
+bench: record hydrate vs remount medians
+chore(release): v0.19.0
 ```
 
-Scopes are optional (`fix(runtime): …`). Breaking changes: add `!` after the type or a `BREAKING CHANGE:` footer.
+Scopes are optional. Mark breaking changes with `!` after the type or a `BREAKING CHANGE:` footer.
 
-## Pull requests
+## Releases
 
-1. Branch from `master`.
-2. Keep PRs focused; include a short “why” and how you verified (`bun test`, `bun run build`, bench if relevant).
-3. Do not force-push shared long-lived branches (`master`, integration branches) without maintainer agreement.
-4. Fill out the PR template. Link related issues when applicable.
-5. Wait for CI to pass: `bun install`, build `packages/sokudo`, `bun run typecheck`, `bun test`,
-   then build `apps/docs` and `examples/*`. The workflow is `.github/workflows/ci.yml`.
-
-## How releases are cut
-
-1. Land the release PR into the integration branch / `master`.
-2. Ensure `CHANGELOG.md` has a dated `[x.y.z]` section and package versions match.
-3. Tag `vX.Y.Z` on the release commit and create a GitHub Release from that tag (notes from the changelog).
-4. Publish packages only when the maintainer is ready (`packages/sokudo` → npm `sokudo`; `packages/create-sokudo` → npm `create-sokudo`; the extension has its own cadence).
-
-Until you are asked otherwise: **do not** create tags or GitHub Releases from contributor PRs—only from the maintainer after merge.
+Only the maintainer tags and publishes. The procedure is in [docs/development/releasing.md](docs/development/releasing.md).
 
 ## Code of conduct
 
@@ -101,4 +47,4 @@ By participating you agree to uphold our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Security
 
-Please report vulnerabilities privately via [SECURITY.md](SECURITY.md)—do not open a public issue for unfixed security bugs.
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Never open a public issue for an unfixed security bug.

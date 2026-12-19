@@ -1,0 +1,175 @@
+# Benchmarks: method and results
+
+**Updated** 2026-12-19. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
+
+## Rules
+
+1. **State the setup.** Every result gives its date, machine, browser or runtime, versions, and how it was run.
+2. **Same run, same tools.** Compare frameworks only within one run, built with the same minifier and compression settings, or with each framework's own recommended production build, stated as such.
+3. **Report what loses.** A result that makes Sokudo look worse is kept and explained, not dropped.
+4. **Medians, after warm-up.** Micro benchmarks report the median of repeated runs after warm-up.
+5. **No claims without a check.** Public claims (README, website) must link to a result in this file.
+
+**Machine used below:** Intel Core i5-5300U (2 cores, 4 threads), Linux, Bun 1.4.5, Node for Vite builds, Vite 8.4.4. Compression: gzip level 9 and brotli quality 11 (`node:zlib`).
+
+## Size: a counter in each framework
+
+A button that counts clicks, built for production. Sokudo's counter is `examples/counter` (two buttons plus a derived value), built with `sokudo build`. It also includes the code that hydrates server-rendered HTML. The others render on the client only, so their hydration builds would be larger.
+
+| Framework (version) | Build | Minified | gzip | brotli |
+| --- | --- | ---: | ---: | ---: |
+| Vanilla JS | Vite 8 | 172 B | 145 B | 87 B |
+| **Sokudo** (0.18 + rename) | `sokudo build` (Bun) | 11,754 B | **4,642 B** | **4,116 B** |
+| Preact 11.3.0 with hooks | Vite 8 | 12,949 B | 5,441 B | 4,956 B |
+| Svelte 5.61.1 | Vite 8 + vite-plugin-svelte 7.3.3 | 27,612 B | 10,905 B | 9,986 B |
+| Solid 2.0.5 | Vite 8 + vite-plugin-solid 3.0.0-next.27 | 28,412 B | 11,546 B | 10,581 B |
+| Imba 2.0.0-alpha.254 | `imba build --web`, re-minified by Bun | 37,008 B | 12,353 B | 11,157 B |
+
+**What it shows.**
+
+- Sokudo's smallest interactive page is already the smallest of the five frameworks, even though it carries hydration code.
+- Solid 2 and Svelte 5 now ship over 10 KB gzip for a counter. Both moved features into the core runtime: async handling and transitions in Solid 2, and the runes runtime in Svelte 5.
+- Imba's runtime includes its router and CSS system whether a page uses them or not.
+
+**The same apps built with `Bun.build` instead of Vite:**
+
+| Framework | Vite 8 (Rolldown) gzip | Bun 1.4.5 gzip | Difference |
+| --- | ---: | ---: | ---: |
+| Preact | 5,441 B | 5,631 B | Bun +3% |
+| Solid 2 | 11,546 B | 14,165 B | Bun +23% |
+| Svelte 5 | 10,905 B | 22,189 B | Bun +103% |
+
+Bun's tree-shaking kept large parts of Svelte's runtime that Rolldown removed. This matters to Sokudo users who import npm libraries. It is tracked in [big ideas](big-ideas.md#11-watch-buns-bundle-quality) and in the [Bun-versus-Vite research](bun-vs-vite.md).
+
+## Size: runtime modules
+
+Each module bundled alone with `Bun.build --minify`:
+
+| Module | Minified | gzip | Ships on |
+| --- | ---: | ---: | --- |
+| Sokudo `core`, all exports | 1,644 B | 789 B | Every interactive page |
+| Sokudo `core`: `createSignal`, `createEffect`, `createMemo` only | 737 B | 406 B | — |
+| Sokudo `dom` | 10,474 B | 4,267 B | Every interactive page |
+| Sokudo `list` | 5,931 B | 2,709 B | Pages with `<List>` |
+| Sokudo `show` | 1,777 B | 821 B | Pages with `<Show>` |
+| Sokudo `hydration`, `hydrate()` only | 1,809 B | 914 B | Every interactive page |
+| alien-signals 3.2.1, all exports | 5,525 B | 1,935 B | (reference) |
+| @preact/signals-core 1.15.0, all exports | 6,757 B | 2,470 B | (reference) |
+| Preact 11.3.0 core, all exports | 12,109 B | 5,077 B | (reference) |
+
+**Where the counter's 4.6 KB goes.** The reactive core is under 1 KB. Most of the page is `dom.ts`: one `mountPrimitives` function that contains the List, Show, component-placeholder and hydration-adoption paths. It ships whole even on a page with no List, Show or child component. The counter bundle also contains the dead islands loader (`hydrateAll`, which runs on every page) and about ten development warning strings.
+
+**Quick experiment on the shipped counter bundle (no source changes):**
+
+| Change | gzip | Saving |
+| --- | ---: | ---: |
+| As shipped (Bun minify) | 4,642 B | — |
+| terser, 3 compress passes | 4,354 B | −6% |
+| terser + drop `console.*` in production | 4,072 B | −12% |
+
+The structural fix (compile only the paths a page uses) is larger and is described in [performance techniques](performance-techniques.md#size).
+
+## js-framework-benchmark
+
+Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark).
+
+| Run | Result |
+| --- | --- |
+| 2026-09-24, Chrome 151 headless, count 10, 9 CPU tests, same run as vanillajs, Solid 1.9.3 and Vue | Sokudo geometric mean **1.16×** vanilla. Solid 1.9.3 **1.13×** in the same run. |
+
+Per-test ratios are in the [CHANGELOG v0.16.0 measurements](../../CHANGELOG.md). Slowest test: clear all rows (1.39×).
+
+**Known problem.** The entry uses a vendored copy of the runtime that has drifted from `packages/sokudo` ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)). The September result is therefore not a measurement of today's runtime. Until #23 is fixed (build the entry from the workspace package), the README must not quote it as current.
+
+**Next run must include:** Solid 2.0, Svelte 5, Preact 11 with signals, Vue 3.6 Vapor and vanillajs, with memory and startup tests as well as CPU.
+
+### What the benchmark's results and issues teach
+
+Studied 2026-12-19 from the benchmark's [README](https://github.com/krausest/js-framework-benchmark), its rule issues, and the results data behind the [current snapshot](https://krausest.github.io/js-framework-benchmark/current.html) (`webdriver-ts-results/src/results.ts`, 222 keyed entries).
+
+**How to read the numbers below.** The ratios are an unweighted geometric mean of each entry's median duration on the nine CPU tests, divided by vanillajs. The official table uses a *weighted* geometric mean against the fastest entry. Its weights are 1 / (90th-percentile slowdown) per test, so select row (0.19) and swap rows (0.13) count least ([wiki](https://github.com/krausest/js-framework-benchmark/wiki/Computation-of-the-weighted-geometric-mean)). The snapshot may mix browser versions. The ranks are therefore close to, but not the same as, the official page.
+
+**The rules, and the notes an entry gets for breaking them:**
+
+| Rule or note | What it marks | Effect |
+| --- | --- | --- |
+| [#634](https://github.com/krausest/js-framework-benchmark/issues/634) | HTML differs from vanillajs, including `aria-hidden` | Error |
+| [#694](https://github.com/krausest/js-framework-benchmark/issues/694) | Fails `npm run isKeyed`; swap must move the two existing rows, not recreate them | Error |
+| Non-keyed | Non-keyed entries were retired with the Chrome 156 run (2026-10-26) | Not accepted |
+| [#772](https://github.com/krausest/js-framework-benchmark/issues/772) | Manual DOM manipulation in the entry's own code | Note |
+| [#796](https://github.com/krausest/js-framework-benchmark/issues/796) | `requestAnimationFrame` in client code, especially for some operations only | Note, or cheating |
+| [#800](https://github.com/krausest/js-framework-benchmark/issues/800) | Selection stored as a flag on each row instead of one id in state | Note |
+| [#801](https://github.com/krausest/js-framework-benchmark/issues/801) | Explicit event delegation in the entry's code. A framework doing it internally is fine. | Note |
+| [#1139](https://github.com/krausest/js-framework-benchmark/issues/1139) | Fails a strict CSP. The server sends `Content-Security-Policy: default-src 'self'; report-uri /csp` ([server code](https://github.com/krausest/js-framework-benchmark/blob/master/server/src/static/staticRouter.ts)). Checked with `npm run checkCSP keyed/<name>`. | Note |
+| [#1261](https://github.com/krausest/js-framework-benchmark/issues/1261) | Manual caching of DOM or virtual DOM nodes | Note |
+| "Please don't over-optimize" | The README asks for the framework's idiomatic style | Review |
+
+**What the results show:**
+
+- **The very top is vanillajs-style code.** Of the 10 fastest entries, 9 carry note #772. Of the 20 fastest, 15 carry #772 and 6 carry #801. Only three of the top 20 have no notes at all: thane, solarite and mikado, at 1.00–1.04× vanilla.
+- **Fine-grained, compiled frameworks lead among idiomatic entries.**
+
+  | Entry | CPU × vanilla | Memory × vanilla | Compressed size | First paint (ms) |
+  | --- | ---: | ---: | ---: | ---: |
+  | vanillajs (reference) | 1.00 | 1.00 | 2.5 KB | 58.7 |
+  | mikado 0.8 | 1.04 | 1.17 | 4.9 KB | 50.6 |
+  | Vue Vapor 3.6 RC | 1.08 | 1.60 | 18.7 KB | 85.1 |
+  | Inferno 10 | 1.09 | 1.30 | 9.3 KB | 67.7 |
+  | Solid 1.9.3 | 1.12 | 1.26 | 4.5 KB | 47.5 |
+  | ivi 5 | 1.13 | 1.22 | 4.0 KB | 48.4 |
+  | Solid 2.0 RC | 1.13 | 1.56 | 20.3 KB | 86.6 |
+  | Svelte 5.42 | 1.20 | 1.45 | 9.7 KB | 61.8 |
+  | Preact 11 with signals | 1.36 | 3.65 | 8.3 KB | 52.0 |
+  | React 19 hooks | 1.81 | 2.54 | — | — |
+
+  Solid 2 kept Solid 1's speed but its entry is 4.5× larger and paints first 39 ms later. Vue Vapor is faster than Solid but just as large. Speed and size are now separate races. Among widely used frameworks only ivi, mikado and Solid 1 are near the front in both.
+- **Strict CSP is measured, and many fail it.** 49 of the 222 entries carry #1139, including Astro, Marko, Qwik, Alpine, Leptos, Dioxus, Yew and Knockout. Sokudo's CSP lead can be shown on this public table.
+- **Memory separates frameworks more than CPU does.** CPU ratios of idiomatic entries cluster between 1.04 and 1.30, while memory ranges from 1.17 to 3.65. Sokudo has never been measured on memory.
+
+**What maintainers and contributors flagged as wrong (from the issues):**
+
+- **Tricks for this benchmark only:** manual DOM ([#772](https://github.com/krausest/js-framework-benchmark/issues/772)), per-row selection flags ([#800](https://github.com/krausest/js-framework-benchmark/issues/800)), hand-written delegation ([#801](https://github.com/krausest/js-framework-benchmark/issues/801)), node caches ([#1261](https://github.com/krausest/js-framework-benchmark/issues/1261)), and imperative "help" inside a declarative framework ([#1121](https://github.com/krausest/js-framework-benchmark/issues/1121)).
+- **Fine-grained stores sidestep the test's intent.** Swap rows was meant to stress list reconciliation, but signal stores map the swap straight to two DOM moves. A test that forces general reconciliation has been proposed ([#1198](https://github.com/krausest/js-framework-benchmark/issues/1198)).
+- **Measurement noise:**
+  - a fixed number of warm-up runs can trigger garbage collection on the timed run ([#1565](https://github.com/krausest/js-framework-benchmark/issues/1565))
+  - random labels change layout cost between runs ([#1845](https://github.com/krausest/js-framework-benchmark/issues/1845))
+  - first paint fluctuates between runs ([#1963](https://github.com/krausest/js-framework-benchmark/issues/1963))
+  - a local run once showed a toy framework "8.54× faster than vanilla" ([#1442](https://github.com/krausest/js-framework-benchmark/issues/1442))
+- **Hidden cost:** one entry used a service worker so its measured size looked like 1 KB ([#1340](https://github.com/krausest/js-framework-benchmark/issues/1340)).
+- **The isKeyed test can be wrong** for unusual frameworks such as Qwik ([#1496](https://github.com/krausest/js-framework-benchmark/issues/1496)).
+- **Inactive entries are retired** after 180 to 730 days depending on stars ([#2092](https://github.com/krausest/js-framework-benchmark/issues/2092)). An entry needs a maintained, published package.
+
+**What this means for Sokudo's own entry.** `benchmarks/js-framework-benchmark/src/main.js` builds rows with `createElement` and sets `className` by hand, and adds its own click listener on `<tbody>`. Submitted as is, it would carry notes #772 and #801. The September 1.16× result measured hand-written code, not the framework. The plan:
+
+1. Build the entry from `src/App.pulse` with the real compiler and the workspace package ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)), so delegation and DOM updates come from the framework.
+2. Keep selection as one signal plus `createSelector`, which is already idiomatic and avoids #800.
+3. Check it with the benchmark's own tools before submitting: `npm run rebuild-ci keyed/sokudo`, `npm run isKeyed keyed/sokudo` and `npm run checkCSP keyed/sokudo`.
+4. Submit only after the package is on npm with fixed versions, so it isn't retired ([#2092](https://github.com/krausest/js-framework-benchmark/issues/2092)).
+5. Target: no notes at all, CPU at or below Solid 1.9.3 (1.12×), compressed size at or below ivi (4.0 KB), memory at or below 1.25×. Five small entries already meet all four (thane 1.00× / 3.9 KB, thyn, roqa, michijs and malina); no widely used framework does. None of the five also renders on the server with zero-JS pages, which is where Sokudo can stand alone.
+
+## Micro benchmarks
+
+`benchmarks/micro/run.mjs` loads `bench.html` in headless Chrome through Puppeteer and reports medians. Run with `bun run bench` from the repository root. Results are in [benchmarks/micro/RESULTS.md](../../benchmarks/micro/RESULTS.md). The decisions they settled:
+
+| Question | Result | Decision |
+| --- | --- | --- |
+| Clone a `<template>` or call `createElement`? | `createElement` 2.9 ms, clone 3.4 ms per 1,000 rows | Clone for compiled markup ([0004](../decisions/0004-template-cloning-with-path-walk.md)) |
+| Batch DOM writes on a microtask? | Batching was slower: 0.8 ms against 0.1 ms on a 10,000-row partial update | Direct writes ([0002](../decisions/0002-signals-and-direct-dom-updates.md)) |
+| Which keyed reconcile? | Prefix and suffix skip with a Map: append 2.7 ms, against 5.9 ms always-insertBefore and 3.9 ms LIS | Prefix and suffix with a Map |
+| Hydrate or remount 1,000 rows? | Hydrate 0.2 ms, remount 1.0 ms | Adopt ([0006](../decisions/0006-adopt-and-bind-hydration.md)) |
+
+## Build speed
+
+| Project | Pages | Time | Date |
+| --- | ---: | ---: | --- |
+| `examples/counter` | 2 | about 115 ms | 2026-12-18 |
+| `apps/docs` | 30 (13 interactive) | 1.6 s wall | 2026-12-18 |
+
+## Not yet measured
+
+- **Real page loading:** LCP, INP and CLS on the docs site, under a throttled mobile profile, cold and warm.
+- **Memory:** heap after creating and clearing 10,000 rows, and retained memory after unmounting (relates to owner disposal, [#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29)).
+- **Hydration cost per page:** time from script start to interactive on the docs pages.
+- **Build-time scaling:** 100, 1,000 and 10,000 pages.
+- **Size per added component:** how many bytes each extra component adds to a page. This is where compiled output either stays small or grows quickly.
+- **The size script itself:** the measurements above were run from a scratch script. It should be added under `benchmarks/size/` and run in CI with a budget ([big ideas](big-ideas.md#2-a-size-budget-that-fails-the-build)).
