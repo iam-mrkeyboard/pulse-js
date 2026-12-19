@@ -9,7 +9,7 @@
 | [Bun](https://bun.sh) | 1.4 or later (development uses 1.4.5). `package.json` still says `>=1.0.0`, which is untested ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)). | Everything: install, build, test, dev server |
 | Git | Any recent | Cloning, commits |
 | Google Chrome or Chromium | Recent | Micro benchmarks (`benchmarks/micro` drives it through Puppeteer) and manual hydration checks |
-| Node.js and npm | 20 or later | Only for the VS Code extension (`tsc`, `vsce`) |
+| Node.js | 20 or later | Only for packaging the VS Code extension (`vsce`) |
 
 ## Install and build
 
@@ -60,6 +60,10 @@ pulse-js/                       (to be renamed "sokudo", #86)
 
 What each part does at runtime is in [architecture/system.md](../architecture/system.md). Why the repository is shaped this way is [decision 0008](../decisions/0008-monorepo-layout.md).
 
+## Keeping the benchmark runtime in sync
+
+The js-framework-benchmark entry uses a vendored copy of the runtime. After changing `packages/sokudo/src/runtime`, refresh it with `bun run --cwd benchmarks/js-framework-benchmark sync-runtime`. The copy has already drifted ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)); the fix is to build the entry from the workspace package.
+
 ## Working on an app against local framework changes
 
 1. Change code in `packages/sokudo/src`.
@@ -74,9 +78,9 @@ The extension is not a Bun workspace and not built by CI ([#55](https://github.c
 
 ```bash
 cd packages/vscode-extension
-npm install
-npm run compile          # tsc for client and server
-npm run package          # vsce package → .vsix
+bun install              # its own bun.lock; not a root workspace
+bun run compile          # tsc for client and server
+bun run package          # vsce package → .vsix
 ```
 
 To try it, open the folder in VS Code and press F5 to launch an Extension Development Host. Its npm name is still `pulse-framework` and its version is 1.5.0, separate from the framework's ([#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87)).

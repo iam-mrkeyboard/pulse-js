@@ -78,8 +78,8 @@ No details appear in public issues, commits or docs before the release ([securit
 Released separately, when the extension changes, from `packages/vscode-extension`:
 
 1. Bump `version` in its `package.json` and update its own CHANGELOG.
-2. `npm run compile` and `npm run package` to build the `.vsix`.
+2. `bun run compile` and `bun run package` to build the `.vsix`.
 3. Install the `.vsix` locally and open `apps/docs` to check highlighting, completions and diagnostics.
-4. `npm run publish` (`vsce publish`) with the publisher token.
+4. `bun run publish` (`vsce publish`) with the publisher token.
 
 The extension is still named `pulse-framework` and is not built in CI ([#59](https://github.com/iam-mrkeyboard/pulse-js/issues/59), [#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87)). Rename it before its next release.

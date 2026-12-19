@@ -135,7 +135,7 @@ The table below is the first local run (Chrome 151, 10 iterations). Pulse ranked
 
 **Shipped bundle uses the Pulse runtime API directly** (`createSignal`, `batch`, `createEffect`, keyed `List`, template clone) in `src/main.js`, **not** a `.pulse` SFC compiled by Pulse’s compiler.
 
-Attempted path: idiomatic `src/App.pulse` → Pulse SFC compiler. That path is **not** what was benchmarked. Failures (evidence in `COMPILER_NOTES.md` + `src/App.compiled.js`):
+Attempted path: idiomatic `src/App.pulse` → Pulse SFC compiler. That path is **not** what was benchmarked. Failures (evidence in `src/App.compiled.js`; the old `COMPILER_NOTES.md` was removed in December 2026 and is in git history):
 
 1. List-item `class={...}` binding incorrectly hoisted to a top-level effect referencing unbound `row`.
 2. List `data-bindings` contained only text nodes (`row.id`, `row.label`) — no `class` attribute binding.
