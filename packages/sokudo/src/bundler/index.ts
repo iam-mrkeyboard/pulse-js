@@ -13,6 +13,7 @@ import { TemplateTransformer } from '../server/template-transformer';
 import { SSRRenderer, SOKUDO_BASE_CSS } from '../server/ssr';
 import { sokudoPlugin } from '../server/sokudo-plugin';
 import { Compressor } from './compressor';
+import { modulePreloads } from './module-preloads';
 import type {
   SokudoConfig,
   BuildResult,
@@ -249,8 +250,8 @@ export class SokudoBundler {
   private async buildClientBundles(
     pages: Array<{ file: string; route: string; node: any }>,
     compiler: ServerComponentCompiler,
-  ): Promise<Map<string, string>> {
-    const entries = new Map<string, string>(); // page file -> /assets/... URL
+  ): Promise<Map<string, string[]>> {
+    const entries = new Map<string, string[]>(); // page file -> entry URL followed by static imports
     if (pages.length === 0) return entries;
 
     const entryDir = path.join(this.ctx.config.root, '.sokudo/cache/entries');
@@ -278,6 +279,7 @@ export class SokudoBundler {
       target: 'browser',
       format: 'esm',
       splitting: true,
+      metafile: true,
       minify: !!this.ctx.config.build.minify,
       // build.sourcemap: external .map files next to each asset, linked with a
       // sourceMappingURL comment (DevTools loads them on demand; pages never do).
@@ -292,6 +294,7 @@ export class SokudoBundler {
       );
     }
 
+    const preloads = modulePreloads(result.metafile?.outputs ?? {});
     for (const output of result.outputs) {
       this.track(output.path);
       if (output.kind === 'sourcemap') continue; // written by Bun.build; not compressed or counted
@@ -306,7 +309,7 @@ export class SokudoBundler {
       const pageFile = entryNameToPage.get(entryName);
       if (!pageFile) continue;
       const url = '/assets/' + base;
-      entries.set(pageFile, url);
+      entries.set(pageFile, preloads(base));
 
       const node = this.ctx.graph.nodes.get(pageFile)!;
       const manifest: IslandManifest = {
@@ -466,7 +469,7 @@ export class SokudoBundler {
     node: any,
     route: string,
     body: string,
-    clientEntry: string | undefined,
+    preloads: string[] = [],
     isStatic: boolean,
     stylesheet?: { url: string; size: number },
   ): Promise<PageManifest> {
@@ -474,12 +477,13 @@ export class SokudoBundler {
     // verbatim: whitespace / comments are part of the DOM that hydration walks.
     const minify = !!this.ctx.config.build.minify;
     const nl = minify ? '' : '\n';
+    const clientEntry = preloads[0];
     const head = [
       '<meta charset="UTF-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
       `<title>${this.escapeHTML(node.name)}</title>`,
       stylesheet ? `<link rel="stylesheet" href="${stylesheet.url}">` : '',
-      clientEntry ? `<link rel="modulepreload" href="${clientEntry}">` : '',
+      ...preloads.map(url => `<link rel="modulepreload" href="${url}">`),
     ]
       .filter(Boolean)
       .join(nl);
@@ -504,7 +508,7 @@ export class SokudoBundler {
       html: finalHTML,
       islands: clientEntry ? [node.id] : [],
       isStatic,
-      preloads: clientEntry ? [clientEntry] : [],
+      preloads,
       css: stylesheet ? [stylesheet.url] : [],
       size: Buffer.byteLength(finalHTML),
     };

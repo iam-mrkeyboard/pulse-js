@@ -201,7 +201,11 @@ export class DevServer {
       // import map the served modules import the runtime by URL (see
       // rewriteRuntimeImports).
       const clientScript = `<script type="module" src="${DevServer.hydrateEntryUrl(relativePath)}"></script>`;
-      const head = getHMRScript(this.config);
+      const head = [
+        `<link rel="modulepreload" href="${DevServer.pageModuleUrl(relativePath)}">`,
+        '<link rel="modulepreload" href="/runtime/hydration.js">',
+        getHMRScript(this.config),
+      ].join('\n');
 
       const fullHtml = this.ssr.wrapHTML(`
         <div id="app">${ssrHtml}</div>
@@ -246,6 +250,10 @@ export class DevServer {
     return `/__sokudo/hydrate.js?page=${encodeURIComponent(relativePagePath.split(path.sep).join('/'))}`;
   }
 
+  private static pageModuleUrl(relativePath: string): string {
+    return '/__modules/' + relativePath.split(path.sep).map(encodeURIComponent).join('/');
+  }
+
   private serveHydrateEntry(page: string | null): Response {
     const root = path.resolve(this.config.root);
     const abs = page ? path.resolve(root, page) : '';
@@ -255,7 +263,7 @@ export class DevServer {
         headers: { 'Content-Type': 'application/javascript' },
       });
     }
-    const moduleUrl = '/__modules/' + path.relative(root, abs).split(path.sep).map(encodeURIComponent).join('/');
+    const moduleUrl = DevServer.pageModuleUrl(path.relative(root, abs));
     const js =
       `import Page from ${JSON.stringify(moduleUrl)};\n` +
       `import { hydrate } from '/runtime/hydration.js';\n` +

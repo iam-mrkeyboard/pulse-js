@@ -45,6 +45,8 @@ describe('dev server without inline scripts', () => {
     const html = await (await fetch(base + '/')).text();
     expect(inlineScripts(html)).toBe(0);
     expect(html).not.toContain('importmap');
+    expect(html).toContain('<link rel="modulepreload" href="/__modules/src/pages/index.pulse">');
+    expect(html).toContain('<link rel="modulepreload" href="/runtime/hydration.js">');
     expect(html).toContain('<script type="module" src="/__sokudo/hydrate.js?page=src%2Fpages%2Findex.pulse"></script>');
     expect(html).toContain('<script type="module" src="/__sokudo_client.js"></script>');
   });
