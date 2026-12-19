@@ -202,6 +202,53 @@ describe('Adopt-and-bind hydration', () => {
     }
   });
 
+  for (const scenario of ['missing first', 'missing last', 'extra', 'reordered', 'replaced']) {
+    test(`List: reconciles ${scenario} server rows without replacing the page`, () => {
+      root.innerHTML = renderToString(ListDemo);
+      const page = root.firstElementChild!;
+      const input = document.createElement('input');
+      page.appendChild(input);
+      input.value = 'typed before hydration';
+      const [first, second] = Array.from(page.querySelectorAll('.row'));
+      if (scenario === 'missing first') first.remove();
+      if (scenario === 'missing last') second.remove();
+      if (scenario === 'extra') {
+        const extra = first.cloneNode(true) as Element;
+        markKey(extra, 99);
+        first.before(extra);
+      }
+      if (scenario === 'reordered') first.before(second);
+      if (scenario === 'replaced') markKey(first, 99);
+
+      hydrate(ListDemo, root);
+
+      expect(root.firstElementChild).toBe(page);
+      expect(root.querySelector('input')?.value).toBe('typed before hydration');
+      const rows = Array.from(root.querySelectorAll('.row'));
+      expect(rows.map(row => row.getAttribute(P_KEY))).toEqual(['1', '2']);
+      if (scenario !== 'missing last') expect(rows[1]).toBe(second);
+      if (scenario === 'missing first' || scenario === 'replaced') expect(rows[0]).not.toBe(first);
+      else expect(rows[0]).toBe(first);
+
+      (page as any).__pulseHandlers.add();
+      expect(root.querySelectorAll('.row')).toHaveLength(3);
+      expect(root.querySelectorAll('.row')[1]).toBe(rows[1]);
+    });
+  }
+
+  test('List: unkeyed initial nodes are still adopted by position', () => {
+    const row = document.createElement('li');
+    const items = [{ id: 1 }, { id: 2 }];
+    const fragment = List({
+      each: () => items,
+      initialNodes: [row],
+      children: () => document.createElement('li'),
+    });
+    root.appendChild(fragment);
+    expect(root.querySelectorAll('li')).toHaveLength(2);
+    expect(root.firstElementChild).toBe(row);
+  });
+
   test('Mismatch: missing SSR root falls back to client render', () => {
     root.innerHTML = ''; // empty — no SSR
     const warnings: string[] = [];

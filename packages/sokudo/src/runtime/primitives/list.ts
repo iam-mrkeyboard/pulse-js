@@ -129,20 +129,22 @@ export function List(props: ListProps) {
     }
 
     if (hydrating) {
-      // Adopt by key from host children / initialNodes
-      const byKey = new Map<any, Node>();
-      if (props.host) {
-        for (const { key, node } of collectKeyedRows(props.host)) {
-          byKey.set(key, node);
-          // also allow numeric/string coercion
-          byKey.set(String(key), node);
-        }
+      const rows = props.initialNodes?.length ? props.initialNodes
+        : props.host ? collectKeyedRows(props.host).map(({ node }) => node) : renderedNodes;
+      const byKey = new Map<string, Node>();
+      for (const row of rows) {
+        const key = row instanceof Element ? row.getAttribute(P_KEY) : null;
+        if (key !== null) byKey.set(key, row);
       }
-      const fallbackNodes = props.initialNodes || renderedNodes;
+      const adopted = new Map<Node, any>();
       for (let i = 0; i < workItems.length; i++) {
         const k = newKeys[i];
-        let node = (isPrimitiveKey(k) ? byKey.get(k) ?? byKey.get(String(k)) : undefined) ?? fallbackNodes[i];
-        if (node) {
+        // Never take a different keyed row by position: a later item may still need it.
+        const candidate = rows[i];
+        const unkeyed = candidate instanceof Element && candidate.hasAttribute(P_KEY) ? undefined : candidate;
+        const node = (isPrimitiveKey(k) ? byKey.get(String(k)) : undefined) ?? unkeyed;
+        if (node && !adopted.has(node) && !cache.has(k)) {
+          adopted.set(node, k);
           tagNode(node, k);
           let dispose: (() => void) | undefined;
           if (props.adopt) {
@@ -161,10 +163,18 @@ export function List(props: ListProps) {
           cache.set(k, { key: k, node, item: workItems[i], dispose });
         }
       }
-      prevKeys = newKeys;
-      renderedNodes = newKeys.map((k) => cache.get(k)!.node).filter(Boolean);
+      // Seed the regular reconciliation with the surviving rows in server order.
+      for (const row of rows) {
+        if (adopted.has(row)) prevKeys.push(adopted.get(row));
+        else if (row.parentNode === parent) parent.removeChild(row);
+      }
       hydrating = false;
-      return;
+      if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
+        if (adopted.size !== rows.length || adopted.size !== newKeys.length ||
+            prevKeys.some((key, i) => key !== newKeys[i])) {
+          console.warn('[Sokudo List] Server and client rows differ during hydration. Reconciling the list.');
+        }
+      }
     }
 
     const prevRects = props.flip && !props.virtual ? getRects(renderedNodes) : null;
