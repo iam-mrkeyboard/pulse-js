@@ -68,6 +68,19 @@ Solid 2 lets a computation return a Promise. The graph tracks pending state, sup
 
 **Verdict: Spike** once "bytes per added component" is measured ([benchmarks](benchmarks.md#not-yet-measured)). If it is high, switch the emit of static structure to data.
 
+### Lessons from js-framework-benchmark
+
+From the study in [benchmarks](benchmarks.md#what-the-benchmarks-results-and-issues-teach):
+
+| Lesson | Verdict |
+| --- | --- |
+| The fastest idiomatic entries (thane, mikado, ivi, Solid 1) combine compiled templates, signals or targeted updates, and a runtime of about 4–5 KB compressed. That is Sokudo's design. | Confirms [0002](../decisions/0002-signals-and-direct-dom-updates.md) and [0004](../decisions/0004-template-cloning-with-path-walk.md) |
+| Memory spreads further than CPU (1.17× to 3.65× vanilla among idiomatic entries). Preact with signals is fast enough but uses 3.65× memory. | **Adopt:** measure memory in the micro benchmarks before the core rewrite ([big ideas](big-ideas.md#8-a-faster-correct-reactive-core)) |
+| Framework-level event delegation is allowed and fast; entry-level delegation gets a note. | Keep [0011](../decisions/0011-event-delegation-on-document.md); fix propagation |
+| Selection as one id plus a selector is the expected idiom. | Already in place (`createSelector`) |
+| Swap rows must move existing nodes (#694). | Already in place (prefix and suffix reconcile with a Map) |
+| Several frameworks fail the benchmark's strict CSP check. | A public place to show Sokudo's lead ([big ideas](big-ideas.md#13-enter-js-framework-benchmark-with-a-clean-entry)) |
+
 ## Startup: hydration, islands and resumability
 
 | Approach | Who | What the browser runs on load |

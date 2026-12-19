@@ -22,6 +22,7 @@ These come from the research in this folder: [benchmarks](benchmarks.md), [perfo
 | 10 | Built for agents as well as people | Sokudo is the framework coding agents get right | Small | v0.21 |
 | 11 | Watch Bun's bundle quality | Users' npm imports stay small | Small | Ongoing |
 | 12 | A stability promise | Users trust upgrades | Small | v0.20 |
+| 13 | Enter js-framework-benchmark with a clean entry | Public proof of speed, size and strict CSP together | Small | v0.20 |
 
 ## 1. Pay only for what a page uses
 
@@ -159,10 +160,18 @@ Warnings by default, errors with `--strict`, and JSON output for CI and agents.
 
 **Prove it.** Every breaking change in v0.20–1.0 ships with a migration note, and every change after 1.0 with a codemod.
 
+## 13. Enter js-framework-benchmark with a clean entry
+
+**Evidence.** The benchmark measures CPU, memory, size and first paint, and flags entries that fail `default-src 'self'` (note #1139). 49 of 222 entries fail it, including Astro, Marko and Qwik. Sokudo's current entry is hand-written DOM code with its own delegation, so it would carry notes #772 and #801, and it was never submitted ([benchmarks](benchmarks.md#what-the-benchmarks-results-and-issues-teach)).
+
+**Idea.** Rebuild the entry from `App.pulse` with the real compiler, check it with the benchmark's `rebuild-ci`, `isKeyed` and `checkCSP` tools, and submit it once the package is on npm. It would be the first framework on that table to combine server rendering and zero-JS pages with a small, fast, CSP-clean client.
+
+**Prove it.** The entry is merged upstream with no notes. CPU ≤ 1.12×, memory ≤ 1.25× and compressed size ≤ 4 KB in the next official run.
+
 ## Suggested order
 
 - **v0.19:** 8 (core rewrite, as part of correctness)
-- **v0.20:** 1 and 2 (size), 12 (promise), preload chunks from 3
+- **v0.20:** 1 and 2 (size), 12 (promise), 13 (benchmark entry), preload chunks from 3
 - **v0.21:** 6 (`sokudo check`) and 10 (agents), alongside TypeScript and hot reload
 - **v0.22:** 3, 5, 7 and 9, with the router and data loading
 - **1.0:** 4 step 1 (islands)
@@ -170,6 +179,6 @@ Warnings by default, errors with `--strict`, and JSON output for CI and agents.
 
 ## Decisions needed from the owner
 
-1. Which of the twelve ideas to accept. Accepted ideas get decision records and issues on the matching milestone.
+1. Which of the thirteen ideas to accept. Accepted ideas get decision records and issues on the matching milestone.
 2. The size targets: is a counter page under 2.5 KB gzip and a runtime under 6 KB the right bar?
 3. Whether 1.0 ships without a client router, relying on idea 3 for navigation ([routing open questions](routing.md#open-questions-for-the-owner)).
