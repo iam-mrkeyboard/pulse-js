@@ -14,6 +14,15 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 - **Renamed the framework to Sokudo for npm.** Package name is `sokudo` (was `pulse`); CLI binary is `sokudo` (was `pulse`); config file is `sokudo.config.ts` (was `pulse.config.ts`); TypeScript import is `import … from 'sokudo'` / `sokudo/runtime` / …. The monorepo package lives in `packages/sokudo`. Scaffold with `bun create sokudo` (`create-sokudo`). The GitHub repository remains `iam-mrkeyboard/pulse-js`. The `.pulse` single-file component extension and DOM tags (`pulse-list`, `pulse-show`, `data-p-*`) are unchanged so existing markup and hydration markers stay valid. Legacy `pulse/runtime` and `pulse-framework/runtime` import specifiers still resolve in the Bun plugin / rewrite for one release.
 
+### Added
+
+- **`sokudo build` preloads the full static import chain of each interactive page** ([#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95), [#98](https://github.com/iam-mrkeyboard/pulse-js/pull/98)). Each page's HTML and manifest list the entry followed by every chunk it imports statically, so the browser fetches shared chunks in parallel instead of after the entry. Lazy (dynamic) chunks stay lazy. `sokudo dev` preloads the page module and `/runtime/hydration.js`.
+
+### Fixed
+
+- **List hydration with mismatched server rows** ([#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88), [#97](https://github.com/iam-mrkeyboard/pulse-js/pull/97)). When the client had more, fewer, reordered or different rows than the server, List could read a missing row and remount the whole page, or bind two items to one node. Rows are now adopted by key once each, unused server rows are removed, and normal reconciliation adds the rest. Development builds warn about the mismatch.
+- **JSON-LD and other raw `<script>` text in templates** ([#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67), [#100](https://github.com/iam-mrkeyboard/pulse-js/pull/100)). A nested `<script type="application/ld+json">` was taken as component setup code and the page rendered empty. Only a top-level inline JavaScript `<script>` is setup code and only a top-level `<style>` is component CSS. Nested scripts and styles, scripts with `src` and data scripts stay in the markup unchanged.
+
 ## [0.18.0] - 2026-10-05
 
 ### Security
