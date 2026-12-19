@@ -3,6 +3,7 @@
  */
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
 import fs from 'node:fs';
+import { modulePreloads } from '../src/bundler/module-preloads';
 import path from 'node:path';
 import { buildFixture, writeFiles, type Fixture } from './helpers/fixture';
 
@@ -22,10 +23,37 @@ beforeAll(async () => {
     'src/components/a/Card.pulse': `<div class="card">A</div>\n<style>.card { color: red; }</style>\n`,
     'src/components/b/Card.pulse': `<div class="card">B</div>\n<style>.card { color: blue; }</style>\n`,
     'src/pages/index.pulse': page(0),
+    'src/pages/second.pulse': page(1),
     'src/pages/old.pulse': `<p>old page</p>\n`,
   });
 });
 afterAll(() => fx?.cleanup());
+
+test('preloads follow transitive imports once and exclude lazy or unrelated chunks', () => {
+  const eager = (path: string) => ({ kind: 'import-statement' as const, path });
+  const preloads = modulePreloads({
+    './page.js': { imports: [eager('./a.js'), eager('./b.js'), { kind: 'dynamic-import', path: './lazy.js' }] },
+    './a.js': { imports: [eager('./shared.js')] },
+    './b.js': { imports: [eager('./shared.js')] },
+    './shared.js': { imports: [eager('./a.js')] },
+    './lazy.js': { imports: [] },
+    './other.js': { imports: [] },
+  });
+  expect(preloads('page.js')).toEqual(['/assets/page.js', '/assets/a.js', '/assets/b.js', '/assets/shared.js']);
+  expect(preloads('other.js')).toEqual(['/assets/other.js']);
+});
+
+test('interactive pages preload their entry and shared chunks, static pages preload neither', () => {
+  const html = fx.html();
+  const urls = Array.from(html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g), m => m[1]);
+  const chunks = assets().filter(name => /^chunk-.*\.js$/.test(name));
+  expect(chunks.length).toBeGreaterThan(0);
+  expect(urls[0]).toMatch(/^\/assets\/page-index-/);
+  expect(urls.slice(1).sort()).toEqual(chunks.map(name => '/assets/' + name));
+  const manifest = [...fx.result.manifest.pages.values()].find(page => page.html === html);
+  expect(manifest.preloads).toEqual(urls);
+  expect(fx.html('old')).not.toContain('modulepreload');
+});
 
 describe('stale outputs', () => {
   test('rebuild removes old hashed assets and deleted pages, keeps other files', async () => {
