@@ -1,6 +1,6 @@
 # Specs 01: The `.pulse` single-file component format
 
-**Status** Describes v0.18.0 plus the planned 1.0 additions. **Updated** 2026-12-18. **Tracks** [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25).
+**Status** Describes v0.18.0 plus the planned 1.0 additions. **Updated** 2026-12-20. **Tracks** [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25).
 
 **User story.** I write a component as HTML. I add a `<script>` for state and a `<style>` for its look. Sokudo turns it into fast DOM code without me learning a second template language.
 
@@ -63,6 +63,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-36 | An expression that is not valid JavaScript fails the build with `Sokudo Error: cannot compile template expression {…}`. | Met (v0.18) |
 | SFC-FR-37 | Expressions compile to closures. No expression is ever evaluated from a string in the browser. | Met (v0.18), see [decision 0009](../decisions/0009-compiled-closures-instead-of-eval.md) |
 | SFC-FR-38 | `{expr}` inside `<pre>`, `<code>`, `<textarea>` and `<title>` interpolates. `is:raw` on an element keeps its children literal, braces included. | Met (v0.17) |
+| SFC-FR-39 | The VS Code validator checks references in template literal substitutions in text expressions. Literal text, ordinary property names and in-scope List bindings produce no undefined-variable diagnostics. | Met in the extension source ([#58](https://github.com/iam-mrkeyboard/pulse-js/issues/58)) |
 
 ## Events and form bindings
 
@@ -114,6 +115,7 @@ The script runs once per component instance. The template reads its top-level na
 | Counter component with a signal and a button | The display shows 0, then 1 and 2 after two clicks | `tests/counter.test.ts` |
 | Template with `{1 + 1}`, `{null}`, `{false}` | Renders `2` and nothing, nothing | None yet ([#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37), [#38](https://github.com/iam-mrkeyboard/pulse-js/issues/38)) |
 | `{a +}` in a template | Build fails, naming the file and expression | `tests/no-eval.test.ts` |
+| Template literal in a text expression | Only unknown references in substitutions are flagged, at their source ranges | `packages/vscode-extension/server/test/validator.test.ts` |
 | A script with `createEffect(() => …)` at top level | The effect runs on mount and reruns on change | None yet ([#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51)) |
 | State named `settings` | Template renders the value, not the function source | None yet ([#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16)) |
 | `<List each={rows} key="id">` reordered | Row DOM nodes are moved, not recreated; `{index}` shows the new position | `tests/list.test.ts` (move); index: none yet ([#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33)) |

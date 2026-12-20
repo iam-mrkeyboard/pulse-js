@@ -1,3 +1,5 @@
+import { parseExpressionAt, type Expression, type AnyNode } from 'acorn';
+import { ancestor } from 'acorn-walk';
 import { PulseParser } from './parser';
 import { Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
@@ -216,13 +218,16 @@ export class PulseValidator {
         ) {
           const parts = trimmed.split(/\s+/);
           if (parts.length >= 2) {
-            let varPart = parts[1];
+            const varPart = parts[1];
 
             // Handle destructuring: const [a, b] = ...
             if (varPart.startsWith('[')) {
-              const endBracket = varPart.indexOf(']');
+              const endBracket = trimmed.indexOf(']');
               if (endBracket !== -1) {
-                const destructured = varPart.substring(1, endBracket);
+                const destructured = trimmed.slice(
+                  trimmed.indexOf('[') + 1,
+                  endBracket,
+                );
                 const vars = destructured.split(',');
                 vars.forEach((v) => {
                   const cleanVar = v.trim().split('=')[0].trim();
@@ -553,32 +558,61 @@ export class PulseValidator {
       return;
     }
 
-    const text = node.text;
+    // Row bindings belong only to the List subtree, including nested Lists.
+    const tag = node.type === 'element' ? node.firstChild : null;
+    if (tag?.firstNamedChild?.text === 'List') {
+      const alias = tag.namedChildren.find(
+        (child) =>
+          child.type === 'attribute' && child.firstNamedChild?.text === 'as',
+      )?.lastNamedChild?.text;
+      declaredVars = new Set(declaredVars);
+      declaredVars.add(alias?.replace(/^['"]|['"]$/g, '') || 'item');
+      declaredVars.add('index');
+    }
 
-    // Look for {...} patterns in text nodes
     if (node.type === 'text' || node.type === 'raw_text') {
-      let i = 0;
-      while (i < text.length) {
-        if (text[i] === '{') {
-          const closeIdx = this.findMatchingBrace(text, i);
-          if (closeIdx !== -1) {
-            const expression = text.substring(i + 1, closeIdx).trim();
-            const exprStart = node.startIndex + i + 1;
-
-            this.validateExpression(
-              expression,
-              exprStart,
-              diagnostics,
-              document,
-              declaredVars,
-            );
-            i = closeIdx + 1;
-          } else {
-            i++;
-          }
-        } else {
-          i++;
+      // The HTML grammar can split a JavaScript arrow at its > character.
+      const next = node.nextSibling;
+      const text =
+        next?.type === 'ERROR' &&
+        node.text.endsWith('=') &&
+        next.text.startsWith('>')
+          ? document.getText().slice(node.startIndex, next.endIndex)
+          : node.text;
+      for (let i = text.indexOf('{'); i !== -1; i = text.indexOf('{', i + 1)) {
+        let expression: Expression | undefined;
+        let close: number;
+        try {
+          expression = parseExpressionAt(text, i + 1, {
+            ecmaVersion: 'latest',
+            preserveParens: true,
+          });
+          close = expression.end;
+          while (/\s/.test(text[close] ?? '')) close++;
+          if (text[close] !== '}') expression = undefined;
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
         }
+        if (expression) {
+          this.validateExpression(
+            expression,
+            node.startIndex,
+            diagnostics,
+            document,
+            declaredVars,
+          );
+        } else {
+          // Keep entity diagnostics for invalid expressions while editing.
+          close = this.findMatchingBrace(text, i);
+          if (close === -1) break;
+          this.checkExpressionEntities(
+            text.slice(i + 1, close),
+            node.startIndex + i + 1,
+            diagnostics,
+            document,
+          );
+        }
+        i = close;
       }
     }
 
@@ -595,12 +629,11 @@ export class PulseValidator {
     }
   }
 
-  private validateExpression(
+  private checkExpressionEntities(
     expression: string,
     startOffset: number,
     diagnostics: Diagnostic[],
     document: TextDocument,
-    declaredVars: Set<string>,
   ): void {
     // Check for HTML entities in expressions
     if (expression.includes('&lt;') || expression.includes('&gt;')) {
@@ -623,84 +656,41 @@ export class PulseValidator {
         });
       }
     }
+  }
 
-    // Extract identifiers and check if they're defined
-    const identifiers = this.extractIdentifiersWithContext(expression);
-    const keywords = [
-      'true',
-      'false',
-      'null',
-      'undefined',
-      'this',
-      'return',
-      'if',
-      'else',
-      'new',
-      'typeof',
-      'of',
-      'in',
-    ];
+  private validateExpression(
+    parsed: Expression,
+    textStart: number,
+    diagnostics: Diagnostic[],
+    document: TextDocument,
+    declaredVars: Set<string>,
+  ): void {
+    // Acorn visits interpolations, computed keys and shorthand values, but
+    // skips template text, non-computed keys and static member names.
+    ancestor(parsed, {
+      Identifier(id, _, ancestors) {
+        if (id.name === 'undefined' || declaredVars.has(id.name)) return;
+        const local = (ancestors as AnyNode[]).some(
+          (node) =>
+            (node.type === 'ArrowFunctionExpression' ||
+              node.type === 'FunctionExpression') &&
+            node.params.some(
+              (param) => param.type === 'Identifier' && param.name === id.name,
+            ),
+        );
+        if (local) return;
 
-    for (const id of identifiers) {
-      if (keywords.includes(id.name)) continue;
-
-      // Skip if it's a property access (something.property)
-      if (id.isProperty) continue;
-
-      if (!declaredVars.has(id.name)) {
-        const pos = startOffset + id.offset;
         diagnostics.push({
           severity: DiagnosticSeverity.Error,
           range: {
-            start: document.positionAt(pos),
-            end: document.positionAt(pos + id.name.length),
+            start: document.positionAt(textStart + id.start),
+            end: document.positionAt(textStart + id.end),
           },
           message: `Variable '${id.name}' is not defined. Declare it in <script> block.`,
           source: 'Pulse',
         });
-      }
-    }
-  }
-
-  private extractIdentifiersWithContext(
-    expression: string,
-  ): Array<{ name: string; offset: number; isProperty: boolean }> {
-    const identifiers: Array<{
-      name: string;
-      offset: number;
-      isProperty: boolean;
-    }> = [];
-    let i = 0;
-
-    while (i < expression.length) {
-      const char = expression[i];
-
-      // Start of identifier
-      if (/[a-zA-Z_$]/.test(char)) {
-        let identifier = char;
-        let startIdx = i;
-        i++;
-
-        while (i < expression.length && /[a-zA-Z0-9_$]/.test(expression[i])) {
-          identifier += expression[i];
-          i++;
-        }
-
-        // Check if this is a property access (preceded by .)
-        const isPrecededByDot =
-          startIdx > 0 && expression[startIdx - 1] === '.';
-
-        identifiers.push({
-          name: identifier,
-          offset: startIdx,
-          isProperty: isPrecededByDot,
-        });
-      } else {
-        i++;
-      }
-    }
-
-    return identifiers;
+      },
+    });
   }
 
   // Find tree-sitter structural errors
