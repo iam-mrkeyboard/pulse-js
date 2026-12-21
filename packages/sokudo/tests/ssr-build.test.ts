@@ -29,6 +29,16 @@ const files: Record<string, string> = {
 
 <nav class="nav"><a href="/">Home</a></nav>
 `,
+  'src/pages/initializers.pulse': `<script>
+  const items = [1, 2, 3];
+  const total = items.reduce((a, b) => a + b, 0);
+  const [count, setCount] = createSignal(total);
+  const double = () => count() * 2;
+  const [next, setNext] = createSignal(double());
+</script>
+
+<main><p>Initial: {count}</p><p>Next: {next}</p></main>
+`,
   'src/pages/index.pulse': `<script>
   import Child from '../components/Child.pulse';
   import Nav from '../components/Nav.pulse';
@@ -180,6 +190,13 @@ describe('production build: server-rendered body', () => {
     expect(fs.existsSync(path.join(dist, 'blog/post/index.html'))).toBe(true);
     expect(fs.existsSync(path.join(dist, 'about/index.html'))).toBe(true);
     expect(fs.existsSync(path.join(dist, 'items/index.html'))).toBe(true);
+  });
+
+  test('signal initializers can use earlier constants and functions in source order', () => {
+    const html = fs.readFileSync(path.join(dist, 'initializers/index.html'), 'utf8');
+    const app = appHTML(html);
+    expect(app).toContain('Initial: <!---->6');
+    expect(app).toContain('Next: <!---->12');
   });
 
   test('every page has non-empty #app content in the raw HTML', () => {
