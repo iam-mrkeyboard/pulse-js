@@ -47,7 +47,7 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | ID | Requirement | Status |
 | --- | --- | --- |
 | RX-FR-20 | Every effect belongs to the owner that was running when it was created: an enclosing effect or a `createRoot`. Disposing or rerunning the owner disposes its children first. | Gap: effects inside effects are never disposed, [#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29) |
-| RX-FR-21 | `onCleanup` registers with the current owner, whether an effect or a root, and runs when the owner reruns or is disposed. Called with no owner, it warns in development. | Gap: ignored outside effects, [#93](https://github.com/iam-mrkeyboard/pulse-js/issues/93) |
+| RX-FR-21 | `onCleanup` registers with the current owner, whether an effect or a root, and runs when the owner reruns or is disposed. Called with no owner, it warns in development. | Met |
 | RX-FR-22 | A `<List>` row and a `<Show>` branch are owners. Removing a row or hiding a branch disposes everything created inside it. | Met for List rows (v0.16). Gap for Show branches, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
 | RX-FR-23 | A disposed effect never runs again, even if it was already queued. | Met |
 | RX-FR-24 | `createSelector` drops a key's subscribers when the reading effect is disposed. | Met |
@@ -65,11 +65,11 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | Effect reads `a` and `memo(a * 2)`; `setA(2)` | The effect runs once and sees `2/4` | None yet ([#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)) |
 | Two effects on one signal, the first throws | The second still runs; the setter's caller does not throw | None yet ([#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30)) |
 | Outer effect reruns three times, then the inner signal changes | The inner effect runs once | None yet ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29)) |
-| `onCleanup` at the top of `createRoot`, then `dispose()` | The cleanup runs once | None yet ([#93](https://github.com/iam-mrkeyboard/pulse-js/issues/93)) |
+| `onCleanup` at the top of `createRoot`, then `dispose()` | The cleanup runs once | `tests/core.test.ts`, `tests/list.test.ts` |
 | `batch(() => { setA(1); setB(2); })` with one effect reading both | The effect runs once, after the batch | `tests/core.test.ts` |
 | `createSelector` read by 20 effects, selection moves | Only the effects for the old and new key rerun | `tests/core.test.ts` |
 | List row removed | Its effects stop running | None yet (behavior exists since v0.16, untested) |
 
 ## Known gaps
 
-The scheduler and ownership gaps ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31), [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34), [#93](https://github.com/iam-mrkeyboard/pulse-js/issues/93)) share one fix: an owner tree plus a two-phase scheduler (mark dirty, then run in order). That is how Solid and Preact signals avoid these problems. The [roadmap](../roadmap.md) puts it in v0.19. Any scheduler change must be checked against the js-framework-benchmark results first, because `select` and `update every 10th` depend on its speed ([benchmarks](../research/benchmarks.md)).
+The scheduler and ownership gaps ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31), [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34)) share one fix: an owner tree plus a two-phase scheduler (mark dirty, then run in order). That is how Solid and Preact signals avoid these problems. The [roadmap](../roadmap.md) puts it in v0.19. Any scheduler change must be checked against the js-framework-benchmark results first, because `select` and `update every 10th` depend on its speed ([benchmarks](../research/benchmarks.md)).

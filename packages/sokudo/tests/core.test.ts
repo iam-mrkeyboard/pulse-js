@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { createSignal, createEffect, createMemo, batch, createSelector } from '../src/runtime/core';
+import { createSignal, createEffect, createRoot, onCleanup, createMemo, batch, createSelector } from '../src/runtime/core';
 
 describe('Sokudo Core Reactivity', () => {
   test('createSignal should track values', () => {
@@ -99,5 +99,82 @@ describe('Sokudo Core Reactivity', () => {
     for (let i = 1; i <= 20; i++) {
       if (i !== 4 && i !== 9) expect(runs.get(i)).toBe(1);
     }
+  });
+});
+
+describe('cleanup ownership', () => {
+  test('warns when cleanup has no owner in development', () => {
+    const previous = console.warn;
+    const env = process.env.NODE_ENV;
+    const messages: string[] = [];
+    try {
+      console.warn = message => messages.push(String(message));
+      process.env.NODE_ENV = 'development';
+      onCleanup(() => {});
+      process.env.NODE_ENV = 'production';
+      onCleanup(() => {});
+    } finally {
+      console.warn = previous;
+      if (env === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = env;
+    }
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('onCleanup');
+  });
+
+  test('root cleanup runs once and effect cleanup still runs on each invalidation', () => {
+    const calls: string[] = [];
+    const [count, setCount] = createSignal(0);
+    const dispose = createRoot(stop => {
+      onCleanup(() => calls.push('first'));
+      createEffect(() => {
+        const value = count();
+        onCleanup(() => calls.push('effect ' + value));
+      });
+      onCleanup(() => calls.push('last'));
+      return stop;
+    });
+
+    setCount(1);
+    expect(calls).toEqual(['effect 0']);
+    dispose();
+    dispose();
+    setCount(2);
+    expect(calls).toEqual(['effect 0', 'effect 1', 'first', 'last']);
+  });
+
+  test('an effect can register a cleanup and also return a disposer', () => {
+    const calls: string[] = [];
+    const dispose = createRoot(stop => {
+      createEffect(() => {
+        onCleanup(() => calls.push('registered'));
+        return () => calls.push('returned');
+      });
+      return stop;
+    });
+
+    dispose();
+    expect(calls).toEqual(['registered', 'returned']);
+  });
+
+  test('a nested root owns its cleanup even when created inside an effect', () => {
+    const calls: string[] = [];
+    let disposeInner!: () => void;
+    const disposeOuter = createRoot(stop => {
+      createEffect(() => {
+        disposeInner = createRoot(dispose => {
+          onCleanup(() => calls.push('inner'));
+          return dispose;
+        });
+        onCleanup(() => calls.push('effect'));
+      });
+      onCleanup(() => calls.push('outer'));
+      return stop;
+    });
+
+    disposeInner();
+    expect(calls).toEqual(['inner']);
+    disposeOuter();
+    expect(calls).toEqual(['inner', 'effect', 'outer']);
   });
 });

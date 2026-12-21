@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
-import { createSignal } from '../src/runtime/core';
+import { createSignal, onCleanup } from '../src/runtime/core';
 import { List } from '../src/runtime/primitives/list';
 
 describe('Keyed List (prefix/suffix + Map)', () => {
@@ -29,6 +29,26 @@ describe('Keyed List (prefix/suffix + Map)', () => {
     root.appendChild(frag);
     return () => Array.from(root.querySelectorAll('.row')) as HTMLDivElement[];
   }
+
+  test('removing a keyed row disposes its own top-level cleanup', () => {
+    const [items, setItems] = createSignal([1, 2]);
+    const removed: number[] = [];
+    root.appendChild(List({
+      each: items,
+      key: item => item,
+      children: item => {
+        onCleanup(() => removed.push(item));
+        return document.createElement('div');
+      },
+    }));
+
+    setItems([2, 1]);
+    expect(removed).toEqual([]);
+    setItems([2]);
+    expect(removed).toEqual([1]);
+    setItems([]);
+    expect(removed).toEqual([1, 2]);
+  });
 
   test('append reuses existing DOM nodes', () => {
     const [items, setItems] = createSignal([
