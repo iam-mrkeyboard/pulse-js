@@ -22,6 +22,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 - **List hydration with mismatched server rows** ([#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88), [#97](https://github.com/iam-mrkeyboard/pulse-js/pull/97)). When the client had more, fewer, reordered or different rows than the server, List could read a missing row and remount the whole page, or bind two items to one node. Rows are now adopted by key once each, unused server rows are removed, and normal reconciliation adds the rest. Development builds warn about the mismatch.
 - **JSON-LD and other raw `<script>` text in templates** ([#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67), [#100](https://github.com/iam-mrkeyboard/pulse-js/pull/100)). A nested `<script type="application/ld+json">` was taken as component setup code and the page rendered empty. Only a top-level inline JavaScript `<script>` is setup code and only a top-level `<style>` is component CSS. Nested scripts and styles, scripts with `src` and data scripts stay in the markup unchanged.
+- **Dev server startup time** ([#91](https://github.com/iam-mrkeyboard/pulse-js/issues/91)). `sokudo dev` now converts process uptime to milliseconds before rounding.
 
 ## [0.18.0] - 2026-10-05
 
