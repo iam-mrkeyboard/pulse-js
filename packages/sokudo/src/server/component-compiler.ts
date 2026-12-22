@@ -303,40 +303,27 @@ export default function ${componentName}(props) {
 
 `;
 
-      // Reactive state - Use user's setter name if available
-      stateVars.forEach(({ name, value, setterName }) => {
-        const setter = setterName || `set_${name}`;
-        moduleCode += `  const [get_${name}, ${setter}] = createSignal(${value});\n`;
-      });
-      // Template bindings call state as \`name()\`; expose the accessor under that name.
       const declared = new Set([
         ...computedVars.map((c) => c.name),
         ...declarations.map((d) => d.name),
         ...functions.map((f) => f.name),
       ]);
-      stateVars.forEach(({ name }) => {
+      // Initializers can depend on earlier declarations of any kind. Keep
+      // legacy state properties first and emit each signal's alias with it.
+      const statements = [...stateVars, ...computedVars, ...declarations, ...functions];
+      statements.sort((a, b) => (a.start ?? -1) - (b.start ?? -1));
+      for (const statement of statements) {
+        if ('code' in statement) {
+          moduleCode += `  ${transformUserCode(statement.code)}\n`;
+          continue;
+        }
+        const { name, value, setterName } = statement;
+        const setter = setterName || `set_${name}`;
+        moduleCode += `  const [get_${name}, ${setter}] = createSignal(${value});\n`;
         if (!declared.has(name) && /^[A-Za-z_$][\w$]*$/.test(name)) {
           moduleCode += `  const ${name} = get_${name};\n`;
         }
-      });
-
-      // Emit Computed Vars
-      computedVars.forEach((cv) => {
-        const transformedCode = transformUserCode(cv.code);
-        moduleCode += `  ${transformedCode}\n`;
-      });
-
-      // Emit Declarations
-      declarations.forEach((d) => {
-        const transformedCode = transformUserCode(d.code);
-        moduleCode += `  ${transformedCode}\n`;
-      });
-
-      // Emit Functions
-      functions.forEach((f) => {
-        const transformedCode = transformUserCode(f.code);
-        moduleCode += `  ${transformedCode}\n`;
-      });
+      }
 
       moduleCode += `  const state = {\n`;
       stateVars.forEach(({ name, setterName }) => {

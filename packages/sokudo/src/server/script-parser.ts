@@ -6,6 +6,7 @@
 import * as acorn from 'acorn';
 
 interface ParsedState {
+  start?: number; // Legacy state properties are collected separately.
   name: string;
   setterName?: string | null; // User-defined setter name from destructuring, e.g., "setName"
   value: string;
@@ -13,12 +14,14 @@ interface ParsedState {
 }
 
 interface ParsedFunction {
+  start: number;
   name: string;
   code: string;
   params: string[];
 }
 
 interface ParsedDeclaration {
+  start: number;
   name: string;
   code: string;
   value: any;
@@ -473,7 +476,7 @@ export class ScriptParser {
             const bodyEnd = this.findMatchingBracket(cleanedScript, bodyStart);
             if (bodyEnd !== -1) {
               const code = cleanedScript.slice(start, bodyEnd + 1);
-              result.functions.push({ name, code, params: [] });
+              result.functions.push({ start, name, code, params: [] });
               consumedRanges.push([start, bodyEnd]);
               i = bodyEnd + 1;
               continue;
@@ -518,6 +521,7 @@ export class ScriptParser {
           // If we keep as const, we must push to result.functions
           // code: "const foo = () => ..."
           result.functions.push({
+            start,
             name,
             code: `${type} ${name} = ${value}`, // Full declaration
             params: []
@@ -525,6 +529,7 @@ export class ScriptParser {
         } else if (value.startsWith('createMemo(') || value.startsWith('createDerived(') || value.startsWith('createEffect(')) {
           // Derived state / Memo
           result.computedVars.push({
+            start,
             name,
             code: `${type} ${name} = ${value};`,
             value
@@ -536,6 +541,7 @@ export class ScriptParser {
         } else {
           // Standard declaration
           result.declarations.push({
+            start,
             name,
             code: `${type} ${name} = ${value};`,
             value
@@ -577,7 +583,8 @@ export class ScriptParser {
             }
 
             result.stateVars.push({
-              name: name,
+              start,
+              name,
               setterName: setterName,
               value: innerValue,
               initialValue: null
@@ -586,6 +593,7 @@ export class ScriptParser {
         } else {
           // Treat as standard declaration (destructuring)
           result.declarations.push({
+            start,
             name: namesContent,
             code: `${type} [${namesContent}] = ${value};`,
             value
