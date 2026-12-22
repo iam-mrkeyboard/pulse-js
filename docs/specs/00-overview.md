@@ -98,7 +98,7 @@ A minor release (`0.x.0`) may break public APIs. Every break is listed in the CH
 - **XCUT-1.** No `eval`, `new Function` or string-to-code evaluation in browser code.
 - **XCUT-2.** Production HTML contains no inline `<script>`, no inline `<style>`, no `style=""` attributes and no inline event handlers.
 - **XCUT-3.** A page whose components have no reactive code ships no JavaScript.
-- **XCUT-4.** Every interpolated value is escaped for its context (text or attribute). There is no raw-HTML binding; adding one needs an explicit opt-in and a decision record. *Gap:* bound URL attributes (`href={url}`) are not checked for `javascript:` URLs today; [rendering spec](03-rendering-and-hydration.md) tracks it.
+- **XCUT-4.** Every interpolated value is escaped for its context (text or attribute). There is no raw-HTML binding; adding one needs an explicit opt-in and a decision record. Bound URL attributes are checked for `javascript:` URLs ([rendering spec](03-rendering-and-hydration.md)).
 - **XCUT-5.** Server-rendered DOM and hydrated DOM match. A mismatch is reported in development and recovered from in production.
 - **XCUT-6.** Any compile, render or bundle error fails `sokudo build` with a non-zero exit code and a message that names the source file.
 - **XCUT-7.** Every speed or size claim links to a dated measurement that can be reproduced in this repository.

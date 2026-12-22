@@ -19,9 +19,9 @@ Requirements are numbered `RN-FR-n`. The code the compiler prints and the marker
 | --- | --- | --- |
 | RN-FR-1 | A component builds its DOM by cloning a template parsed once per component, then finds bound nodes by child path. | Met ([decision 0004](../decisions/0004-template-cloning-with-path-walk.md)) |
 | RN-FR-2 | A text binding writes the node's text, never HTML. | Met |
-| RN-FR-3 | An attribute binding removes the attribute for `false`, `null` and `undefined`, sets it empty for `true`, and sets DOM properties (`value`, `checked`, `selected`) as properties. | Partly met: `value`, `checked` and `disabled` (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Gap for other attributes: [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14) |
+| RN-FR-3 | An attribute binding removes the attribute for `false`, `null` and `undefined`, sets it empty for `true`, and sets the state of form fields and media (`value`, `checked`, `selected`, `muted`) as properties. | Met (unreleased) |
 | RN-FR-4 | A `style` binding writes through `style.cssText`, so it needs no `'unsafe-inline'`. | Met (v0.18) |
-| RN-FR-5 | Bound URL attributes (`href`, `src`, `action`, `formaction`) never carry a `javascript:` URL, on the server or in the browser. | Gap: written as-is, [#94](https://github.com/iam-mrkeyboard/pulse-js/issues/94) |
+| RN-FR-5 | Bound URL attributes (`href`, `src`, `action`, `formaction`, `data`) never carry a `javascript:` URL, on the server or in the browser. Such a URL becomes `about:blank#blocked`. One written directly in the markup stays. | Met (unreleased) |
 
 ## Lists and conditionals
 
@@ -42,9 +42,9 @@ Handlers are not attached per element. The runtime listens once per event type o
 | ID | Requirement | Status |
 | --- | --- | --- |
 | RN-FR-20 | Every `on*` handler in the markup runs for its event, including types outside the default set. | Met (v0.18) |
-| RN-FR-21 | A bubbling event runs the handlers on the target and on each ancestor, innermost first, until one calls `stopPropagation()`. | Gap: only the innermost handler runs, [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64) |
-| RN-FR-22 | `event.currentTarget` is the element that declared the handler. | Gap: [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65) |
-| RN-FR-23 | A non-bubbling event (`focus`, `blur`, `mouseenter`, …) runs only the handler on the element it happened to. | Gap: ancestors' handlers run too, [#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11) |
+| RN-FR-21 | A bubbling event runs the handlers on the target and on each ancestor, innermost first, until one calls `stopPropagation()`. | Met (unreleased) |
+| RN-FR-22 | `event.currentTarget` is the element that declared the handler. | Met (unreleased) |
+| RN-FR-23 | A non-bubbling event (`focus`, `blur`, `mouseenter`, …) runs only the handler on the element it happened to. | Met (unreleased) |
 | RN-FR-24 | A handler inside a List row receives the row item, the index and the enclosing rows, for rows rendered on the server and rows added later. | Met (v0.18) |
 
 ## Server rendering
@@ -53,7 +53,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | --- | --- | --- |
 | RN-FR-30 | Every page is rendered to HTML at build time. Interpolated values are escaped. | Met |
 | RN-FR-31 | Server rendering does not pretend to be a browser. `typeof window === 'undefined'` is true, and no simulated user agent, viewport size or `localStorage` leaks into the HTML. | Gap: [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) |
-| RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | `checked={false}` is met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Gap: [#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39), and other boolean attributes, [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14) |
+| RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | Met (unreleased) |
 | RN-FR-33 | A render error fails the build with the page and the error ([XCUT-6](00-overview.md#requirements-for-every-feature)). | Gap: [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
 | RN-FR-34 | Pages can set their `<head>` (title, meta, canonical, JSON-LD). | Planned for 1.0: [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41). JSON-LD works in the page body. |
 
