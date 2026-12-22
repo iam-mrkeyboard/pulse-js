@@ -1,6 +1,6 @@
 # Delivery roadmap
 
-Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and the [release review gate](#release-review-gate). Milestones describe completion criteria, not dates. What 1.0 must contain and the targets it must meet are set in the [product overview](specs/00-overview.md). Each open issue belongs to exactly one milestone, and the same milestones exist on [GitHub](https://github.com/iam-mrkeyboard/pulse-js/milestones).
+Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and the [release review gate](#release-review-gate). Milestones describe completion criteria, not dates. A release does not wait for every issue in its milestone: what is not ready moves to a later one ([when to release](development/releasing.md#when-to-release)). What 1.0 must contain and the targets it must meet are set in the [product overview](specs/00-overview.md). Each open issue belongs to exactly one milestone, and the same milestones exist on [GitHub](https://github.com/iam-mrkeyboard/pulse-js/milestones).
 
 ## Where we are
 
