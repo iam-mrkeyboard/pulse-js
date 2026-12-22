@@ -6,7 +6,7 @@
 
 import { walk } from 'estree-walker';
 import { SourceError } from '../bundler/compiler/errors';
-import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, varNames, type Binding, type Bindings, type Edit } from './scope';
+import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, varNames, type Binding, type Bindings, type Edit, type Reference } from './scope';
 
 export interface CompiledScript {
   /** Import statements, as written. */
@@ -19,8 +19,15 @@ export interface CompiledScript {
   body: string;
   /** Runtime functions it uses without importing them. */
   runtime: Set<string>;
-  /** Plain variables and objects that a function changes, with the place. The page does not follow them. */
-  changed: Map<string, number>;
+  /** The top-level functions. */
+  functions: Map<string, ScriptFunction>;
+}
+
+export interface ScriptFunction {
+  /** Other names it uses. */
+  uses: Set<string>;
+  /** Plain variables and objects that it changes, with the place. The page does not follow them. */
+  changes: Map<string, number>;
 }
 
 const RUNTIME_SOURCE = /^(sokudo|pulse|pulse-framework)\/runtime(\/core)?$/;
@@ -112,11 +119,7 @@ export function compileScript(code: string, ast: any): CompiledScript {
     edits.push({ start: declaration.start, end: declaration.end, text: liveProps(declaration, source) || '_$none = 0' });
   }
   noTopLevelAwait(ast);
-  const changed = new Map<string, number>();
-  for (const { name, node, changesLater } of references) {
-    if (changesLater && bindings.get(name)?.kind === 'value' && !changed.has(name)) changed.set(name, node.start);
-  }
-  return { imports, components, bindings, body: applyEdits(code, edits), runtime, changed };
+  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings) };
 }
 
 /**
@@ -153,6 +156,21 @@ function liveProps({ id, init }: any, source: (node: any, inside?: string[]) => 
 }
 
 const keyOf = (property: any) => String(property.key.name ?? property.key.value);
+
+function topLevelFunctions(ast: any, references: Reference[], bindings: Bindings): Map<string, ScriptFunction> {
+  const functions = new Map<string, ScriptFunction>();
+  const add = (name: string, { start, end }: any) => {
+    const inside = references.filter(({ node }) => node.start >= start && node.end <= end);
+    const changes = inside.filter((r) => r.changesLater && bindings.get(r.name)?.kind === 'value').reverse();
+    functions.set(name, { uses: new Set(inside.map((r) => r.name)), changes: new Map(changes.map((r) => [r.name, r.node.start])) });
+  };
+  for (const statement of ast.body) {
+    const node = statement.declaration ?? statement;
+    if (node.type === 'FunctionDeclaration') add(node.id.name, node);
+    for (const { id, init } of node.declarations ?? []) if (isFunctionNode(init) && id.type === 'Identifier') add(id.name, init);
+  }
+  return functions;
+}
 
 /** The setup function is not async: the page needs its nodes at once. */
 function noTopLevelAwait(ast: any) {

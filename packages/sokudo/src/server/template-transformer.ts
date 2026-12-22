@@ -52,23 +52,32 @@ export class TemplateTransformer {
 
     /** Runtime functions the template calls. */
     const runtime = new Set<string>();
-    /** Script names whose value the page shows, and plain ones that a handler changes. */
-    const shown = new Set<string>(), changed = new Map<string, number>();
+    /** Script names whose value the page shows, names that handlers use, and plain ones they change. */
+    const shown = new Set<string>(), handlerNames = new Set<string>(), changed = new Map<string, number>();
 
     /**
      * The code of a template expression. Reads of state become calls, and a name that is
      * declared nowhere fails the build. A handler, or a callback for a component, runs
      * later, in the browser only, where another script can have declared the name.
      */
-    const compile = (source: string, at: number | undefined, scope: Scope, use: 'value' | 'handler' | 'callback' = 'value'): string => {
+    const compile = (expression: Source, scope: Scope, use: 'value' | 'handler' | 'callback' = 'value'): string => {
+      const { code: source, at, near } = expression;
+      if (at === undefined) {
+        // A quoted value: only the place of its element is known.
+        try {
+          return compile({ code: source, at: 0, near }, scope, use);
+        } catch (error) {
+          throw error instanceof SourceError ? new SourceError(error.message, near) : error;
+        }
+      }
       const handler = use !== 'value';
       // `return save()` is the body of a function.
       const isBody = use === 'handler' && /^\s*return\b/.test(source);
       const before = isBody ? '(function(){' : '';
       const code = `${before}${isBody ? source : source.replace(/[;\s]+$/, '')}${isBody ? '\n})' : ''}`;
-      const start = at === undefined ? undefined : at - before.length;
+      const start = at - before.length;
       const node = parseExpression(code, start, source.trim());
-      const fail = (message: string, position: number): never => { throw new SourceError(message, start === undefined ? undefined : start + position); };
+      const fail = (message: string, position: number): never => { throw new SourceError(message, start + position); };
 
       const rows = scope.rows.map((r) => r.as);
       const inRow = (name: string) => rows.includes(name) || (rows.length > 0 && name === 'index');
@@ -78,8 +87,8 @@ export class TemplateTransformer {
       for (const { name, node: id, parent, write, changesLater } of references) {
         const kind = bindings.get(name)?.kind;
         if (kind) {
-          if (!handler) shown.add(name);
-          if (kind === 'value' && (changesLater || (handler && write)) && !changed.has(name)) changed.set(name, start === undefined ? 0 : start + id.start);
+          (handler ? handlerNames : shown).add(name);
+          if (handler && kind === 'value' && (changesLater || write) && !changed.has(name)) changed.set(name, near ?? start + id.start);
           continue;
         }
         if (name === 'props' || given(name) || GLOBALS.has(name)) continue;
@@ -93,19 +102,17 @@ export class TemplateTransformer {
           const value = !handler || id === node ? prop : `("${name}" in props ? ${prop} : ${name})`;
           edits.push({ start: id.start, end: id.end, text: parent?.type === 'Property' && parent.shorthand ? `${name}: ${value}` : value });
         } else if (!handler) {
-          fail(`{${shorten(source)}} uses ${name}, which the script does not declare. For a prop, write props.${name}. For the text itself, write {'{${name}}'}, or put is:raw on the element`, id.start);
+          fail(`{${shorten(source)}} uses ${name}, which the script does not declare. For a prop, write props.${name}, and for a global, window.${name}. For the text itself, write {'{${name}}'}, or put is:raw on the element`, id.start);
         }
       }
-      edits.push(...readEdits(references, bindings, 'template', start ?? 0));
+      edits.push(...readEdits(references, bindings, 'template', start));
       const result = applyEdits(code, edits, node.start, node.end);
       return isBody ? result.slice(before.length, -3).trim() : result;
     };
-    const value = (source: string, at: number | undefined, scope: Scope) => compile(source, at, scope);
-
     /** Compile a handler and return its attribute. */
-    const handler = (event: string, source: string, at: number | undefined, scope: Scope): string => {
+    const handler = (event: string, source: Source, scope: Scope): string => {
       const rows = scope.rows.map((r) => r.as);
-      const closure = compileHandler(compile(source, at, scope, 'handler'), rows, (name) => bindings.has(name));
+      const closure = compileHandler(compile(source, scope, 'handler'), rows, (name) => bindings.has(name));
       const row = scope.rows[scope.rows.length - 1];
       if (row && closure.usesRow) row.context = true;
       if (row && closure.usesOuterRows) row.outer = true;
@@ -192,7 +199,7 @@ export class TemplateTransformer {
         if (kind === 'function' || kind === 'selector') throw new SourceError(`${content} is a function. To show its result, write {${content}(${kind === 'function' ? '' : '…'})}`, node.at);
         const parent = scope.ancestors[scope.ancestors.length - 1];
         if (rejectsText(parent)) misplaced ||= `{${content.trim()}} cannot be directly in <${parent}>`;
-        scope.ops.push({ type: 'text', path, code: value(content, node.at, scope) });
+        scope.ops.push({ type: 'text', path, code: compile({ code: content, at: node.at }, scope) });
         // A space keeps a text node in the parsed markup for the binding to write to.
         return ' ';
       }
@@ -221,14 +228,14 @@ export class TemplateTransformer {
     };
 
     const serializeList = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
-      const each = expressionIn(node.attributes?.get('each'));
+      const each = expressionIn(node.attributes?.get('each'), node);
       const asAttr = node.attributes?.get('as');
       const as = (typeof asAttr === 'string' ? asAttr : asAttr?.code) || 'item';
       if (!IDENTIFIER.test(as)) {
         throw new SourceError(`<List as="${as}"> must be an identifier.`, node.at);
       }
       const keyAttr = node.attributes?.get('key');
-      const key = expressionIn(keyAttr);
+      const key = expressionIn(keyAttr, node);
       // key="id" (plain identifier) is shorthand for key={item.id}.
       if (key && typeof keyAttr === 'string' && !isBraced(keyAttr) && IDENTIFIER.test(key.code.trim())) {
         key.code = `${as}.${key.code.trim()}`;
@@ -245,19 +252,19 @@ export class TemplateTransformer {
         row.html = `<${wrapper}>${serializeChildren(children, rowScope, [])}</${wrapper}>`;
       }
       const range = needsRange(scope, path);
-      if (each) scope.ops.push({ type: 'list', path, range, each: value(each.code, each.at, scope), key: key ? value(key.code, key.at, rowScope) : undefined, row });
+      if (each) scope.ops.push({ type: 'list', path, range, each: compile(each, scope), key: key && compile(key, rowScope), row });
       return range ? RANGE : host('pulse-list', scope);
     };
 
     const serializeShow = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
-      const when = expressionIn(node.attributes?.get('when'));
+      const when = expressionIn(node.attributes?.get('when'), node);
       const attr = node.attributes?.get('fallback');
       // fallback={expr} is an expression; fallback="text" a string literal.
       const fallback = attr === undefined ? undefined
-        : typeof attr !== 'string' || isBraced(attr) ? value(expressionIn(attr)!.code, expressionIn(attr)!.at, scope) : JSON.stringify(plain('fallback', attr, node, scope));
+        : typeof attr !== 'string' || isBraced(attr) ? compile(expressionIn(attr, node)!, scope) : JSON.stringify(plain('fallback', attr, node, scope));
       const branch = block(children, scope);
       const range = needsRange(scope, path);
-      if (when) scope.ops.push({ type: 'show', path, range, when: value(when.code, when.at, scope), fallback, branch });
+      if (when) scope.ops.push({ type: 'show', path, range, when: compile(when, scope), fallback, branch });
       return range ? RANGE : host('pulse-show', scope);
     };
 
@@ -270,8 +277,7 @@ export class TemplateTransformer {
           throw new SourceError(`${key} on <${node.tag}>: bind: works on form fields. Pass the signal and its setter as props.`, node.at);
         }
         if (typeof val !== 'string' || isBraced(val)) {
-          const { code, at } = expressionIn(val)!;
-          props.push({ name: key, code: compile(code, at, scope, /^on[A-Z]/.test(key) ? 'callback' : 'value') });
+          props.push({ name: key, code: compile(expressionIn(val, node)!, scope, /^on[A-Z]/.test(key) ? 'callback' : 'value') });
         } else {
           props.push({ name: key, text: decodeEntities(plain(key, val, node, scope)) });
         }
@@ -309,7 +315,7 @@ export class TemplateTransformer {
 
       node.attributes?.forEach((val, key) => {
         if (key === 'style' && styleCls) return;
-        const expression = typeof val !== 'string' || isBraced(val) ? expressionIn(val)! : null;
+        const expression = typeof val !== 'string' || isBraced(val) ? expressionIn(val, node)! : null;
 
         if (key.startsWith('bind:')) {
           const signal = (expression?.code ?? val as string).trim(), name = key.slice(5);
@@ -323,11 +329,11 @@ export class TemplateTransformer {
         }
         if (key.startsWith('on')) {
           // onClick={fn}, onClick={() => …} and onclick="fn()" all compile to a closure.
-          attrs += handler(key.slice(2).toLowerCase(), expression?.code ?? val as string, expression?.at, scope);
+          attrs += handler(key.slice(2).toLowerCase(), expressionIn(val, node)!, scope);
           return;
         }
         if (expression) {
-          let code = value(expression.code, expression.at, scope);
+          let code = compile(expression, scope);
           if (key === 'class' && styleCls) code = `((${code}) || '') + " ${styleCls}"`;
           scope.ops.push({ type: 'attribute', path, name: key, code, svg: ns !== '', as: writtenAs(tagName, key) });
           return;
@@ -352,7 +358,7 @@ export class TemplateTransformer {
     if (misplaced && ops.length) {
       throw new Error(`Sokudo Error: ${misplaced}. Browsers move or drop it, so the page would not match this component.`);
     }
-    return { html, ops, ns: '', handlers, events, styleRules, namedHandlers, runtime, stale: [...changed].filter(([name]) => shown.has(name)), shown };
+    return { html, ops, ns: '', handlers, events, styleRules, namedHandlers, runtime, shown, handlerNames, changed };
   }
 }
 
@@ -400,8 +406,10 @@ export interface TransformedTemplate extends Block {
   runtime: Set<string>;
   /** Names of the script whose value the page shows. */
   shown: Set<string>;
-  /** Of those, plain variables that a handler changes, with the place. */
-  stale: [name: string, at: number][];
+  /** Names of the script that handlers use. */
+  handlerNames: Set<string>;
+  /** Plain variables that a handler itself changes, with the place. */
+  changed: Map<string, number>;
 }
 
 interface Scope {
@@ -480,11 +488,18 @@ export function styleClass(css: string, prefix = 'ps'): { cls: string; rule: str
 
 const shorten = (code: string) => { const text = code.trim().replace(/\s+/g, ' '); return text.length > 60 ? `${text.slice(0, 60)}…` : text; };
 
-/** The expression in an attribute: {code}, "{code}", or the text itself. */
-function expressionIn(attr: string | { code: string; at?: number } | undefined): { code: string; at?: number } | undefined {
+/** An expression, and where it is in the template: exactly, or `near` for one in quotes. */
+interface Source {
+  code: string;
+  at?: number;
+  near?: number;
+}
+
+/** The expression in an attribute of `node`: {code}, "{code}", or the text itself. */
+function expressionIn(attr: string | { code: string; at?: number } | undefined, node: ParsedNode): Source | undefined {
   if (typeof attr !== 'string') return attr && { code: attr.code, at: attr.at };
   const text = attr.trim();
-  return { code: isBraced(text) ? text.slice(1, -1) : attr };
+  return { code: isBraced(text) ? text.slice(1, -1) : attr, near: node.at ?? 0 };
 }
 
 /** `name` used as an identifier: not a property (`x.name`), but a spread (`...name`) counts. */

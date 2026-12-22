@@ -204,9 +204,10 @@ describe('errors say what is wrong and where', () => {
     ['half an expression', '<script>\nconst a = 1;\n</script>\n\n<p>\n  {a +}\n</p>', 'cannot compile template expression {a +}: Unexpected token', '6:7'],
     ['a script with a syntax error', '<p>x</p>\n<script>\n  const a = ;\n</script>', 'the script is not valid JavaScript: Unexpected token', '3:13'],
     ['setup code without a script tag', '// header\nconst a = 1;\nexport default a;\n\n<p>{a}</p>', "a component's script cannot export", '3:1'],
-    ['a name nothing declares', '<script>const a = 1;</script>\n<p>{a}{b.c}</p>', '{b.c} uses b, which the script does not declare. For a prop, write props.b.', '2:8'],
+    ['a name nothing declares', '<script>const a = 1;</script>\n<p>{a}{b.c}</p>', '{b.c} uses b, which the script does not declare. For a prop, write props.b, and for a global, window.b.', '2:8'],
     ['assigning to a signal', '<script>\n  const [n, setN] = createSignal(1);\n  const up = () => { n = 2; };\n</script><p>{n}</p>', 'n is a signal. Change it with setN(…)', '3:22'],
     ['the same in a handler', '<script>const [n, setN] = createSignal(1);</script>\n<p onClick={() => n++}>{n}</p>', 'n is a signal. Change it with setN(…)', '2:19'],
+    ['the same in a quoted handler', '<script>const [n, setN] = createSignal(1);</script>\n<i></i>\n<p onclick="n = 2">{n}</p>', 'n is a signal. Change it with setN(…)', '3:1'],
     ['assigning to a prop', '<script>\nconst { a } = props;\nfunction f() { a = 1; }</script><p>{a}</p>', 'a is a prop, so it cannot be assigned', '3:16'],
     ['await at the top', '<script>\nconst a = await fetch("/a");</script><p>{a}</p>', 'await works only in an async function here', '2:11'],
     ['a function from another framework', '<script>\nonMount(() => {});</script><p>x</p>', 'onMount does not exist', '2:1'],
@@ -225,6 +226,7 @@ describe('errors say what is wrong and where', () => {
       const error: any = await compile(code).then(() => null, (e) => e);
       expect(error?.message).toContain(`Sokudo Error: ${message}`);
       expect(error.message).toEndWith(`(src/components/A.pulse:${place})`);
+      expect(error.location).toEqual({ line: +place.split(':')[0], column: +place.split(':')[1] });
     });
   }
 
@@ -237,17 +239,26 @@ describe('errors say what is wrong and where', () => {
     expect(await compile(`<script>const a = 1;</script><p onClick={() => gtag('event', a)}>{a}</p>`)).toContain("gtag('event', a)");
   });
 
-  test('a plain variable the page shows and a function changes gets a warning', async () => {
+  test('a plain variable the page shows and an event changes gets a warning', async () => {
     const warn = spyOn(console, 'warn').mockImplementation(() => {});
     const compiler = new ComponentCompiler(createDefaultConfig({}));
-    const code = '<script>\nlet n = 0;\nconst state = { on: false };\nlet unseen = 0;\nfunction up() { n++; unseen++; }\n</script>\n<p onClick={() => state.on = true}>{n}{state.on}</p>';
+    const code = `<script>
+let n = 0, total = 0, unseen = 0, quoted = 0;
+const state = { on: false };
+[1, 2].forEach((x) => { total += x; });
+function count() { n++; unseen++; }
+const up = () => count();
+</script>
+<p onClick={() => state.on = true}>{n}{state.on}{total}{quoted}</p>
+<b onClick={up} onInput="quoted++">+</b>`;
     await compiler.compile('src/components/A.pulse', code);
     await compiler.compile('src/components/A.pulse', code); // For the browser. Said once.
     const messages = warn.mock.calls.map(String);
     warn.mockRestore();
     expect(messages).toEqual([
-      expect.stringMatching(/^⚠ state changes here, but it is not a signal, so the page keeps showing the first value\. .*\(src\/components\/A\.pulse:7:19\)$/),
-      expect.stringMatching(/^⚠ n changes here, .*\(src\/components\/A\.pulse:5:17\)$/),
+      expect.stringMatching(/^⚠ state changes here, but it is not a signal, so the page keeps showing the first value\. .*\(src\/components\/A\.pulse:8:19\)$/),
+      expect.stringMatching(/^⚠ quoted changes here, .*\(src\/components\/A\.pulse:9:1\)$/),
+      expect.stringMatching(/^⚠ n changes here, .*\(src\/components\/A\.pulse:5:20\)$/),
     ]);
   });
 });

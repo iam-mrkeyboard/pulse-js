@@ -53,7 +53,7 @@ export class ComponentCompiler {
   private generate(filePath: string, content: string, ast: ComponentAST): string {
     const baseName = path.basename(filePath, '.pulse').replace(/[^a-zA-Z0-9_$]/g, '_').replace(/^(?=\d)/, '_');
     const script: CompiledScript = ast.script.type === 'valid' ? compileScript(ast.script.code, ast.script.ast)
-      : { imports: [], components: [], bindings: new Map(), body: '', runtime: new Set(), changed: new Map() };
+      : { imports: [], components: [], bindings: new Map(), body: '', runtime: new Set(), functions: new Map() };
     const { bindings } = script;
     const template = ast.template.type === 'valid' ? ast.template.code : '';
     const styles = ast.styles.type === 'valid' ? ast.styles.code.trim() : '';
@@ -119,11 +119,18 @@ ${script.body.trim() ? `${script.body}\n;` : ''}${root.code}${table}  return ${r
     return !!pages?.dir && path.resolve(filePath).startsWith(path.resolve(root || '.', pages.dir) + path.sep);
   }
 
-  /** `{count}` with `let count = 0` and a function that does `count++` keeps showing 0. */
+  /** `{count}` with `let count = 0` and a button that does `count++` keeps showing 0. */
   private warnAboutStaleNames(ast: ComponentAST, script: CompiledScript, template: TransformedTemplate) {
-    const stale = [...template.stale.map(([name, at]) => ({ name, at, section: 'template' as const })),
-      ...[...script.changed].filter(([name]) => template.shown.has(name)).map(([name, at]) => ({ name, at, section: 'script' as const }))];
-    for (const { name, at, section } of stale) {
+    const stale: [name: string, at: number, section: 'script' | 'template'][] = [...template.changed].map(([name, at]) => [name, at, 'template']);
+    // The functions that event handlers call, and what those call. The set grows while it is read.
+    const called = new Set(template.handlerNames);
+    for (const name of called) {
+      const { uses, changes } = script.functions.get(name) ?? {};
+      uses?.forEach((used) => called.add(used));
+      changes?.forEach((at, changed) => stale.push([changed, at, 'script']));
+    }
+    for (const [name, at, section] of stale) {
+      if (!template.shown.has(name)) continue;
       const message = `${name} changes here, but it is not a signal, so the page keeps showing the first value. Use const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…)`;
       const error = ast.metadata.locate(new SourceError(message, at, section)) as Error;
       if (this.warned.has(error.message)) continue;
