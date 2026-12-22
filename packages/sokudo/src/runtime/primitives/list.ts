@@ -1,4 +1,4 @@
-import { createEffect, createRoot, createSignal, onCleanup } from '../core.js';
+import { createEffect, createRoot, createScope, createSignal, onCleanup } from '../core.js';
 import { P_KEY, markKey, collectKeyedRows } from '../ssr-markers.js';
 
 interface VirtualConfig {
@@ -33,6 +33,10 @@ export function List(props: ListProps) {
   let prevKeys: any[] = [];
   let renderedNodes: Node[] = [];
   let hydrating = false;
+
+  // Each row has its own root, so rows survive reruns of the effect below. When the List
+  // itself is disposed (it was inside a removed row), its rows go with it.
+  createScope()(() => onCleanup(() => { for (const entry of cache.values()) entry.dispose?.(); }));
 
   const [getScrollTop, setScrollTop] = createSignal(0);
   let scrollContainer: HTMLElement | null = null;

@@ -1,267 +1,432 @@
 // ============================================================================
 // FILE: src/runtime/core.ts
-// Automatic Dependency Tracking Reactivity System
+// Reactive core: signals, memos, effects and the owners that dispose them.
+//
+// A write marks everything downstream as possibly stale, then runs the affected
+// effects. An effect first brings the memos it reads up to date, so it runs at most
+// once per write and never sees a half-updated state. Memos compute when read.
+//
+// Subscriptions are doubly linked lists. A rerun that reads the same sources in the
+// same order reuses its links and allocates nothing.
 // ============================================================================
-
-// Global context for dependency tracking
-let context: Effect | null = null;
-
-// ----------------------------------------------------------------------------
-// Types
-// ----------------------------------------------------------------------------
 
 export type Accessor<T> = () => T;
 export type Setter<T> = (newValue: T | ((prev: T) => T)) => void;
 export type Signal<T> = [Accessor<T>, Setter<T>];
 
-interface ReactiveNode {
-  subscribers: Set<Effect>;
+const enum State {
+  /** A memo whose last computation threw; `value` holds the error. */
+  Failed = -2,
+  Running = -1,
+  Clean = 0,
+  /** A memo it reads may have changed. */
+  Check = 1,
+  Dirty = 2,
+  Disposed = 3,
 }
 
-// Cleanup ownership follows nested effects and roots independently of signal tracking.
-interface CleanupOwner {
-  cleanup?: () => void;
-}
-let cleanupOwner: CleanupOwner | null = null;
+const enum Kind { Memo, Effect, Selector }
 
-interface Effect extends CleanupOwner {
-  execute(): void;
-  dependencies: Set<ReactiveNode>;
-  disposed?: boolean;
+/** One subscription: `reader` read `source`. */
+interface Link {
+  source: Source;
+  reader: Computation;
+  /** The run of `reader` that last used this link. */
+  run: number;
+  nextSource: Link | null;
+  prevReader: Link | null;
+  nextReader: Link | null;
 }
 
-/** Nested createRoot owners collect child effects for disposal. */
-let ownerStack: Effect[][] | null = null;
+/** Anything that can be read: a signal, a memo, or one key of a selector. */
+interface Source {
+  readers: Link | null;
+  lastReader: Link | null;
+  /** Called when the last reader leaves. */
+  unused?: () => void;
+}
+
+/** Disposes what was created while it was current: a root, a scope, an effect or a memo. */
+export interface Owner {
+  state: State;
+  owner: Owner | null;
+  children: Owner | null;
+  sibling: Owner | null;
+  cleanups: (() => void)[] | null;
+  sources: Link | null;
+  lastSource: Link | null;
+}
+
+interface Computation extends Owner, Source {
+  fn: () => any;
+  kind: Kind;
+  value: any;
+}
+
+/** The computation that reads subscribe to. */
+let reader: Computation | null = null;
+/** What new effects, memos and cleanups belong to. */
+let owner: Owner | null = null;
+/** Identifies the current run, so a source read twice is linked once. */
+let run = 0;
+let runs = 0;
+/** Above zero, effects wait: inside batch(), a computation or a flush. */
+let depth = 0;
+let queue: Computation[] = [];
+/** Rounds of effects caused by other effects before it counts as an endless loop. */
+const MAX_ROUNDS = 100;
 
 // ----------------------------------------------------------------------------
-// Core Primitives
+// Graph
+// ----------------------------------------------------------------------------
+
+function track(source: Source) {
+  const node = reader!;
+  const last = node.lastSource;
+  if (last && last.source === source) return;
+  const next = last ? last.nextSource : node.sources;
+  if (next && next.source === source) {
+    next.run = run;
+    node.lastSource = next;
+    return;
+  }
+  const tail = source.lastReader;
+  if (tail && tail.reader === node && tail.run === run) return;
+  const link: Link = { source, reader: node, run, nextSource: next, prevReader: tail, nextReader: null };
+  if (last) last.nextSource = link;
+  else node.sources = link;
+  node.lastSource = link;
+  if (tail) tail.nextReader = link;
+  else source.readers = link;
+  source.lastReader = link;
+}
+
+/** Unsubscribe `link` and every source after it. */
+function unlink(link: Link | null) {
+  for (; link; link = link.nextSource) {
+    const { source, prevReader, nextReader } = link;
+    if (nextReader) nextReader.prevReader = prevReader;
+    else source.lastReader = prevReader;
+    if (prevReader) prevReader.nextReader = nextReader;
+    else source.readers = nextReader;
+    if (!source.readers && source.unused) source.unused();
+  }
+}
+
+/** While a computation runs, only what it has read in this run counts. */
+function readInThisRun(link: Link) {
+  const last = link.reader.lastSource;
+  for (let l = last && link.reader.sources; l; l = l === last ? null : l.nextSource) if (l === link) return true;
+  return false;
+}
+
+function mark(link: Link, state: State.Check | State.Dirty) {
+  const node = link.reader, was = node.state;
+  if (was >= state || (was === State.Running && !readInThisRun(link))) return;
+  // A failed memo has no value to keep, so it always computes again.
+  node.state = was === State.Failed ? State.Dirty : state;
+  if (was > State.Clean) return; // Already queued, and its readers already marked.
+  if (node.kind === Kind.Memo) for (let l = node.readers; l; l = l.nextReader) mark(l, State.Check);
+  else if (node.kind === Kind.Effect) queue.push(node);
+  else queue.unshift(node); // A selector decides which effects are affected, so it goes first.
+}
+
+function notify(source: Source) {
+  for (let l = source.readers; l; l = l.nextReader) mark(l, State.Dirty);
+}
+
+// ----------------------------------------------------------------------------
+// Running and disposing
+// ----------------------------------------------------------------------------
+
+/** Run `fn` with new effects owned by `node`, without subscribing anything. */
+function runOwned<T>(node: Owner | null, fn: () => T): T {
+  const prevOwner = owner, prevReader = reader;
+  owner = node;
+  reader = null;
+  try {
+    return fn();
+  } finally {
+    owner = prevOwner;
+    reader = prevReader;
+    // Disposed from inside: drop what it created afterwards.
+    if (node && node.state === State.Disposed) dispose(node);
+  }
+}
+
+/** Dispose what `node` created, newest first, then run its cleanups. */
+function reset(node: Owner) {
+  for (let child = node.children; child; child = child.sibling) dispose(child);
+  node.children = null;
+  const cleanups = node.cleanups;
+  if (cleanups) {
+    node.cleanups = null;
+    for (const fn of cleanups) {
+      try { runOwned(null, fn); } catch (error) { report(error); }
+    }
+  }
+}
+
+function dispose(node: Owner) {
+  if (node.state === State.Failed) (node as Computation).value = undefined;
+  node.state = State.Disposed;
+  reset(node);
+  unlink(node.sources);
+  node.sources = node.lastSource = null;
+}
+
+function execute(node: Computation) {
+  if (node.children || node.cleanups) reset(node);
+  const prevOwner = owner, prevReader = reader, prevRun = run;
+  owner = reader = node;
+  run = ++runs;
+  node.lastSource = null;
+  node.state = State.Running;
+  depth++;
+  try {
+    const result = node.fn();
+    if (node.kind === Kind.Effect && typeof result === 'function') onCleanup(result);
+    return result;
+  } finally {
+    depth--;
+    owner = prevOwner;
+    reader = prevReader;
+    run = prevRun;
+    // Cast: `fn` can change the state.
+    const state = node.state as State;
+    if (state === State.Disposed) dispose(node);
+    else {
+      const last = node.lastSource as Link | null;
+      unlink(last ? last.nextSource : node.sources);
+      if (last) last.nextSource = null;
+      else node.sources = null;
+      if (state === State.Running) node.state = State.Clean;
+    }
+  }
+}
+
+/** Bring `node` up to date. Effects throw; a memo keeps its error for its readers. */
+function refresh(node: Computation) {
+  if (node.state === State.Check) {
+    for (let l = node.sources; l && node.state === State.Check; l = l.nextSource) {
+      if ((l.source as Computation).fn) refresh(l.source as Computation);
+    }
+    if (node.state === State.Check) node.state = State.Clean;
+  }
+  if (node.state !== State.Dirty) return;
+  if (node.kind !== Kind.Memo) {
+    execute(node);
+    return;
+  }
+  let value: any, failed = false;
+  try { value = execute(node); } catch (error) { value = error; failed = true; }
+  // Cast: execute() changed the state.
+  if ((node.state as State) === State.Disposed) return;
+  if (failed || value !== node.value) {
+    node.value = value;
+    for (let l = node.readers; l; l = l.nextReader) if (l.reader.state === State.Check) l.reader.state = State.Dirty;
+  }
+  if (failed) node.state = State.Failed;
+}
+
+/** Owners first: rerunning one may dispose `node`. An owner that throws must not hold back `node`. */
+function refreshFrom(node: Owner) {
+  if (node.owner) refreshFrom(node.owner);
+  if (node.state > State.Clean && (node as Computation).fn) {
+    try { refresh(node as Computation); } catch (error) { report(error); }
+  }
+}
+
+/** Run the waiting effects, unless something up the stack will. */
+function flush() {
+  if (depth || !queue.length) return;
+  depth++;
+  try {
+    for (let round = 0; queue.length; round++) {
+      const nodes = queue;
+      queue = [];
+      if (round > MAX_ROUNDS) {
+        for (const node of nodes) if (node.state !== State.Disposed) node.state = State.Clean;
+        report(new Error('Endless loop: effects keep triggering each other'));
+        return;
+      }
+      for (const node of nodes) {
+        if (node.state === State.Check || node.state === State.Dirty) refreshFrom(node);
+      }
+    }
+  } finally {
+    depth--;
+  }
+}
+
+/** Errors in effects must not reach the code that wrote the signal, or stop other effects. */
+function report(error: unknown) {
+  // In a browser this is an ordinary uncaught error, so monitoring sees it. On a server it would end the process.
+  if (typeof process === 'undefined' && typeof reportError === 'function') reportError(error);
+  else console.error('[Sokudo] Error in an effect:', error);
+}
+
+/** Dispose `node` together with the current owner. */
+function adopt(node: Owner) {
+  if (owner) {
+    node.sibling = owner.children;
+    owner.children = node;
+  }
+}
+
+function createOwner(): Owner {
+  return { state: State.Clean, owner, children: null, sibling: null, cleanups: null, sources: null, lastSource: null };
+}
+
+function createComputation(fn: () => any, kind: Kind): Computation {
+  return {
+    state: State.Dirty, owner, children: null, sibling: null, cleanups: null, sources: null, lastSource: null,
+    readers: null, lastReader: null, fn, kind, value: undefined,
+  };
+}
+
+/** First run of an effect or selector. An error reaches the code that created it. */
+function start(node: Computation) {
+  try {
+    refresh(node);
+    // One that read and created nothing never runs again: nothing to dispose later.
+    if (node.sources || node.children || node.cleanups) adopt(node);
+  } catch (error) {
+    dispose(node);
+    throw error;
+  } finally {
+    flush();
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Public API
 // ----------------------------------------------------------------------------
 
 export function createSignal<T>(initialValue: T): Signal<T> {
   let value = initialValue;
-  const node: ReactiveNode = { subscribers: new Set() };
-
-  const read = () => {
-    if (context) {
-      context.dependencies.add(node);
-      node.subscribers.add(context);
-    }
-    return value;
-  };
-
-  const write = (newValue: T | ((prev: T) => T)) => {
-    const nextValue = newValue instanceof Function ? newValue(value) : newValue;
-    if (value !== nextValue) {
-      value = nextValue;
-      // Notify subscribers
-      // We need to copy subscribers to avoid infinite loops if an effect modifies the signal it reads?
-      // Usually reactivity systems batch or copy.
-      const subs = [...node.subscribers];
-      for (const sub of subs) {
-        queueEffect(sub);
-      }
-    }
-  };
-
-  return [read, write];
-}
-
-export function createEffect(fn: () => void | (() => void)) {
-  const effect: Effect = {
-    execute() {
-      if (effect.disposed) return;
-      // Cleanup previous dependencies
-      cleanup(effect);
-
-      const prevContext = context;
-      const prevOwner = cleanupOwner;
-      context = effect;
-      cleanupOwner = effect;
-
-      try {
-        const result = fn();
-        if (typeof result === 'function') {
-          onCleanup(result);
+  const node: Source = { readers: null, lastReader: null };
+  return [
+    () => {
+      if (reader) track(node);
+      return value;
+    },
+    (newValue) => {
+      const next = newValue instanceof Function ? newValue(value) : newValue;
+      if (value !== next) {
+        value = next;
+        if (node.readers) {
+          notify(node);
+          flush();
         }
-      } finally {
-        cleanupOwner = prevOwner;
-        context = prevContext;
       }
     },
-    dependencies: new Set()
+  ];
+}
+
+/** Runs `fn` now, and again after a signal or memo it read changes. */
+export function createEffect(fn: () => void | (() => void)) {
+  start(createComputation(fn, Kind.Effect));
+}
+
+/** A read-only value computed from others. Computes when read, then only after a change. */
+export function createMemo<T>(fn: () => T): Accessor<T> {
+  const node = createComputation(fn, Kind.Memo);
+  adopt(node);
+  return () => {
+    if (node.state) {
+      refresh(node);
+      flush();
+    }
+    if (reader) track(node);
+    if (node.state === State.Failed) throw node.value;
+    return node.value;
   };
-
-  if (ownerStack && ownerStack.length > 0) {
-    ownerStack[ownerStack.length - 1].push(effect);
-  }
-
-  effect.execute();
 }
 
 /**
- * Collect effects created inside `fn` and return a disposer.
- * List uses this so removed rows drop their effects (createSelector, label, …).
+ * Run `fn` and return its result. Effects created inside stop when `dispose` is called,
+ * not when the effect around it reruns. List gives each row its own root.
  */
 export function createRoot<T>(fn: (dispose: () => void) => T): T {
-  const owned: Effect[] = [];
-  const root: CleanupOwner = {};
-  const prevOwner = cleanupOwner;
-  cleanupOwner = root;
-  if (!ownerStack) ownerStack = [];
-  ownerStack.push(owned);
-  let closed = false;
-  const dispose = () => {
-    if (closed) return;
-    closed = true;
-    for (let i = owned.length - 1; i >= 0; i--) disposeEffect(owned[i]);
-    owned.length = 0;
-    const cleanup = root.cleanup;
-    root.cleanup = undefined;
-    cleanup?.();
-  };
-  try {
-    return fn(dispose);
-  } finally {
-    cleanupOwner = prevOwner;
-    ownerStack.pop();
-    if (ownerStack.length === 0) ownerStack = null;
-  }
+  const root = createOwner();
+  return runOwned(root, () => fn(() => batch(() => dispose(root))));
 }
 
+/**
+ * @internal An owner disposed together with the current one. The returned function
+ * runs code in it at any time. Show keeps a hidden branch alive this way.
+ */
+export function createScope(): <T>(fn: () => T) => T {
+  const scope = createOwner();
+  adopt(scope);
+  return (fn) => runOwned(scope, fn);
+}
+
+/** Runs `fn` before the current effect or memo reruns, and when its owner is disposed. */
 export function onCleanup(fn: () => void) {
-  if (cleanupOwner) {
-    const prev = cleanupOwner.cleanup;
-    cleanupOwner.cleanup = prev
-      ? () => { prev(); fn(); }
-      : fn;
-  } else if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
+  if (owner) (owner.cleanups ||= []).push(fn);
+  else if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
     console.warn('[Sokudo] onCleanup called outside a root or effect. The cleanup will not run.');
   }
 }
 
-export function createMemo<T>(fn: () => T): Accessor<T> {
-  const [signal, setSignal] = createSignal<T>(undefined as any);
-
-  createEffect(() => {
-    setSignal(fn());
-  });
-
-  return signal;
-}
-
-// ----------------------------------------------------------------------------
-// Internal Helpers
-// ----------------------------------------------------------------------------
-
-function cleanup(effect: Effect) {
-  // Remove this effect from all its dependencies' subscriber lists
-  for (const dep of effect.dependencies) {
-    dep.subscribers.delete(effect);
-  }
-  effect.dependencies.clear();
-
-  // Run user cleanup
-  if (effect.cleanup) {
-    effect.cleanup();
-    effect.cleanup = undefined;
-  }
-}
-
-function disposeEffect(effect: Effect) {
-  effect.disposed = true;
-  cleanup(effect);
-}
-
-// Batching & Scheduler
-const batchQueue = new Set<Effect>();
-let batchDepth = 0;
-
+/** Effects wait until `fn` returns, then each affected one runs once. */
 export function batch(fn: () => void) {
-  batchDepth++;
+  depth++;
   try {
     fn();
   } finally {
-    batchDepth--;
-    if (batchDepth === 0) {
-      flushUpdates();
-    }
+    depth--;
+    flush();
   }
 }
 
-function flushUpdates() {
-  if (batchQueue.size > 0) {
-    const effects = Array.from(batchQueue);
-    batchQueue.clear();
-    effects.forEach(effect => {
-      if (!effect.disposed) effect.execute();
-    });
-  }
-}
-
-// Internal Helper to queue effect
-function queueEffect(effect: Effect) {
-  if (effect.disposed) return;
-  if (batchDepth > 0) {
-    batchQueue.add(effect);
-  } else {
-    effect.execute();
+/** Reads inside `fn` do not subscribe. */
+export function untrack<T>(fn: () => T): T {
+  const prev = reader;
+  reader = null;
+  try {
+    return fn();
+  } finally {
+    reader = prev;
   }
 }
 
 /**
- * Selector that only notifies subscribers whose match status changed.
- * `isSelected(key)` is O(1) to read; a source update wakes the keys that
- * entered or left the match (typically 2 for a selected-id).
+ * `isSelected(key)` for a source such as a selected id. A change wakes only the keys
+ * whose result changed (usually two), found by lookup unless `equals` is given.
+ * Inside a batch, a memo that reads `isSelected` updates when the batch ends.
  */
 export function createSelector<T, U = T>(
   source: Accessor<T>,
-  equals: (key: U, value: T) => boolean = (key, value) => (key as unknown as T) === value,
+  equals?: (key: U, value: T) => boolean,
 ): (key: U) => boolean {
-  const subs = new Map<U, Set<Effect>>();
-  let current = untrack(source);
-  let primed = false;
-
-  createEffect(() => {
-    const next = source();
-    const prev = current;
+  const keys = new Map<U, Source>();
+  let current: T;
+  const selector = createComputation(() => {
+    const prev = current, next = source();
+    if (prev === next) return;
     current = next;
-    if (primed) {
-      for (const [key, effects] of [...subs]) {
-        if (equals(key, prev) !== equals(key, next)) {
-          for (const effect of [...effects]) {
-            queueEffect(effect);
-          }
-        }
+    if (equals) {
+      for (const [key, node] of keys) if (equals(key, prev) !== equals(key, next)) notify(node);
+    } else {
+      for (const value of [prev, next]) {
+        const node = keys.get(value as unknown as U);
+        if (node) notify(node);
       }
     }
-    primed = true;
-  });
+  }, Kind.Selector);
+  start(selector);
 
-  return (key: U) => {
-    if (context) {
-      let set = subs.get(key);
-      if (!set) {
-        set = new Set();
-        subs.set(key, set);
-      }
-      set.add(context);
-      const effect = context;
-      onCleanup(() => {
-        set!.delete(effect);
-        if (set!.size === 0) subs.delete(key);
-      });
+  return (key) => {
+    // The source changed but the queue has not run yet (inside a batch or another effect).
+    if (selector.state) refresh(selector);
+    if (reader) {
+      let node = keys.get(key);
+      if (!node) keys.set(key, (node = { readers: null, lastReader: null, unused: () => keys.delete(key) }));
+      track(node);
     }
-    return equals(key, current);
+    return equals ? equals(key, current) : (key as unknown as T) === current;
   };
-}
-
-// Untrack: Run a function without tracking dependencies
-export function untrack<T>(fn: () => T): T {
-  const prevContext = context;
-  context = null;
-  try {
-    return fn();
-  } finally {
-    context = prevContext;
-  }
 }
