@@ -70,6 +70,7 @@ export class SafeCompiler {
     try {
       return this.parser.parse(source, ctx.filePath);
     } catch (parseError: any) {
+      if (parseError instanceof CompilationError) throw parseError;
       throw new ParseError({
         original: parseError,
         source: { file: ctx.filePath }, // TODO: Pass source context

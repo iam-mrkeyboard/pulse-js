@@ -2,7 +2,6 @@ import { describe, test, expect } from 'bun:test';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { ComponentCompiler } from '../src/server/component-compiler';
-import { ScriptParser } from '../src/server/script-parser';
 import { TemplateTransformer } from '../src/server/template-transformer';
 import { createDefaultConfig } from '../src/bundler/types';
 
@@ -12,24 +11,22 @@ async function compileComponent(rel: string) {
   const filePath = path.join(appRoot, rel);
   const content = readFileSync(filePath, 'utf8');
   const config = createDefaultConfig({ root: appRoot, debug: false });
-  const compiler = new ComponentCompiler(config, new ScriptParser(), new TemplateTransformer());
+  const compiler = new ComponentCompiler(config, new TemplateTransformer());
   return compiler.compile(filePath, content);
 }
 
 describe('Counter compile + click', () => {
-  test('Counter.pulse (bare script) emits signals and state setters', async () => {
+  test('Counter.pulse (bare script) calls the signals it reads', async () => {
     const code = await compileComponent('src/components/Counter.pulse');
     expect(code).toContain('createSignal');
-    expect(code).toMatch(/set count\(/);
-    expect(code).toMatch(/get count\(/);
+    expect(code).toContain('_$str(count())');
     expect(code).toContain('_$tmpl(`<div class="');
   });
 
-  test('Counter2.pulse (<script>) emits working state façade', async () => {
+  test('Counter2.pulse (<script>) keeps its functions as written', async () => {
     const code = await compileComponent('src/components/Counter2.pulse');
     expect(code).toContain('createSignal');
-    expect(code).toMatch(/set count\(/);
-    expect(code).toContain('createEffect');
+    expect(code).toContain('setCount(count() + 1);');
   });
 
   test('compiled Counter2 increments DOM on click (happy-dom)', async () => {

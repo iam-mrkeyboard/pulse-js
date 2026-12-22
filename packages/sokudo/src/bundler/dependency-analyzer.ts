@@ -50,10 +50,33 @@ export function usesReactiveScript(code: string): boolean {
     // Imported names (import { createSignal } …) are declarations, not uses.
     if (REACTIVE_CALLS.has(t.value) && next && next.type.label === '(') return true;
     if (CLIENT_GLOBALS.has(t.value)) return true;
-    // state façade: state.x / state = …
-    if (t.value === 'state' && next && (next.type.label === '.' || next.type.label === '=')) return true;
   }
   return false;
+}
+
+/**
+ * True when a script runs imported code for its effect: `import './analytics.js'`, or
+ * `track('view')` as a statement with `track` from another file. What that code does is
+ * unknown here, so it runs in the browser too.
+ */
+export function runsImportedCode(code: string): boolean {
+  const imported = new Set<string>();
+  let body: any[];
+  try {
+    body = (acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) as any).body;
+  } catch {
+    return true;
+  }
+  for (const node of body) {
+    if (node.type !== 'ImportDeclaration' || /\.(pulse|css)$/.test(node.source.value)) continue;
+    if (!node.specifiers.length) return true;
+    if (!/^(sokudo|pulse|pulse-framework)\/runtime/.test(node.source.value)) node.specifiers.forEach((s: any) => imported.add(s.local.name));
+  }
+  return body.some((node) => {
+    let called = node.type === 'ExpressionStatement' && node.expression.type === 'CallExpression' ? node.expression.callee : null;
+    while (called?.type === 'MemberExpression' || called?.type === 'CallExpression') called = called.object ?? called.callee;
+    return called?.type === 'Identifier' && imported.has(called.name);
+  });
 }
 
 /** Drop the contents of `is:raw` elements (literal code samples) before scanning markup. */
@@ -181,7 +204,7 @@ export class DependencyAnalyzer {
     // load: signals/state/effects, browser side effects in the script, or event
     // handlers / two-way bindings in the template. Plain `let`/`const` data, and
     // List/Show over that data, render completely on the server.
-    if (logic && usesReactiveScript(logic)) {
+    if (logic && (usesReactiveScript(logic) || runsImportedCode(logic))) {
       node.usesState = true;
       node.isStatic = false;
       node.reactivity = this.analyzeReactivity(logic);
@@ -209,7 +232,7 @@ export class DependencyAnalyzer {
     const imports: ImportDeclaration[] = [];
     try {
       const ast = acorn.parse(code, {
-        ecmaVersion: 2022,
+        ecmaVersion: 'latest',
         sourceType: 'module',
       });
 
@@ -267,7 +290,7 @@ export class DependencyAnalyzer {
 
     try {
       const ast = acorn.parse(code, {
-        ecmaVersion: 2022,
+        ecmaVersion: 'latest',
         sourceType: 'module',
       });
 
@@ -276,38 +299,7 @@ export class DependencyAnalyzer {
 
       walk(ast as any, {
         enter(node: any) {
-          // 1. Detect state assignments: state.prop = value (OLD STYLE)
-          if (
-            node.type === 'AssignmentExpression' &&
-            node.left.type === 'MemberExpression' &&
-            node.left.object.name === 'state'
-          ) {
-            const propName = node.left.property.name;
-            const isComputed =
-              node.right.type === 'ArrowFunctionExpression' ||
-              node.right.type === 'FunctionExpression';
-
-            if (isComputed) {
-              const deps = self.extractDependenciesFromNode(node.right);
-              const purity = self.isPureFunction(node.right) ? 'pure' : 'impure';
-              info.computed.set(propName, {
-                key: propName,
-                dependencies: deps,
-                canMemoize: true,
-                purity,
-              });
-            } else {
-              const value = code.slice(node.right.start, node.right.end);
-              info.signals.set(propName, {
-                key: propName,
-                initialValue: value,
-                isConst: false,
-                usedIn: new Set(),
-              });
-            }
-          }
-
-          // 2. Detect const [count, setCount] = createSignal(0) (NEW STYLE)
+          // 1. Detect const [count, setCount] = createSignal(0)
           if (node.type === 'VariableDeclaration') {
             for (const decl of node.declarations) {
               if (decl.init && decl.init.type === 'CallExpression') {
@@ -345,10 +337,7 @@ export class DependencyAnalyzer {
                   const fn = decl.init.arguments[0];
 
                   if (fn) {
-                    const deps = self.extractDependenciesFromNode(fn);
-                    // Also extract dependencies from signal calls (e.g. count())
-                    const signalDeps = self.extractSignalDependencies(fn, info);
-                    signalDeps.forEach(d => deps.add(d));
+                    const deps = self.dependenciesOf(fn, info);
 
                     info.computed.set(name, {
                       key: name,
@@ -362,17 +351,14 @@ export class DependencyAnalyzer {
             }
           }
 
-          // 3. Detect effects: createEffect(() => { ... })
+          // 2. Detect effects: createEffect(() => { ... })
           if (
             node.type === 'CallExpression' &&
             node.callee.name === 'createEffect'
           ) {
             const effectBody = node.arguments[0];
             if (effectBody) {
-              const deps = self.extractDependenciesFromNode(effectBody);
-              // Also extract signal deps
-              const signalDeps = self.extractSignalDependencies(effectBody, info);
-              signalDeps.forEach(d => deps.add(d));
+              const deps = self.dependenciesOf(effectBody, info);
 
               const bodyCode = code.slice(effectBody.start, effectBody.end);
 
@@ -392,74 +378,15 @@ export class DependencyAnalyzer {
     return info;
   }
 
-  // Helper to extract signal dependencies (e.g. count() usages)
-  private extractSignalDependencies(node: any, info: ReactivityInfo): Set<string> {
-    const deps = new Set<string>();
-    /* 
-       We need to find calls to signals we haven't registered yet? 
-       Actually, standard walk won't easily know if 'count()' is a signal call unless we know 'count' is a signal.
-       For now, we can rely on variable names matching.
-    */
+  /** Signals and memos that code inside `node` names. */
+  private dependenciesOf(node: any, info: ReactivityInfo): Set<string> {
+    const found = new Set<string>();
     walk(node, {
       enter(n: any) {
-        if (n.type === 'CallExpression' && n.callee.type === 'Identifier') {
-          // If the callee name looks like a signal we might track?
-          // Since we might not have parsed all signals yet, exact matching is hard in one pass.
-          // But usually signals are defined before memos.
-          // Let's just collect all function calls as potential deps if they match known signals
-          // (This is best effort)
-          // For now, return empty or implement overly broad collection
-        }
-      }
-    });
-    return deps;
-  }
-
-  private extractDependenciesFromNode(node: any): Set<string> {
-    const deps = new Set<string>();
-    walk(node, {
-      enter(n: any) {
-        if (
-          n.type === 'MemberExpression' &&
-          n.object.name === 'state'
-        ) {
-          deps.add(n.property.name);
-        }
+        if (n.type === 'Identifier' && (info.signals.has(n.name) || info.computed.has(n.name))) found.add(n.name);
       },
     });
-    return deps;
-  }
-
-  private isPureFunction(node: any): boolean {
-    let isPure = true;
-    const sideEffects = new Set([
-      'console',
-      'document',
-      'window',
-      'localStorage',
-      'sessionStorage',
-    ]);
-    const calls = new Set(['fetch']);
-
-    walk(node, {
-      enter(n: any) {
-        if (!isPure) return; // Optimization
-
-        if (n.type === 'MemberExpression' && n.object.type === 'Identifier') {
-          if (sideEffects.has(n.object.name)) {
-            isPure = false;
-          }
-        }
-
-        if (n.type === 'CallExpression' && n.callee.type === 'Identifier') {
-          if (calls.has(n.callee.name)) {
-            isPure = false;
-          }
-        }
-      }
-    });
-
-    return isPure;
+    return found;
   }
 
   private detectIslands(): void {

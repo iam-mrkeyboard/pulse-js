@@ -1,0 +1,219 @@
+// ============================================================================
+// FILE: src/server/scope.ts
+// Which names in a piece of JavaScript come from outside it, and what reading
+// them means. Component scripts and template expressions share these rules.
+// ============================================================================
+
+import * as acorn from 'acorn';
+import { walk } from 'estree-walker';
+import { SourceError, type Section } from '../bundler/compiler/errors';
+
+/** What a name declared at the top of a component's script is. */
+export type Binding =
+  /** `named` when the script gave the setter its name, and not the compiler. */
+  | { kind: 'signal'; setter: string; named: boolean }
+  | { kind: 'memo' | 'selector' | 'function' | 'value' | 'import' }
+  /** From `const { label } = props`. */
+  | { kind: 'prop'; prop: string }
+  /** Imported from sokudo/runtime. */
+  | { kind: 'runtime'; api: string };
+export type Bindings = Map<string, Binding>;
+
+/** Runtime functions that need no import. */
+export const RUNTIME = new Set(['createSignal', 'createEffect', 'createMemo', 'batch', 'onCleanup', 'untrack', 'createSelector', 'createRoot']);
+/** They call their first argument, so a signal there is passed itself: `createSelector(count)`. */
+const TAKES_SIGNAL = new Set(['createEffect', 'createMemo', 'createSelector', 'untrack']);
+
+/**
+ * Names a template can use without declaring them. Window properties that are more often a
+ * forgotten declaration (`name`, `status`, `open`, …) are not here: `window.name` works.
+ */
+export const GLOBALS = new Set((
+  'undefined NaN Infinity globalThis arguments Object Function Array String Number Boolean Symbol BigInt Math Date RegExp JSON Intl '
+  + 'Map Set WeakMap WeakSet WeakRef Promise Proxy Reflect Error TypeError RangeError SyntaxError AggregateError Iterator Temporal '
+  + 'ArrayBuffer SharedArrayBuffer DataView Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array '
+  + 'Float32Array Float64Array BigInt64Array BigUint64Array parseInt parseFloat isNaN isFinite encodeURI encodeURIComponent decodeURI '
+  + 'decodeURIComponent escape unescape window document navigator location history localStorage sessionStorage console process '
+  + 'fetch Headers Request Response URL URLSearchParams FormData Blob File FileReader Image Audio AbortController AbortSignal '
+  + 'setTimeout clearTimeout setInterval clearInterval requestAnimationFrame cancelAnimationFrame requestIdleCallback queueMicrotask '
+  + 'structuredClone alert confirm prompt matchMedia getComputedStyle scrollTo scrollBy crypto performance atob btoa TextEncoder '
+  + 'TextDecoder Event CustomEvent EventTarget Node Element HTMLElement DOMParser IntersectionObserver ResizeObserver MutationObserver '
+  + 'WebSocket EventSource Worker BroadcastChannel Notification indexedDB caches customElements CSS'
+).split(' '));
+
+export interface Reference {
+  name: string;
+  node: any;
+  parent: any;
+  /** Assigned to: `x = 1`, `x++`, `[x] = pair`. */
+  write: boolean;
+  /** Assigned to, or something in it is: `x.count++`. In a function, so after the component is set up. */
+  changesLater: boolean;
+}
+
+/** The identifiers a pattern declares: `{ a, b: [c], ...d }` declares a, c and d. */
+export function declaredIn(pattern: any): any[] {
+  switch (pattern?.type) {
+    case 'Identifier': return [pattern];
+    case 'ObjectPattern': return pattern.properties.flatMap((p: any) => declaredIn(p.type === 'Property' ? p.value : p));
+    case 'ArrayPattern': return pattern.elements.flatMap((e: any) => declaredIn(e));
+    case 'AssignmentPattern': return declaredIn(pattern.left);
+    case 'RestElement': return declaredIn(pattern.argument);
+    default: return [];
+  }
+}
+
+const isFunction = (node: any) => /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(node.type);
+
+/** What the statements of one block declare in it. */
+function blockNames(statements: any[]): any[] {
+  return statements.flatMap((s) => (s?.type === 'VariableDeclaration' && s.kind !== 'var' ? s.declarations.flatMap((d: any) => declaredIn(d.id))
+    : s?.type === 'FunctionDeclaration' || s?.type === 'ClassDeclaration' ? [s.id] : []));
+}
+
+/** Every `var` in a function belongs to the whole function. */
+export function varNames(body: any): any[] {
+  const found: any[] = [];
+  walk(body, {
+    enter(node: any) {
+      if (isFunction(node)) this.skip();
+      else if (node.type === 'VariableDeclaration' && node.kind === 'var') found.push(...node.declarations.flatMap((d: any) => declaredIn(d.id)));
+    },
+  });
+  return found;
+}
+
+/** The names a node declares for what is inside it. */
+function namesInside(node: any): any[] | null {
+  if (isFunction(node)) {
+    return [...node.params.flatMap(declaredIn), ...(node.type === 'FunctionExpression' && node.id ? [node.id] : []), ...varNames(node.body)];
+  }
+  switch (node.type) {
+    case 'BlockStatement': case 'StaticBlock': return blockNames(node.body);
+    case 'ForStatement': return blockNames([node.init]);
+    case 'ForInStatement': case 'ForOfStatement': return blockNames([node.left]);
+    case 'SwitchStatement': return blockNames(node.cases.flatMap((c: any) => c.consequent));
+    case 'CatchClause': return declaredIn(node.param);
+    case 'ClassExpression': return node.id ? [node.id] : null;
+    default: return null;
+  }
+}
+
+/** Uses of names that `ast` does not declare in an inner scope. For a program, that includes its own top-level names. */
+export function outerReferences(ast: any): Reference[] {
+  const found: Reference[] = [];
+  const scopes: Set<string>[] = [], opened = new Set<any>();
+  const declarations = new Set<any>(), written = new Set<any>(), changed = new Set<any>();
+  /** `list` in `list[0].done = true`. */
+  const change = (target: any) => {
+    if (target.type !== 'MemberExpression') return;
+    while (target.type === 'MemberExpression') target = target.object;
+    changed.add(target);
+  };
+  let functions = 0;
+  walk(ast, {
+    enter(node: any, parent: any, key: any) {
+      if (node.type === 'ImportDeclaration') return this.skip();
+      if (node.type === 'VariableDeclarator') declaredIn(node.id).forEach((id) => declarations.add(id));
+      if ((isFunction(node) || /^Class/.test(node.type)) && node.id) declarations.add(node.id);
+      if (isFunction(node)) {
+        functions++;
+        node.params.flatMap(declaredIn).forEach((id: any) => declarations.add(id));
+      }
+      if (node.type === 'CatchClause') declaredIn(node.param).forEach((id) => declarations.add(id));
+      if (node.type === 'AssignmentExpression') {
+        declaredIn(node.left).forEach((id) => written.add(id));
+        change(node.left);
+      }
+      if (node.type === 'UpdateExpression') {
+        written.add(node.argument);
+        change(node.argument);
+      }
+      if (/^For(In|Of)Statement$/.test(node.type)) declaredIn(node.left).forEach((id) => written.add(id));
+
+      const names = namesInside(node);
+      if (names) {
+        scopes.push(new Set(names.map((id) => id.name)));
+        opened.add(node);
+      }
+      if (node.type !== 'Identifier' || declarations.has(node)) return;
+      // A property name or a label is not a use.
+      if ((key === 'property' || key === 'key') && !parent.computed) return;
+      if (key === 'label' || parent?.type === 'MetaProperty') return;
+      if (scopes.some((scope) => scope.has(node.name))) return;
+      const write = written.has(node);
+      found.push({ name: node.name, node, parent, write, changesLater: functions > 0 && (write || changed.has(node)) });
+    },
+    leave(node: any) {
+      if (isFunction(node)) functions--;
+      if (opened.has(node)) scopes.pop();
+    },
+  });
+  return found;
+}
+
+export interface Edit { start: number; end: number; text: string }
+
+/** `code` from `start` to `end`, with the edits in that range. An edit inside a larger one is dropped. */
+export function applyEdits(code: string, edits: Edit[], start = 0, end = code.length): string {
+  let out = '', at = start;
+  for (const edit of edits.filter((e) => e.start >= start && e.end <= end).sort((a, b) => a.start - b.start || b.end - a.end)) {
+    if (edit.start < at) continue;
+    out += code.slice(at, edit.start) + edit.text;
+    at = edit.end;
+  }
+  return out + code.slice(at, end);
+}
+
+/** The runtime function a call uses, when it is one. */
+export function runtimeApi(callee: any, bindings: Bindings): string | null {
+  if (callee?.type !== 'Identifier') return null;
+  const binding = bindings.get(callee.name);
+  return binding ? (binding.kind === 'runtime' ? binding.api : null) : RUNTIME.has(callee.name) ? callee.name : null;
+}
+
+/** How to change a signal, memo or prop, for an error about assigning to it. */
+function howToWrite(name: string, binding: Binding): string {
+  if (binding.kind === 'signal') {
+    return `${name} is a signal. Change it with ${binding.named ? `${binding.setter}(…)` : `its setter: const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…)`}`;
+  }
+  if (binding.kind === 'memo') return `${name} is computed by createMemo, so it cannot be assigned`;
+  return `${name} is a prop, so it cannot be assigned. For a copy that can change, use let instead of const`;
+}
+
+/**
+ * Turn reads of signals, memos and destructured props into calls: `count + 1` becomes
+ * `count() + 1`. A call the author wrote (`count()`) stays.
+ */
+export function readEdits(references: Reference[], bindings: Bindings, section: Section, offset = 0): Edit[] {
+  const outer = new Set(references.map((r) => r.node));
+  const edits: Edit[] = [];
+  for (const { name, node, parent, write } of references) {
+    const binding = bindings.get(name);
+    if (binding?.kind !== 'signal' && binding?.kind !== 'memo' && binding?.kind !== 'prop') continue;
+    if (write) throw new SourceError(howToWrite(name, binding), offset + node.start, section);
+    if (parent?.type === 'CallExpression') {
+      // A prop's value can be a function: onPick(id) calls it.
+      if (parent.callee === node && binding.kind !== 'prop') continue;
+      if (parent.arguments[0] === node && outer.has(parent.callee) && TAKES_SIGNAL.has(runtimeApi(parent.callee, bindings)!)) continue;
+    }
+    const shorthand = parent?.type === 'Property' && parent.shorthand;
+    edits.push({ start: node.start, end: node.end, text: shorthand ? `${name}: ${name}()` : `${name}()` });
+  }
+  return edits;
+}
+
+/** Parse one JavaScript expression, or throw an error that shows it as `shown`. */
+export function parseExpression(code: string, at?: number, shown = code): any {
+  const options = { ecmaVersion: 'latest', sourceType: 'module', preserveParens: true } as const;
+  try {
+    const node: any = acorn.parseExpressionAt(code, 0, options);
+    // Comments may follow.
+    const next = acorn.tokenizer(code.slice(node.end), options).getToken();
+    if (next.type !== acorn.tokTypes.eof) throw Object.assign(new Error(`unexpected "${code.slice(node.end).trim().slice(0, 20)}"`), { pos: node.end });
+    return node;
+  } catch (error: any) {
+    const message = String(error.message).replace(/ \(\d+:\d+\)$/, '');
+    throw new SourceError(`cannot compile template expression {${shown}}: ${message}`, at === undefined ? at : at + (error.pos ?? 0));
+  }
+}

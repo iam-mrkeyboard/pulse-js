@@ -5,9 +5,22 @@
 
 import type { ParsedNode } from '../bundler/compiler/html-parser';
 import { HTML_INSIDE, misplacedIn, rejectsHosts, rejectsText, withTableBody } from './html-nesting';
+import { SourceError } from '../bundler/compiler/errors';
+import { constantText } from './expression';
+import { GLOBALS, RUNTIME, applyEdits, outerReferences, parseExpression, readEdits, type Bindings, type Edit } from './scope';
 import * as acorn from 'acorn';
 import { createHash } from 'node:crypto';
-import { walk } from 'estree-walker';
+
+export interface TemplateOptions {
+  /** What the names declared in the script are. */
+  bindings?: Bindings;
+  /** Names of imported components. */
+  components?: string[];
+  /** Names a script would have to declare are props: `{title}` means `{props.title}`. */
+  namesAreProps?: boolean;
+  /** Prefix of event handler references. */
+  tag?: string;
+}
 
 export class TemplateTransformer {
   /**
@@ -21,75 +34,11 @@ export class TemplateTransformer {
     this.extractStyles = !!options.extractStyles;
   }
 
-  private transformExpression(expression: string, stateNames: Set<string>): string {
-    try {
-      const ast = acorn.parseExpressionAt(expression, 0, { ecmaVersion: 2020 });
-      let magicString = expression;
-      const replacements: { start: number, end: number, value: string }[] = [];
-
-      walk(ast as any, {
-        enter(node: any, parent: any) {
-          if (node.type === 'Identifier') {
-            if (stateNames.has(node.name)) {
-              let isSafeToReplace = true;
-
-              if (parent && parent.type === 'MemberExpression') {
-                if (parent.property === node && !parent.computed) {
-                  isSafeToReplace = false;
-                }
-              }
-
-              if (parent && parent.type === 'Property') {
-                if (parent.shorthand) {
-                  if (parent.key === node && !parent.computed) {
-                    isSafeToReplace = false;
-                  }
-                } else if (parent.key === node && !parent.computed) {
-                  isSafeToReplace = false;
-                }
-              }
-
-              const isSetter = node.name.startsWith('set');
-              if (isSetter) isSafeToReplace = false;
-
-              if (parent && parent.type === 'CallExpression' && parent.callee === node) {
-                isSafeToReplace = false;
-              }
-
-              if (isSafeToReplace) {
-                const replacement = node.name + '()';
-                replacements.push({
-                  start: node.start,
-                  end: node.end,
-                  value: replacement
-                });
-              }
-            }
-          }
-        }
-      });
-
-      replacements.sort((a, b) => b.start - a.start);
-      for (const rep of replacements) {
-        magicString = magicString.slice(0, rep.start) + rep.value + magicString.slice(rep.end);
-      }
-      return magicString;
-    } catch (e) {
-      return expression;
-    }
-  }
-
   /**
    * Turn a parsed template into blocks: markup, plus what to do with its nodes.
    * `template-codegen.ts` prints them as JavaScript.
    */
-  public transform(
-    templateNode: ParsedNode,
-    stateVars: Array<{ name: string; value: string, setterName?: string | null }>,
-    componentNames: string[] = [],
-    declarations: Array<{ name: string; value: any }> = [],
-    tag = 'p'
-  ): TransformedTemplate {
+  public transform(templateNode: ParsedNode, { bindings = new Map(), components = [], namesAreProps = false, tag = 'p' }: TemplateOptions = {}): TransformedTemplate {
     // Event handlers, compiled to closures. The markup references them as
     // "<tag>:<index>", so the page never evaluates code from strings (CSP without
     // 'unsafe-eval') and a handler costs nothing until its event fires.
@@ -101,18 +50,62 @@ export class TemplateTransformer {
     let namedHandlers = false;
     let misplaced = '';
 
-    const stateNames = new Set(stateVars.map(v => v.name));
-    const setterMap = new Map<string, string>();
-    stateVars.forEach(v => {
-      setterMap.set(v.name, v.setterName || `set_${v.name}`);
-    });
+    /** Runtime functions the template calls. */
+    const runtime = new Set<string>();
+    /** Script names whose value the page shows, and plain ones that a handler changes. */
+    const shown = new Set<string>(), changed = new Map<string, number>();
 
-    /** A template expression as JavaScript, checked so a bad one fails the build. */
-    const value = (code: string) => checkExpression(this.transformExpression(code, stateNames));
+    /**
+     * The code of a template expression. Reads of state become calls, and a name that is
+     * declared nowhere fails the build. A handler, or a callback for a component, runs
+     * later, in the browser only, where another script can have declared the name.
+     */
+    const compile = (source: string, at: number | undefined, scope: Scope, use: 'value' | 'handler' | 'callback' = 'value'): string => {
+      const handler = use !== 'value';
+      // `return save()` is the body of a function.
+      const isBody = use === 'handler' && /^\s*return\b/.test(source);
+      const before = isBody ? '(function(){' : '';
+      const code = `${before}${isBody ? source : source.replace(/[;\s]+$/, '')}${isBody ? '\n})' : ''}`;
+      const start = at === undefined ? undefined : at - before.length;
+      const node = parseExpression(code, start, source.trim());
+      const fail = (message: string, position: number): never => { throw new SourceError(message, start === undefined ? undefined : start + position); };
+
+      const rows = scope.rows.map((r) => r.as);
+      const inRow = (name: string) => rows.includes(name) || (rows.length > 0 && name === 'index');
+      const given = (name: string) => use === 'handler' && (name === 'e' || name === 'event' || (name === 'row' && rows.length > 0));
+      const references = outerReferences(node).filter((r) => !inRow(r.name));
+      const edits: Edit[] = [];
+      for (const { name, node: id, parent, write, changesLater } of references) {
+        const kind = bindings.get(name)?.kind;
+        if (kind) {
+          if (!handler) shown.add(name);
+          if (kind === 'value' && (changesLater || (handler && write)) && !changed.has(name)) changed.set(name, start === undefined ? 0 : start + id.start);
+          continue;
+        }
+        if (name === 'props' || given(name) || GLOBALS.has(name)) continue;
+        if (RUNTIME.has(name)) {
+          runtime.add(name);
+          continue;
+        }
+        if (parent?.type === 'UnaryExpression' && parent.operator === 'typeof') continue;
+        if (namesAreProps && !write) {
+          const prop = `props.${name}`;
+          const value = !handler || id === node ? prop : `("${name}" in props ? ${prop} : ${name})`;
+          edits.push({ start: id.start, end: id.end, text: parent?.type === 'Property' && parent.shorthand ? `${name}: ${value}` : value });
+        } else if (!handler) {
+          fail(`{${shorten(source)}} uses ${name}, which the script does not declare. For a prop, write props.${name}. For the text itself, write {'{${name}}'}, or put is:raw on the element`, id.start);
+        }
+      }
+      edits.push(...readEdits(references, bindings, 'template', start ?? 0));
+      const result = applyEdits(code, edits, node.start, node.end);
+      return isBody ? result.slice(before.length, -3).trim() : result;
+    };
+    const value = (source: string, at: number | undefined, scope: Scope) => compile(source, at, scope);
 
     /** Compile a handler and return its attribute. */
-    const handler = (event: string, code: string, scope: Scope): string => {
-      const closure = compileHandler(this.transformExpression(code, stateNames), scope.rows.map((r) => r.as));
+    const handler = (event: string, source: string, at: number | undefined, scope: Scope): string => {
+      const rows = scope.rows.map((r) => r.as);
+      const closure = compileHandler(compile(source, at, scope, 'handler'), rows, (name) => bindings.has(name));
       const row = scope.rows[scope.rows.length - 1];
       if (row && closure.usesRow) row.context = true;
       if (row && closure.usesOuterRows) row.outer = true;
@@ -120,6 +113,22 @@ export class TemplateTransformer {
       if (index < 0) index = handlers.push(closure.code) - 1;
       events.add(event);
       return ` data-on-${event}="${tag}:${index}"`;
+    };
+
+    /** An attribute's quoted text. Braces in it are text too, which a name in them says was not meant. */
+    const plain = (key: string, text: string, node: ParsedNode, scope: Scope): string => {
+      const name = /\{\s*(?:(props)\.)?([A-Za-z_$][\w$]*)[^{}]*\}/.exec(text);
+      if (name && (name[1] || bindings.has(name[2]) || scope.rows.some((r) => r.as === name[2]))) {
+        throw new SourceError(`${key}="${text}" on <${node.tag}> is plain text. For a value in it, write ${key}={\`${text.replaceAll('{', '${')}\`}`, node.at);
+      }
+      return text;
+    };
+
+    /** `{children}`: where a component puts the markup its parent passed. */
+    const isSlot = (node: ParsedNode): boolean => {
+      if (node.type !== 'expression') return false;
+      const code = node.content!.trim(), binding = bindings.get(code);
+      return code === 'props.children' || (binding ? binding.kind === 'prop' && binding.prop === 'children' : namesAreProps && code === 'children');
     };
 
     // Serialize a child list, tracking real DOM childNodes indices. Adjacent text
@@ -130,9 +139,9 @@ export class TemplateTransformer {
       let out = '';
       let domIndex = 0;
       let prevText = false;
-      for (const c of children) {
+      for (const c of withConstants(children, scope)) {
         if (c.type === 'text' && !c.content) continue;
-        const isText = c.type === 'text' || (c.type === 'expression' && !isChildrenSlot(c));
+        const isText = c.type === 'text' || (c.type === 'expression' && !isSlot(c));
         if (isText && prevText) {
           out += '<!---->';
           domIndex++;
@@ -142,6 +151,21 @@ export class TemplateTransformer {
         out += str;
         domIndex += str === RANGE ? 2 : 1;
         prevText = isText;
+      }
+      return out;
+    };
+
+    /** Write constants such as {'\\u00a0'} into the markup, joined with the text around them. */
+    const withConstants = (children: ParsedNode[], scope: Omit<Scope, 'ops' | 'nested'>): ParsedNode[] => {
+      const out: ParsedNode[] = [];
+      for (const child of children) {
+        const text = child.type === 'expression' ? constantText(child.content!) : null;
+        const node = text === null ? child : { type: 'text' as const, content: text };
+        const parent = scope.ancestors[scope.ancestors.length - 1];
+        if (text?.trim() && rejectsText(parent)) misplaced ||= `{${child.content}} cannot be directly in <${parent}>`;
+        const last = out[out.length - 1];
+        if (node.type === 'text' && last?.type === 'text') out[out.length - 1] = { type: 'text', content: (last.content || '') + (node.content || '') };
+        else out.push(node);
       }
       return out;
     };
@@ -160,19 +184,15 @@ export class TemplateTransformer {
 
       if (node.type === 'expression') {
         const content = node.content || '';
-        if (isChildrenSlot(node)) {
+        if (isSlot(node)) {
           scope.ops.push({ type: 'slot', path });
           return '<slot></slot>';
         }
-        // At the top level, an expression that uses no state, declaration or prop stays literal.
-        const dynamic = scope.nested
-          || [...stateNames].some((name) => content.includes(name))
-          || declarations.some((d) => IDENT_RE(d.name).test(content))
-          || /^\s*props\./.test(content);
-        if (!dynamic) return `{${content}}`;
+        const kind = scope.rows.some((r) => r.as === content) ? undefined : bindings.get(content)?.kind;
+        if (kind === 'function' || kind === 'selector') throw new SourceError(`${content} is a function. To show its result, write {${content}(${kind === 'function' ? '' : '…'})}`, node.at);
         const parent = scope.ancestors[scope.ancestors.length - 1];
         if (rejectsText(parent)) misplaced ||= `{${content.trim()}} cannot be directly in <${parent}>`;
-        scope.ops.push({ type: 'text', path, code: value(content) });
+        scope.ops.push({ type: 'text', path, code: value(content, node.at, scope) });
         // A space keeps a text node in the parsed markup for the binding to write to.
         return ' ';
       }
@@ -181,7 +201,7 @@ export class TemplateTransformer {
       const children = node.children || [];
       if (tagName === 'List') return serializeList(node, children, scope, path);
       if (tagName === 'Show') return serializeShow(node, children, scope, path);
-      if (componentNames.includes(tagName)) return serializeComponent(node, children, scope, path);
+      if (components.includes(tagName)) return serializeComponent(node, children, scope, path);
       if (tagName === 'slot' && !node.attributes?.has('name')) {
         // <slot>fallback</slot>: the fallback is a block, used when the parent passes nothing.
         scope.ops.push({ type: 'slot', path, fallback: children.length ? block(children, scope) : undefined });
@@ -201,17 +221,17 @@ export class TemplateTransformer {
     };
 
     const serializeList = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
-      const each = attrCode(node.attributes?.get('each'));
+      const each = expressionIn(node.attributes?.get('each'));
       const asAttr = node.attributes?.get('as');
       const as = (typeof asAttr === 'string' ? asAttr : asAttr?.code) || 'item';
       if (!IDENTIFIER.test(as)) {
-        throw new Error(`Sokudo Error: <List as="${as}"> must be an identifier.`);
+        throw new SourceError(`<List as="${as}"> must be an identifier.`, node.at);
       }
       const keyAttr = node.attributes?.get('key');
-      let key = attrCode(keyAttr);
+      const key = expressionIn(keyAttr);
       // key="id" (plain identifier) is shorthand for key={item.id}.
-      if (key && typeof keyAttr === 'string' && !isBraced(keyAttr) && IDENTIFIER.test(key.trim())) {
-        key = `${as}.${key.trim()}`;
+      if (key && typeof keyAttr === 'string' && !isBraced(keyAttr) && IDENTIFIER.test(key.code.trim())) {
+        key.code = `${as}.${key.code.trim()}`;
       }
       const row: Row = { as, html: '', ops: [], context: false, outer: false, ns: scope.ns };
       const rowScope: Scope = { ...scope, ops: row.ops, nested: true, rows: [...scope.rows, row] };
@@ -225,19 +245,19 @@ export class TemplateTransformer {
         row.html = `<${wrapper}>${serializeChildren(children, rowScope, [])}</${wrapper}>`;
       }
       const range = needsRange(scope, path);
-      if (each) scope.ops.push({ type: 'list', path, range, each: value(each), key: key ? value(key) : undefined, row });
+      if (each) scope.ops.push({ type: 'list', path, range, each: value(each.code, each.at, scope), key: key ? value(key.code, key.at, rowScope) : undefined, row });
       return range ? RANGE : host('pulse-list', scope);
     };
 
     const serializeShow = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
-      const when = attrCode(node.attributes?.get('when'));
+      const when = expressionIn(node.attributes?.get('when'));
       const attr = node.attributes?.get('fallback');
       // fallback={expr} is an expression; fallback="text" a string literal.
       const fallback = attr === undefined ? undefined
-        : typeof attr !== 'string' || isBraced(attr) ? value(attrCode(attr)!) : JSON.stringify(attr);
+        : typeof attr !== 'string' || isBraced(attr) ? value(expressionIn(attr)!.code, expressionIn(attr)!.at, scope) : JSON.stringify(plain('fallback', attr, node, scope));
       const branch = block(children, scope);
       const range = needsRange(scope, path);
-      if (when) scope.ops.push({ type: 'show', path, range, when: value(when), fallback, branch });
+      if (when) scope.ops.push({ type: 'show', path, range, when: value(when.code, when.at, scope), fallback, branch });
       return range ? RANGE : host('pulse-show', scope);
     };
 
@@ -247,12 +267,13 @@ export class TemplateTransformer {
       const props: Prop[] = [];
       node.attributes?.forEach((val, key) => {
         if (key.startsWith('bind:')) {
-          throw new Error(`Sokudo Error: ${key} on <${node.tag}>: bind: works on form fields. Pass the signal and its setter as props.`);
+          throw new SourceError(`${key} on <${node.tag}>: bind: works on form fields. Pass the signal and its setter as props.`, node.at);
         }
         if (typeof val !== 'string' || isBraced(val)) {
-          props.push({ name: key, code: value(attrCode(val)!) });
+          const { code, at } = expressionIn(val)!;
+          props.push({ name: key, code: compile(code, at, scope, /^on[A-Z]/.test(key) ? 'callback' : 'value') });
         } else {
-          props.push({ name: key, text: decodeEntities(val) });
+          props.push({ name: key, text: decodeEntities(plain(key, val, node, scope)) });
         }
       });
       scope.ops.push({
@@ -288,27 +309,31 @@ export class TemplateTransformer {
 
       node.attributes?.forEach((val, key) => {
         if (key === 'style' && styleCls) return;
-        let code = typeof val !== 'string' || isBraced(val) ? attrCode(val)! : null;
+        const expression = typeof val !== 'string' || isBraced(val) ? expressionIn(val)! : null;
 
         if (key.startsWith('bind:')) {
-          const signal = (code ?? val as string).trim();
+          const signal = (expression?.code ?? val as string).trim(), name = key.slice(5);
+          const binding = scope.rows.some((r) => r.as === signal) ? undefined : bindings.get(signal);
           const problem = bindProblem(tagName, key, node.attributes!)
-            || (!stateNames.has(signal) && `it needs a signal from createSignal, and got {${signal}}. For anything else, set ${key.slice(5)}={…} and write it back in on${key === 'bind:value' ? 'Input' : 'Change'}`);
-          if (problem) throw new Error(`Sokudo Error: ${key} on <${node.tag}>: ${problem}.`);
-          scope.ops.push({ type: 'bind', path, name: key.slice(5) as 'value' | 'checked', get: signal, set: setterMap.get(signal)! });
+            || (binding?.kind !== 'signal' && `it needs a signal from createSignal, and got {${signal}}. For anything else, set ${name}={…} and write it back in on${name === 'value' ? 'Input' : 'Change'}`);
+          if (problem) throw new SourceError(`${key} on <${node.tag}>: ${problem}.`, expression?.at ?? node.at);
+          shown.add(signal);
+          scope.ops.push({ type: 'bind', path, name: name as 'value' | 'checked', get: signal, set: (binding as { setter: string }).setter });
           return;
         }
         if (key.startsWith('on')) {
           // onClick={fn}, onClick={() => …} and onclick="fn()" all compile to a closure.
-          attrs += handler(key.slice(2).toLowerCase(), code ?? val as string, scope);
+          attrs += handler(key.slice(2).toLowerCase(), expression?.code ?? val as string, expression?.at, scope);
           return;
         }
-        if (code !== null) {
+        if (expression) {
+          let code = value(expression.code, expression.at, scope);
           if (key === 'class' && styleCls) code = `((${code}) || '') + " ${styleCls}"`;
-          scope.ops.push({ type: 'attribute', path, name: key, code: value(code), svg: ns !== '', as: writtenAs(tagName, key) });
+          scope.ops.push({ type: 'attribute', path, name: key, code, svg: ns !== '', as: writtenAs(tagName, key) });
           return;
         }
         if (key.startsWith('data-on-')) namedHandlers = true;
+        plain(key, val as string, node, scope);
         if (key === 'class' && styleCls) val = val ? `${val} ${styleCls}` : styleCls;
         attrs += ` ${key}="${(val as string).replaceAll('"', '&quot;')}"`;
       });
@@ -327,7 +352,7 @@ export class TemplateTransformer {
     if (misplaced && ops.length) {
       throw new Error(`Sokudo Error: ${misplaced}. Browsers move or drop it, so the page would not match this component.`);
     }
-    return { html, ops, ns: '', handlers, events, styleRules, namedHandlers };
+    return { html, ops, ns: '', handlers, events, styleRules, namedHandlers, runtime, stale: [...changed].filter(([name]) => shown.has(name)), shown };
   }
 }
 
@@ -371,6 +396,12 @@ export interface TransformedTemplate extends Block {
   styleRules: string[];
   /** The markup names handlers itself (data-on-click="save"). */
   namedHandlers: boolean;
+  /** Runtime functions it uses. */
+  runtime: Set<string>;
+  /** Names of the script whose value the page shows. */
+  shown: Set<string>;
+  /** Of those, plain variables that a handler changes, with the place. */
+  stale: [name: string, at: number][];
 }
 
 interface Scope {
@@ -395,11 +426,6 @@ const needsRange = (scope: Scope, path: number[]) => path.length > 0 && (scope.n
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 const isBraced = (s: string) => /^\{[\s\S]*\}$/.test(s.trim());
-
-/** `{props.children}`: where a component puts the markup its parent passed. */
-export function isChildrenSlot(node: ParsedNode): boolean {
-  return node.type === 'expression' && (node.content || '').trim() === 'props.children';
-}
 
 /** Decode the character references a static attribute value may contain (props are values, not markup). */
 function decodeEntities(s: string): string {
@@ -452,12 +478,13 @@ export function styleClass(css: string, prefix = 'ps'): { cls: string; rule: str
   return { cls, rule: `.${cls}{${body}}` };
 }
 
-/** Attribute value as expression source: {code} objects, "{code}" strings, or plain strings. */
-function attrCode(attr: string | { code: string } | undefined): string | undefined {
-  if (attr === undefined || attr === null) return undefined;
-  if (typeof attr !== 'string') return attr.code;
-  const t = attr.trim();
-  return /^\{[\s\S]*\}$/.test(t) ? t.slice(1, -1) : attr;
+const shorten = (code: string) => { const text = code.trim().replace(/\s+/g, ' '); return text.length > 60 ? `${text.slice(0, 60)}…` : text; };
+
+/** The expression in an attribute: {code}, "{code}", or the text itself. */
+function expressionIn(attr: string | { code: string; at?: number } | undefined): { code: string; at?: number } | undefined {
+  if (typeof attr !== 'string') return attr && { code: attr.code, at: attr.at };
+  const text = attr.trim();
+  return { code: isBraced(text) ? text.slice(1, -1) : attr };
 }
 
 /** `name` used as an identifier: not a property (`x.name`), but a spread (`...name`) counts. */
@@ -498,19 +525,6 @@ function bindProblem(tag: string, directive: string, attributes: Map<string, any
   return 'only bind:value and bind:checked exist';
 }
 
-/** Throws for code that is not one JavaScript expression, so it fails the build and not the page. */
-export function checkExpression(code: string): string {
-  const src = code.trim().replace(/;+\s*$/, '');
-  try {
-    const node: any = acorn.parseExpressionAt(src, 0, { ecmaVersion: 'latest', sourceType: 'module', preserveParens: true });
-    const rest = src.slice(node.end).trim();
-    if (rest) throw new Error(`unexpected "${rest.slice(0, 20)}"`);
-  } catch (e: any) {
-    throw new Error(`Sokudo Error: cannot compile template expression {${code}}: ${e?.message || e}`);
-  }
-  return src;
-}
-
 export interface Handler {
   code: string;
   usesRow: boolean;
@@ -518,25 +532,18 @@ export interface Handler {
 }
 
 /**
- * Compile an event handler to closure source: `(e)` at the top level, where `event` is an
- * alias of `e`, and `(e, item, index, $p)` in a List row, where `item` is the innermost
- * row variable (alias `row`, unless an enclosing row has that name) and `$p` the enclosing rows' items, outermost first.
+ * An event handler as closure source: `(e)` at the top level, and `(e, item, index, $p)` in
+ * a List row, where `item` is the innermost row variable and `$p` the enclosing rows' items,
+ * outermost first. `event` is another name for `e`, and `row` for `item`, unless the
+ * component or a row uses that name (`declared`).
  * The closure returns the expression's value. The runtime calls it with the event when it
  * is a function, so `onClick={save}` and `onClick={() => save(1)}` both work.
  * Trailing parameters the handler does not use are left out.
  */
-export function compileHandler(code: string, rowVars: string[]): Handler {
-  let src = code.trim().replace(/;+\s*$/, '');
-  const isReturnBody = /^return\b/.test(src);
-  if (isReturnBody) {
-    try {
-      acorn.parse(`(function(){${src}})`, { ecmaVersion: 'latest' });
-    } catch (e: any) {
-      throw new Error(`Sokudo Error: cannot compile template expression {${code}}: ${e?.message || e}`);
-    }
-  } else src = checkExpression(src);
-
-  const uses = (name: string) => IDENT_RE(name).test(src);
+export function compileHandler(code: string, rowVars: string[], declared: (name: string) => boolean = () => false): Handler {
+  const isReturnBody = /^return\b/.test(code);
+  const uses = (name: string) => IDENT_RE(name).test(code);
+  const free = (name: string) => !rowVars.includes(name) && !declared(name) && uses(name);
   const cur = rowVars[rowVars.length - 1];
   const prelude: string[] = [];
   let usesOuterRows = false;
@@ -547,14 +554,16 @@ export function compileHandler(code: string, rowVars: string[]): Handler {
     prelude.push(`const ${name} = $p[${i}];`);
     usesOuterRows = true;
   }
-  if (!cur && uses('event')) prelude.push('const event = e;');
-  if (cur && !rowVars.includes('row') && uses('row')) prelude.push(`const row = ${cur};`);
+  const event = rowVars.includes('e') || declared('e') ? '_$e' : 'e';
+  const index = rowVars.includes('index') ? '_$i' : 'index';
+  if (free('event')) prelude.push(`const event = ${event};`);
+  if (cur && free('row')) prelude.push(`const row = ${cur};`);
 
-  const params = cur ? ['e', cur, 'index', '$p'] : ['e'];
+  const params = cur ? [event, cur, index, '$p'] : [event];
   const pre = prelude.join(' ');
   const needed = (p: string) => (p === '$p' ? usesOuterRows : uses(p) || IDENT_RE(p).test(pre));
   while (params.length && !needed(params[params.length - 1])) params.pop();
   const head = `(${params.join(', ')}) =>`;
-  const body = isReturnBody ? `{ ${pre} ${src} }` : pre ? `{ ${pre} return (${src}); }` : `(${src})`;
+  const body = isReturnBody ? `{ ${pre} ${code}\n}` : pre ? `{ ${pre} return (${code}); }` : `(${code})`;
   return { code: `${head} ${body}`, usesRow: params.length > 1, usesOuterRows };
 }

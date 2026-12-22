@@ -3,6 +3,8 @@
 // Unified Error System
 // ============================================================================
 
+import path from 'node:path';
+
 // ----------------------------------------------------------------------------
 // Part 1: Strict Result Pattern & Base CompilationError (from v2)
 // ----------------------------------------------------------------------------
@@ -239,4 +241,30 @@ export class ComponentImportError extends Error {
       suggestion: `Check if the file exists at: ${this.importPath}\nMake sure the path is correct and the file has a .pulse extension`,
     };
   }
+}
+
+// ----------------------------------------------------------------------------
+// Part 3: Errors at a place in a component
+// ----------------------------------------------------------------------------
+
+export type Section = 'script' | 'template';
+
+/** An error at an offset in a component's script or template. `locateError` says where that is in the file. */
+export class SourceError extends Error {
+  constructor(message: string, readonly at?: number, readonly section: Section = 'template') {
+    super(message.startsWith('Sokudo Error') ? message : `Sokudo Error: ${message}`);
+  }
+}
+
+/** The error with the file, line and column in it. `offsetIn` turns an offset in a section into one in the file. */
+export function locateError(error: unknown, file: string, source: string, offsetIn: (section: Section, at: number) => number): unknown {
+  if (!(error instanceof SourceError)) return error;
+  const relative = path.relative(process.cwd(), file);
+  const shown = relative.startsWith('..') ? file : relative;
+  if (error.at === undefined) return new CompilationError({ message: `${error.message} (${shown})`, code: 'COMPILE_ERROR', file, originalError: error, source });
+  const before = source.slice(0, offsetIn(error.section, error.at)).split('\n');
+  const location = { line: before.length, column: before[before.length - 1].length + 1 };
+  return new CompilationError({
+    message: `${error.message} (${shown}:${location.line}:${location.column})`, code: 'COMPILE_ERROR', file, originalError: error, source, location,
+  });
 }

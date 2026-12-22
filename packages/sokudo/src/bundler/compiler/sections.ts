@@ -5,9 +5,17 @@
  * inside another element. Everything else, such as JSON-LD in the page, is markup.
  */
 import * as acorn from 'acorn';
+import { afterBraces } from './braces';
+import type { Section } from './errors';
 import { RAW_ATTRIBUTE } from './html-parser';
 
-export type Sections = { script: string; template: string; styles: string };
+export interface Sections {
+  script: string;
+  template: string;
+  styles: string;
+  /** Where in the file a character of the script or template is. */
+  offsetIn(section: Section, at: number): number;
+}
 
 /** Elements without a closing tag. */
 const VOID = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/;
@@ -39,20 +47,12 @@ interface Block {
   start: number;
   end: number;
   content: string;
+  /** Where the content starts. */
+  from: number;
   /** The elements that were open around it. */
   inside: Element[];
 }
 interface Element { tag: string; closed: boolean }
-
-/** The position after the `}` that matches the `{` at `at`, or -1. */
-function afterBraces(source: string, at: number): number {
-  let depth = 0;
-  for (let i = at; i < source.length; i++) {
-    if (source[i] === '{') depth++;
-    else if (source[i] === '}' && --depth === 0) return i + 1;
-  }
-  return -1;
-}
 
 /** The position of the `>` that ends a tag. One in a quoted value or an {expression} does not count. */
 function tagEnd(source: string, at: number): number {
@@ -120,9 +120,9 @@ function findBlocks(source: string): Block[] {
       // The content is text up to the closing tag.
       const length = source.slice(i).search(new RegExp(`</${tag}[\\s>]`, 'i'));
       if (length === -1) break;
-      const content = source.slice(i, i + length);
+      const content = source.slice(i, i + length), from = i;
       i = source.indexOf('>', i + length) + 1;
-      if (own && (tag === 'style' || isSetup(attributes))) blocks.push({ tag, start, end: i, content, inside: [...open] });
+      if (own && (tag === 'style' || isSetup(attributes))) blocks.push({ tag, start, end: i, content, from, inside: [...open] });
       continue;
     }
     open.push({ tag, closed: false });
@@ -140,35 +140,60 @@ function isJavaScript(code: string): boolean {
   }
 }
 
+/** Text put together from parts of a file, that knows where each part was. */
+class Pieces {
+  text = '';
+  private readonly parts: { at: number; from: number }[] = [];
+
+  add(text: string, from: number) {
+    this.parts.push({ at: this.text.length, from });
+    this.text += text;
+  }
+
+  offset(at: number): number {
+    const part = this.parts.filter((p) => p.at <= at).pop();
+    return part ? part.from + at - part.at : at;
+  }
+}
+
 export function splitSections(file: string): Sections {
   let source = stripLeadingComments(file);
+  // It only took text off the start and whitespace off the end.
+  let start = file.trimEnd().length - source.length;
 
   // Setup code can also stand before the first tag, without a <script>.
   const firstTag = source.search(/<[A-Za-z\/!]/);
   const before = firstTag > 0 ? source.slice(0, firstTag).trim() : '';
   const mayBeCode = /\b(const|let|var|function|import|export)\b/.test(before);
-  let setup = '';
+  const script = new Pieces(), template = new Pieces();
   if (mayBeCode && isJavaScript(before)) {
-    setup = before;
+    script.add(before, start);
     source = source.slice(firstTag);
+    start += firstTag;
   }
 
   const blocks = findBlocks(source);
-  const script = blocks.find((block) => block.tag === 'script');
+  const setup = blocks.find((block) => block.tag === 'script');
   const style = blocks.find((block) => block.tag === 'style');
-  let template = '', from = 0;
+  let from = 0;
   for (const block of blocks) {
-    if (block !== script && block !== style) continue;
-    template += source.slice(from, block.start);
+    if (block !== setup && block !== style) continue;
+    template.add(source.slice(from, block.start), start + from);
     from = block.end;
   }
-  template = stripLeadingComments(template + source.slice(from));
+  template.add(source.slice(from), start + from);
+  let markup = stripLeadingComments(template.text);
+  let skipped = template.text.trimEnd().length - markup.length;
 
-  let code = [setup, script?.content].filter((part) => part?.trim()).join('\n');
+  if (setup?.content.trim()) script.add((script.text && '\n') + setup.content, start + setup.from - (script.text ? 1 : 0));
   // Not plain JavaScript, so it may be TypeScript. With a <script> in the file it is text.
-  if (!code && mayBeCode && template.startsWith(before)) {
-    code = before;
-    template = template.slice(before.length).trim();
+  if (!script.text && mayBeCode && markup.startsWith(before)) {
+    script.add(before, template.offset(skipped));
+    markup = markup.slice(before.length).trim();
+    skipped = template.text.trimEnd().length - markup.length;
   }
-  return { script: code, template, styles: style?.content ?? '' };
+  return {
+    script: script.text, template: markup, styles: style?.content ?? '',
+    offsetIn: (section, at) => (section === 'script' ? script.offset(at) : template.offset(skipped + at)),
+  };
 }

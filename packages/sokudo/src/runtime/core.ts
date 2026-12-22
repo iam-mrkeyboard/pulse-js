@@ -11,6 +11,10 @@
 // ============================================================================
 
 export type Accessor<T> = () => T;
+/**
+ * Sets a signal. A function is called with the current value and gives the new one:
+ * `setCount(n => n + 1)`. To store a function, return it: `setHandler(() => handler)`.
+ */
 export type Setter<T> = (newValue: T | ((prev: T) => T)) => void;
 export type Signal<T> = [Accessor<T>, Setter<T>];
 
@@ -329,7 +333,7 @@ export function createSignal<T>(initialValue: T): Signal<T> {
       return value;
     },
     (newValue) => {
-      const next = newValue instanceof Function ? newValue(value) : newValue;
+      const next = typeof newValue === 'function' ? (newValue as (prev: T) => T)(value) : newValue;
       if (value !== next) {
         value = next;
         if (node.readers) {

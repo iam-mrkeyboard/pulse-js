@@ -19,6 +19,8 @@ import { IDENT_RE, type Block, type Op, type Row } from './template-transformer'
 /** Runtime helpers by the name the generated code calls them. */
 const HELPERS: Record<string, [name: string, from: string]> = {
   _$effect: ['createEffect', 'sokudo/runtime'],
+  _$memo: ['createMemo', 'sokudo/runtime'],
+  _$prop: ['prop', 'sokudo/runtime/dom'],
   _$tmpl: ['tmpl', 'sokudo/runtime/dom'],
   _$text: ['textNode', 'sokudo/runtime/dom'],
   _$end: ['rangeEnd', 'sokudo/runtime/dom'],
@@ -52,9 +54,15 @@ export class TemplateCodegen {
   readonly templates: string[] = [];
   private readonly used = new Set<string>();
   private ids = 0;
+  private readonly cheap: Set<string>;
 
-  /** `reads`: functions that only read state (signals, memos, selectors). */
-  constructor(private readonly tag: string, private readonly reads = new Set<string>()) {}
+  /**
+   * `reads`: functions that only read state (signals, memos, selectors). `props`: the same
+   * for props, which can report a change and still give the same value.
+   */
+  constructor(private readonly tag: string, private readonly reads = new Set<string>(), props: string[] = []) {
+    this.cheap = new Set([...reads, ...props]);
+  }
 
   /** Import statements for the helpers used so far. */
   imports(): string {
@@ -158,7 +166,7 @@ export class TemplateCodegen {
         case 'attribute': {
           const text = op.type === 'text' ? target : '';
           const isRead = this.reads.has(/^([\w$]+)\(\)$/.exec(op.code)?.[1] ?? '');
-          const { shareable, throws } = nested ? inspectExpression(op.code, this.rows.map((r) => r.as), this.reads) : { shareable: false, throws: true };
+          const { shareable, throws } = nested ? inspectExpression(op.code, this.rows.map((r) => r.as), this.cheap) : { shareable: false, throws: true };
           if (nested && shareable) {
             const previous = this.write(op, target, last, server);
             shared += throws ? `try { ${previous.code} } catch (e) { ${previous.last && `${previous.last} = `}${this.use('_$fail')}(e${text && `, ${text}`}); }\n` : `${previous.code}\n`;

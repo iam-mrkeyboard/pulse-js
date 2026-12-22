@@ -51,3 +51,25 @@ export function inspectExpression(code: string, rowVars: string[], reads: Set<st
   });
   return info;
 }
+
+const CONSTANT = new Set(['ParenthesizedExpression', 'Literal', 'TemplateLiteral', 'TemplateElement', 'ConditionalExpression',
+  'LogicalExpression', 'BinaryExpression', 'UnaryExpression', 'ArrayExpression']);
+
+/** What `{1 + 1}` or `{'\u00a0'}` shows, as markup. Null when the page has to work it out. */
+export function constantText(code: string): string | null {
+  let constant = true;
+  try {
+    const ast: any = acorn.parseExpressionAt(code, 0, { ecmaVersion: 'latest', sourceType: 'module', preserveParens: true });
+    if (/\S/.test(code.slice(ast.end))) return null;
+    walk(ast, { enter(node: any) { if (!CONSTANT.has(node.type) || node.regex) constant = false; } });
+    if (!constant) return null;
+    // Only literals and operators, so this cannot reach anything.
+    const value = new Function(`return (${code}\n)`)();
+    const text = value == null || value === false ? '' : String(value);
+    // The HTML parser changes these.
+    if (/^\n|[\r\0]/.test(text)) return null;
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  } catch {
+    return null;
+  }
+}

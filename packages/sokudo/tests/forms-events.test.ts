@@ -1,7 +1,6 @@
 /** Attributes, form fields and events, in a page that was built, rendered on the server and hydrated. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { ComponentCompiler } from '../src/server/component-compiler';
-import { ScriptParser } from '../src/server/script-parser';
 import { TemplateTransformer } from '../src/server/template-transformer';
 import { createDefaultConfig } from '../src/bundler/types';
 import { buildFixture, $, type Fixture } from './helpers/fixture';
@@ -202,7 +201,7 @@ describe('form fields', () => {
   });
 
   test('bind: that cannot work fails the build (#92)', async () => {
-    const compiler = new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer());
+    const compiler = new ComponentCompiler(createDefaultConfig({}), new TemplateTransformer());
     const compile = (template: string) => compiler.compile('X.pulse', `<script>import Y from './Y.pulse'; const [n, setN] = createSignal(1); const plain = 1;</script>${template}`);
     for (const [template, message] of [
       ['<input bind:value={plain} />', 'bind:value on <input>: it needs a signal from createSignal, and got {plain}'],

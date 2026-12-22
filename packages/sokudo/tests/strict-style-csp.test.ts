@@ -9,7 +9,6 @@ import path from 'node:path';
 import { buildFixture, $, type Fixture } from './helpers/fixture';
 import { splitDeclarations, styleClass } from '../src/server/template-transformer';
 import { ComponentCompiler } from '../src/server/component-compiler';
-import { ScriptParser } from '../src/server/script-parser';
 import { TemplateTransformer } from '../src/server/template-transformer';
 
 let fx: Fixture;
@@ -101,7 +100,7 @@ describe('style helpers', () => {
 
 describe('scoped CSS without extraction (dev)', () => {
   test('a stateful component keeps its <style> inside the element it returns', async () => {
-    const cc = new ComponentCompiler({ root: '/p' } as any, new ScriptParser(), new TemplateTransformer());
+    const cc = new ComponentCompiler({ root: '/p' } as any, new TemplateTransformer());
     const code = await cc.compile('/p/src/C.pulse', `<script>\n  const [n, setN] = createSignal(1);\n</script>\n<p>{n}</p>\n<style>p { color: red; }</style>\n`);
     const m = code.match(/_\$tmpl\(`([\s\S]*?)`\);/)!;
     const t = document.createElement('template');

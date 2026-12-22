@@ -6,18 +6,17 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { SokudoConfig } from '../bundler/types';
-import { ScriptParser } from './script-parser';
-import { TemplateTransformer } from './template-transformer';
+import { compileScript, type CompiledScript } from './script-compiler';
+import { TemplateTransformer, type TransformedTemplate } from './template-transformer';
 import { TemplateCodegen } from './template-codegen';
 import { CSSScoper } from '../bundler/compiler/css-scoper';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
-import { type ParsedNode } from '../bundler/compiler/html-parser';
+import { SourceError } from '../bundler/compiler/errors';
+import type { ComponentAST } from '../bundler/types/ast';
 import * as acorn from 'acorn';
-import { walk } from 'estree-walker';
 
 export class ComponentCompiler {
   private config: SokudoConfig;
-  private scriptParser: ScriptParser;
   private templateTransformer: TemplateTransformer;
   private unifiedParser: UnifiedParser;
   /**
@@ -25,10 +24,11 @@ export class ComponentCompiler {
    * style classes, by absolute file path, instead of <style> in the markup.
    */
   public readonly cssByFile = new Map<string, string>();
+  /** Warnings already shown. A file is compiled for the server and for the browser. */
+  private readonly warned = new Set<string>();
 
-  constructor(config: SokudoConfig, scriptParser: ScriptParser, templateTransformer: TemplateTransformer) {
+  constructor(config: SokudoConfig, templateTransformer = new TemplateTransformer()) {
     this.config = config;
-    this.scriptParser = scriptParser;
     this.templateTransformer = templateTransformer;
     this.unifiedParser = new UnifiedParser();
   }
@@ -42,273 +42,103 @@ export class ComponentCompiler {
   }
 
   public async compile(filePath: string, content: string): Promise<string> {
-    let componentName = path.basename(filePath, '.pulse');
-    // Sanitize to valid JS identifier
-    componentName = componentName.replace(/[^a-zA-Z0-9_$]/g, '_');
-    if (/^[0-9]/.test(componentName)) componentName = '_' + componentName;
-
-    // Parse (Unified AST)
     const ast = this.unifiedParser.parse(content, filePath);
-
-    let styles = '';
-    let scriptContent = '';
-    let template = '';
-    let templateNode: ParsedNode; // Strict typing
-
-    if (ast.styles.type === 'valid') styles = ast.styles.code;
-    if (ast.script.type === 'valid') scriptContent = ast.script.code;
-
-    if (ast.template.type === 'valid') {
-      template = ast.template.code;
-      templateNode = ast.template.ast;
-    } else {
-      templateNode = { type: 'element', tag: 'root', children: [] } as any;
+    try {
+      return this.generate(filePath, content, ast);
+    } catch (error) {
+      throw ast.metadata.locate(error);
     }
+  }
 
-    styles = styles.trim();
-    scriptContent = scriptContent.trim();
-    template = template.trim();
-
-    // We need to identify declarations vs state.
-    const { stateVars, computedVars, functions, declarations, statements, imports } = this.scriptParser.parse(scriptContent);
-
-    if (this.config.debug) {
-      console.log(`[ComponentCompiler] ${componentName} - StateVars found:`, stateVars.map(v => v.name));
-    }
-
-    // Build module code
-    // Extra core APIs the user script calls directly (createMemo, batch, …) unless imported.
-    const importedNames = new Set(imports.flatMap((i) => i.names));
-    const extraCore = ['createMemo', 'batch', 'onCleanup', 'untrack', 'createSelector', 'createRoot']
-      .filter((name) => !importedNames.has(name) && new RegExp(`\\b${name}\\s*\\(`).test(scriptContent));
-    const coreImports = ['createSignal', 'createEffect', ...extraCore].join(', ');
-
-    let moduleCode = `
-import { ${coreImports} } from 'sokudo/runtime';
-${imports.map(i => {
-      // reconstruct import statement
-      if (i.isDefault) {
-        return `import ${i.names[0]} from '${i.source}';`;
-      } else {
-        return `import { ${i.names.join(', ')} } from '${i.source}';`;
-      }
-    }).join('\n')}
-
-`;
-
-    // State detection
-
-    // Create sets for fast lookup
-    const stateNames = new Set(stateVars.map(s => s.name));
-    const computedNames = new Set(computedVars.map(c => c.name));
-    const allStateNames = new Set([...stateNames, ...computedNames]);
-
-    // Helper to transform user code (unwrap signals)
-    const transformUserCode = (codeFragment: string) => {
-      if (allStateNames.size === 0) return codeFragment;
-      try {
-        const ast = acorn.parse(codeFragment, { ecmaVersion: 2022, sourceType: 'module' });
-        // Use estree-walker to find identifiers
-        let magicString = codeFragment;
-        const replacements: { start: number, end: number, value: string }[] = [];
-
-        const scopeStack: Set<string>[] = [new Set()];
-        const isLocal = (name: string) => {
-          for (let i = scopeStack.length - 1; i >= 0; i--) {
-            if (scopeStack[i].has(name)) return true;
-          }
-          return false;
-        };
-        const addParams = (params: any[]) => {
-          for (const p of params || []) {
-            if (p.type === 'Identifier') scopeStack[scopeStack.length - 1].add(p.name);
-            else if (p.type === 'AssignmentPattern' && p.left?.type === 'Identifier') {
-              scopeStack[scopeStack.length - 1].add(p.left.name);
-            } else if (p.type === 'RestElement' && p.argument?.type === 'Identifier') {
-              scopeStack[scopeStack.length - 1].add(p.argument.name);
-            }
-          }
-        };
-        const isFn = (n: any) =>
-          n && (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression');
-
-        walk(ast as any, {
-          enter(node: any, parent: any) {
-            if (isFn(node)) {
-              if (node.type === 'FunctionDeclaration' && node.id?.name) {
-                scopeStack[scopeStack.length - 1].add(node.id.name);
-              }
-              scopeStack.push(new Set());
-              if (node.id?.name && node.type !== 'FunctionDeclaration') {
-                scopeStack[scopeStack.length - 1].add(node.id.name);
-              }
-              addParams(node.params);
-            } else if (node.type === 'BlockStatement' && !isFn(parent)) {
-              scopeStack.push(new Set());
-            } else if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
-              scopeStack[scopeStack.length - 1].add(node.id.name);
-            }
-
-            if (node.type === 'Identifier') {
-              if (allStateNames.has(node.name)) {
-                if (isLocal(node.name)) return;
-                // Avoid replacing definition key or property access
-                if (parent && (
-                  (parent.type === 'Property' && parent.key === node && !parent.computed) ||
-                  (parent.type === 'MemberExpression' && parent.property === node && !parent.computed) ||
-                  (parent.type === 'VariableDeclarator' && parent.id === node) ||
-                  (parent.type === 'FunctionDeclaration' && parent.id === node) ||
-                  (parent.type === 'FunctionExpression' && parent.id === node) ||
-                  // Don't unwrap if it's the declaration we are transforming!
-                  (parent.type === 'AssignmentPattern' && parent.left === node)
-                )) return;
-
-                let replacement;
-                if (stateNames.has(node.name)) {
-                  // Reads unwrap the signal (count -> get_count()). Writes keep the
-                  // accessor name so an assignment is not turned into invalid syntax.
-                  const isWrite = parent && (
-                    (parent.type === 'AssignmentExpression' && parent.left === node) ||
-                    parent.type === 'UpdateExpression'
-                  );
-                  // Explicit accessor calls (count()) keep their call: count() -> get_count().
-                  const isCallee = parent && parent.type === 'CallExpression' && parent.callee === node;
-                  replacement = isWrite || isCallee ? 'get_' + node.name : 'get_' + node.name + '()';
-                } else {
-                  // Computed: just use name (it's the function name)
-                  replacement = node.name;
-                }
-
-                replacements.push({
-                  start: node.start,
-                  end: node.end,
-                  value: replacement
-                });
-              }
-            }
-          },
-          leave(node: any, parent: any) {
-            if (isFn(node)) {
-              scopeStack.pop();
-            } else if (node.type === 'BlockStatement' && !isFn(parent)) {
-              scopeStack.pop();
-            }
-          }
-        });
-
-        replacements.sort((a, b) => b.start - a.start);
-        for (const rep of replacements) {
-          magicString = magicString.slice(0, rep.start) + rep.value + magicString.slice(rep.end);
-        }
-        return magicString;
-      } catch (e) {
-        // console.error('Transform error', e);
-        // If parse fails (e.g. partial code), return original for now, but usually code fragments are full statements.
-        // Or rethrow if it's our error.
-        if (e instanceof Error && e.message.startsWith('Sokudo Error')) throw e;
-        return codeFragment;
-      }
-    };
-
-    const hasState = stateVars.length > 0 || computedVars.length > 0;
+  private generate(filePath: string, content: string, ast: ComponentAST): string {
+    const baseName = path.basename(filePath, '.pulse').replace(/[^a-zA-Z0-9_$]/g, '_').replace(/^(?=\d)/, '_');
+    const script: CompiledScript = ast.script.type === 'valid' ? compileScript(ast.script.code, ast.script.ast)
+      : { imports: [], components: [], bindings: new Map(), body: '', runtime: new Set(), changed: new Map() };
+    const { bindings } = script;
+    const template = ast.template.type === 'valid' ? ast.template.code : '';
+    const styles = ast.styles.type === 'valid' ? ast.styles.code.trim() : '';
 
     // Scope id (CSS scope class + expression tag): hash of the file's path relative
     // to the project root plus its content. Unique for same-named components in
     // different folders, stable across builds of the same source.
     const scopeId = `data-v-${ComponentCompiler.scopeHash(filePath, content, this.config?.root)}`;
+    const scopedStyles = styles ? new CSSScoper().scope(styles, scopeId, template) : '';
 
-    // Prepare styles and template ONCE
-    // Scope CSS
-    let scopedStyles = '';
-    if (styles) {
-      const cssScoper = new CSSScoper();
-      scopedStyles = cssScoper.scope(styles, scopeId, template);
-      // Remove caching issues by NOT re-scoping every render
-    }
-
-    const components = imports.flatMap((i) => i.names).filter((n) => /^[A-Z]/.test(n));
-    // {title} means {props.title} in a component whose script declares nothing and uses no components.
-    if (!hasState && !functions.length && !declarations.length && !components.length) templateNode = expandProps(templateNode, new Set(imports.flatMap((i) => i.names)));
-
-    const exprTag = scopeId.slice('data-v-'.length);
-    const compiled = this.templateTransformer.transform(templateNode, [...stateVars, ...computedVars], components, declarations, exprTag);
+    const tag = scopeId.slice('data-v-'.length);
+    const compiled = this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
+      bindings, tag, components: script.components,
+      // {title} means {props.title} in a component whose script declares nothing. Nothing passes props to a page.
+      namesAreProps: !this.isPage(filePath) && [...bindings.values()].every(({ kind }) => kind === 'import' || kind === 'runtime'),
+    });
     const { handlers, events, styleRules } = compiled;
+    this.warnAboutStaleNames(ast, script, compiled);
+
     const extract = this.templateTransformer.extractStyles;
     if (extract) this.cssByFile.set(path.resolve(filePath), [scopedStyles, ...styleRules].filter(Boolean).join('\n'));
     // Without extraction the scoped CSS goes inside the root element, after the
     // content (paths index from the start). It used to be a sibling of the root,
     // which the component never returned: the CSS was silently dropped.
     const css = scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '';
-    const html = `<div class="${scopeId} pulse-component-${componentName.toLowerCase()}">${compiled.html}${css}</div>`;
+    const html = `<div class="${scopeId} pulse-component-${baseName.toLowerCase()}">${compiled.html}${css}</div>`;
 
     // The template as code. Its server argument is the element to hydrate.
-    const codegen = new TemplateCodegen(exprTag, new Set([
-      ...stateVars.map((s) => s.name), ...computedVars.map((c) => c.name),
-      ...declarations.filter((d) => /^\s*createSelector\s*\(/.test(d.value)).map((d) => d.name),
-    ]));
+    const named = (...kinds: string[]) => [...bindings].filter(([, { kind }]) => kinds.includes(kind)).map(([name]) => name);
+    const codegen = new TemplateCodegen(tag, new Set(named('signal', 'memo', 'selector')), named('prop'));
     const root = codegen.root({ ...compiled, html }, '_$h');
+    if (script.body.includes('_$prop(')) codegen.use('_$prop');
+    if (script.body.includes('_$memo(')) codegen.use('_$memo');
 
     // Event types beyond the runtime's default delegated set.
     const DEFAULT_EVENTS = new Set(['click', 'input', 'change', 'submit', 'keydown', 'keyup', 'focus', 'blur']);
     const extraEvents = [...events].filter((event) => !DEFAULT_EVENTS.has(event));
     const delegate = extraEvents.length ? `${codegen.use('_$delegate')}(${JSON.stringify(extraEvents)});\n` : '';
 
-    moduleCode += `${codegen.imports()}
+    const runtime = new Set([...script.runtime, ...compiled.runtime]);
+    const imports = [...(runtime.size ? [`import { ${[...runtime].join(', ')} } from 'sokudo/runtime';`] : []), ...script.imports];
+    let name = baseName;
+    while (runtime.has(name) || bindings.get(name)?.kind === 'import' || bindings.get(name)?.kind === 'runtime' || !isFunctionName(name)) name += '_';
+
+    const table = [
+      // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
+      handlers.length ? `${root.node}.__px = { t: '${tag}', x: [${handlers.join(', ')}] };\n` : '',
+      compiled.namedHandlers ? `${root.node}.__pulseHandlers = { ${named('function').join(', ')} };\n` : '',
+    ].join('');
+    return `${imports.join('\n')}
+${codegen.imports()}
 ${codegen.templates.join('')}${delegate}
-export default function ${componentName}(props) {
+export default function ${name}(props) {
   props = props || {};
   const _$h = props._hydrationNode;
+${script.body.trim() ? `${script.body}\n;` : ''}${root.code}${table}  return ${root.node};
+}
 `;
+  }
 
-    const declared = new Set([...computedVars, ...declarations, ...functions].map((d) => d.name));
-    // In the order of the file, so a statement can use everything above it. The properties
-    // of a state object are not statements of their own and go first.
-    const properties = stateVars.filter((s) => !statements.includes(s));
-    for (const statement of [...properties, ...statements]) {
-      if ('code' in statement) {
-        moduleCode += `  ${transformUserCode(statement.code)}\n`;
-        continue;
-      }
-      const { name, value, setterName } = statement;
-      moduleCode += `  const [get_${name}, ${setterName || `set_${name}`}] = createSignal(${value});\n`;
-      // Template bindings call state as `name()`.
-      if (!declared.has(name) && /^[A-Za-z_$][\w$]*$/.test(name)) moduleCode += `  const ${name} = get_${name};\n`;
+  private isPage(filePath: string): boolean {
+    const { root, pages } = this.config;
+    return !!pages?.dir && path.resolve(filePath).startsWith(path.resolve(root || '.', pages.dir) + path.sep);
+  }
+
+  /** `{count}` with `let count = 0` and a function that does `count++` keeps showing 0. */
+  private warnAboutStaleNames(ast: ComponentAST, script: CompiledScript, template: TransformedTemplate) {
+    const stale = [...template.stale.map(([name, at]) => ({ name, at, section: 'template' as const })),
+      ...[...script.changed].filter(([name]) => template.shown.has(name)).map(([name, at]) => ({ name, at, section: 'script' as const }))];
+    for (const { name, at, section } of stale) {
+      const message = `${name} changes here, but it is not a signal, so the page keeps showing the first value. Use const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…)`;
+      const error = ast.metadata.locate(new SourceError(message, at, section)) as Error;
+      if (this.warned.has(error.message)) continue;
+      this.warned.add(error.message);
+      console.warn(`⚠ ${error.message.replace('Sokudo Error: ', '')}`);
     }
-
-    // `state.x` reads and writes signals, for components written with a state object.
-    if (/\bstate\b/.test(scriptContent + template)) {
-      const accessors = [
-        ...stateVars.map(({ name, setterName }) =>
-          `    get ${name}() { return get_${name}(); },\n    set ${name}(v) { ${setterName || `set_${name}`}(v); },\n`),
-        ...computedVars.map(({ name }) => `    get ${name}() { return ${name}(); },\n`),
-      ];
-      moduleCode += `  const state = {\n${accessors.join('')}  };\n\n`;
-    }
-
-    moduleCode += root.code;
-    // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
-    if (handlers.length) moduleCode += `${root.node}.__px = { t: '${exprTag}', x: [${handlers.join(', ')}] };\n`;
-    if (compiled.namedHandlers) moduleCode += `${root.node}.__pulseHandlers = { ${functions.map((f) => f.name).join(', ')} };\n`;
-    moduleCode += `  return ${root.node};\n}\n`;
-
-    return moduleCode;
   }
 }
 
-/** Rewrite {name} to {props.name} in text and attributes, except names that mean something else there. */
-function expandProps(node: ParsedNode, known: Set<string>): ParsedNode {
-  const expand = (code: string) => {
-    const name = code.trim();
-    return /^[A-Za-z_$][\w$]*$/.test(name) && !known.has(name) && !/^(true|false|null|undefined|NaN|Infinity|props|index)$/.test(name) ? `props.${name}` : code;
-  };
-  const attributes = node.attributes && new Map([...node.attributes].map(([key, value]) =>
-    [key, typeof value === 'string' ? value : { ...value, code: expand(value.code) }]));
-  const as = node.tag === 'List' ? node.attributes?.get('as') ?? 'item' : null;
-  const inside = as ? new Set([...known, typeof as === 'string' ? as : as.code]) : known;
-  return {
-    ...node,
-    ...(node.type === 'expression' && { content: expand(node.content || '') }),
-    ...(attributes && { attributes }),
-    ...(node.children && { children: node.children.map((child) => expandProps(child, inside)) }),
-  };
+/** Whether a function can have this name: a page can be called new.pulse. */
+function isFunctionName(name: string): boolean {
+  try {
+    acorn.parse(`function ${name}() {}`, { ecmaVersion: 'latest', sourceType: 'module' });
+    return true;
+  } catch {
+    return false;
+  }
 }

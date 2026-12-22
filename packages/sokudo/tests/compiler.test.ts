@@ -2,7 +2,7 @@ import { describe, test, expect } from 'bun:test';
 import { TemplateTransformer, type Op } from '../src/server/template-transformer';
 import { HTMLParser } from '../src/bundler/compiler/html-parser';
 import { ComponentCompiler } from '../src/server/component-compiler';
-import { ScriptParser } from '../src/server/script-parser';
+import { bindings } from './helpers/bindings';
 import { createDefaultConfig } from '../src/bundler/types';
 
 describe('Sokudo Compiler: TemplateTransformer', () => {
@@ -20,9 +20,9 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
     const root = parser.parse(template);
 
     // Mock state variables
-    const stateVars = [{ name: 'isOpen', value: 'false' }];
+    const names = bindings({ signal: ['isOpen'] });
 
-    const result = transformer.transform(root, stateVars);
+    const result = transformer.transform(root, { bindings: names });
 
     // The markup keeps only an empty host. The condition and the branch are data for the code generator.
     expect(result.html).toBe('<pulse-show style="display:contents"></pulse-show>');
@@ -40,9 +40,9 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
 
     const root = parser.parse(template);
 
-    const stateVars = [{ name: 'items', value: '[]' }];
+    const names = bindings({ signal: ['items'] });
 
-    const result = transformer.transform(root, stateVars);
+    const result = transformer.transform(root, { bindings: names });
 
     expect(result.html).toBe('<pulse-list style="display:contents"></pulse-list>');
     expect(result.ops).toHaveLength(1);
@@ -64,11 +64,8 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
       </table>
     `;
     const root = parser.parse(template);
-    const stateVars = [
-      { name: 'data', value: '[]' },
-      { name: 'selected', value: 'null' },
-    ];
-    const result = transformer.transform(root, stateVars);
+    const names = bindings({ signal: ['data', 'selected'], function: ['select'] });
+    const result = transformer.transform(root, { bindings: names });
     expect(result.ops.map((op) => op.type)).toEqual(['list']);
     // The browser would add the <tbody>, and a host element cannot be in it.
     expect(result.html).toBe('<table><tbody><!--[--><!--]--></tbody></table>');
@@ -81,12 +78,9 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
 
     const root = parser.parse(template);
 
-    const stateVars = [
-      { name: 'count', value: '0' },
-      { name: 'increment', value: '() => {}' }
-    ];
+    const names = bindings({ signal: ['count'], function: ['increment'] });
 
-    const result = transformer.transform(root, stateVars);
+    const result = transformer.transform(root, { bindings: names });
 
     // Expect event binding
     // Check HTML for event attribute (static delegation)
@@ -107,21 +101,21 @@ describe('Sokudo SFC compiler', () => {
   test('emits package runtime specifiers and keeps list class bindings in-item', async () => {
     const compiler = new ComponentCompiler(
       createDefaultConfig({ build: { minify: false } }),
-      new ScriptParser(),
       new TemplateTransformer(),
     );
     const source = `
 <script>
-const state = { data: [], selected: null };
+const [data, setData] = createSignal([]);
+const [selected, setSelected] = createSignal(null);
 function buildData(count) {
   const data = new Array(count);
   for (let i = 0; i < count; i++) data[i] = { id: i, label: 'x' };
   return data;
 }
-function select(id) { state.selected = id; }
+function select(id) { setSelected(id); }
 </script>
-<table><List each={state.data} as="row" key={row.id}>
-  <tr class={state.selected === row.id ? "danger" : ""}>
+<table><List each={data} as="row" key={row.id}>
+  <tr class={selected === row.id ? "danger" : ""}>
     <td>{row.id}</td>
     <td><a onClick={() => select(row.id)}>{row.label}</a></td>
   </tr>
@@ -135,14 +129,13 @@ function select(id) { state.selected = id; }
     expect(code).toContain('danger');
     expect(code).toMatch(/const data = new Array/);
     expect(code).toMatch(/data\[i\] = \{ id: i/);
-    expect(code).not.toMatch(/get_data\[i\]/);
+    expect(code).not.toMatch(/data\(\)\[i\]/);
   });
 });
 
 describe('Nested template-literal class attributes', () => {
   test('class={`btn btn-${x}`} emits valid JS that terser accepts', async () => {
     const { ComponentCompiler } = await import('../src/server/component-compiler');
-    const { ScriptParser } = await import('../src/server/script-parser');
     const { TemplateTransformer } = await import('../src/server/template-transformer');
     const { minify } = await import('terser');
 
@@ -153,7 +146,6 @@ describe('Nested template-literal class attributes', () => {
 
     const compiler = new ComponentCompiler(
       { root: process.cwd(), srcDir: 'src', outDir: 'dist' } as any,
-      new ScriptParser(),
       new TemplateTransformer(),
     );
     const code = await compiler.compile('Button.pulse', src);
@@ -165,7 +157,6 @@ describe('Nested template-literal class attributes', () => {
 
   test('docs/components.pulse compiles and minifies', async () => {
     const { ComponentCompiler } = await import('../src/server/component-compiler');
-    const { ScriptParser } = await import('../src/server/script-parser');
     const { TemplateTransformer } = await import('../src/server/template-transformer');
     const { minify } = await import('terser');
     const { readFileSync } = await import('fs');
@@ -174,7 +165,6 @@ describe('Nested template-literal class attributes', () => {
     const src = readFileSync(file, 'utf8');
     const compiler = new ComponentCompiler(
       { root: process.cwd(), srcDir: 'src', outDir: 'dist' } as any,
-      new ScriptParser(),
       new TemplateTransformer(),
     );
     const code = await compiler.compile(file, src);

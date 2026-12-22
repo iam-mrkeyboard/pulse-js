@@ -25,6 +25,8 @@ beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-dev-csp-'));
   writeFiles(root, {
     'src/pages/index.pulse': `<script>\n  const [n, setN] = createSignal(1);\n</script>\n<button onClick={() => setN(n() + 1)}>{n}</button>\n`,
+    'src/lib/format.ts': `import { untrack } from 'sokudo/runtime';\nexport const format = (n: number): string => '#' + untrack(() => n);\n`,
+    'src/lib/site.json': `{ "title": "json" }`,
   });
   const port = 40000 + Math.floor(Math.random() * 20000);
   const config = createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port, hmr: true, open: false } } as any);
@@ -54,6 +56,20 @@ test('the page names the modules its entry imports, so they load together', asyn
   const named = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
   const imported = [...entry.matchAll(/from ["']([^"']+)["']/g)].map((m) => m[1]);
   expect(named).toEqual(imported);
+});
+
+test('files a component imports arrive as JavaScript the browser can load (#52)', async () => {
+  const get = async (url: string) => {
+    const r = await fetch(base + '/__modules/src/lib/' + url);
+    return [r.status, r.headers.get('content-type'), (await r.text()).trim()];
+  };
+  const format = await get('format.ts');
+  expect(format.slice(0, 2)).toEqual([200, 'application/javascript']);
+  expect(format[2]).toContain('from "/runtime/core.js"');
+  expect(format[2]).not.toContain(': number');
+  expect(await get('format')).toEqual(format);
+  expect(await get('site.json')).toEqual([200, 'application/javascript', 'export default { "title": "json" };']);
+  expect((await get('missing'))[0]).toBe(404);
 });
 
 describe('dev server without inline scripts', () => {

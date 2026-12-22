@@ -23,6 +23,8 @@ export type ResourceLocation = {
 export type ComponentMetadata = {
   name: string;
   location: ResourceLocation;
+  /** Adds the file, line and column to an error thrown for the script or template. */
+  locate(error: unknown): unknown;
 };
 
 export type ScriptParseResult = ScriptAST;
