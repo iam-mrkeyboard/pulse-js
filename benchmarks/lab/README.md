@@ -23,7 +23,7 @@ Set `CHROME` if Chrome is not at `/usr/bin/google-chrome-stable`. `verify` repor
 | File | What it is |
 | --- | --- |
 | `src/core2.js` | Prototype reactive core |
-| `core/` | Builds the same apps with two versions of the real runtime (`bun core/build.ts <git ref>`) |
+| `core/` | Builds the same apps with this checkout and with a git ref, each with its own compiler and runtime (`bun core/build.ts <git ref>`) |
 | `src/list2.js` | Prototype keyed list |
 | `src/dom2.js` | Prototype event delegation |
 | `nested/` | Rows with nested parts: today, two prototype designs, Solid, Svelte |
