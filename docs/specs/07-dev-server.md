@@ -29,7 +29,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | DEV-FR-3 | Saving a `.css` file updates styles without a reload. | Met |
 | DEV-FR-4 | Saving a `.pulse` file replaces only the changed component, and signals keep their values. A change the runtime cannot apply in place falls back to a full reload, with a console message saying why. | Gap: every save is a full reload, [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78). Planned for 1.0. Design input: [Bun's `import.meta.hot`](../research/bun-vs-vite.md#option-c-recommended-bun-now-plus-a-vite-plugin-after-10). |
 | DEV-FR-5 | A compile or render error shows an overlay in the browser with the file, line, a code frame and a suggestion. Fixing the file clears it. | Partial: an overlay exists, but most errors show a bare page, [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) |
-| DEV-FR-6 | The terminal shows one line per change and a correct startup time. | Gap: "Ready in 0ms", [#91](https://github.com/iam-mrkeyboard/pulse-js/issues/91) |
+| DEV-FR-6 | The terminal shows one line per change and a correct startup time. | Met for startup time |
 | DEV-FR-7 | The legacy import specifiers `pulse/runtime*` and `pulse-framework/runtime*` resolve until the release after the rename, with a deprecation warning. | Met (no warning). Removal is tracked with [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) |
 | DEV-FR-8 | A busy port is reported in one line, or the next free port is used. | Gap: [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | DEV-FR-9 | `devServer.open: true` opens the browser. | Gap: ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
@@ -38,6 +38,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 
 | Situation | Observable result | Test |
 | --- | --- | --- |
+| The dev server starts with a process uptime of 1.234 seconds | The terminal shows `Ready in 1234ms` | `tests/dev-csp.test.ts` |
 | A page served by `sokudo dev` | External scripts only, no import map; runtime modules served as JS; hydration keeps the server-rendered nodes | `tests/dev-csp.test.ts`, `tests/hydrate-devserver.test.ts` |
 | Load each of the 30 docs pages from `sokudo dev` in a browser | Hydrates with 0 errors and 0 CSP violations under `script-src 'self'` | Checked by hand for v0.18; to automate ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)) |
 | Click the counter to 5, then edit the counter's markup | The new markup shows and the count is still 5 | None yet ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)) |

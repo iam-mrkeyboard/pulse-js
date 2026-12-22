@@ -140,7 +140,7 @@ export class DevServer {
       `  HMR:      ${this.config.devServer.hmr ? '✓ Enabled' : '✗ Disabled'}`,
     );
     console.log(`  Cache:    ✓ Enabled`);
-    console.log(`\n  Ready in ${process.uptime().toFixed(0)}ms\n`);
+    console.log(`\n  Ready in ${(process.uptime() * 1000).toFixed(0)}ms\n`);
   }
 
   private async servePage(pathname: string): Promise<Response> {

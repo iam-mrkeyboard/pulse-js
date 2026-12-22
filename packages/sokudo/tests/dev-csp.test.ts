@@ -1,5 +1,5 @@
 /** Regression: `sokudo dev` pages use no inline scripts (work under script-src 'self'). */
-import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
+import { spyOn, describe, test, expect, beforeAll, afterAll } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,6 +16,7 @@ let root = '';
 let dev: DevServer;
 let base = '';
 const origLog = console.log;
+const startupMessages: string[] = [];
 
 beforeAll(async () => {
   // The test preload installs happy-dom's Response/fetch globally; Bun.serve needs
@@ -27,17 +28,26 @@ beforeAll(async () => {
   });
   const port = 40000 + Math.floor(Math.random() * 20000);
   const config = createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port, hmr: true, open: false } } as any);
-  console.log = () => {};
+  console.log = (...args) => { startupMessages.push(args.join(' ')); };
   const { ensureSSRDom } = await import('../src/server/ssr');
   ensureSSRDom();
   dev = new DevServer(config);
-  await dev.start();
+  const uptime = spyOn(process, 'uptime').mockReturnValue(1.234);
+  try {
+    await dev.start();
+  } finally {
+    uptime.mockRestore();
+  }
   base = `http://localhost:${port}`;
 });
 afterAll(() => {
   dev?.stop();
   console.log = origLog;
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('reports process uptime in milliseconds when the dev server is ready', () => {
+  expect(startupMessages.some(message => message.includes('Ready in 1234ms'))).toBe(true);
 });
 
 describe('dev server without inline scripts', () => {
