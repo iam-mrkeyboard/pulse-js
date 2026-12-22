@@ -1,6 +1,6 @@
 # Releasing
 
-**Updated** 2026-12-19. Only the maintainer cuts releases. Contributors never create tags or GitHub releases.
+**Updated** 2026-12-22. Only the maintainer cuts releases. Contributors never create tags or GitHub releases.
 
 ## Versioning policy
 
@@ -10,6 +10,28 @@ Defined in [decision 0013](../decisions/0013-versioning-before-1-0.md):
 - A **patch** release (`0.x.y`) never breaks anything.
 - `sokudo` and `create-sokudo` always share a version. The VS Code extension has its own.
 - After 1.0, Semantic Versioning applies in full.
+
+## When to release
+
+A release is a small set of finished improvements, not a finished list of issues. Run this check after every merge to `master`.
+
+**Release a minor version when any of these is true:**
+
+- A theme is finished: something you can describe to users in one sentence, such as "lists are faster and tables work".
+- Two changes that can break an app are waiting. More than two makes upgrading hard.
+- Four weeks have passed since the last release, and `master` has something users would notice.
+
+**Release a patch right away** for a security problem, or for a crash or data loss that the last release introduced.
+
+**Do not release yet when:**
+
+- something that worked in the last release is broken on `master`
+- a change is half done, for example the compiler has it and the runtime does not
+- a fix for a privately reported vulnerability is ready but not included
+
+Open issues are not a reason to wait, even when they are in the milestone. Move them to a later one. Known bugs that existed in the last release do not block the next one.
+
+**Keep milestones small.** One theme, and about ten issues at most. When a milestone grows past that, split it. A bug found on the way goes to a later milestone unless unreleased work caused it.
 
 ## Where the version lives
 
@@ -27,7 +49,7 @@ All of these change together, in one commit:
 
 ## Release checklist
 
-1. **Milestone done.** Every issue in the milestone is closed or moved, with a reason, to a later one ([roadmap](../roadmap.md)).
+1. **Decide what is in.** Run the check [above](#when-to-release). Move the milestone's open issues to a later one ([roadmap](../roadmap.md)).
 2. **Review written.** Pass the [release review gate](../roadmap.md#release-review-gate) and save it as `docs/reviews/<version>.md`. It covers:
    - tests and typecheck
    - the real-browser hydration and CSP check ([testing](testing.md#hydration-and-csp-checks-in-a-real-browser))

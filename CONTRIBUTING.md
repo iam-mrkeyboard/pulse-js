@@ -39,7 +39,7 @@ Scopes are optional. Mark breaking changes with `!` after the type or a `BREAKIN
 
 ## Releases
 
-Only the maintainer tags and publishes. The procedure is in [docs/development/releasing.md](docs/development/releasing.md).
+Releases are small and frequent, and do not wait for every issue in a milestone. Only the maintainer tags and publishes. When and how is in [docs/development/releasing.md](docs/development/releasing.md).
 
 ## Code of conduct
 

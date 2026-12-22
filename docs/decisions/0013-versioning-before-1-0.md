@@ -16,4 +16,4 @@
 
 - Each release's CHANGELOG entry is part of the [release review gate](../roadmap.md#release-review-gate).
 - Compiled output and runtime must come from the same version. A page built with 0.19 must not load the 0.20 runtime, and the bundler guarantees this by bundling the runtime into each build.
-- The full release procedure is in [development/releasing.md](../development/releasing.md).
+- When to release, and the full procedure, are in [development/releasing.md](../development/releasing.md).
