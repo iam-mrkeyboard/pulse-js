@@ -12,7 +12,7 @@ Requirements are numbered `BLD-FR-n`.
 2. Classifies each page. A page is **interactive** if it, or any component it imports, uses signals, effects, lifecycle functions, the `state` object, browser APIs, `on*` handlers or `bind:`. Otherwise it is **static**.
 3. Bundles one hydration entry per interactive page with `Bun.build`. Shared code goes into `chunk-<hash>.js` files.
 4. Renders every page to HTML at build time ([specs 03](03-rendering-and-hydration.md#server-rendering)).
-5. Writes one stylesheet per page ([specs 04](04-styling-and-csp.md#where-css-goes)).
+5. Writes one stylesheet per page, or puts it in the HTML with `optimization.inlineCSS` ([specs 04](04-styling-and-csp.md#where-css-goes)).
 6. Compresses files larger than 1 KB to `.gz` and `.br`, writes `manifest.json`, and deletes files from the previous build that this build did not write.
 
 ## Output layout
@@ -30,6 +30,7 @@ dist/
 │   ├── chunk-<hash>.js             code shared between pages
 │   ├── page-counter-<hash>.css     one stylesheet per page
 │   └── page-index-<hash>.css
+├── _headers                        CSP for Netlify and Cloudflare Pages (only with inlineCSS)
 ├── manifest.json                   pages, sizes, bundles, build stats
 └── .sokudo-files.json              files written by this build (for cleanup)
 ```
