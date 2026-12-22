@@ -41,7 +41,7 @@ dist/
 | BLD-FR-2 | A static page's HTML references no JavaScript file. | Met (v0.17) |
 | BLD-FR-3 | Asset file names carry a content hash, so they can be cached forever. HTML file names do not. | Met |
 | BLD-FR-4 | Files from the previous build that this build did not write are deleted. Files the build never wrote (a `dist/CNAME` you added) are never touched. | Met (v0.18) |
-| BLD-FR-5 | Every file in `public/` is copied to the root of `dist/` unchanged, except names that start with a dot (`.well-known` is copied). If the build writes a file with the same name, that one wins and the build warns. | Met (unreleased) |
+| BLD-FR-5 | Every file in `public/` is copied to the root of `dist/` unchanged, except names that start with a dot (`.well-known` is copied). If the build writes a file with the same name, that one wins and the build warns. | Met (v0.19) |
 | BLD-FR-6 | Files larger than 1 KB get `.gz` (level 9) and `.br` copies when `optimization.compress` is on. | Met |
 | BLD-FR-7 | Output JavaScript targets the browser matrix in the [product overview](00-overview.md#platform-scope) (ES2022). | Gap: uses Bun's unpinned `browser` target |
 | BLD-FR-8 | A page with dynamic segments (`[slug].pulse`) produces one HTML file per path its `paths()` returns. | Planned for 1.0: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
@@ -52,16 +52,16 @@ dist/
 | ID | Requirement | Status |
 | --- | --- | --- |
 | BLD-FR-20 | `build.minify` (default on) minifies JavaScript, CSS and HTML. | Met |
-| BLD-FR-21 | Source maps are off by default in production and on with `build.sourcemap: true`, written as external `.map` files. | Met (unreleased) |
+| BLD-FR-21 | Source maps are off by default in production and on with `build.sourcemap: true`, written as external `.map` files. | Met (v0.19) |
 | BLD-FR-22 | Every option in `sokudo.config.ts` either works or is removed from the type. | Gap: many are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43). Full list in [specs 06](06-cli-and-config.md#configuration). |
 
 ## Errors and exit codes
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Met (unreleased) |
-| BLD-FR-31 | A bundling error shows Bun's real messages, not just "Bundle failed". | Met (unreleased) |
-| BLD-FR-32 | A server-rendering error fails the build with code 1 and names every page that has one. No page is written then. With `build.ssrErrors: 'warn'`, an interactive page is written without content instead. | Met (unreleased) |
+| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Met (v0.19) |
+| BLD-FR-31 | A bundling error shows Bun's real messages, not just "Bundle failed". | Met (v0.19) |
+| BLD-FR-32 | A server-rendering error fails the build with code 1 and names every page that has one. No page is written then. With `build.ssrErrors: 'warn'`, an interactive page is written without content instead. | Met (v0.19) |
 | BLD-FR-33 | The build summary shows only meaningful numbers. | Gap: "Cache Hit Rate: NaN%", and "Islands" counts pages, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74), [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
 
 ## Acceptance checks

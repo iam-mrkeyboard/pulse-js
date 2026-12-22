@@ -10,7 +10,7 @@
     },
     "apps/docs": {
       "name": "@sokudo/docs",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "dependencies": {
         "sokudo": "workspace:*",
       },
@@ -28,21 +28,21 @@
     },
     "examples/counter": {
       "name": "@sokudo/example-counter",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "dependencies": {
         "sokudo": "workspace:*",
       },
     },
     "packages/create-sokudo": {
       "name": "create-sokudo",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "bin": {
         "create-sokudo": "./bin/create-sokudo.js",
       },
     },
     "packages/sokudo": {
       "name": "sokudo",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "bin": {
         "sokudo": "./bin/sokudo.js",
       },

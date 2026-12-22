@@ -19,21 +19,21 @@ Requirements are numbered `RN-FR-n`. The code the compiler prints and the marker
 | --- | --- | --- |
 | RN-FR-1 | A component builds its DOM by cloning a template parsed once per component, then finds bound nodes by child path. | Met ([decision 0004](../decisions/0004-template-cloning-with-path-walk.md)) |
 | RN-FR-2 | A text binding writes the node's text, never HTML. | Met |
-| RN-FR-3 | An attribute binding removes the attribute for `false`, `null` and `undefined`, sets it empty for `true`, and sets the state of form fields and media (`value`, `checked`, `selected`, `muted`) as properties. | Met (unreleased) |
+| RN-FR-3 | An attribute binding removes the attribute for `false`, `null` and `undefined`, sets it empty for `true`, and sets the state of form fields and media (`value`, `checked`, `selected`, `muted`) as properties. | Met (v0.19) |
 | RN-FR-4 | A `style` binding writes through `style.cssText`, so it needs no `'unsafe-inline'`. | Met (v0.18) |
-| RN-FR-5 | Bound URL attributes (`href`, `src`, `action`, `formaction`, `data`) never carry a `javascript:` URL, on the server or in the browser. Such a URL becomes `about:blank#blocked`. One written directly in the markup stays. | Met (unreleased) |
+| RN-FR-5 | Bound URL attributes (`href`, `src`, `action`, `formaction`, `data`) never carry a `javascript:` URL, on the server or in the browser. Such a URL becomes `about:blank#blocked`. One written directly in the markup stays. | Met (v0.19) |
 
 ## Lists and conditionals
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | RN-FR-10 | A keyed `<List>` reconciles with prefix and suffix skipping, reuses rows by key, and moves only the rows outside the longest increasing subsequence. | Met (v0.16) |
-| RN-FR-11 | A row whose key is unchanged but whose item was replaced is updated in place: only values that differ are written, and typed text, focus and component state stay. | Met, in place (unreleased, [0017](../decisions/0017-list-updates-in-place.md)) |
-| RN-FR-12 | `index` inside a row is live and updates when the row moves. | Met (unreleased, [0017](../decisions/0017-list-updates-in-place.md)) |
-| RN-FR-13 | Duplicate keys warn in development only. Production code contains no development checks. | Met (unreleased, [0017](../decisions/0017-list-updates-in-place.md)) |
-| RN-FR-14 | `<Show>` re-renders only when the condition changes between truthy and falsy, not when it changes from one truthy value to another. | Met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)) |
+| RN-FR-11 | A row whose key is unchanged but whose item was replaced is updated in place: only values that differ are written, and typed text, focus and component state stay. | Met, in place (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
+| RN-FR-12 | `index` inside a row is live and updates when the row moves. | Met (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
+| RN-FR-13 | Duplicate keys warn in development only. Production code contains no development checks. | Met (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
+| RN-FR-14 | `<Show>` re-renders only when the condition changes between truthy and falsy, not when it changes from one truthy value to another. | Met (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)) |
 | RN-FR-15 | List and Show host elements (`pulse-list`, `pulse-show`) do not affect layout (`display: contents`). They are renamed to Sokudo names with one release of compatibility. | Met. Rename planned, [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) |
-| RN-FR-16 | Lists, Shows and components work inside elements with restricted content models (`<table>`, `<tbody>`, `<ul>`, `<select>`, `<svg>`), on the server and after hydration. | Met for Lists (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Gap for components: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
+| RN-FR-16 | Lists, Shows and components work inside elements with restricted content models (`<table>`, `<tbody>`, `<ul>`, `<select>`, `<svg>`), on the server and after hydration. | Met for Lists (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)). Gap for components: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
 
 ## Events
 
@@ -42,9 +42,9 @@ Handlers are not attached per element. The runtime listens once per event type o
 | ID | Requirement | Status |
 | --- | --- | --- |
 | RN-FR-20 | Every `on*` handler in the markup runs for its event, including types outside the default set. | Met (v0.18) |
-| RN-FR-21 | A bubbling event runs the handlers on the target and on each ancestor, innermost first, until one calls `stopPropagation()`. | Met (unreleased) |
-| RN-FR-22 | `event.currentTarget` is the element that declared the handler. | Met (unreleased) |
-| RN-FR-23 | A non-bubbling event (`focus`, `blur`, `mouseenter`, …) runs only the handler on the element it happened to. | Met (unreleased) |
+| RN-FR-21 | A bubbling event runs the handlers on the target and on each ancestor, innermost first, until one calls `stopPropagation()`. | Met (v0.19) |
+| RN-FR-22 | `event.currentTarget` is the element that declared the handler. | Met (v0.19) |
+| RN-FR-23 | A non-bubbling event (`focus`, `blur`, `mouseenter`, …) runs only the handler on the element it happened to. | Met (v0.19) |
 | RN-FR-24 | A handler inside a List row receives the row item, the index and the enclosing rows, for rows rendered on the server and rows added later. | Met (v0.18) |
 
 ## Server rendering
@@ -53,10 +53,10 @@ Handlers are not attached per element. The runtime listens once per event type o
 | --- | --- | --- |
 | RN-FR-30 | Every page is rendered to HTML at build time. Interpolated values are escaped. | Met |
 | RN-FR-31 | Server rendering does not pretend to be a browser. `typeof window === 'undefined'` is true, and no simulated user agent, viewport size or `localStorage` leaks into the HTML. | Gap: [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) |
-| RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | Met (unreleased) |
-| RN-FR-33 | A render error fails the build with the page and the error ([XCUT-6](00-overview.md#requirements-for-every-feature)). | Met (unreleased) |
+| RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | Met (v0.19) |
+| RN-FR-33 | A render error fails the build with the page and the error ([XCUT-6](00-overview.md#requirements-for-every-feature)). | Met (v0.19) |
 | RN-FR-34 | Pages can set their `<head>` (title, meta, canonical, JSON-LD). | Planned for 1.0: [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41). JSON-LD works in the page body. |
-| RN-FR-35 | The script runs on the server like in the browser, effects included. Timers do not start and `fetch` never answers while a page renders, so neither can hold up or change the HTML. | Met (unreleased, [0018](../decisions/0018-scripts-as-javascript.md)) |
+| RN-FR-35 | The script runs on the server like in the browser, effects included. Timers do not start and `fetch` never answers while a page renders, so neither can hold up or change the HTML. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 
 ## Hydration
 

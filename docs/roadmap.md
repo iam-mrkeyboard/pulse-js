@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2026-12-18.** v0.18.0 shipped on 2026-10-05: the CSP-safe runtime and strict style CSP. The npm rename to Sokudo is merged but not released. The December audit filed issues #10 to #90 ([review](reviews/2026-12-audit.md)). Writing the specs added #91 to #94. The engineering docs are being rebuilt on branch `docs/professional-docs`.
+**2026-12-23.** v0.19.0 is ready to release: scripts are plain JavaScript, lists keep their rows, events and forms work as in HTML, and Pulse is called Sokudo ([review](reviews/0.19.0.md)). It is level with Solid 2 in js-framework-benchmark ([progress](#progress)). The package is not on npm yet.
 
 - **What works today:**
   - `.pulse` components with signals, List and Show
@@ -15,7 +15,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
   - a dev server with live reload
 - **What blocks real use:**
   - not being on npm ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49))
-- **Next:** release v0.19.0. The reactive core ([0015](decisions/0015-reactive-core.md)), templates as direct code ([0016](decisions/0016-templates-as-dom-code.md)), List ([0017](decisions/0017-list-updates-in-place.md)), the script compiler ([0018](decisions/0018-scripts-as-javascript.md)) and the build fixes are done. Scoped CSS and components in tables moved to v0.20: they need components without a wrapper element, which is a breaking change of its own.
+- **Next:** v0.20, Published as Sokudo. Components without a wrapper element come first, because components in tables ([#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81)) and CSS that stays inside its component ([#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60)) need them, and it is a breaking change.
 
 ## Milestones
 
@@ -50,7 +50,7 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 
 ### v0.19 Correctness (0)
 
-Every issue is fixed. The release review is next.
+Every issue is fixed ([review](reviews/0.19.0.md)).
 
 
 ### v0.20 Published as Sokudo (29)

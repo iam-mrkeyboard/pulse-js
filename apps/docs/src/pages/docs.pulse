@@ -49,7 +49,7 @@
         <div class="info-icon">🚀</div>
         <div>
           <h4>Why Sokudo?</h4>
-          <p>Sokudo combines the best ideas from React, Svelte, and Solid into a cohesive framework with a tiny runtime (~0.8KB). Fine-grained reactivity means surgical DOM updates without virtual DOM overhead.</p>
+          <p>Sokudo combines the best ideas from React, Svelte, and Solid into a cohesive framework. A page without interactivity ships no JavaScript. Fine-grained reactivity means surgical DOM updates without virtual DOM overhead.</p>
         </div>
       </div>
     </section>

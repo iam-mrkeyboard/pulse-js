@@ -2,7 +2,7 @@
 
 **A Bun-native web framework** that compiles `.pulse` components to direct DOM updates with fine-grained signals. Pages without interactivity ship no JavaScript, and production pages run under a strict Content Security Policy with no configuration.
 
-[![Version](https://img.shields.io/badge/version-0.18.0-blue.svg)](https://github.com/iam-mrkeyboard/pulse-js)
+[![Version](https://img.shields.io/badge/version-0.19.0-blue.svg)](https://github.com/iam-mrkeyboard/pulse-js)
 [![CI](https://github.com/iam-mrkeyboard/pulse-js/actions/workflows/ci.yml/badge.svg)](https://github.com/iam-mrkeyboard/pulse-js/actions/workflows/ci.yml)
 [![Bun](https://img.shields.io/badge/Bun-Native-black.svg)](https://bun.sh)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -14,7 +14,7 @@ Sokudo is **pre-1.0**. A minor release may break APIs, always with a migration n
 ## Features
 
 - **Fine-grained reactivity.** Signals update the DOM nodes that depend on them. There is no virtual DOM, and a component function runs once.
-- **Zero JS for static pages.** A page whose components use no signals, effects, handlers or `bind:` ships HTML and CSS only (17 of the 26 docs pages).
+- **Zero JS for static pages.** A page whose components use no signals, effects, handlers or `bind:` ships HTML and CSS only (18 of the 27 docs pages).
 - **Server-rendered, then adopted.** Every page is rendered at build time. Interactive pages hydrate the existing DOM instead of rebuilding it.
 - **Strict CSP by default.** Template expressions compile to closures, with no `eval` or `new Function`. Component CSS is a linked stylesheet. Production pages pass `default-src 'self'` with no nonce, hash or setting.
 - **Scoped styles.** `<style>` in a component applies to that component.
@@ -24,12 +24,12 @@ Sokudo is **pre-1.0**. A minor release may break APIs, always with a migration n
 
 ## Size
 
-Measured 2026-12-18 and 2026-12-19 with Bun 1.4.5, gzip level 9 ([method](docs/research/benchmarks.md)):
+Measured 2026-12-23 with Bun 1.5.0, gzip level 9 ([method](docs/research/benchmarks.md)):
 
 | What | gzip |
 | --- | ---: |
-| Whole client runtime, every module and export | 7.2 KB |
-| `examples/counter` interactive page, including hydration | 4.6 KB |
+| Whole client runtime, every module and export | 8.7 KB |
+| `examples/counter` interactive page, including hydration | 3.4 KB |
 | A static page | 0 KB |
 
 ## Quick start

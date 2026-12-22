@@ -29,33 +29,17 @@ Run one file with `bun test packages/sokudo/tests/list.test.ts`, or one test by 
 
 ## Hydration and CSP checks in a real browser
 
-The tests run in happy-dom. Hydration and CSP must also be checked in a real browser before a release, until this is automated with Playwright ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)).
+The tests run in happy-dom. Before a release, also check every page in Chrome. It is not in CI yet ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)).
 
-1. Build the docs site: `bun run build:sokudo && bun run build:docs`.
-2. Serve `apps/docs/dist` with a strict CSP header. Save this as a scratch file (not in the repository) and run `bun serve-csp.ts apps/docs/dist`:
+```bash
+bun run build
+bun benchmarks/micro/check-pages.ts production   # the built docs site and counter, with default-src 'self'
+bun benchmarks/micro/check-pages.ts dev          # sokudo dev, with script-src 'self', compared with the built pages
+```
 
-   ```ts
-   const root = process.argv[2] ?? 'dist';
-   const server = Bun.serve({
-     port: 4173,
-     async fetch(req) {
-       let p = new URL(req.url).pathname;
-       if (p.endsWith('/')) p += 'index.html';
-       let f = Bun.file(root + p);
-       if (!(await f.exists())) f = Bun.file(root + p + '/index.html');
-       if (!(await f.exists())) return new Response('Not found', { status: 404 });
-       return new Response(f, { headers: { 'Content-Security-Policy': "default-src 'self'" } });
-     },
-   });
-   console.log(`http://localhost:${server.port}`);
-   ```
+It opens every page and clicks every button. A page fails on a console error or warning, an exception, a missing file, a CSP violation, text that changes when the page hydrates, or a development page that looks different from the built one. It lists the buttons that changed nothing: check those by hand. Set `CHROME` if Chrome is not at `/usr/bin/google-chrome-stable`.
 
-3. Open every page in Chrome with DevTools open. Each page must show:
-   - 0 CSP violations in the console
-   - 0 hydration warnings (`[Sokudo] Hydration mismatch`, `No SSR root found`)
-   - working interactive parts (counters count, lists reorder, Show toggles)
-   - no visual difference from `sokudo dev`
-4. Record the result in the release review ([roadmap](../roadmap.md#release-review-gate)).
+Record the result in the release review ([roadmap](../roadmap.md#release-review-gate)).
 
 ## Writing tests
 
