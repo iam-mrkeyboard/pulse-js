@@ -86,7 +86,7 @@ describe('an error in a server render fails the build (#54)', () => {
   const build = async (files: Record<string, string>, ssrErrors?: 'warn') => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-fail-'));
     writeFiles(root, files);
-    const result = await new SokudoBundler(createDefaultConfig({ root, build: { ssrErrors } as any })).build();
+    const result = await new SokudoBundler(createDefaultConfig({ root, build: { ssrErrors } })).build();
     const read = (page: string) => { try { return fs.readFileSync(path.join(root, 'dist', page), 'utf8'); } catch { return null; } };
     const pages = { index: read('index.html'), app: read('app/index.html') };
     fs.rmSync(root, { recursive: true });
@@ -121,7 +121,7 @@ describe('an error in a server render fails the build (#54)', () => {
 
 test('source maps are off unless asked for (#79)', () => {
   expect(createDefaultConfig().build.sourcemap).toBe(false);
-  expect(createDefaultConfig({ build: { sourcemap: true } } as any).build.sourcemap).toBe(true);
+  expect(createDefaultConfig({ build: { sourcemap: true } }).build.sourcemap).toBe(true);
 });
 
 describe('served', () => {
@@ -147,7 +147,7 @@ describe('served', () => {
   });
 
   test('development serves public/ at the root, after pages', async () => {
-    const server = new DevServer(createDefaultConfig({ root: fx.root, devServer: { port: 4979, hmr: false, open: false } }));
+    const server = new DevServer(createDefaultConfig({ root: fx.root, devServer: { port: 4979, hmr: false } }));
     await server.start();
     try {
       const get = async (url: string) => { const r = await fetch('http://localhost:4979' + url); return [r.status, await r.text()] as const; };

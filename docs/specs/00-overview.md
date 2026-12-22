@@ -39,7 +39,7 @@ The owner chose three areas where Sokudo must be clearly ahead of the frameworks
 | Data loading per page and `<head>` management | [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71), [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) |
 | Hot module replacement that keeps component state | [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) |
 | Islands: per-component hydration on interactive pages | [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
-| Published on npm as `sokudo` and `create-sokudo` | [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49), [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50) |
+| Published on npm as `sokudo` and `create-sokudo` | [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) |
 
 Milestones and exit checks are in the [roadmap](../roadmap.md).
 
@@ -60,7 +60,7 @@ Every spec, decision record and code review is checked against these.
 
 | Platform | Support | When |
 | --- | --- | --- |
-| Bun (dev server, build, SSR, CLI) | Required. Latest stable Bun is tested in CI. Developed and tested on Bun 1.5.0. The minimum version will be pinned in `engines` ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)). | Now |
+| Bun (dev server, build, SSR, CLI) | Required: 1.4.0 or newer (`engines`), checked when `sokudo` starts. Developed on Bun 1.5.0. | Now |
 | Node.js (build and dev) | Not supported. Planned after 1.0. | After 1.0 |
 | Built site | Static files, served by any host or CDN | Now |
 | Browsers | Evergreen browsers released in the last two years: Chrome, Edge, Firefox and Safari, desktop and mobile. Output syntax is pinned to ES2022 (today the build uses Bun's default `browser` target, which is not pinned). | Now |

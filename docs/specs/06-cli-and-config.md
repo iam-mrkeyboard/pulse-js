@@ -1,6 +1,6 @@
 # Specs 06: CLI, configuration and scaffolding
 
-**Status** Describes v0.18.0 (`packages/sokudo/src/cli/`, `bundler/types.ts`, `packages/create-sokudo`). **Updated** 2026-12-18.
+**Status** Describes v0.20 (`packages/sokudo/src/cli/`, `bundler/types.ts`, `packages/create-sokudo`). **Updated** 2026-12-23.
 
 **User story.** I type one short command for each thing I want to do. Every option I set does what it says, and a mistake gets a clear message instead of being ignored.
 
@@ -38,51 +38,41 @@ Requirements are numbered `CLI-FR-n`.
 
 ## Configuration
 
-`sokudo.config.ts` default-exports a config object, usually made with `createDefaultConfig({ … })` from `sokudo`. Every option and whether v0.18.0 honors it:
+`sokudo.config.ts` default-exports a config object, usually made with `createDefaultConfig({ … })` from `sokudo`. Every option:
 
-| Option | Default | Honored? |
+| Option | Default | Notes |
 | --- | --- | --- |
-| `root` | current directory | Yes |
-| `srcDir` | `./src` | Yes |
-| `outDir` | `./dist` | Yes |
-| `publicDir` | `./public` | Yes (v0.19) |
-| `pages.dir` | `./src/pages` | Yes |
-| `pages.defaultLayout` | none | **No**, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) (layouts: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)) |
-| `build.minify` | `true` | Yes |
-| `build.sourcemap` | `false` (`true` in v0.18.0) | Yes |
-| `build.target` | `'es2022'` | **No**: not passed to `Bun.build`, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
-| `build.splitting` | `true` | **No**: always on |
-| `build.treeshake` | `true` | **No** |
-| `build.islands` | `true` | **No**: whole pages hydrate, [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
-| `build.ssr` | `true` | **No**: server rendering always runs |
-| `build.ssrErrors` | `'error'` | Yes (v0.19): `'warn'` accepts interactive pages that can only run in a browser |
-| `optimization.inlineStyles` | `true` | **No** |
-| `optimization.criticalCSS` | `true` | **No** |
-| `optimization.inlineCSS` | `false` | Yes: `true`, or `{ maxSize, csp }` ([specs 04](04-styling-and-csp.md#where-css-goes)) |
-| `optimization.prefetch` | `true` | **No** |
-| `optimization.compress` | `'both'` | Yes: `'gzip'`, `'brotli'`, `'both'` |
-| `devServer.port` | `3000` | Yes |
-| `devServer.host` | `'localhost'` | Yes (v0.19) |
-| `devServer.allowedHosts` | `[]` | Yes (v0.19): more names to answer to, such as a tunnel's |
-| `devServer.hmr` | `true` | Yes (turns live reload on or off) |
-| `devServer.open` | `false` | **No** |
-| `debug` | `false` | Yes |
+| `root` | current directory | |
+| `srcDir` | `./src` | |
+| `outDir` | `./dist` | |
+| `publicDir` | `./public` | Copied as it is |
+| `pages.dir` | `./src/pages` | |
+| `build.minify` | `true` | |
+| `build.sourcemap` | `false` | Source maps publish your source |
+| `build.ssrErrors` | `'error'` | `'warn'` accepts interactive pages that can only run in a browser |
+| `optimization.inlineCSS` | `false` | `true`, or `{ maxSize, csp }` ([specs 04](04-styling-and-csp.md#where-css-goes)) |
+| `optimization.compress` | `'both'` | `'gzip'`, `'brotli'`, `'both'` or `false` |
+| `devServer.port` | `3000` | |
+| `devServer.host` | `'localhost'` | |
+| `devServer.allowedHosts` | `[]` | More names to answer to, such as a tunnel's |
+| `devServer.hmr` | `true` | Turns live reload on or off |
+| `debug` | `false` | |
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| CLI-FR-10 | Every option in the config type works. An option that is not implemented is not in the type. | Gap: 10 of 25 options are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
-| CLI-FR-11 | The config is validated when loaded. Unknown keys and wrong types produce a warning that names the key. | Gap |
+| CLI-FR-10 | Every option in the config type works. An option that is not implemented is not in the type. | Met (v0.20) |
+| CLI-FR-11 | The config is checked when loaded. Unknown keys and wrong types produce a warning that names the key. A config file that fails to load stops the command. | Met (v0.20) |
 | CLI-FR-12 | A `defineConfig()` helper gives editor completion without filling in defaults. | Proposed |
 
 ## Scaffolding
 
-`bun create sokudo <name>` copies `templates/basic`: `package.json`, `sokudo.config.ts`, `README.md`, and `src/pages/index.pulse` plus `counter.pulse`. It refuses to overwrite an existing folder and accepts letters, digits, `_` and `-` in the name.
+`bun create sokudo <folder>` copies `templates/basic`: `package.json`, `tsconfig.json`, `.gitignore`, `sokudo.config.ts`, `README.md`, a static home page, and a page with a counter component. `.` means the current folder. It never writes into a folder that has files in it, except a `.git` folder.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | CLI-FR-20 | `bun create sokudo my-app` works for anyone, from npm. | Gap: not published, [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) |
-| CLI-FR-21 | The scaffolder offers templates (minimal, with TypeScript, with routing) and prints the next steps. | Gap: one template, [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50) |
-| CLI-FR-22 | A newly scaffolded app builds and runs with the published packages. | Met inside the repo (checked in the [audit](../reviews/2026-12-audit.md)) |
+| CLI-FR-21 | The scaffolder prints the next steps, `--help` and `--version`, and leaves nothing behind when it fails. | Met (v0.20). One template. More come with TypeScript ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) and routing ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)). |
+| CLI-FR-22 | A newly scaffolded app builds and runs with the published packages. | Met for the packed packages, checked by hand. `tests/create-sokudo.test.ts` builds a new app with the code of this repository. |
 
 ## Acceptance checks
 
@@ -90,6 +80,6 @@ Requirements are numbered `CLI-FR-n`.
 | --- | --- | --- |
 | `sokudo frobnicate` | Error naming the command, exit 1 | Checked by hand ([audit](../reviews/2026-12-audit.md)); no test |
 | `sokudo build --outDir foo` | Error naming the unknown flag | None yet ([#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74)) |
-| Config sets `build.target: 'es2020'` | Output syntax is ES2020, or a warning says the option is not supported | None yet ([#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)) |
+| Config sets `build.treeshake: true` | A warning says it is not an option, and lists the ones in `build` | `tests/config.test.ts` |
 | `sokudo dev -p <busy port>` | One line naming the port, or a move to the next free port | None yet ([#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74)) |
 | `sokudo --version` | `Sokudo v<version>`; the version constant equals `package.json` | `tests/version.test.ts` (constant only) |

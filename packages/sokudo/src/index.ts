@@ -15,6 +15,7 @@ export { ComponentCompiler, TemplateTransformer } from './compiler/index';
 // Types
 export type {
   SokudoConfig,
+  UserConfig,
   ComponentNode,
   DependencyGraph,
   BuildResult,

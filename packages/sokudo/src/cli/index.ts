@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 //cli/index
 import { parseArgs } from 'util';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { SokudoConfig } from '../bundler/types';
 import { createDefaultConfig } from '../bundler/types';
@@ -94,27 +95,16 @@ async function main() {
 }
 
 async function loadConfig(configPath?: string): Promise<SokudoConfig> {
-  const defaultPath = path.resolve(process.cwd(), 'sokudo.config.ts');
-  const finalPath = configPath
-    ? path.resolve(process.cwd(), configPath)
-    : defaultPath;
-
-  try {
-    const module = await import(finalPath);
-    const userConfig = module.default;
-
-    // Merge with defaults
-    return createDefaultConfig(userConfig);
-  } catch (error: any) {
-    if (
-      error.code === 'MODULE_NOT_FOUND' ||
-      error.message?.includes('Cannot find module')
-    ) {
-      console.log(pc.yellow('⚠️  No sokudo.config.ts found, using defaults'));
-      return createDefaultConfig();
-    }
-    throw error;
+  const file = path.resolve(configPath ?? 'sokudo.config.ts');
+  if (!fs.existsSync(file)) {
+    if (configPath) throw new Error(`The config file ${configPath} does not exist`);
+    console.log(pc.yellow('⚠️  No sokudo.config.ts found, using defaults'));
+    return createDefaultConfig();
   }
+  // Errors in the file are shown. Using the defaults instead would build another site.
+  const { default: config } = await import(file);
+  if (!config || typeof config !== 'object') throw new Error(`${path.basename(file)} has no config: write export default createDefaultConfig({ … })`);
+  return createDefaultConfig(config);
 }
 
 async function cleanCommand(config: SokudoConfig) {

@@ -9,23 +9,12 @@ import { existsSync } from 'node:fs';
 import type { BunPlugin } from 'bun';
 import type { ComponentCompiler } from './component-compiler';
 
-/**
- * Locate the framework runtime directory. Prefer TypeScript sources
- * (repo / linked package), fall back to the prebuilt dist/runtime JS.
- */
-export function resolveRuntimeDir(): { dir: string; ext: '.ts' | '.js' } {
-  const candidates = [
-    path.resolve(import.meta.dir, '../runtime'), // src/server -> src/runtime
-    path.resolve(import.meta.dir, '../../src/runtime'), // dist/cli -> src/runtime
-    path.resolve(import.meta.dir, '../runtime'), // dist/cli -> dist/runtime (js)
-  ];
-  for (const dir of candidates) {
-    if (existsSync(path.join(dir, 'core.ts'))) return { dir, ext: '.ts' };
-  }
-  for (const dir of candidates) {
-    if (existsSync(path.join(dir, 'core.js'))) return { dir, ext: '.js' };
-  }
-  return { dir: path.resolve(import.meta.dir, '../runtime'), ext: '.ts' };
+/** The runtime's TypeScript sources. The build and the dev server compile them into pages. */
+export function runtimeDir(): string {
+  // From src/server, from dist/cli and dist/compiler, and from dist/index.js.
+  const dir = ['../runtime', '../../src/runtime', '../src/runtime'].map((dir) => path.resolve(import.meta.dir, dir)).find((dir) => existsSync(path.join(dir, 'core.ts')));
+  if (!dir) throw new Error('The Sokudo runtime is missing from the installed package. Install sokudo again');
+  return dir;
 }
 
 const SPECIFIER_TO_FILE: Record<string, string> = {
@@ -50,14 +39,8 @@ const SPECIFIER_TO_FILE: Record<string, string> = {
 };
 
 export function runtimeFile(specifier: string): string | null {
-  const { dir, ext } = resolveRuntimeDir();
-  const mapped = SPECIFIER_TO_FILE[specifier];
-  if (mapped) return path.join(dir, mapped + ext);
-  if (specifier.startsWith('/runtime/')) {
-    const sub = specifier.slice('/runtime/'.length).replace(/\.js$/, '');
-    return path.join(dir, sub + ext);
-  }
-  return null;
+  const name = SPECIFIER_TO_FILE[specifier] ?? /^\/runtime\/([a-z-]+(?:\/[a-z-]+)*)\.js$/.exec(specifier)?.[1];
+  return name ? path.join(runtimeDir(), `${name}.ts`) : null;
 }
 
 export function sokudoPlugin(compiler: ComponentCompiler, onCompile?: (file: string) => void): BunPlugin {

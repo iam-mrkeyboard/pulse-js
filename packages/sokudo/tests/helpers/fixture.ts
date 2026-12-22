@@ -32,9 +32,9 @@ export async function buildFixture(files: Record<string, string>, prefix = 'soku
   writeFiles(root, files);
   const config = createDefaultConfig({
     root, srcDir: './src', outDir: './dist', publicDir: './public', pages: { dir: './src/pages' },
-    build: { minify: false, sourcemap: false, target: 'es2022', splitting: true, treeshake: true, islands: true, ssr: true },
+    build: { minify: false, sourcemap: false },
     optimization,
-  } as any);
+  });
   const dist = path.join(root, 'dist');
   const build = async () => {
     const result = await new SokudoBundler(config).build();

@@ -3,7 +3,6 @@
 // Fully typed AST for Sokudo Components - Phase 1
 // ============================================================================
 
-import type * as acorn from 'acorn';
 // We'll define UltraHTML types manually or import if available, 
 // for now we use 'any' or specific shape for AST nodes to avoid circular dep if not installed.
 // But we should use robust types.
@@ -37,7 +36,8 @@ export type ScriptAST =
   | { type: 'empty' }
   | {
     type: 'valid';
-    ast: acorn.Node;
+    /** ESTree, from acorn. */
+    ast: { type: string; start: number; end: number };
     code: string;
     imports: Import[];
     exports: Export[];

@@ -1,6 +1,6 @@
 # create-sokudo
 
-Scaffold a new [Sokudo](https://github.com/iam-mrkeyboard/pulse-js) app.
+Makes a new [Sokudo](https://github.com/iam-mrkeyboard/pulse-js) app. You need [Bun](https://bun.sh) 1.4 or newer.
 
 ```bash
 bun create sokudo my-app
@@ -9,4 +9,6 @@ bun install
 bun run dev
 ```
 
-The generated app depends on the `sokudo` package and includes a static home page plus a minimal interactive counter.
+`bun create sokudo .` makes the app in the current folder, which must be empty (a `.git` folder is fine).
+
+The app has a home page without JavaScript, a page with a counter component, a `tsconfig.json` and a `.gitignore`.

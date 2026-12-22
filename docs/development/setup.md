@@ -6,7 +6,7 @@
 
 | Tool | Version | Needed for |
 | --- | --- | --- |
-| [Bun](https://bun.sh) | 1.4 or later (development uses 1.4.5). `package.json` still says `>=1.0.0`, which is untested ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)). | Everything: install, build, test, dev server |
+| [Bun](https://bun.sh) | 1.4.0 or later (development uses 1.5.0) | Everything: install, build, test, dev server |
 | Git | Any recent | Cloning, commits |
 | Google Chrome or Chromium | Recent | Micro benchmarks (`benchmarks/micro` drives it through Puppeteer) and manual hydration checks |
 | Node.js | 20 or later | Only for packaging the VS Code extension (`vsce`) |

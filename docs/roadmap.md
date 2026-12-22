@@ -53,18 +53,15 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 Every issue is fixed ([review](reviews/0.19.0.md)).
 
 
-### v0.20 Published as Sokudo (23)
+### v0.20 Published as Sokudo (20)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
 - [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) Leftover Pulse names in runtime/markup after Sokudo rename
 - [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
-- [#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22) package.json metadata: claims Node >=18 support (Bun-only), bogus bun peerDependency, @types/acorn in dependencies
 - [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
 - [#26](https://github.com/iam-mrkeyboard/pulse-js/issues/26) Project docs: ARCHITECTURE.md, versioning/release policy, browser support matrix, RFC process, governance, 1.0 criteria
 - [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
-- [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) Config options are declared but ignored (target, splitting, defaultLayout, criticalCSS, prefetch, devServer.open, …)
 - [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) sokudo / create-sokudo are not published to npm — documented 'bun create sokudo' fails; names unclaimed
-- [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50) create-sokudo: template lacks .gitignore/tsconfig; can't scaffold into '.', no --help, no prompts
 - [#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60) Scoped CSS leaks into child components (descendant-selector scoping: parent 'p {}' styles child <p>)
 - [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61) CSS scoper: :global() mid-selector left in output (invalid CSS); commas inside :is()/:where()/:not() split the selector
 - [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62) @keyframes names are not scoped — same-named animations in different components collide
@@ -140,7 +137,7 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 | --- | --- |
 | Browsers | Chrome, Edge, Firefox and Safari (desktop and mobile) released in the last two years. Checked at each release against versions released since the same date two years earlier. |
 | Output syntax | ES2022 ([BLD-FR-7](specs/05-build-output.md#output-layout)) |
-| Bun | Latest stable in CI. The minimum supported version is pinned in `engines` in v0.20 ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)). |
+| Bun | 1.4.0 or newer (`engines`). The full test suite fails on 1.3 and older: those versions drop a branch of our compiler. CI tests the minimum and one pinned newer version. |
 | Node.js | Not supported before 1.0 |
 
 ## Engineering tracks (every milestone)

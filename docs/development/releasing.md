@@ -78,10 +78,9 @@ All of these change together, in one commit:
 
 ## Publishing to npm
 
-Not done yet: `sokudo` and `create-sokudo` have never been published ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49), [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50)). The first publish is part of v0.20. Before it:
+Not done yet: `sokudo` and `create-sokudo` have never been published ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)). The first publish is part of v0.20. Before it:
 
 - Claim both names on npm under an account with two-factor authentication.
-- Fix the package metadata: the engines field, a bogus `bun` peer dependency, and `@types/acorn` in dependencies ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)).
 - Publish from CI with npm provenance (`npm publish --provenance`) using a granular token scoped to the two packages ([#89](https://github.com/iam-mrkeyboard/pulse-js/issues/89)).
 
 Order: publish `sokudo` first, then `create-sokudo`, whose template depends on it. Check the published package with `npm view sokudo@X.Y.Z` and a fresh `bun create sokudo` run.

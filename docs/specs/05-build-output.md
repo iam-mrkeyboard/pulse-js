@@ -53,7 +53,7 @@ dist/
 | --- | --- | --- |
 | BLD-FR-20 | `build.minify` (default on) minifies JavaScript, CSS and HTML. | Met |
 | BLD-FR-21 | Source maps are off by default in production and on with `build.sourcemap: true`, written as external `.map` files. | Met (v0.19) |
-| BLD-FR-22 | Every option in `sokudo.config.ts` either works or is removed from the type. | Gap: many are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43). Full list in [specs 06](06-cli-and-config.md#configuration). |
+| BLD-FR-22 | Every option in `sokudo.config.ts` either works or is removed from the type. | Met (v0.20) |
 
 ## Errors and exit codes
 

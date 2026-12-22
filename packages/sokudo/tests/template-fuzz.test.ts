@@ -97,7 +97,7 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
     for (let seed = 1; seed <= PROGRAMS; seed++) {
       const next = random(seed), source = component(next);
       fs.writeFileSync(`${dir}/Page.pulse`, source);
-      const compiler = new ComponentCompiler(createDefaultConfig({ root: dir } as any), new TemplateTransformer({ extractStyles: true }));
+      const compiler = new ComponentCompiler(createDefaultConfig({ root: dir }), new TemplateTransformer({ extractStyles: true }));
       const built = await Bun.build({ entrypoints: [`${dir}/Page.pulse`], target: 'bun', plugins: [sokudoPlugin(compiler)] });
       fs.writeFileSync(`${dir}/${seed}.mjs`, await built.outputs[0].text());
       const Page = (await import(`${dir}/${seed}.mjs`)).default;
