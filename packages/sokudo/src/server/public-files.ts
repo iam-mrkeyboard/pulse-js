@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** Names that start with a dot stay private (.env, .DS_Store). `.well-known` is there to be read. */
-const isHidden = (name: string) => name.startsWith('.') && name !== '.well-known';
+export const isHidden = (name: string) => name.startsWith('.') && name !== '.well-known';
 
-const isFile = (file: string) => {
+export const isFile = (file: string) => {
   try { return fs.statSync(file).isFile(); } catch { return false; }
 };
 

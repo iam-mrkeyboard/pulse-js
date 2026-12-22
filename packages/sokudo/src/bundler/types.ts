@@ -210,6 +210,10 @@ export interface SokudoConfig {
   };
   devServer: {
     port: number;
+    /** Where to listen. Default 'localhost': only this computer. '0.0.0.0' (`--host`) opens it to your network. */
+    host?: string;
+    /** Other names the server answers to, such as a tunnel's: 'demo.example.com', or '.example.com' with subdomains. */
+    allowedHosts?: string[];
     hmr: boolean;
     open: boolean;
   };
@@ -316,6 +320,8 @@ export function createDefaultConfig(
     },
     devServer: {
       port: partial.devServer?.port || 3000,
+      host: partial.devServer?.host || 'localhost',
+      allowedHosts: partial.devServer?.allowedHosts ?? [],
       hmr: partial.devServer?.hmr ?? true,
       open: partial.devServer?.open ?? false,
     },

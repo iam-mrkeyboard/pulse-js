@@ -12,6 +12,8 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Changed
 
+- **`sokudo dev` and `sokudo preview` listen on `localhost` only.** Add `--host`, or set `devServer.host`, to open them to your network. A tunnel or proxy with its own name needs that name in `devServer.allowedHosts`.
+- **The dev server sends source files and what they import, nothing else.** The routes `/components/*` and `/__component`, which no page used, are gone.
 - **A page that fails to render on the server fails the build** ([#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54)). It used to be a warning, and the page was often blank for visitors too. For pages that can only run in a browser, set `build.ssrErrors: 'warn'`. A compile error on a page without JavaScript now fails the build as well.
 - **Source maps are off by default** ([#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79)). They publish your source. Set `build.sourcemap: true` to keep them.
 - **`public/logo.svg` is `/logo.svg` in development**, as in the build. It was `/public/logo.svg` ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)).

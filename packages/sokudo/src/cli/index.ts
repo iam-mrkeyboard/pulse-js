@@ -11,10 +11,12 @@ const SOKUDO_VERSION = VERSION;
 
 async function main() {
   const { values, positionals } = parseArgs({
-    args: Bun.argv.slice(2),
+    // `--host` alone means every address.
+    args: Bun.argv.slice(2).map((arg, i, all) => (arg === '--host' && (all[i + 1] ?? '-').startsWith('-') ? '--host=0.0.0.0' : arg)),
     options: {
       config: { type: 'string', short: 'c' },
       port: { type: 'string', short: 'p' },
+      host: { type: 'string' },
       debug: { type: 'boolean', short: 'd' },
       minify: { type: 'boolean', short: 'm' },
       'no-minify': { type: 'boolean' },
@@ -42,6 +44,10 @@ async function main() {
   // Apply CLI overrides safely
   if (values.port) {
     config.devServer.port = parseInt(values.port);
+  }
+
+  if (values.host) {
+    config.devServer.host = values.host;
   }
 
   if (values.debug !== undefined) {
@@ -137,6 +143,7 @@ ${pc.bold('COMMANDS:')}
 ${pc.bold('OPTIONS:')}
   ${pc.cyan('-c, --config')}     Path to config file (default: sokudo.config.ts)
   ${pc.cyan('-p, --port')}       Development server port (default: 3000)
+  ${pc.cyan('--host')}           Open dev and preview to your network, or listen on one address
   ${pc.cyan('-d, --debug')}      Enable debug mode
   ${pc.cyan('-m, --minify')}     Enable minification (default: true)
   ${pc.cyan('-h, --help')}       Show help
