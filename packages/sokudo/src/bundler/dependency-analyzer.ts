@@ -221,7 +221,8 @@ export class DependencyAnalyzer {
       }
     }
 
-    if (/\son[A-Z]\w*\s*=|\s(bind|on):[\w-]+\s*=/.test(liveMarkup)) {
+    // Any case: onClick and onclick both compile to a handler. Not `one === 1` or `once => …`.
+    if (/\son\w+\s*=(?![=>])|\s(bind|on):[\w-]+\s*=/i.test(liveMarkup)) {
       node.isStatic = false;
     }
 

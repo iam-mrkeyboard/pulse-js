@@ -251,3 +251,45 @@ describe('events', () => {
     expect(send('.field', 'focus')).toEqual(['field focus']);
   });
 });
+
+describe('a page whose only code is a handler', () => {
+  let page: Fixture;
+  beforeAll(async () => {
+    page = await buildFixture({
+      'src/pages/lower.pulse': `<button onclick="this.title = 'clicked'">a</button>`,
+      'src/pages/camel.pulse': `<button onClick={(e) => e.currentTarget.title = 'clicked'}>a</button>`,
+      'src/pages/plain.pulse': `<p>{[1, 2].filter( one => one === 1 ).length}</p>`,
+      'src/pages/this.pulse': `<script>
+  const e = 'own';
+  const [rows, setRows] = createSignal([{ id: 1 }]);
+  const mark = (el, text) => { el.title = text; };
+</script>
+<div onclick="mark(this, 'outer')"><b onClick={() => mark(this, 'arrow')}>a</b></div>
+<i onclick="return mark(this, e)">a</i>
+<u onclick="setTimeout(() => mark(this, 'later'))">a</u>
+<s onclick="mark(this, String(function () { return this; }.call(7)))">a</s>
+<List each={rows} as="row" key="id"><q onclick="mark(this, 'row ' + row.id)">a</q></List>`,
+    });
+  });
+  afterAll(() => page.cleanup());
+
+  test.each(['lower', 'camel'])('gets its script, whatever the case of the name: %s', async (name) => {
+    expect((await page.hydrate(name)).errors).toEqual([]);
+    ($('button') as HTMLElement).click();
+    expect($('button')!.title).toBe('clicked');
+  });
+
+  test('a name in an expression that starts with "on" is not a handler', () => {
+    expect(page.html('plain')).not.toContain('<script');
+  });
+
+  test('this in a handler is its element', async () => {
+    expect((await page.hydrate('this')).errors).toEqual([]);
+    const title = (selector: string) => { ($(selector) as HTMLElement).click(); return $(selector)!.title; };
+    expect(['b', 'i', 's', 'q'].map(title)).toEqual(['arrow', 'own', '7', 'row 1']);
+    expect($('div[title]')!.title).toBe('outer');
+    title('u');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect($('u')!.title).toBe('later');
+  });
+});
