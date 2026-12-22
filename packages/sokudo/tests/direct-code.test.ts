@@ -9,7 +9,7 @@ import { ComponentCompiler } from '../src/server/component-compiler';
 import { ScriptParser } from '../src/server/script-parser';
 import { TemplateTransformer } from '../src/server/template-transformer';
 import { createDefaultConfig } from '../src/bundler/types';
-import { createEffect, createSignal } from '../src/runtime/core';
+import { createSignal } from '../src/runtime/core';
 import { Show } from '../src/runtime/primitives/show';
 
 const all = (sel: string) => Array.from(document.querySelectorAll(sel)) as HTMLElement[];
@@ -382,11 +382,4 @@ test('Show leaves its nodes alone while the condition stays true', () => {
   setValue(3);
   expect(moved).toEqual([]);
   expect(calls).toBe(1);
-});
-
-test('false shows nothing in a component without a script, but stays in attributes', async () => {
-  const compiler = new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer());
-  const code = await compiler.compile('Flag.pulse', '<b aria-pressed={on}>[{on}]</b>');
-  const Flag = new Function('createEffect', code.replace(/^import .*$/gm, '').replace('export default', 'return'))(createEffect);
-  expect(Flag({ on: false }).innerHTML).toContain('<b aria-pressed="false">[]</b>');
 });

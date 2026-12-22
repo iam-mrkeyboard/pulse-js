@@ -276,7 +276,8 @@ function flush() {
 }
 
 /** Errors in effects must not reach the code that wrote the signal, or stop other effects. */
-function report(error: unknown) {
+/** @internal */
+export function report(error: unknown) {
   // In a browser this is an ordinary uncaught error, so monitoring sees it. On a server it would end the process.
   if (typeof process === 'undefined' && typeof reportError === 'function') reportError(error);
   else console.error('[Sokudo] Error in an effect:', error);

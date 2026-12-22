@@ -30,7 +30,7 @@ beforeAll(async () => {
       <i class="n">{index}</i><u class="t">{r.t} {unit}</u><s class="slow">{slow(r.t)}</s><em class="deep">{r.user.name}</em>
       <input class="in" />
       <Counter name={r.t} />
-      <Show when={r.tags.length}><q class="tags"><List each={r.tags} as="tag"><small onClick={() => setLog(r.t + tag + index)}>{r.t}{tag}{index}</small></List></q></Show>
+      <Show when={r.tags.length}><q class="tags"><List each={r.tags} as="tag"><small onClick={(e) => { e.stopPropagation(); setLog(r.t + tag + index); }}>{r.t}{tag}{index}</small></List></q></Show>
     </div>
   </List>
   <p class="log">{log}</p>

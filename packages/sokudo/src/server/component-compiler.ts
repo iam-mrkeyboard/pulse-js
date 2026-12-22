@@ -7,8 +7,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { SokudoConfig } from '../bundler/types';
 import { ScriptParser } from './script-parser';
-import { TemplateTransformer, isChildrenSlot, styleClass } from './template-transformer';
-import { TemplateCodegen, escapeTemplate } from './template-codegen';
+import { TemplateTransformer } from './template-transformer';
+import { TemplateCodegen } from './template-codegen';
 import { CSSScoper } from '../bundler/compiler/css-scoper';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
 import { type ParsedNode } from '../bundler/compiler/html-parser';
@@ -226,200 +226,89 @@ ${imports.map(i => {
       // Remove caching issues by NOT re-scoping every render
     }
 
-    // The static (innerHTML + ${props.x}) path cannot render child components, script
-    // declarations or passed children, so anything using them is compiled to blocks.
     const components = imports.flatMap((i) => i.names).filter((n) => /^[A-Z]/.test(n));
-    const isStatic = !hasState && !functions.length && !declarations.length && !components.length;
-    const takesChildren = usesChildren(templateNode);
-    if (!isStatic || takesChildren) {
-      // {title} means {props.title} in a component without a script.
-      if (isStatic) templateNode = expandProps(templateNode);
-      // ---------------------------------------------------------
-      // STATEFUL COMPONENT
-      // ---------------------------------------------------------
+    // {title} means {props.title} in a component whose script declares nothing and uses no components.
+    if (!hasState && !functions.length && !declarations.length && !components.length) templateNode = expandProps(templateNode, new Set(imports.flatMap((i) => i.names)));
 
-      // 1. Top Level Template (Use AST Node!)
-      const exprTag = scopeId.slice('data-v-'.length);
-      const compiled = this.templateTransformer.transform(templateNode, [...stateVars, ...computedVars], components, declarations, exprTag);
-      const { handlers, events, styleRules } = compiled;
-      const extract = this.templateTransformer.extractStyles;
-      if (extract) this.cssByFile.set(path.resolve(filePath), [scopedStyles, ...styleRules].filter(Boolean).join('\n'));
-      // Without extraction the scoped CSS goes inside the root element, after the
-      // content (paths index from the start). It used to be a sibling of the root,
-      // which the component never returned: the CSS was silently dropped.
-      const css = scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '';
-      const html = `<div class="${scopeId} pulse-component-${componentName.toLowerCase()}">${compiled.html}${css}</div>`;
+    const exprTag = scopeId.slice('data-v-'.length);
+    const compiled = this.templateTransformer.transform(templateNode, [...stateVars, ...computedVars], components, declarations, exprTag);
+    const { handlers, events, styleRules } = compiled;
+    const extract = this.templateTransformer.extractStyles;
+    if (extract) this.cssByFile.set(path.resolve(filePath), [scopedStyles, ...styleRules].filter(Boolean).join('\n'));
+    // Without extraction the scoped CSS goes inside the root element, after the
+    // content (paths index from the start). It used to be a sibling of the root,
+    // which the component never returned: the CSS was silently dropped.
+    const css = scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '';
+    const html = `<div class="${scopeId} pulse-component-${componentName.toLowerCase()}">${compiled.html}${css}</div>`;
 
-      // The template as code. Its server argument is the element to hydrate.
-      const codegen = new TemplateCodegen(exprTag, new Set([
-        ...stateVars.map((s) => s.name), ...computedVars.map((c) => c.name),
-        ...declarations.filter((d) => /^\s*createSelector\s*\(/.test(d.value)).map((d) => d.name),
-      ]));
-      const root = codegen.root({ ...compiled, html }, '_$h');
+    // The template as code. Its server argument is the element to hydrate.
+    const codegen = new TemplateCodegen(exprTag, new Set([
+      ...stateVars.map((s) => s.name), ...computedVars.map((c) => c.name),
+      ...declarations.filter((d) => /^\s*createSelector\s*\(/.test(d.value)).map((d) => d.name),
+    ]));
+    const root = codegen.root({ ...compiled, html }, '_$h');
 
-      // Event types beyond the runtime's default delegated set.
-      const DEFAULT_EVENTS = new Set(['click', 'input', 'change', 'submit', 'keydown', 'keyup', 'focus', 'blur']);
-      const extraEvents = [...events].filter((event) => !DEFAULT_EVENTS.has(event));
-      const delegate = extraEvents.length ? `${codegen.use('_$delegate')}(${JSON.stringify(extraEvents)});\n` : '';
+    // Event types beyond the runtime's default delegated set.
+    const DEFAULT_EVENTS = new Set(['click', 'input', 'change', 'submit', 'keydown', 'keyup', 'focus', 'blur']);
+    const extraEvents = [...events].filter((event) => !DEFAULT_EVENTS.has(event));
+    const delegate = extraEvents.length ? `${codegen.use('_$delegate')}(${JSON.stringify(extraEvents)});\n` : '';
 
-      moduleCode += `${codegen.imports()}
+    moduleCode += `${codegen.imports()}
 ${codegen.templates.join('')}${delegate}
 export default function ${componentName}(props) {
   props = props || {};
   const _$h = props._hydrationNode;
 `;
 
-      const declared = new Set([...computedVars, ...declarations, ...functions].map((d) => d.name));
-      // In the order of the file, so a statement can use everything above it. The properties
-      // of a state object are not statements of their own and go first.
-      const properties = stateVars.filter((s) => !statements.includes(s));
-      for (const statement of [...properties, ...statements]) {
-        if ('code' in statement) {
-          moduleCode += `  ${transformUserCode(statement.code)}\n`;
-          continue;
-        }
-        const { name, value, setterName } = statement;
-        moduleCode += `  const [get_${name}, ${setterName || `set_${name}`}] = createSignal(${value});\n`;
-        // Template bindings call state as `name()`.
-        if (!declared.has(name) && /^[A-Za-z_$][\w$]*$/.test(name)) moduleCode += `  const ${name} = get_${name};\n`;
+    const declared = new Set([...computedVars, ...declarations, ...functions].map((d) => d.name));
+    // In the order of the file, so a statement can use everything above it. The properties
+    // of a state object are not statements of their own and go first.
+    const properties = stateVars.filter((s) => !statements.includes(s));
+    for (const statement of [...properties, ...statements]) {
+      if ('code' in statement) {
+        moduleCode += `  ${transformUserCode(statement.code)}\n`;
+        continue;
       }
-
-      // `state.x` reads and writes signals, for components written with a state object.
-      if (/\bstate\b/.test(scriptContent + template)) {
-        const accessors = [
-          ...stateVars.map(({ name, setterName }) =>
-            `    get ${name}() { return get_${name}(); },\n    set ${name}(v) { ${setterName || `set_${name}`}(v); },\n`),
-          ...computedVars.map(({ name }) => `    get ${name}() { return ${name}(); },\n`),
-        ];
-        moduleCode += `  const state = {\n${accessors.join('')}  };\n\n`;
-      }
-
-      moduleCode += root.code;
-      // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
-      if (handlers.length) moduleCode += `${root.node}.__px = { t: '${exprTag}', x: [${handlers.join(', ')}] };\n`;
-      if (compiled.namedHandlers) moduleCode += `${root.node}.__pulseHandlers = { ${functions.map((f) => f.name).join(', ')} };\n`;
-      moduleCode += `  return ${root.node};\n}\n`;
-    } else {
-      // ---------------------------------------------------------
-      // STATIC COMPONENT
-      // ---------------------------------------------------------
-
-      // Static components render props with ${props.x} inside an innerHTML template.
-      // Props can be live getters (a parent's {expr}), so the render runs in an
-      // effect and re-renders when they change.
-      const extract = this.templateTransformer.extractStyles;
-      const staticRules: string[] = [];
-      const processedTemplate = (templateNode.children || []).map((c) => this.serializeStatic(c, extract ? staticRules : null)).join('');
-      if (extract) this.cssByFile.set(path.resolve(filePath), [scopedStyles, ...staticRules].filter(Boolean).join('\n'));
-      const usesProps = /\u0000PULSEPROP:/.test(processedTemplate);
-      const hasClick = template.includes('onClick={');
-
-      // Escape the markup first, then splice in the ${props.x} interpolations (escaping
-      // afterwards would turn them into literal "${props.x}" text). Prop values are
-      // HTML-escaped: they are data, not markup.
-      const staticHTML = escapeTemplate((scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '') + processedTemplate)
-        .replace(/\u0000PULSEPROP:(\w+)(!?)\u0000/g, (_m, name, text) => '${__esc(props.' + name + (text && ', true') + ')}');
-
-      if (usesProps) {
-        moduleCode += `const __esc = (v, text) => v == null || (text && v === false) ? '' : String(v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');\n`;
-      }
-      moduleCode += `export default function ${componentName}(props = {}) {\n`;
-      moduleCode += `  const render = () => \`${staticHTML}\`;\n`;
-      // onClick prop: wired to the first <button> (again after each re-render).
-      moduleCode += hasClick
-        ? `  const wire = (el) => { const b = el.querySelector('button'); if (b && typeof props.onClick === 'function') b.addEventListener('click', props.onClick); };\n`
-        : `  const wire = () => {};\n`;
-      // Hydration: static markup is already correct; adopt the SSR node as-is.
-      moduleCode += `  if (props._hydrationNode) {\n`;
-      moduleCode += `    const container = props._hydrationNode;\n`;
-      if (usesProps) {
-        moduleCode += `    let first = true;\n`;
-        moduleCode += `    createEffect(() => { const html = render(); if (first) { first = false; return; } container.innerHTML = html; wire(container); });\n`;
-      }
-      moduleCode += `    wire(container);\n`;
-      moduleCode += `    return container;\n  }\n`;
-
-      moduleCode += `  const container = document.createElement('div');\n`;
-      moduleCode += `  container.className = '${scopeId} pulse-component-${componentName.toLowerCase()}';\n`;
-      if (usesProps) {
-        moduleCode += `  createEffect(() => { container.innerHTML = render(); wire(container); });\n\n`;
-      } else {
-        moduleCode += `  container.innerHTML = render();\n  wire(container);\n\n`;
-      }
-
-      moduleCode += `  return container;\n`;
-      moduleCode += `}\n`;
+      const { name, value, setterName } = statement;
+      moduleCode += `  const [get_${name}, ${setterName || `set_${name}`}] = createSignal(${value});\n`;
+      // Template bindings call state as `name()`.
+      if (!declared.has(name) && /^[A-Za-z_$][\w$]*$/.test(name)) moduleCode += `  const ${name} = get_${name};\n`;
     }
+
+    // `state.x` reads and writes signals, for components written with a state object.
+    if (/\bstate\b/.test(scriptContent + template)) {
+      const accessors = [
+        ...stateVars.map(({ name, setterName }) =>
+          `    get ${name}() { return get_${name}(); },\n    set ${name}(v) { ${setterName || `set_${name}`}(v); },\n`),
+        ...computedVars.map(({ name }) => `    get ${name}() { return ${name}(); },\n`),
+      ];
+      moduleCode += `  const state = {\n${accessors.join('')}  };\n\n`;
+    }
+
+    moduleCode += root.code;
+    // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
+    if (handlers.length) moduleCode += `${root.node}.__px = { t: '${exprTag}', x: [${handlers.join(', ')}] };\n`;
+    if (compiled.namedHandlers) moduleCode += `${root.node}.__pulseHandlers = { ${functions.map((f) => f.name).join(', ')} };\n`;
+    moduleCode += `  return ${root.node};\n}\n`;
 
     return moduleCode;
   }
-
-  /**
-   * Serialize a parsed node for the static (innerHTML) component path.
-   * `{identifier}` in text or attributes becomes a props interpolation marker
-   * (spliced in after template-literal escaping); other expressions stay literal;
-   * event attributes are omitted (bound separately); raw text is emitted verbatim.
-   */
-  private serializeStatic(node: ParsedNode, styleRules: string[] | null = null): string {
-    const PROP = (name: string) => `\u0000PULSEPROP:${name}\u0000`;
-    if (node.type === 'comment') return '';
-    if (node.type === 'text') return node.content || '';
-    if (node.type === 'expression') {
-      const code = (node.content || '').trim();
-      const m = /^(?:props\.)?([A-Za-z_$][\w$]*)$/.exec(code);
-      return m ? PROP(`${m[1]}!`) : `{${code}}`; // `!`: text, where false shows nothing
-    }
-    if (node.type === 'element') {
-      let attrs = '';
-      // Strict style CSP: static style="…" -> generated class (see TemplateTransformer).
-      let styleCls = '';
-      const styleAttr = node.attributes?.get('style');
-      if (styleRules && typeof styleAttr === 'string') {
-        const sc = styleClass(styleAttr.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
-        if (sc) {
-          styleCls = sc.cls;
-          if (!styleRules.includes(sc.rule)) styleRules.push(sc.rule);
-        }
-      }
-      if (styleCls && node.attributes?.get('class') === undefined) attrs += ` class="${styleCls}"`;
-      node.attributes?.forEach((val, key) => {
-        if (/^on[A-Z]/.test(key) || key.startsWith('on:')) return;
-        if (styleCls && key === 'style') return;
-        if (styleCls && key === 'class' && typeof val === 'string') val = val ? `${val} ${styleCls}` : styleCls;
-        if (typeof val === 'string') {
-          attrs += val === '' ? ` ${key}` : ` ${key}="${val.replaceAll('"', '&quot;')}"`;
-        } else {
-          const code = val.code.trim();
-          const m = /^(?:props\.)?([A-Za-z_$][\w$]*)$/.exec(code);
-          const extra = styleCls && key === 'class' ? ` ${styleCls}` : '';
-          attrs += m ? ` ${key}="${PROP(m[1])}${extra}"` : extra ? ` class="${styleCls}"` : '';
-        }
-      });
-      const children = (node.children || []).map((c) => this.serializeStatic(c, styleRules)).join('');
-      const voidElements = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
-      if (node.tag && voidElements.has(node.tag.toLowerCase()) && !children) {
-        return `<${node.tag}${attrs} />`;
-      }
-      return `<${node.tag}${attrs}>${children}</${node.tag}>`;
-    }
-    return '';
-  }
 }
 
-/** Whether a component renders the children its parent passes: <slot> or {props.children}. */
-function usesChildren(node: ParsedNode): boolean {
-  return isChildrenSlot(node) || (node.tag === 'slot' && !node.attributes?.has('name')) || !!node.children?.some(usesChildren);
-}
-
-/** Rewrite {name} to {props.name} in text and attributes. */
-function expandProps(node: ParsedNode): ParsedNode {
-  const expand = (code: string) => (/^[A-Za-z_$][\w$]*$/.test(code.trim()) ? `props.${code.trim()}` : code);
+/** Rewrite {name} to {props.name} in text and attributes, except names that mean something else there. */
+function expandProps(node: ParsedNode, known: Set<string>): ParsedNode {
+  const expand = (code: string) => {
+    const name = code.trim();
+    return /^[A-Za-z_$][\w$]*$/.test(name) && !known.has(name) && !/^(true|false|null|undefined|NaN|Infinity|props|index)$/.test(name) ? `props.${name}` : code;
+  };
   const attributes = node.attributes && new Map([...node.attributes].map(([key, value]) =>
     [key, typeof value === 'string' ? value : { ...value, code: expand(value.code) }]));
+  const as = node.tag === 'List' ? node.attributes?.get('as') ?? 'item' : null;
+  const inside = as ? new Set([...known, typeof as === 'string' ? as : as.code]) : known;
   return {
     ...node,
     ...(node.type === 'expression' && { content: expand(node.content || '') }),
     ...(attributes && { attributes }),
-    ...(node.children && { children: node.children.map(expandProps) }),
+    ...(node.children && { children: node.children.map((child) => expandProps(child, inside)) }),
   };
 }
