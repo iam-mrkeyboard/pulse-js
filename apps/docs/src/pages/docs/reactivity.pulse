@@ -94,13 +94,13 @@ setCount(2);  // Logs: "Count is now: 2"</code></pre>
 
       <div class="warning-box">
         <h4>⚠️ Avoid Infinite Loops</h4>
-        <p>Don't set a signal inside an effect that reads that same signal, or you'll create an infinite loop.</p>
+        <p>Don't set a signal inside an effect that reads that same signal, unless the value settles. Sokudo stops an effect that keeps triggering itself and reports an error in the console.</p>
       </div>
     </section>
 
     <section id="memos">
       <h2>createMemo</h2>
-      <p>Compute derived values efficiently. Memos cache their result and only recompute when dependencies change.</p>
+      <p>Compute derived values efficiently. A memo runs when you read it, caches the result, and only recomputes after a dependency changes. Keep side effects in <code>createEffect</code>: a memo nobody reads never runs.</p>
 
       <div class="code-block">
         <div class="code-header">
