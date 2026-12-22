@@ -12,6 +12,12 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Changed
 
+- **Templates compile to plain DOM code** ([decision 0016](docs/decisions/0016-templates-as-dom-code.md)). The browser no longer interprets bindings from the markup. The counter page is 3.4 KB gzip instead of 5.5 KB, creating 1,000 rows takes about a third less time, and rows with nested parts about 60% less. Check these when you upgrade:
+  - **Children appear only where the component puts them**, with `<slot />` or `{props.children}`. A component with neither used to get them at its end.
+  - **Markup that browsers rearrange fails the build**, for example `<div>` in `<p>`, or `<tr>` at the top of a component. The error names both elements. Rows directly in a `<table>` get the `<tbody>` a browser would add.
+  - **A `<Show>` or `<List>` can't be the only content of a row in a table or select.** Filter the array in `each`, or put it inside the `<tr>`.
+  - **Errors in row and branch expressions are logged** as `[Sokudo] Error in a template expression`. They were silent.
+  - **The attributes `each`, `when`, `key`, `fallback`, `data-bindings`, `data-template-id`, `data-pulse-component`, `data-p-list` and `data-p-c` are gone from the page.** Don't select on them in CSS or tests.
 - **New reactive core** ([decision 0015](docs/decisions/0015-reactive-core.md)). Same functions, about half the memory per list row, and 700 to 800 B more gzip per interactive page. Three behaviors change:
   - **`createMemo` computes when it is read**, not when it is created. If you used a memo for a side effect, use `createEffect`.
   - **An error in an effect no longer reaches the code that wrote the signal.** It is reported as an uncaught error in the browser, and the other effects still run. An error in an effect's first run still reaches the code that created it.
@@ -23,8 +29,19 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **Inline page CSS, off by default** (`optimization.inlineCSS`). Each page's stylesheet goes in its HTML, which saves a round trip before first paint (docs site on emulated slow 4G: 1,360 to 760 ms). The build writes a `_headers` file whose Content Security Policy allows exactly that CSS by hash, and `sokudo preview` sends the same policy. Stylesheets over 20 KB, or with relative URLs, stay linked. **If your site already sends its own policy, add the generated hashes to it, or pages show without styles.**
 - **`sokudo build` preloads the full static import chain of each interactive page** ([#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95), [#98](https://github.com/iam-mrkeyboard/pulse-js/pull/98)). Each page's HTML and manifest list the entry followed by every chunk it imports statically, so the browser fetches shared chunks in parallel instead of after the entry. Lazy (dynamic) chunks stay lazy. `sokudo dev` preloads the page module and `/runtime/hydration.js`.
 
+### Deprecated
+
+- **`mountPrimitives`**, which reads `<pulse-list>` and `<pulse-show>` in hand-written markup. It is removed in the next minor release. Write a `.pulse` component, or call `List` and `Show`.
+
 ### Fixed
 
+- **Component children** ([#63](https://github.com/iam-mrkeyboard/pulse-js/issues/63)). They render at `<slot />` or `{props.children}` as markup, can use the parent's signals and handlers, and hydrate. `<slot>fallback</slot>` shows when no children are passed.
+- **`<List>` and `<Show>` in tables, selects and SVG** ([#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82)). Rows stay in their table, and shapes in an `<svg>` are drawn.
+- **`<Show>` no longer moves its content when the condition changes from one true value to another** ([#35](https://github.com/iam-mrkeyboard/pulse-js/issues/35)), so inputs keep focus and animations continue. It also renders again if the server showed the other branch.
+- **`null`, `undefined` and `false` in text render nothing** ([#38](https://github.com/iam-mrkeyboard/pulse-js/issues/38)), so `{open() && 'Yes'}` works. To show the word, write `{String(value)}`. `null` and `undefined` in a bound `class` give an empty class.
+- **`checked={false}` is no longer checked in the server's HTML** ([#40](https://github.com/iam-mrkeyboard/pulse-js/issues/40)), and `disabled={false}` works in rows.
+- **A row variable used only in a spread** (`[...row.tags]`) works ([#18](https://github.com/iam-mrkeyboard/pulse-js/issues/18)).
+- **A failed hydration** stops the effects it had started before it renders the page again.
 - **Effects inside effects** ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29)). They are replaced when the outer effect reruns. Before, every rerun left one more copy running.
 - **One failing effect** ([#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30)) no longer stops the others.
 - **Repeated effect runs** ([#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)). An effect runs once per write, even when it reads a signal and memos of it. An effect that keeps triggering itself is reported and stopped after 100 rounds.

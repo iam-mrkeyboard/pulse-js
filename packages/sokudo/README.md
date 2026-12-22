@@ -32,7 +32,7 @@ sokudo analyze   # dependency graph / which components are interactive
 |-----------|----------|
 | `sokudo` | `build`, `SokudoBundler`, `createDefaultConfig`, `DependencyAnalyzer`, `ComponentCompiler`, `TemplateTransformer`, `CSSScoper`, `DevServer`, `SSRRenderer`, runtime re-exports, `VERSION` |
 | `sokudo/runtime` | `createSignal`, `createEffect`, `createMemo`, `createSelector`, `createRoot`, `batch`, `untrack`, `onCleanup` |
-| `sokudo/runtime/dom` | `walk`, `template`, `mountPrimitives`, `text`, `setAttribute`, `on`, … |
+| `sokudo/runtime/dom` | `walk`, `template`, `text`, `setAttribute`, `on`, …, and helpers for compiled components (`mountPrimitives` is deprecated) |
 | `sokudo/runtime/list` / `sokudo/runtime/show` | `List`, `Show` primitives |
 | `sokudo/runtime/hydration` | `hydrate`, `renderToString` (`hydrateAll` is an unused leftover, to be removed: #96) |
 | `sokudo/compiler` | `ComponentCompiler`, `TemplateTransformer` |
@@ -55,9 +55,8 @@ The build and dev server also resolve the legacy `pulse/runtime*` and `pulse-fra
 
 ## Content Security Policy
 
-The compiler turns every template expression into a closure: `<List each>` /
-`key`, row bindings, `<Show when>`, and `on*` / `bind:` handlers. The markup only
-references a closure by id (`each="<tag>:3"`). The runtime never evaluates
+The compiler turns every template into plain JavaScript. The markup only refers
+to event handlers by id (`data-on-click="<tag>:3"`). The runtime never evaluates
 strings (no `eval` / `new Function`), and production pages load their JS from
 external files. Styles are CSP-safe too: `sokudo build` links each page's
 component CSS from a hashed stylesheet (`assets/page-<route>-<hash>.css`), turns

@@ -1,6 +1,6 @@
 # 0009 Compiled closures instead of `eval`
 
-**Status** Accepted in v0.18.0 (2026-10-05). Supersedes the `safeEvalExpr` string evaluator of v0.16–v0.17.
+**Status** Accepted in v0.18.0 (2026-10-05). Since [0016](0016-templates-as-dom-code.md) only event handlers are referenced from the markup. Supersedes the `safeEvalExpr` string evaluator of v0.16–v0.17.
 
 **Context.** Through v0.17, template expressions in `<List each>`, `<Show when>`, row bindings and handlers were stored in the markup as strings and evaluated in the browser with `new Function`. Pages therefore needed `'unsafe-eval'` in their Content Security Policy. Under `script-src 'self'`, 8 of the 30 docs pages broke with 27 violations (CHANGELOG, v0.18.0 Security). Strict CSP by default is one of the three areas where Sokudo must lead ([product overview](../specs/00-overview.md#where-sokudo-must-lead)).
 
