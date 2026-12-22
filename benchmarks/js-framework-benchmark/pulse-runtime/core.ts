@@ -18,9 +18,14 @@ interface ReactiveNode {
   subscribers: Set<Effect>;
 }
 
-interface Effect {
-  execute(): void;
+// Cleanup ownership follows nested effects and roots independently of signal tracking.
+interface CleanupOwner {
   cleanup?: () => void;
+}
+let cleanupOwner: CleanupOwner | null = null;
+
+interface Effect extends CleanupOwner {
+  execute(): void;
   dependencies: Set<ReactiveNode>;
   disposed?: boolean;
 }
@@ -69,14 +74,17 @@ export function createEffect(fn: () => void | (() => void)) {
       cleanup(effect);
 
       const prevContext = context;
+      const prevOwner = cleanupOwner;
       context = effect;
+      cleanupOwner = effect;
 
       try {
         const result = fn();
         if (typeof result === 'function') {
-          effect.cleanup = result;
+          onCleanup(result);
         }
       } finally {
+        cleanupOwner = prevOwner;
         context = prevContext;
       }
     },
@@ -96,6 +104,9 @@ export function createEffect(fn: () => void | (() => void)) {
  */
 export function createRoot<T>(fn: (dispose: () => void) => T): T {
   const owned: Effect[] = [];
+  const root: CleanupOwner = {};
+  const prevOwner = cleanupOwner;
+  cleanupOwner = root;
   if (!ownerStack) ownerStack = [];
   ownerStack.push(owned);
   let closed = false;
@@ -104,21 +115,27 @@ export function createRoot<T>(fn: (dispose: () => void) => T): T {
     closed = true;
     for (let i = owned.length - 1; i >= 0; i--) disposeEffect(owned[i]);
     owned.length = 0;
+    const cleanup = root.cleanup;
+    root.cleanup = undefined;
+    cleanup?.();
   };
   try {
     return fn(dispose);
   } finally {
+    cleanupOwner = prevOwner;
     ownerStack.pop();
     if (ownerStack.length === 0) ownerStack = null;
   }
 }
 
 export function onCleanup(fn: () => void) {
-  if (context) {
-    const prev = context.cleanup;
-    context.cleanup = prev
+  if (cleanupOwner) {
+    const prev = cleanupOwner.cleanup;
+    cleanupOwner.cleanup = prev
       ? () => { prev(); fn(); }
       : fn;
+  } else if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
+    console.warn('[Sokudo] onCleanup called outside a root or effect. The cleanup will not run.');
   }
 }
 
