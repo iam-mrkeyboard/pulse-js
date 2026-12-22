@@ -1,0 +1,247 @@
+<script>
+  import Navbar from '../../components/Navbar.pulse';
+  import Footer from '../../components/Footer.pulse';
+</script>
+
+<Navbar />
+
+<main class="page">
+  <div class="header">
+    <span class="date">December 2026</span>
+    <h1>Sokudo v0.19: it does what you wrote</h1>
+    <p class="subtitle">Scripts are plain JavaScript, lists keep their rows, events work as in HTML, and Pulse has a new name.</p>
+  </div>
+
+  <div class="body">
+    <p>
+      In v0.18, ordinary code could break in surprising ways. A top-level <code>createEffect</code> never ran.
+      A component that destructured its props, as our own guide taught, showed nothing. A list inside a table
+      put its rows outside it. In December we went through the whole framework, filed every problem we could
+      reproduce, and fixed 47 of them. This release is the result.
+    </p>
+
+    <h2>Pulse is now Sokudo</h2>
+    <p>
+      The package and the command are <code>sokudo</code>, and the config file is <code>sokudo.config.ts</code>.
+      Component files still end in <code>.pulse</code>. Sokudo is not on npm yet. That is the goal of the next release.
+    </p>
+
+    <h2>Scripts are plain JavaScript</h2>
+    <p>
+      The compiler used to look for a few patterns in your script and drop the rest without a word. Now it reads
+      the script as JavaScript, and every line runs in the order you wrote it. This component did not work in v0.18:
+    </p>
+    <pre><code is:raw>&lt;script&gt;
+  import { formatPrice } from '../lib/money';
+
+  const { name, price = 0 } = props;
+  const [count, setCount] = createSignal(1);
+
+  createEffect(() => {
+    document.title = `${count} × ${name}`;
+  });
+&lt;/script&gt;
+
+&lt;p&gt;{name}: {formatPrice(price * count)}&lt;/p&gt;
+&lt;button onClick={() => setCount(count + 1)}&gt;Add one&lt;/button&gt;</code></pre>
+    <p>
+      Destructured props stay live, templates can call your functions, and <code>count</code> means its value in
+      the script and in the template. A mistake stops the build and names the file, line and column.
+    </p>
+
+    <h2>Lists keep their rows</h2>
+    <p>
+      When you replace an item in a list, its row stays and only the changed parts are written. Focus, half-typed
+      text and state inside the row survive. Lists also work inside tables, selects and SVG.
+    </p>
+
+    <h2>Events and forms work as in HTML</h2>
+    <p>
+      Handlers on outer elements run too, <code>stopPropagation()</code> stops them, and
+      <code>event.currentTarget</code> is the element you put the handler on. The server fills in form fields, and
+      what a visitor types before the script has loaded is kept.
+    </p>
+
+    <h2>Smaller pages</h2>
+    <p>
+      Templates now compile to direct DOM code, so the browser no longer interprets them. The script of our counter
+      example went from 4.7 to 3.4 KB (gzip). Pages without interactivity still ship no JavaScript.
+    </p>
+
+    <h2>Builds you can trust</h2>
+    <ul>
+      <li>A page that fails to render stops the build, and your last good build stays in place.</li>
+      <li>Files in <code>public/</code> are part of the build.</li>
+      <li>Source maps, which publish your source, are off unless you ask for them.</li>
+      <li><code>sokudo dev</code> opens only on your own computer. Add <code>--host</code> to test on a phone.</li>
+    </ul>
+
+    <h2>How fast is it?</h2>
+    <p>
+      We ran the official js-framework-benchmark with Sokudo v0.18, v0.19 and Solid 2 in the same run. Each number
+      is the time compared with plain JavaScript: 1.00× is just as fast, and lower is better.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Test</th><th>Sokudo v0.18</th><th>Sokudo v0.19</th><th>Solid 2</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Create 1,000 rows</td><td>1.18×</td><td>1.07×</td><td>1.13×</td></tr>
+          <tr><td>Replace all rows</td><td>1.18×</td><td>1.10×</td><td>1.10×</td></tr>
+          <tr><td>Update every 10th row</td><td>1.17×</td><td>1.08×</td><td>1.14×</td></tr>
+          <tr><td>Select a row</td><td>1.18×</td><td>1.04×</td><td>1.11×</td></tr>
+          <tr><td>Swap two rows</td><td>1.14×</td><td>1.15×</td><td>1.13×</td></tr>
+          <tr><td>Remove a row</td><td>1.04×</td><td>1.04×</td><td>1.02×</td></tr>
+          <tr><td>Create 10,000 rows</td><td>1.15×</td><td>1.09×</td><td>1.08×</td></tr>
+          <tr><td>Append 1,000 rows</td><td>1.20×</td><td>1.10×</td><td>1.10×</td></tr>
+          <tr><td>Clear all rows</td><td>1.27×</td><td>1.04×</td><td>1.10×</td></tr>
+          <tr class="total"><td>Overall</td><td>1.17×</td><td>1.08×</td><td>1.10×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Overall, v0.19 takes about 7% less time than v0.18. It is close to Solid 2: we are 2% ahead, which is a small gap.
+      With 1,000 rows on the page, Sokudo uses 2.5 MB of memory. v0.18 and Solid 2 both use 2.9 MB.
+      This page's script is 5.5 KB with Sokudo and 20.3 KB with Solid 2.
+    </p>
+    <p>
+      v0.18 could not build this page from a component, so its version was written by hand. v0.19 runs an ordinary
+      <code>.pulse</code> file. Not everything improved: swapping rows is no faster than before, and all runtime modules
+      together grew from 7.0 to 8.7 KB, although pages load less of it. Code that calls the runtime directly, without
+      components, clears rows about 17% slower.
+    </p>
+    <p class="note">
+      Measured on 23 December 2026 on one laptop (Intel i5-5300U, Linux, Chrome 159), with 12 runs per test and 42 for
+      selecting a row. Solid is 2.0.0-rc.18. These are our own measurements, not the official leaderboard.
+    </p>
+
+    <h2>What does not work yet</h2>
+    <ul>
+      <li><strong>A component whose root is a table row or list item</strong> breaks inside a table or list. Every component still has a wrapper element. Rows written directly in a <code>&lt;List&gt;</code> are fine.</li>
+      <li><strong>A component's CSS also reaches the components inside it.</strong> Use class names, not bare tags such as <code is:raw>p { … }</code>, until this is fixed.</li>
+      <li>TypeScript in <code>.pulse</code> scripts. Importing <code>.ts</code> files works.</li>
+      <li>npm packages imported by name work in a build, but not in <code>sokudo dev</code>.</li>
+    </ul>
+    <p>The first two are next, together with the npm release.</p>
+
+    <h2>Before you upgrade</h2>
+    <p>Code that was ignored now runs, and mistakes that were ignored now fail the build. Check these first:</p>
+    <ul>
+      <li><code is:raw>const state = { … }</code> is an ordinary object. Use <code>createSignal</code>. The build warns you.</li>
+      <li>Text with braces needs <code>is:raw</code> on its element, because every <code is:raw>{…}</code> is an expression.</li>
+      <li>Handlers on outer elements now run as well. Call <code>stopPropagation()</code> where you relied on the old behavior.</li>
+      <li><code>bind:value</code> on a number field gives a number.</li>
+      <li>Children appear only where a component has <code>&lt;slot /&gt;</code> or <code is:raw>{props.children}</code>.</li>
+    </ul>
+    <p>The changelog has the full list, with what to do for each change.</p>
+  </div>
+</main>
+
+<Footer />
+
+<style>
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 80px 20px;
+    font-family: 'Inter', system-ui, sans-serif;
+    color: #1f2937;
+  }
+
+  .header {
+    margin-bottom: 48px;
+  }
+
+  .date {
+    color: #6b46c1;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  h1 {
+    font-size: 2.75rem;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 8px 0 16px;
+    color: #111827;
+  }
+
+  .subtitle {
+    font-size: 1.25rem;
+    line-height: 1.5;
+    color: #4b5563;
+    margin: 0;
+  }
+
+  .body {
+    font-size: 1.1rem;
+    line-height: 1.75;
+  }
+
+  h2 {
+    font-size: 1.6rem;
+    margin: 48px 0 12px;
+    color: #111827;
+  }
+
+  .body code {
+    background: #f3f4f6;
+    color: #5b21b6;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 0.9em;
+  }
+
+  .body pre {
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+
+  .body pre code {
+    background: none;
+    color: #e5e7eb;
+    padding: 0;
+    font-size: 0.95rem;
+  }
+
+  .body li {
+    margin-bottom: 10px;
+  }
+
+  .scroll {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td {
+    text-align: right;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+  }
+
+  th:first-child, td:first-child {
+    text-align: left;
+  }
+
+  .total td {
+    font-weight: 700;
+    border-top: 2px solid #111827;
+  }
+
+  .note {
+    font-size: 0.95rem;
+    color: #4b5563;
+  }
+</style>
