@@ -251,7 +251,10 @@ ${imports.map(i => {
       const html = `<div class="${scopeId} pulse-component-${componentName.toLowerCase()}">${compiled.html}${css}</div>`;
 
       // The template as code. Its server argument is the element to hydrate.
-      const codegen = new TemplateCodegen(exprTag);
+      const codegen = new TemplateCodegen(exprTag, new Set([
+        ...stateVars.map((s) => s.name), ...computedVars.map((c) => c.name),
+        ...declarations.filter((d) => /^\s*createSelector\s*\(/.test(d.value)).map((d) => d.name),
+      ]));
       const root = codegen.root({ ...compiled, html }, '_$h');
 
       // Event types beyond the runtime's default delegated set.

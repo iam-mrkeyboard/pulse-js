@@ -36,7 +36,7 @@ After 1.0: the Vite plugin and Node.js support ([research](research/bun-vs-vite.
 
 The milestone of every open issue. GitHub milestones mirror this list; when they differ, GitHub is updated to match this file.
 
-### v0.19 Correctness (35)
+### v0.19 Correctness (30)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
 - [#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11) Non-bubbling events (mouseenter, focus, scroll…) fire on ancestors via capture delegation
@@ -47,9 +47,7 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17) Compiler: transformExpression ignores scope — shorthand props and shadowing params break the build; ES2021+ syntax leaks accessor source into HTML
 - [#19](https://github.com/iam-mrkeyboard/pulse-js/issues/19) Build: client bundle errors are reported only as "Bundle failed" (Bun.build throws AggregateError)
 - [#32](https://github.com/iam-mrkeyboard/pulse-js/issues/32) Signals cannot store functions (setter treats them as updaters) — undocumented
-- [#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33) List: row index is never updated when keyed rows move (stale {index} and handlers)
 - [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) Show: branch effects created after mount are unowned — leak after the row is removed, keep running while hidden
-- [#36](https://github.com/iam-mrkeyboard/pulse-js/issues/36) Dev-only List duplicate-key check always runs in production (process undefined in browser, no NODE_ENV define)
 - [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) Constant template expressions ({1 + 1}, {'hi'}, {false}) are emitted as literal text with braces
 - [#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39) SSR ignores bind:value / bind:checked — inputs, textareas and selects render empty until hydration
 - [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) public/ directory is not copied to dist on build; dev serves it under /public/ instead of /
@@ -64,15 +62,12 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65) Event handlers get e.currentTarget === document (delegation doesn't set currentTarget)
 - [#66](https://github.com/iam-mrkeyboard/pulse-js/issues/66) bind:value on type=number/range stores a string ("5"), not a number
 - [#69](https://github.com/iam-mrkeyboard/pulse-js/issues/69) Destructuring props as the docs teach (const { label, variant = 'primary' } = props) breaks: literal output or component fails to mount
-- [#72](https://github.com/iam-mrkeyboard/pulse-js/issues/72) Unkeyed List drops duplicate primitive values (['x','y','x'] renders 2 rows); Set/iterables render nothing
-- [#76](https://github.com/iam-mrkeyboard/pulse-js/issues/76) Signal initialized from an earlier const (const base = 5; createSignal(base)) crashes: 'Cannot access before initialization' — page blank
 - [#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79) Production source maps are on by default (sourcemap ?? true) — full source published unless opted out
 - [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80) Script parser is regex-based — root cause of dropped statements, destructuring/helper/ordering bugs; 'state' is a magic variable name
 - [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) Components inside <table>/<tbody>/<ul> corrupt the page: <tr>/<td> stripped, rows hoisted out, sibling elements vanish (wrapper <div>)
-- [#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88) List hydration crashes when client has more items than SSR (cache.get(k).node TypeError) → full-page re-render wipes user input
 - [#92](https://github.com/iam-mrkeyboard/pulse-js/issues/92) bind: on a non-signal or an unsupported property is silently ignored
-- [#93](https://github.com/iam-mrkeyboard/pulse-js/issues/93) onCleanup outside an effect is silently ignored, even inside createRoot
 - [#94](https://github.com/iam-mrkeyboard/pulse-js/issues/94) Sanitize javascript: URLs in bound href/src attributes (SSR and runtime)
+- [#107](https://github.com/iam-mrkeyboard/pulse-js/issues/107) Compiler: passing a signal to a function passes its value — createSelector(count) crashes the component
 
 ### v0.20 Published as Sokudo (24)
 

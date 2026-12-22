@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
-import { createSignal, onCleanup } from '../src/runtime/core';
+import { batch, createSignal, onCleanup } from '../src/runtime/core';
 import { List } from '../src/runtime/primitives/list';
 
 describe('Keyed List (prefix/suffix + Map)', () => {

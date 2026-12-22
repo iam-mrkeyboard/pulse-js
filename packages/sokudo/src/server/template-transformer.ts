@@ -213,12 +213,17 @@ export class TemplateTransformer {
       if (key && typeof keyAttr === 'string' && !isBraced(keyAttr) && IDENTIFIER.test(key.trim())) {
         key = `${as}.${key.trim()}`;
       }
-      // The row is its first element: paths start there, so nothing around it matters.
-      const row: Row = { as, html: '', ops: [], context: false, outer: false, fragment: false, ns: scope.ns };
+      const row: Row = { as, html: '', ops: [], context: false, outer: false, ns: scope.ns };
       const rowScope: Scope = { ...scope, ops: row.ops, nested: true, rows: [...scope.rows, row] };
-      const root = children.find((c) => c.type === 'element');
-      row.fragment = !root;
-      row.html = root ? serialize(root, rowScope, []) : serializeChildren(children, rowScope, []);
+      // A row is one node, so it can move and hydrate as a whole. Its paths start there.
+      const content = children.filter((c) => c.type !== 'comment' && !(c.type === 'text' && !/\S/.test(c.content || '')));
+      if (content.length === 1 && content[0].type === 'element') row.html = serialize(content[0], rowScope, []);
+      else if (content.length) {
+        const parent = scope.ancestors[scope.ancestors.length - 1];
+        if (rejectsHosts(parent)) misplaced ||= `A <List> row in <${parent}> must be one element`;
+        const wrapper = scope.ns === 'math' ? 'mrow' : !scope.ns ? 'slot' : /^(text|tspan)$/.test(parent) ? 'tspan' : 'g';
+        row.html = `<${wrapper}>${serializeChildren(children, rowScope, [])}</${wrapper}>`;
+      }
       const range = needsRange(scope, path);
       if (each) scope.ops.push({ type: 'list', path, range, each: value(each), key: key ? value(key) : undefined, row });
       return range ? RANGE : host('pulse-list', scope);
@@ -239,13 +244,13 @@ export class TemplateTransformer {
     const serializeComponent = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
       // String attributes are literals, {expr} attributes getters, so a child that reads
       // props.count inside an effect tracks the parent's signal.
-      const props: string[] = [];
+      const props: Prop[] = [];
       node.attributes?.forEach((val, key) => {
         if (key === 'style') return;
         if (typeof val !== 'string' || isBraced(val)) {
-          props.push(`get ${JSON.stringify(key)}() { return (${value(attrCode(val)!)}); }`);
+          props.push({ name: key, code: value(attrCode(val)!) });
         } else {
-          props.push(`${JSON.stringify(key)}: ${JSON.stringify(decodeEntities(val))}`);
+          props.push({ name: key, text: decodeEntities(val) });
         }
       });
       scope.ops.push({
@@ -334,22 +339,24 @@ export interface Block {
   ns: string;
 }
 
-/** A List row. Its root is the row's element, or a fragment when the row has none. */
+/** A List row. Its root is one element. */
 export interface Row extends Block {
   /** The row variable. */
   as: string;
   /** A handler inside reads the row (or an enclosing row), so the row element must carry it. */
   context: boolean;
   outer: boolean;
-  fragment: boolean;
 }
+
+/** A component's prop: an expression, or literal text. */
+export type Prop = { name: string; code: string; text?: undefined } | { name: string; code?: undefined; text: string };
 
 export type Op =
   | { type: 'text'; path: number[]; code: string }
   | { type: 'attribute'; path: number[]; name: string; code: string; svg: boolean }
   | { type: 'list'; path: number[]; range: boolean; each: string; key?: string; row: Row }
   | { type: 'show'; path: number[]; range: boolean; when: string; fallback?: string; branch: Block }
-  | { type: 'component'; path: number[]; name: string; props: string[]; children?: Block }
+  | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block }
   | { type: 'slot'; path: number[]; fallback?: Block };
 
 export interface TransformedTemplate extends Block {
@@ -450,7 +457,7 @@ function attrCode(attr: string | { code: string } | undefined): string | undefin
 }
 
 /** `name` used as an identifier: not a property (`x.name`), but a spread (`...name`) counts. */
-const IDENT_RE = (name: string) => new RegExp(`(^|[^\\w$.]|\\.\\.\\.)${name.replace(/\$/g, '\\$')}([^\\w$]|$)`);
+export const IDENT_RE = (name: string) => new RegExp(`(^|[^\\w$.]|\\.\\.\\.)${name.replace(/\$/g, '\\$')}([^\\w$]|$)`);
 
 /** Throws for code that is not one JavaScript expression, so it fails the build and not the page. */
 export function checkExpression(code: string): string {

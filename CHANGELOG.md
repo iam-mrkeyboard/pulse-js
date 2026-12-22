@@ -12,6 +12,11 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Changed
 
+- **`<List>` updates rows in place** ([decision 0017](docs/decisions/0017-list-updates-in-place.md)). Replacing an item (`{ ...todo, done: true }`) writes only what differs. Focus, typed text and component state in the row stay, and an edit is about 9 times faster. Check these when you upgrade:
+  - **Components in a row are not remade when the item changes.** Read `props` in the template or an effect, not once at the top of the script.
+  - **Without a `key`, an item replaced in the same place keeps its row.** Give a `key` when rows hold state and items are replaced by unrelated ones.
+  - **`data-p-key` is only on rows of the server's HTML, and only when the List has a `key`.**
+  - **`virtual` and `flip` are removed** from the `List` function. `<List>` in a template never had them.
 - **Templates compile to plain DOM code** ([decision 0016](docs/decisions/0016-templates-as-dom-code.md)). The browser no longer interprets bindings from the markup. The counter page is 3.4 KB gzip instead of 5.5 KB, creating 1,000 rows takes about a third less time, and rows with nested parts about 60% less. Check these when you upgrade:
   - **Children appear only where the component puts them**, with `<slot />` or `{props.children}`. A component with neither used to get them at its end.
   - **Markup that browsers rearrange fails the build**, for example `<div>` in `<p>`, or `<tr>` at the top of a component. The error names both elements. Rows directly in a `<table>` get the `<tbody>` a browser would add.
@@ -35,6 +40,12 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Fixed
 
+- **An edited row that did not show** when the same update added or removed another ([#106](https://github.com/iam-mrkeyboard/pulse-js/issues/106)).
+- **`index` in rows** follows the row when it moves, in text and in handlers ([#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33)).
+- **Lists without a `key`** show repeated values, and `each` accepts a `Set`, `Map` or generator ([#72](https://github.com/iam-mrkeyboard/pulse-js/issues/72)).
+- **Rows of only text, or of several elements.** Text rows appeared twice after the page loaded and never went away, and only the first of several elements was shown.
+- **Development checks are no longer in production files** ([#36](https://github.com/iam-mrkeyboard/pulse-js/issues/36)).
+- **`sokudo/runtime`, `/dom`, `/list` and `/show` imported directly** share one reactive core. Each file had its own copy, so a List did not react to a signal from `sokudo/runtime`. Apps built with Sokudo were not affected.
 - **Component children** ([#63](https://github.com/iam-mrkeyboard/pulse-js/issues/63)). They render at `<slot />` or `{props.children}` as markup, can use the parent's signals and handlers, and hydrate. `<slot>fallback</slot>` shows when no children are passed.
 - **`<List>` and `<Show>` in tables, selects and SVG** ([#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82)). Rows stay in their table, and shapes in an `<svg>` are drawn.
 - **`<Show>` no longer moves its content when the condition changes from one true value to another** ([#35](https://github.com/iam-mrkeyboard/pulse-js/issues/35)), so inputs keep focus and animations continue. It also renders again if the server showed the other branch.

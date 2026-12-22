@@ -63,7 +63,7 @@ export function hydrate(
 
     // No SSR root — client render
     options.onMismatch?.('missing-ssr-root');
-    if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
+    if (process.env.NODE_ENV !== 'production') {
       console.warn('[Sokudo] No SSR root found; falling back to client render.');
     }
     const node = Component(props);

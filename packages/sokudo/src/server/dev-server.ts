@@ -296,7 +296,7 @@ export class DevServer {
 
       if (await file.exists()) {
         const content = await file.text();
-        const transpiler = new Bun.Transpiler({ loader: 'ts' });
+        const transpiler = new Bun.Transpiler({ loader: 'ts', define: { 'process.env.NODE_ENV': '"development"' } });
         const js = await transpiler.transform(content);
         return new Response(js, {
           headers: {

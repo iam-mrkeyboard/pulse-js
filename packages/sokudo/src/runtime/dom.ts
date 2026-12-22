@@ -185,14 +185,20 @@ export function rangeEnd(start: Node): Node {
   return node;
 }
 
+/** Report an error in a template expression. Returns it, so the next value counts as new. */
+export function fail(error: unknown, text?: Text) {
+  if (text) text.data = '';
+  console.error('[Sokudo] Error in a template expression:', error);
+  return error;
+}
+
 /** A binding in a row or branch. When it fails, the error is logged and the rest keeps working. */
 export function bind(fn: () => void, text?: Text) {
   createEffect(() => {
     try {
       fn();
     } catch (error) {
-      if (text) text.data = '';
-      console.error('[Sokudo] Error in a template expression:', error);
+      fail(error, text);
     }
   });
 }
@@ -241,7 +247,8 @@ export function setAttr(el: Element, name: string, value: any) {
       const cl = el.classList;
       for (let i = cl.length - 1; i >= 0; i--) if (cl[i].startsWith('pd-')) cl.remove(cl[i]);
     }
-  } else el.setAttribute(name, String(value));
+  } else if (value == null) el.removeAttribute(name);
+  else el.setAttribute(name, String(value));
 }
 
 // ----------------------------------------------------------------------------
@@ -278,8 +285,8 @@ export function textAt(root: Node, path: number[]): Text | null {
 
 type Binding = { type: string; path: number[]; name?: string; x: number };
 
-/** Row context as stored on a List row root for delegated events. */
-type RowRef = RowCtx & { t: string };
+/** What an event handler needs from a row (a `Row` in core.ts). It is `__pctx` on the row's element. */
+type RowRef = { tag: string; item: any; index: number; outer: { item: any }[] | null };
 
 /** True when `el` is not nested inside another List/Show owned by `container`. */
 function ownedByContainer(el: Element, container: Element | DocumentFragment): boolean {
@@ -337,11 +344,11 @@ function applyBindings(
 }
 
 /** Nearest row context of component `tag` at or above `el` (stops at `stop`). */
-function rowCtxOf(el: Node | null, tag: string, stop: Node | null): RowRef | null {
+function rowCtxOf(el: Node | null, tag: string, stop: Node | null): RowCtx | null {
   let n: any = el;
   while (n && n !== stop) {
     const c = n.__pctx as RowRef | undefined;
-    if (c && c.t === tag) return c;
+    if (c && c.tag === tag) return { v: c.item, i: c.index, p: (c.outer || []).map((row) => row.item) };
     if (n.__px && n.__px.t === tag) return null;
     n = n.parentNode;
   }
@@ -493,7 +500,7 @@ export function mountPrimitives(
         ) => {
           // Delegated events inside the row (any type, incl. Show content rendered
           // later) find the row item here.
-          (rowRoot as any).__pctx = { t: tag, v: item, i: index, p: rowParents } as RowRef;
+          (rowRoot as any).__pctx = { tag, item, index, outer: rowParents.map((item) => ({ item })) } as RowRef;
           applyBindings(bindings, x, resolve, resolveText, item, index, rowParents, effect);
           // Nested primitives (e.g. <Show> inside a <List> row) see the row item.
           if (hasNested && (rowRoot as any).querySelector) {
@@ -679,12 +686,12 @@ function handleEvent(event: Event) {
         let root: any = target;
         let row: RowRef | null = null;
         while (root && !(root.__px && root.__px.t === tag)) {
-          if (!row && root.__pctx && root.__pctx.t === tag) row = root.__pctx;
+          if (!row && root.__pctx && root.__pctx.tag === tag) row = root.__pctx;
           root = root.parentElement;
         }
         const fn = root ? root.__px.x[+ref.slice(colon + 1)] : undefined;
         if (typeof fn === 'function') {
-          const result = row ? fn(event, row.v, row.i, row.p) : fn(event);
+          const result = row ? fn(event, row.item, row.index, row.outer?.map((r) => r.item)) : fn(event);
           if (typeof result === 'function') result(event);
           return;
         }

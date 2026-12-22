@@ -20,6 +20,7 @@ These records explain why Sokudo is built the way it is. Progress on the work th
 | [0014 Bun now, Vite plugin after 1.0](0014-bun-now-vite-plugin-later.md) | Accepted (owner, 2026-12-18) | Keep Bun as the toolchain and isolate Bun calls, then add a Vite plugin after 1.0 for Node users. See [research](../research/bun-vs-vite.md). |
 | [0015 Reactive core](0015-reactive-core.md) | Proposed (2026-12-22) | A write marks what depends on it, then each affected effect runs once. Effects own what they create, and errors stay in their effect. |
 | [0016 Templates compile to plain DOM code](0016-templates-as-dom-code.md) | Proposed (2026-12-22) | The compiler prints the code that renders and hydrates each part of a template. The runtime no longer interprets markup. |
+| [0017 List updates rows in place](0017-list-updates-in-place.md) | Proposed (2026-12-22) | A changed item updates its row's values. One reactive node per row runs its simple bindings together. |
 
 ## Writing a record
 

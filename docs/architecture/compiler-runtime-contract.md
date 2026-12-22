@@ -27,15 +27,20 @@ export default function Todos(props) {
   const _$n4 = _$n0.firstChild.firstChild;   // walk to what is dynamic
   _$List({
     host: _$n4,
-    each: () => todos(),
-    key: (todo, index) => todo.id,
+    each: () => (todos()),
+    key: (todo, index) => (todo.id),
     adopt: true,
-    children: (todo, index, _$s5) => {       // _$s5: the server's row, when hydrating
+    children: (todo, index, _$s5, _$r7) => { // _$s5: the server's row, when hydrating
       const _$n6 = _$s5 || _$t8();
-      const _$n7 = _$text(_$n6, _$n6.firstChild.nextSibling);
-      _$bind(() => { _$n6.className = (todo.done ? 'done' : '') ?? ''; });
-      _$bind(() => { _$n7.data = _$str(todo.text); }, _$n7);
-      _$n6.__pctx = { t: '4mrvk2c9', v: todo, i: index };
+      const _$n9 = _$text(_$n6, _$n6.firstChild.nextSibling);
+      let _$p10, _$p11;
+      _$r7.fn = (todo) => {                  // runs now, and again when the item is replaced
+        let _$v;
+        (_$v = (todo.done ? 'done' : '') ?? '') !== _$p10 && (_$n6.className = _$p10 = _$v);
+        (_$v = _$str(todo.text)) !== _$p11 && (_$n9.data = _$p11 = _$v);
+      };
+      _$n6.__pctx = _$r7;                    // event handlers find the row here
+      _$r7.tag = '4mrvk2c9';
       return _$n6;
     },
   });
@@ -49,7 +54,7 @@ A template is split into **blocks**: the component's root, each List row, each S
 1. **Nodes.** Take the server's nodes if there are any, otherwise clone the block's markup, which is parsed once.
 2. **Walk.** Find every node the block needs, before anything changes the tree.
 3. **Mount.** Lists, Shows, components and slots.
-4. **Bind.** Text and attributes, one effect each. They come last because `<select value={x}>` needs its options to exist.
+4. **Bind.** Text and attributes. They come last because `<select value={x}>` needs its options to exist. In a component's root each has its own effect. In other blocks, simple ones share one run that writes only what differs, and calls that may be slow have their own effect ([0017](../decisions/0017-list-updates-in-place.md)).
 
 Row variables are function parameters, so nested blocks read outer rows like any other JavaScript variable. Generated names start with `_$`, which component code must not use.
 
@@ -62,10 +67,12 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `str(value)` | The text of `{value}`: empty for `null`, `undefined` and `false` |
 | `rangeEnd(start)` | Finds the comment that closes a range, skipping ranges inside it |
 | `bind(fn, text?)` | An effect in a row or branch. An error is logged and blanks `text`, and the rest keeps working. |
+| `fail(error, text?)` | Logs an error in a shared run, blanks `text`, and returns the error as the last value, so the next one is written |
+| `row.fn`, `follow(row)` | A row's own bindings, and what nested code calls to run again when the row gets another item or index |
 | `setAttr(el, name, value)` | Writes an attribute. `style` goes through `style.cssText`. |
 | `component(node, C, props, server?)` | Renders `C` in place of `node`, or hydrates `node`. If that fails, it renders the component again. |
 | `slot(host, children, server?)` | Fills `<slot>` with a block or with nodes |
-| `List({ …, adopt: true })`, `Show({ …, adopt: true })` | `children` (and `fallback`) receive the server's node as last argument when there is one |
+| `List({ …, adopt: true })`, `Show({ …, adopt: true })` | `children` (and `fallback`) receive the server's node when there is one. A List row also receives its `row`. `index: true` says that a row shows its index. |
 | `createEffect` | Bindings of the component's root. An error in the first run fails the component. |
 
 `value`, `checked` and `disabled` are written as DOM properties, and `class` as `className` (as an attribute inside SVG).
@@ -76,7 +83,7 @@ Handlers cost nothing until an event fires, so they are not attached. The markup
 
 - **Reference.** `data-on-<event>="<tag>:<index>"`. `<tag>` is the hash part of the component's scope id.
 - **Table.** The component's root element carries `__px = { t: tag, x: [handlers] }`. The runtime walks up from the event's target to the nearest table with that tag, so a handler always runs in the component that wrote it, even in markup passed to a child.
-- **Row.** A row's element carries `__pctx = { t, v, i, p }`: tag, item, index and enclosing rows. Only rows whose handlers read the row have it.
+- **Row.** A row's element carries `__pctx`, its row: `tag`, `item`, `index` and `outer` (enclosing rows). It is always current. Only rows whose handlers read the row have it.
 - **Signature.** `(e)` outside rows, `(e, item, index, $p)` inside. If the result is a function, it is called with the event, so `onClick={save}` and `onClick={() => save()}` both work.
 
 A bare name (`data-on-click="save"`) is for hand-written roots that set `__pulseHandlers` (legacy).
@@ -91,7 +98,7 @@ A bare name (`data-on-click="save"`) is for hand-written roots that set `__pulse
 | `<slot>` | Holds the children a component received. Browsers give it `display: contents`. |
 | `<!---->` | Between static text and `{expr}`, so each stays its own text node. Also the place of a component before it renders. |
 
-A List row is one node. When a row's only content is another List or Show, that one has a host element. In a table or select none is allowed, so this fails the build.
+A List row is one node. Text or several elements get a `<slot>` (`<g>` in SVG) around them. When a row's only content is another List or Show, that one has a host element. In a table or select none is allowed, so this fails the build.
 
 These names are renamed to Sokudo names with one release of compatibility ([0012](../decisions/0012-rename-to-sokudo.md), [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83)). The `<div>` around every component is what still breaks components inside `<table>` and `<ul>` ([#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81)).
 
@@ -100,7 +107,7 @@ These names are renamed to Sokudo names with one release of compatibility ([0012
 | Marker | On | Meaning |
 | --- | --- | --- |
 | `data-p-h="1"` | Page root | Rendered on the server; adopt it |
-| `data-p-key="<key>"` | List row | The row's key. The client takes rows by key. |
+| `data-p-key="<key>"` | List row, when the List has a `key` | The row's key. The client takes rows by key, and others by position. |
 | `data-p-show="1"` on the host, or `<!--[1-->` | Show | The branch, not the fallback, was rendered. If the client disagrees, it renders again. |
 | `pd-<hash>` class | Any element | A style the server rendered for a `style` binding. The binding removes the class when it first runs. |
 | `ps-<hash>` class | Any element | A static `style="…"` compiled to a class ([0010](../decisions/0010-strict-style-csp.md)) |

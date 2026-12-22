@@ -1,6 +1,7 @@
 /**
  * Random components: a page rendered on the server and hydrated must look the same as one
- * rendered in the browser, at first and after every click and update.
+ * rendered in the browser, at first and after every click and update. After each update it
+ * must also look like a page rendered from scratch with the same data.
  */
 import { test, expect } from 'bun:test';
 import fs from 'node:fs';
@@ -54,7 +55,7 @@ function component(next: () => number): string {
     if (x < 0.7) return `<Show when={${when(v)}}${chance(0.5) ? ` fallback={${text(v)}}` : ''}>${many(depth - 1, v)}</Show>`;
     if (x < 0.85 && !v.includes('tag')) {
       return v.includes('row') ? `<List each={row.tags} as="tag">${box(depth - 1, [...v, 'tag'])}</List>`
-        : `<List each={rows} as="row" key="id">${box(depth, ['row'])}</List>`;
+        : `<List each={rows} as="row"${chance(0.7) ? ' key="id"' : ''}>${chance(0.8) ? box(depth, ['row']) : many(depth, ['row'])}</List>`;
     }
     if (x < 0.9 && !v.length) return chance(0.5) ? table() : svg();
     return chance(0.5) ? `<Leaf text={${text(v)}} />` : `<Card label={${text(v)}}>${many(depth - 1, v)}</Card>`;
@@ -63,13 +64,14 @@ function component(next: () => number): string {
   return `<script>
   import Leaf from './Leaf.pulse';
   import Card from './Card.pulse';
-  const [s, setS] = createSignal(${pick(["''", "'str'"])});
-  const [n, setN] = createSignal(${pick([0, 1])});
-  const [b, setB] = createSignal(${chance(0.5)});
-  const [pick, setPick] = createSignal(2);
+  const init = globalThis.__init;
+  const [s, setS] = createSignal(init ? init.s : ${pick(["''", "'str'"])});
+  const [n, setN] = createSignal(init ? init.n : ${pick([0, 1])});
+  const [b, setB] = createSignal(init ? init.b : ${chance(0.5)});
+  const [pick, setPick] = createSignal(init ? init.pick : 2);
   const picked = createSelector(() => pick());
-  const [rows, setRows] = createSignal([{ id: 1, label: 'one', open: true, tags: ['a', 'b'] }, { id: 2, label: 'two', open: false, tags: [] }, { id: 3, label: '', open: true, tags: ['c'] }]);
-  const api = (globalThis.__api = { rows: () => rows(), setRows: (v) => setRows(v) });
+  const [rows, setRows] = createSignal(init ? init.rows : [{ id: 1, label: 'one', open: true, tags: ['a', 'b'] }, { id: 2, label: 'two', open: false, tags: [] }, { id: 3, label: '', open: true, tags: ['c'] }]);
+  const api = (globalThis.__api = { rows: () => rows(), setRows: (v) => setRows(v), state: () => ({ 's': s(), 'n': n(), 'b': b(), 'pick': pick(), 'rows': rows() }) });
 </script>
 <main>${many(3, [])}${node(4, [])}${node(4, [])}</main>`;
 }
@@ -89,8 +91,8 @@ function view(node: Node): string {
 test(`${PROGRAMS} random components hydrate to what the browser would render`, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-fuzz-'));
   const counter = '<script>const [k, setK] = createSignal(0);</script>';
-  fs.writeFileSync(`${dir}/Leaf.pulse`, `${counter}<i onClick={() => setK(k() + 1)}>{props.text}:{k}</i>`);
-  fs.writeFileSync(`${dir}/Card.pulse`, `${counter}<div><em onClick={() => setK(k() + 1)}>{props.label}{k}</em><Show when={k() % 2 === 0}><slot>none</slot></Show></div>`);
+  fs.writeFileSync(`${dir}/Leaf.pulse`, `${counter}<i class="own" onClick={() => setK(k() + 1)}>{props.text}:{k}</i>`);
+  fs.writeFileSync(`${dir}/Card.pulse`, `${counter}<div><em class="own" onClick={() => setK(k() + 1)}>{props.label}{k}</em><Show when={k() % 2 === 0}><slot>none</slot></Show></div>`);
   const g = globalThis as any;
   try {
     for (let seed = 1; seed <= PROGRAMS; seed++) {
@@ -115,16 +117,28 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
           expect(nodes.every((n) => n.isConnected)).toBe(true);
         } else app.append(Page({}));
         const seen = [view(app)];
+        let ownState = false;
         for (const [step, x] of steps) {
           const rows = g.__api.rows();
           if (step === 'add') g.__api.setRows([...rows, { id: 10 + rows.length + x, label: 'new', open: true, tags: ['n'] }]);
           else if (step === 'remove') g.__api.setRows(rows.slice(1));
+          else if (step === 'edit') g.__api.setRows(edit(rows, x));
           else if (step === 'reverse') g.__api.setRows([...rows].reverse());
           else {
             const targets = app.querySelectorAll<HTMLElement>('[data-on-click]');
-            targets[x % targets.length]?.dispatchEvent(new Event('click', { bubbles: true }));
+            const target = targets[x % targets.length];
+            ownState ||= !!target?.closest('.own');
+            target?.dispatchEvent(new Event('click', { bubbles: true }));
           }
           seen.push(view(app));
+          if (ownState) continue; // A component's own counter is not in the data.
+          const api = g.__api;
+          g.__init = api.state();
+          const fresh = document.createElement('div');
+          fresh.append(Page({}));
+          g.__init = undefined;
+          g.__api = api;
+          expect({ seed, step, source, page: seen.at(-1) }).toEqual({ seed, step, source, page: view(fresh) });
         }
         return seen;
       };
@@ -136,4 +150,15 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
   }
 }, 60_000);
 
-const pickStep = (x: number) => (x < 0.6 ? 'click' : x < 0.75 ? 'add' : x < 0.9 ? 'remove' : 'reverse');
+const pickStep = (x: number) => (x < 0.45 ? 'click' : x < 0.55 ? 'add' : x < 0.65 ? 'remove' : x < 0.9 ? 'edit' : 'reverse');
+
+/** Replace some rows by changed copies, and sometimes add, remove or move others in the same update. */
+function edit(rows: any[], x: number): any[] {
+  const next = rows.map((row, i) => ((x >> i) & 1 ? {
+    ...row, label: row.label + x, open: x % 3 ? row.open : !row.open, tags: x % 5 ? row.tags : [...row.tags.slice(1), 'e' + x, 'a'],
+  } : row));
+  if (x % 4 === 1) next.splice(x % (next.length + 1), 0, { id: 1000 + x, label: 'in', open: x % 2 === 0, tags: ['z', 'z'] });
+  if (x % 4 === 2) next.splice(x % (next.length || 1), 1);
+  if (x % 7 === 3) next.push(...next.splice(0, 2));
+  return next;
+}

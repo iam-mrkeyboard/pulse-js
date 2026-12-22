@@ -113,6 +113,23 @@ CPU figures are the lowest sample. By the median, creating rows is 5% faster and
 
 Rows with components and nested parts are tested [below](#rows-with-components-show-and-nested-lists).
 
+**In the framework (2026-12-22).** [Decision 0017](../decisions/0017-list-updates-in-place.md), measured in one run with the version before it and the prototypes.
+
+| What | Before | New List | Prototype |
+| --- | --- | --- | --- |
+| Create and clear 1,000 rows | 9.7 ms | 8.3 ms | 7.9 ms |
+| Update every 10th row | 1.49 ms | 0.17 ms | 0.16 ms |
+| Swap two rows | 0.27 ms | 0.23 ms | 0.16 ms |
+| Replace 1,000 rows | 8.4 ms | 9.0 ms | 7.7 ms |
+| Create and clear 1,000 nested rows | 34.7 ms | 31.5 ms | 19.8 ms |
+| Nested: edit every 10th label | 4.8 ms | 0.23 ms | 0.12 ms |
+| Nested: toggle `Show` in every 10th row | 3.1 ms | 0.54 ms | 0.43 ms |
+| Nested: edit a tag in every 10th row | 3.7 ms | 0.26 ms | 0.10 ms |
+| Memory per row, flat / nested | 683 / 1,927 B | 484 / 2,266 B | 489 / 1,771 B |
+| Flat rows app, gzip | 7,206 B | 6,420 B | — |
+
+Replacing all rows varied between 8.2 and 9.0 ms for both versions across runs. 1,300 random pages with edits were hydrated in Chrome, and each matched what the browser renders itself.
+
 ### Counter page and hydration
 
 The compiler can emit only the bindings and import only the features a component uses. A static page around the counter then costs nothing. The 1,111 B version hydrates the real server HTML and passes a click test under `default-src 'self'`.

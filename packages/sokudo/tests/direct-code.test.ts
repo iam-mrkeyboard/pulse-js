@@ -325,6 +325,7 @@ describe('tables and selects', () => {
       ['<table><tbody>{n}</tbody></table>', '{n} cannot be directly in <tbody>'],
       ['<a><b><a>{n}</a></b></a>', '<a> cannot be inside <a>'],
       ['<table><List each={[n()]}><Show when={n}><tr><td>x</td></tr></Show></List></table>', '<Show> cannot be the root of a <List> row in <tbody>'],
+      ['<table><List each={[n()]}><tr><td>x</td></tr><tr><td>y</td></tr></List></table>', 'A <List> row in <tbody> must be one element'],
       ['<svg><g><p>{n}</p></g></svg>', '<p> cannot be inside <svg>'],
       ['<tr><td>{n}</td></tr>', '<tr> cannot be at the top of a component'],
     ]) expect(compile(template)).rejects.toThrow(message);

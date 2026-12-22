@@ -88,8 +88,8 @@ The script runs once per component instance. The template reads its top-level na
 | ID | Requirement | Status |
 | --- | --- | --- |
 | SFC-FR-50 | `<List each={array}>` renders its children once per item. `as="name"` names the item (default `item`), and `index` is available in rows. | Met |
-| SFC-FR-51 | `key={expr}` identifies rows, and `key="id"` is shorthand for `key={item.id}`. Rows with the same key are reused and moved, never rebuilt. | Met. Row `index` goes stale after a move, [#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33) |
-| SFC-FR-52 | Without `key`, rows are identified by position, and duplicate values are rendered as separate rows. | Gap: duplicates collapse, [#72](https://github.com/iam-mrkeyboard/pulse-js/issues/72) |
+| SFC-FR-51 | `key={expr}` identifies rows, and `key="id"` is shorthand for `key={item.id}`. Rows with the same key are reused and moved, never rebuilt. | Met. A row keeps its nodes and state when its item is replaced by a newer version (unreleased, [0017](../decisions/0017-list-updates-in-place.md)) |
+| SFC-FR-52 | Without `key`, a row follows its item, and an item replaced in the same place updates the row there. Repeated values are separate rows. `each` accepts an array or any other iterable. | Met (unreleased, [0017](../decisions/0017-list-updates-in-place.md)) |
 | SFC-FR-53 | Lists nest, and inner rows can read outer row items by name. | Met (v0.18) |
 | SFC-FR-54 | `<Show when={expr}>` renders its children while the expression is truthy. `fallback="text"` or `fallback={expr}` renders otherwise. | Met |
 | SFC-FR-55 | A fallback can be markup (`<Show>…<Fallback>…</Fallback></Show>` or similar). | Gap: [#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73) |

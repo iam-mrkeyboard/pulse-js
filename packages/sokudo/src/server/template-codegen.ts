@@ -7,11 +7,14 @@
 // code hydrates: given the server's nodes, it walks those instead of a clone.
 //
 // Generated names start with `_$`, so they never clash with the component's own.
-// Row variables are ordinary parameters: nested blocks read them from the scope.
+// Row variables are ordinary parameters: nested blocks read them from the scope. When a
+// row gets another item, its own bindings write what differs, and nested parts that
+// follow the row run again.
 // Nested code is not indented: that would change multi-line strings in expressions.
 // ============================================================================
 
-import type { Block, Op, Row } from './template-transformer';
+import { inspectExpression } from './expression';
+import { IDENT_RE, type Block, type Op, type Row } from './template-transformer';
 
 /** Runtime helpers by the name the generated code calls them. */
 const HELPERS: Record<string, [name: string, from: string]> = {
@@ -21,6 +24,8 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$end: ['rangeEnd', 'sokudo/runtime/dom'],
   _$str: ['str', 'sokudo/runtime/dom'],
   _$bind: ['bind', 'sokudo/runtime/dom'],
+  _$fail: ['fail', 'sokudo/runtime/dom'],
+  _$follow: ['follow', 'sokudo/runtime'],
   _$attr: ['setAttr', 'sokudo/runtime/dom'],
   _$component: ['component', 'sokudo/runtime/dom'],
   _$slot: ['slot', 'sokudo/runtime/dom'],
@@ -32,13 +37,23 @@ const HELPERS: Record<string, [name: string, from: string]> = {
 /** Written as DOM properties: the attribute only sets their initial value. */
 const PROPERTIES = new Set(['value', 'checked', 'disabled']);
 
+interface RowInScope {
+  as: string;
+  /** The variable that holds the row. */
+  self: string;
+  /** Code outside the row's own bindings reads its variables. */
+  followed: boolean;
+  usesIndex: boolean;
+}
+
 export class TemplateCodegen {
   /** Module-level declarations of the block templates. */
   readonly templates: string[] = [];
   private readonly used = new Set<string>();
   private ids = 0;
 
-  constructor(private readonly tag: string) {}
+  /** `reads`: functions that only read state (signals, memos, selectors). */
+  constructor(private readonly tag: string, private readonly reads = new Set<string>()) {}
 
   /** Import statements for the helpers used so far. */
   imports(): string {
@@ -71,48 +86,105 @@ export class TemplateCodegen {
       : `(${server}) => ${server} || ${html}()`;
   }
 
-  private row(row: Row): string {
-    const server = this.id('s'), node = this.id('n');
-    const { code, root } = this.body(row, node, server, true);
-    // Delegated events find the row on its element.
-    const outer = row.outer ? `, p: [${this.rows.slice(0, -1).map((r) => r.as).join(', ')}]` : '';
+  /** Rows around the code being printed, outermost first. */
+  private readonly rows: RowInScope[] = [];
+
+  /** `(item, index, server, row) => node`. The runtime runs `row.fn` now, and again for another item. */
+  private row(row: Row): { code: string; usesIndex: boolean } {
+    const server = this.id('s'), node = this.id('n'), self = this.id('r');
     const index = row.as === 'index' ? this.id('i') : 'index';
-    const context = row.context ? `${root}.__pctx = { t: '${this.tag}', v: ${row.as}, i: ${index}${outer} };\n` : '';
-    const from = `${server} || ${this.template(row, row.fragment)}()`;
-    return `(${row.as}, ${index}, ${server}) => {\nconst ${node} = ${from};\n${code}${context}return ${root};\n}`;
+    const scope: RowInScope = { as: row.as, self, followed: false, usesIndex: false };
+    this.rows.push(scope);
+    const { code, root, shared } = this.body(row, node, server, true);
+    this.rows.pop();
+
+    let fn = '';
+    if (scope.followed) {
+      const item = this.id('v'), i = this.id('v');
+      fn = `(${item}${scope.usesIndex ? `, ${i}` : ''}) => {\n${row.as} = ${item};\n${scope.usesIndex ? `${index} = ${i};\n` : ''}${shared}}`;
+    } else if (shared) fn = `(${row.as}${scope.usesIndex ? `, ${index}` : ''}) => {\n${shared}}`;
+    // Delegated events find the row on its element.
+    const outer = row.outer ? `${self}.outer = [${this.rows.map((r) => r.self).join(', ')}];\n` : '';
+    const context = row.context ? `${root}.__pctx = ${self};\n${self}.tag = '${this.tag}';\n${outer}` : '';
+    const params = [row.as, index, server, ...(fn || context ? [self] : [])].join(', ');
+    return {
+      code: `(${params}) => {\nconst ${node} = ${server} || ${this.template(row)}();\n${code}${fn && `${self}.fn = ${fn};\n`}${context}return ${root};\n}`,
+      usesIndex: scope.usesIndex,
+    };
   }
 
-  /** Rows around the block being printed, outermost first. */
-  private readonly rows: Row[] = [];
+  /**
+   * Rows whose variables `code` reads. `own` leaves out the innermost one: code in its
+   * `fn` runs again anyway.
+   */
+  private rowsIn(code: string, own = false): RowInScope[] {
+    const found: RowInScope[] = [], hidden = new Set<string>();
+    for (let i = this.rows.length - 1; i >= 0; i--) {
+      const row = this.rows[i], innermost = i === this.rows.length - 1;
+      const index = innermost && row.as !== 'index' && IDENT_RE('index').test(code);
+      if (index) row.usesIndex = true;
+      if (index || (!hidden.has(row.as) && IDENT_RE(row.as).test(code))) {
+        if (!(own && innermost)) {
+          row.followed = true;
+          found.push(row);
+        }
+      }
+      hidden.add(row.as);
+    }
+    return found;
+  }
 
-  /** `first` finds the block's first node when it is not the first child of `node`. */
-  private body(block: Block, node: string, server: string, nested: boolean, first?: string): { code: string; root: string } {
+  /** `code`, run again when a row it reads gets another item. */
+  private following(code: string): string {
+    const rows = this.rowsIn(code);
+    return rows.length ? `(${rows.map((r) => `${this.use('_$follow')}(${r.self})`).join(', ')}, ${code})` : `(${code})`;
+  }
+
+  /**
+   * `first` finds the block's first node when it is not the first child of `node`.
+   * `shared` is the code of a row's own bindings.
+   */
+  private body(block: Block, node: string, server: string, nested: boolean, first?: string): { code: string; root: string; shared: string } {
+    const isRow = 'as' in block;
     const { code: walk, nodeAt } = this.walk(block.ops, node, first);
-    let root = node, mounts = '', bindings = '';
+    let root = node, mounts = '', bindings = '', shared = '';
+    const last: string[] = [], sharedCode: string[] = [];
     // Bindings come last: <select value={x}> needs its <option> rows to exist.
     for (const op of block.ops) {
       const target = nodeAt(op.path);
       switch (op.type) {
         case 'text':
-          bindings += this.effect(`${target}.data = ${this.use('_$str')}(${op.code});`, nested, target);
+        case 'attribute': {
+          const text = op.type === 'text' ? target : '';
+          const isRead = this.reads.has(/^([\w$]+)\(\)$/.exec(op.code)?.[1] ?? '');
+          const { shareable, throws } = nested ? inspectExpression(op.code, this.rows.map((r) => r.as), this.reads) : { shareable: false, throws: true };
+          if (nested && shareable) {
+            const previous = this.write(op, target, last);
+            shared += throws ? `try { ${previous.code} } catch (e) { ${previous.last && `${previous.last} = `}${this.use('_$fail')}(e${text && `, ${text}`}); }\n` : `${previous.code}\n`;
+            sharedCode.push(op.code);
+          } else {
+            // A signal only reports real changes. Anything else can give the same value again.
+            const { code } = this.write(op, target, nested || isRead ? null : last);
+            const follow = this.rowsIn(op.code).map((r) => `${this.use('_$follow')}(${r.self}); `).join('');
+            bindings += this.effect(`${follow}${code.includes('_$v') ? 'let _$v; ' : ''}${code}`, nested, text);
+          }
           break;
-        case 'attribute':
-          bindings += this.effect(this.attribute(op, target), nested);
-          break;
+        }
         case 'list': {
-          this.rows.push(op.row);
+          const each = this.following(op.each);
           const row = this.row(op.row);
-          this.rows.pop();
           const key = op.key ? `\n  key: (${op.row.as}${op.row.as === 'index' ? '' : ', index'}) => (${op.key}),` : '';
-          mounts += `${this.use('_$List')}({\n  ${this.place(op.range, target)},\n  each: () => (${op.each}),${key}\n  adopt: true,\n  children: ${row},\n});\n`;
+          mounts += `${this.use('_$List')}({\n  ${this.place(op.range, target)},\n  each: () => ${each},${key}${row.usesIndex ? '\n  index: true,' : ''}\n  adopt: true,\n  children: ${row.code},\n});\n`;
           break;
         }
         case 'show':
-          mounts += `${this.use('_$Show')}({\n  ${this.place(op.range, target)},\n  when: () => (${op.when}),\n  adopt: true,\n  children: ${this.fragment(op.branch)},\n${
+          mounts += `${this.use('_$Show')}({\n  ${this.place(op.range, target)},\n  when: () => ${this.following(op.when)},\n  adopt: true,\n  children: ${this.fragment(op.branch)},\n${
             op.fallback ? `  fallback: ${this.fallback(op.fallback)},\n` : ''}});\n`;
           break;
         case 'component': {
-          const props = op.children ? [...op.props, `children: ${this.fragment(op.children)}`] : op.props;
+          const props = op.props.map(({ name, code, text }) => (code === undefined ? `${JSON.stringify(name)}: ${JSON.stringify(text)}`
+            : `get ${JSON.stringify(name)}() { return ${this.following(code)}; }`));
+          if (op.children) props.push(`children: ${this.fragment(op.children)}`);
           const call = `${this.use('_$component')}(${target}, ${op.name}, {${props.length ? ` ${props.join(', ')} ` : ''}}, ${server});\n`;
           if (op.path.length) mounts += call;
           else {
@@ -126,7 +198,38 @@ export class TemplateCodegen {
           mounts += `${this.use('_$slot')}(${target}, props.children${op.fallback ? ` || (${this.fragment(op.fallback)})` : ''}, ${server});\n`;
       }
     }
-    return { code: walk + mounts + bindings, root };
+    if (shared) {
+      const follow = this.rowsIn(sharedCode.join(' , '), isRow).map((r) => `${this.use('_$follow')}(${r.self});\n`).join('');
+      shared = `${follow}${shared.includes('_$v') ? 'let _$v;\n' : ''}${shared}`;
+      if (!isRow) bindings = `${this.use('_$bind')}(() => {\n${shared}});\n${bindings}`;
+    }
+    const lasts = last.length ? `let ${last.join(', ')};\n` : '';
+    return { code: walk + mounts + lasts + bindings, root, shared: isRow ? shared : '' };
+  }
+
+  /**
+   * Write a text or attribute, when `seen` is given only if the value differs from the last
+   * one, which it then declares. `_$v` holds the new value.
+   */
+  private write(op: Extract<Op, { type: 'text' | 'attribute' }>, target: string, seen: string[] | null): { code: string; last: string } {
+    // The page can change these itself, so the last value says nothing.
+    if (op.type === 'attribute' && PROPERTIES.has(op.name)) return { code: `${target}.${op.name} = (${op.code});`, last: '' };
+    let value: string, set: (value: string) => string;
+    if (op.type === 'text') {
+      value = `${this.use('_$str')}(${op.code})`;
+      set = (v) => `${target}.data = ${v}`;
+    } else if (op.name === 'class') {
+      value = `(${op.code}) ?? ''`;
+      // An SVG element's className is read-only.
+      set = (v) => (op.svg ? `${this.use('_$attr')}(${target}, "class", ${v})` : `${target}.className = ${v}`);
+    } else {
+      value = `(${op.code})`;
+      set = (v) => `${this.use('_$attr')}(${target}, ${JSON.stringify(op.name)}, ${v})`;
+    }
+    if (!seen) return { code: `${set(value)};`, last: '' };
+    const last = this.id('p');
+    seen.push(last);
+    return { code: `(_$v = ${value}) !== ${last} && (${set(`${last} = _$v`)});`, last };
   }
 
   /** Where a List or Show goes: into a host element, or between two comments. */
@@ -145,16 +248,9 @@ export class TemplateCodegen {
       : `${this.use('_$effect')}(() => { ${statement} });\n`;
   }
 
-  private attribute({ name, code, svg }: Extract<Op, { type: 'attribute' }>, target: string): string {
-    if (PROPERTIES.has(name)) return `${target}.${name} = (${code});`;
-    // An SVG element's className is read-only.
-    if (name === 'class' && !svg) return `${target}.className = (${code}) ?? '';`;
-    return `${this.use('_$attr')}(${target}, ${JSON.stringify(name)}, (${code})${name === 'class' ? " ?? ''" : ''});`;
-  }
-
   private fallback(code: string): string {
     const server = this.id('s'), text = this.id('n');
-    return `(${server}) => {\n  const ${text} = ${server} || document.createTextNode('');\n  ${this.effect(`${text}.data = ${this.use('_$str')}(${code});`, true, text)}  return ${text};\n}`;
+    return `(${server}) => {\n  const ${text} = ${server} || document.createTextNode('');\n  ${this.effect(`${text}.data = ${this.use('_$str')}(${this.following(code)});`, true, text)}  return ${text};\n}`;
   }
 
   private template({ html, ns }: Block, fragment = false): string {
