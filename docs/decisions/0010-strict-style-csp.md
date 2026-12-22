@@ -16,3 +16,9 @@
 - Production pages pass `default-src 'self'` with 0 violations (30 of 30 docs pages), rendering pixel-identical to inline styles (v0.18 check).
 - One render-blocking stylesheet request per page. On a cold load at 150 ms RTT, first contentful paint came 190–320 ms later. Warm loads show no difference. A single site-wide stylesheet was rejected: it would be about 9 KB gzip, and pages define conflicting global rules.
 - `!important` makes generated classes beat rules that inline styles would not beat, and it differs from development ([#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10)). Development and production should converge ([ST-FR-21](../specs/04-styling-and-csp.md#static-and-bound-inline-styles), [ST-FR-32](../specs/04-styling-and-csp.md#csp-guarantees)).
+
+**Amendment (2026-12-22): inline CSS as an option.** This record rejected hashes because they change with every style edit. The build knows the final CSS, so it can compute them. `optimization.inlineCSS` puts small page stylesheets in the HTML and writes a header with their hashes.
+
+- On slow 4G it nearly halves first paint on the docs site, from 1,360 to 760 ms ([experiment](../research/performance-experiments.md#inline-css-on-the-docs-site-under-strict-csp)).
+- It is off by default. A site that sends its own `default-src 'self'` without the hashes would show unstyled pages.
+- Linked stylesheets stay the default and keep the guarantee above.

@@ -56,6 +56,7 @@ Requirements are numbered `CLI-FR-n`.
 | `build.ssr` | `true` | **No**: server rendering always runs |
 | `optimization.inlineStyles` | `true` | **No** |
 | `optimization.criticalCSS` | `true` | **No** |
+| `optimization.inlineCSS` | `false` | Yes: `true`, or `{ maxSize, csp }` ([specs 04](04-styling-and-csp.md#where-css-goes)) |
 | `optimization.prefetch` | `true` | **No** |
 | `optimization.compress` | `'both'` | Yes: `'gzip'`, `'brotli'`, `'both'` |
 | `devServer.port` | `3000` | Yes |
@@ -65,7 +66,7 @@ Requirements are numbered `CLI-FR-n`.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| CLI-FR-10 | Every option in the config type works. An option that is not implemented is not in the type. | Gap: 11 of 21 options are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
+| CLI-FR-10 | Every option in the config type works. An option that is not implemented is not in the type. | Gap: 11 of 22 options are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
 | CLI-FR-11 | The config is validated when loaded. Unknown keys and wrong types produce a warning that names the key. | Gap |
 | CLI-FR-12 | A `defineConfig()` helper gives editor completion without filling in defaults. | Proposed |
 

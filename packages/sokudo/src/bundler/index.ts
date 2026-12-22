@@ -14,6 +14,7 @@ import { SSRRenderer, SOKUDO_BASE_CSS } from '../server/ssr';
 import { sokudoPlugin } from '../server/sokudo-plugin';
 import { Compressor } from './compressor';
 import { modulePreloads } from './module-preloads';
+import { HEADERS_MARKER, MAX_HEADER_RULES, allowStyles, headersFile, inlineCssOptions, keepLinkedReason, styleHash } from './inline-css';
 import type {
   SokudoConfig,
   BuildResult,
@@ -22,6 +23,9 @@ import type {
   IslandManifest,
 } from './types';
 import { VERSION } from '../version';
+
+/** A page's CSS: a linked file, or text for a <style> element and its CSP hash. */
+type PageCss = { url: string; inline?: undefined; hash?: undefined } | { url?: undefined; inline: string; hash: string };
 
 export class SokudoBundler {
   private ctx: CompilationContext;
@@ -154,14 +158,14 @@ export class SokudoBundler {
           console.warn(`  ⚠ SSR failed for /${page.route} (client render fallback): ${message}`);
         }
 
-        const stylesheet = await this.writePageCss(page.route, compiler, cssFiles, ssrRules);
+        const css = await this.writePageCss(page.route, compiler, cssFiles, ssrRules);
         const pageManifest = await this.generatePage(
           page.node,
           page.route,
           body,
           clientEntries.get(page.file),
           !page.interactive,
-          stylesheet,
+          css,
         );
         this.ctx.output.pages.set(page.node.id, pageManifest);
 
@@ -173,6 +177,12 @@ export class SokudoBundler {
 
       // Phase 6: Calculate stats
       this.calculateStats();
+
+      const headerWarning = await this.writeHeaders();
+      if (headerWarning) {
+        warnings.push({ file: '_headers', message: headerWarning });
+        console.warn(`  ⚠ ${headerWarning}`);
+      }
 
       // Phase 7: Generate manifest file
       await this.writeManifest();
@@ -356,6 +366,8 @@ export class SokudoBundler {
         const abs = path.resolve(out, rel);
         // Never leave outDir, whatever the record says.
         if (!abs.startsWith(out + path.sep)) continue;
+        // A _headers file the user took over is theirs, even if an older build wrote it.
+        if (rel === '_headers' && !this.ownsHeaders(abs)) continue;
         candidates.push(abs);
       }
     } else {
@@ -403,14 +415,15 @@ export class SokudoBundler {
   /**
    * Write the page's stylesheet: Pulse's base rule, the scoped CSS and generated
    * style classes of every component file the page renders, and the classes for
-   * inline styles the server render produced. Returns its URL.
+   * inline styles the server render produced. Returns its URL, or the CSS itself
+   * when optimization.inlineCSS puts it in the page.
    */
   private async writePageCss(
     route: string,
     compiler: ServerComponentCompiler,
     files: string[],
     ssrRules: string[],
-  ): Promise<{ url: string; size: number }> {
+  ): Promise<PageCss> {
     const parts: string[] = [SOKUDO_BASE_CSS];
     const seen = new Set<string>();
     for (const f of files) {
@@ -429,6 +442,14 @@ export class SokudoBundler {
         // lightningcss unavailable: ship unminified
       }
     }
+    const inline = inlineCssOptions(this.ctx.config);
+    if (inline) {
+      // The HTML parser turns CRLF into LF before the browser hashes the block.
+      const text = css.replace(/\r\n?/g, '\n');
+      const reason = keepLinkedReason(text, inline.maxSize);
+      if (!reason) return { inline: text, hash: styleHash(text) };
+      console.log(`  ℹ /${route}: CSS stays in a linked file: ${reason}`);
+    }
     const hash = new Bun.CryptoHasher('sha256').update(css).digest('hex').slice(0, 8);
     const name = 'page-' + (route || 'index').replace(/[^a-zA-Z0-9_-]/g, '_');
     const file = path.join(this.outDir(), 'assets', `${name}-${hash}.css`);
@@ -437,7 +458,34 @@ export class SokudoBundler {
     await this.compressFile(file, css);
     const size = Buffer.byteLength(css);
     this.ctx.output.stats.cssSize += size;
-    return { url: `/assets/${path.basename(file)}`, size };
+    return { url: `/assets/${path.basename(file)}` };
+  }
+
+  private ownsHeaders(file: string): boolean {
+    try { return fs.readFileSync(file, 'utf8').startsWith(HEADERS_MARKER); } catch { return false; }
+  }
+
+  /**
+   * With optimization.inlineCSS: record each page's policy and write `_headers`.
+   * Returns a warning when the user has to act.
+   */
+  private async writeHeaders(): Promise<string | null> {
+    const base = inlineCssOptions(this.ctx.config)?.csp;
+    if (!base) return null;
+    const pages = [...this.ctx.output.pages.values()];
+    for (const p of pages) p.csp = allowStyles(base, p.styleHash ? [p.styleHash] : []);
+    const file = path.join(this.outDir(), '_headers');
+    if (fs.existsSync(file) && !this.ownsHeaders(file)) {
+      return 'dist/_headers is yours, so it was not changed. If it sets a Content-Security-Policy, add the style hashes from manifest.json (pages[].styleHash) to style-src, or those pages show without styles.'
+        .replace('dist/', path.basename(this.outDir()) + '/');
+    }
+    const { text, rules } = headersFile(base, pages.map((p) => ({ path: p.path, hash: p.styleHash })));
+    await Bun.write(file, text);
+    this.track(file);
+    console.log(`  ✓ _headers: Content-Security-Policy based on "${base}"`);
+    return rules > MAX_HEADER_RULES
+      ? `_headers has ${rules} rules; Cloudflare Pages reads only ${MAX_HEADER_RULES}. Pages past the limit are sent without a Content-Security-Policy there.`
+      : null;
   }
 
   private async compressFile(filePath: string, content: string): Promise<void> {
@@ -471,7 +519,7 @@ export class SokudoBundler {
     body: string,
     preloads: string[] = [],
     isStatic: boolean,
-    stylesheet?: { url: string; size: number },
+    css: PageCss,
   ): Promise<PageManifest> {
     // Only the document shell is minified. The server-rendered body is written
     // verbatim: whitespace / comments are part of the DOM that hydration walks.
@@ -482,7 +530,7 @@ export class SokudoBundler {
       '<meta charset="UTF-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
       `<title>${this.escapeHTML(node.name)}</title>`,
-      stylesheet ? `<link rel="stylesheet" href="${stylesheet.url}">` : '',
+      css.inline !== undefined ? `<style>${css.inline}</style>` : `<link rel="stylesheet" href="${css.url}">`,
       ...preloads.map(url => `<link rel="modulepreload" href="${url}">`),
     ]
       .filter(Boolean)
@@ -509,7 +557,8 @@ export class SokudoBundler {
       islands: clientEntry ? [node.id] : [],
       isStatic,
       preloads,
-      css: stylesheet ? [stylesheet.url] : [],
+      css: css.url ? [css.url] : [],
+      styleHash: css.hash,
       size: Buffer.byteLength(finalHTML),
     };
   }
@@ -545,6 +594,8 @@ export class SokudoBundler {
         isStatic: p.isStatic,
         size: p.size,
         islands: p.islands,
+        styleHash: p.styleHash,
+        csp: p.csp,
       })),
       islands: Array.from(this.ctx.output.islands.values()).map((i) => ({
         id: i.id,

@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SokudoBundler } from '../../src/bundler/index';
-import { createDefaultConfig } from '../../src/bundler/types';
+import { createDefaultConfig, type SokudoConfig } from '../../src/bundler/types';
 
 export interface Fixture {
   root: string;
   dist: string;
   result: any;
+  config: SokudoConfig;
   html(page?: string): string;
   /** Server-rendered markup inside <div id="app">. */
   app(page?: string): string;
@@ -26,12 +27,13 @@ export function writeFiles(root: string, files: Record<string, string>) {
   }
 }
 
-export async function buildFixture(files: Record<string, string>, prefix = 'sokudo-fx-'): Promise<Fixture> {
+export async function buildFixture(files: Record<string, string>, prefix = 'sokudo-fx-', optimization: Partial<SokudoConfig['optimization']> = {}): Promise<Fixture> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   writeFiles(root, files);
   const config = createDefaultConfig({
     root, srcDir: './src', outDir: './dist', publicDir: './public', pages: { dir: './src/pages' },
     build: { minify: false, sourcemap: false, target: 'es2022', splitting: true, treeshake: true, islands: true, ssr: true },
+    optimization,
   } as any);
   const dist = path.join(root, 'dist');
   const build = async () => {
@@ -41,7 +43,7 @@ export async function buildFixture(files: Record<string, string>, prefix = 'soku
   };
   const result = await build();
   const fx: Fixture = {
-    root, dist, result,
+    root, dist, result, config,
     html: (page = 'index') => fs.readFileSync(path.join(dist, page === 'index' ? 'index.html' : `${page}/index.html`), 'utf8'),
     app: (page = 'index') => {
       const m = fx.html(page).match(/<div id="app">([\s\S]*)<\/div>\s*(<link|<script|<\/body>)/);
