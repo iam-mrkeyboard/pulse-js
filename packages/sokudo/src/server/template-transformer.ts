@@ -85,7 +85,7 @@ export class TemplateTransformer {
    */
   public transform(
     templateNode: ParsedNode,
-    stateVars: Array<{ name: string; value: string, setter?: string }>,
+    stateVars: Array<{ name: string; value: string, setterName?: string | null }>,
     componentNames: string[] = [],
     declarations: Array<{ name: string; value: any }> = [],
     tag = 'p'
@@ -104,7 +104,7 @@ export class TemplateTransformer {
     const stateNames = new Set(stateVars.map(v => v.name));
     const setterMap = new Map<string, string>();
     stateVars.forEach(v => {
-      setterMap.set(v.name, v.setter || ('set' + v.name.charAt(0).toUpperCase() + v.name.slice(1)));
+      setterMap.set(v.name, v.setterName || `set_${v.name}`);
     });
 
     /** A template expression as JavaScript, checked so a bad one fails the build. */
@@ -246,7 +246,9 @@ export class TemplateTransformer {
       // props.count inside an effect tracks the parent's signal.
       const props: Prop[] = [];
       node.attributes?.forEach((val, key) => {
-        if (key === 'style') return;
+        if (key.startsWith('bind:')) {
+          throw new Error(`Sokudo Error: ${key} on <${node.tag}>: bind: works on form fields. Pass the signal and its setter as props.`);
+        }
         if (typeof val !== 'string' || isBraced(val)) {
           props.push({ name: key, code: value(attrCode(val)!) });
         } else {
@@ -289,13 +291,11 @@ export class TemplateTransformer {
         let code = typeof val !== 'string' || isBraced(val) ? attrCode(val)! : null;
 
         if (key.startsWith('bind:')) {
-          const prop = key.slice(5);
-          const name = (code ?? val as string).trim();
-          if (!stateNames.has(name)) return;
-          scope.ops.push({ type: 'attribute', path, name: prop, code: `${name}()`, svg: ns !== '' });
-          // Two-way binding: a delegated handler writes the element's value back.
-          const event = prop === 'value' ? 'input' : prop === 'checked' ? 'change' : '';
-          if (event) attrs += handler(event, `e => ${setterMap.get(name)}(e.target.${prop})`, scope);
+          const signal = (code ?? val as string).trim();
+          const problem = bindProblem(tagName, key, node.attributes!)
+            || (!stateNames.has(signal) && `it needs a signal from createSignal, and got {${signal}}. For anything else, set ${key.slice(5)}={…} and write it back in on${key === 'bind:value' ? 'Input' : 'Change'}`);
+          if (problem) throw new Error(`Sokudo Error: ${key} on <${node.tag}>: ${problem}.`);
+          scope.ops.push({ type: 'bind', path, name: key.slice(5) as 'value' | 'checked', get: signal, set: setterMap.get(signal)! });
           return;
         }
         if (key.startsWith('on')) {
@@ -304,8 +304,8 @@ export class TemplateTransformer {
           return;
         }
         if (code !== null) {
-          if (key === 'class' && styleCls) code = `((${code}) ?? '') + " ${styleCls}"`;
-          scope.ops.push({ type: 'attribute', path, name: key, code: value(code), svg: ns !== '' });
+          if (key === 'class' && styleCls) code = `((${code}) || '') + " ${styleCls}"`;
+          scope.ops.push({ type: 'attribute', path, name: key, code: value(code), svg: ns !== '', as: writtenAs(tagName, key) });
           return;
         }
         if (key.startsWith('data-on-')) namedHandlers = true;
@@ -348,12 +348,16 @@ export interface Row extends Block {
   outer: boolean;
 }
 
+/** As an attribute, a URL that must not be `javascript:`, a form field's state, or a property. */
+export type WrittenAs = 'attribute' | 'url' | 'field' | 'property';
+
 /** A component's prop: an expression, or literal text. */
 export type Prop = { name: string; code: string; text?: undefined } | { name: string; code?: undefined; text: string };
 
 export type Op =
   | { type: 'text'; path: number[]; code: string }
-  | { type: 'attribute'; path: number[]; name: string; code: string; svg: boolean }
+  | { type: 'attribute'; path: number[]; name: string; code: string; svg: boolean; as: WrittenAs }
+  | { type: 'bind'; path: number[]; name: 'value' | 'checked'; get: string; set: string }
   | { type: 'list'; path: number[]; range: boolean; each: string; key?: string; row: Row }
   | { type: 'show'; path: number[]; range: boolean; when: string; fallback?: string; branch: Block }
   | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block }
@@ -458,6 +462,41 @@ function attrCode(attr: string | { code: string } | undefined): string | undefin
 
 /** `name` used as an identifier: not a property (`x.name`), but a spread (`...name`) counts. */
 export const IDENT_RE = (name: string) => new RegExp(`(^|[^\\w$.]|\\.\\.\\.)${name.replace(/\$/g, '\\$')}([^\\w$]|$)`);
+
+const URL_ATTRIBUTES = new Set(['href', 'xlink:href', 'src', 'action', 'formaction', 'data']);
+/** State that an attribute only sets at first. After that the page changes the property. */
+const FIELDS: Record<string, string[]> = {
+  value: ['input', 'textarea', 'select'], checked: ['input'], selected: ['option'], muted: ['video', 'audio'],
+};
+
+function writtenAs(tag: string, name: string): WrittenAs {
+  if (FIELDS[name]?.includes(tag)) return 'field';
+  if (name === 'indeterminate' && tag === 'input') return 'property';
+  // Custom elements take rich values as properties.
+  if (tag.includes('-') && (name === 'value' || name === 'checked')) return 'property';
+  return URL_ATTRIBUTES.has(name.toLowerCase()) ? 'url' : 'attribute';
+}
+
+/** Why `bind:…` cannot work on this element. */
+function bindProblem(tag: string, directive: string, attributes: Map<string, any>): string {
+  const type = attributes.get('type'), input = tag === 'input';
+  if (directive === 'bind:value') {
+    if (!FIELDS.value.includes(tag)) return 'it works on <input>, <textarea> and <select>';
+    if (tag === 'select' && attributes.has('multiple')) return 'a <select multiple> has several values. Read e.target.selectedOptions in onChange';
+    if (input && type === 'checkbox') return 'a checkbox is on or off. Use bind:checked';
+    if (input && type === 'radio') return 'set checked={…} and write the choice back in onChange';
+    if (input && type === 'file') return 'a page cannot set the chosen files. Read e.target.files in onChange';
+    return '';
+  }
+  if (directive === 'bind:checked') {
+    if (!input || (typeof type === 'string' && !isBraced(type) && type !== 'checkbox')) {
+      return type === 'radio' ? 'a radio button is not told when another one is chosen. Set checked={…} and write the choice back in onChange'
+        : 'it works on <input type="checkbox">';
+    }
+    return '';
+  }
+  return 'only bind:value and bind:checked exist';
+}
 
 /** Throws for code that is not one JavaScript expression, so it fails the build and not the page. */
 export function checkExpression(code: string): string {

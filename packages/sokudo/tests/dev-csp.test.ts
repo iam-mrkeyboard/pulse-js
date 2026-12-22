@@ -90,6 +90,24 @@ describe('dev server without inline scripts', () => {
   });
 });
 
+test('saving a file reloads the page with the new content (#13)', async () => {
+  const file = path.join(root, 'src/pages/index.pulse'), before = fs.readFileSync(file, 'utf8');
+  const socket = new WebSocket(base.replace('http', 'ws') + '/__sokudo_hmr');
+  try {
+    const reload = new Promise<void>((resolve, reject) => {
+      socket.onmessage = (event) => { if (JSON.parse(String(event.data)).type === 'full-reload') resolve(); };
+      setTimeout(() => reject(new Error('no reload message')), 5000);
+    });
+    await new Promise((resolve) => { socket.onopen = resolve; });
+    fs.writeFileSync(file, before.replace('{n}</button>', '{n} edited</button>'));
+    await reload;
+    expect(await (await fetch(base + '/')).text()).toContain('edited</button>');
+  } finally {
+    socket.close();
+    fs.writeFileSync(file, before);
+  }
+});
+
 test('rewriteRuntimeImports maps every runtime entry', () => {
   const src = [
     "import { a } from 'sokudo/runtime';",

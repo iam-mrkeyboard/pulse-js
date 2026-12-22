@@ -27,6 +27,9 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$fail: ['fail', 'sokudo/runtime/dom'],
   _$follow: ['follow', 'sokudo/runtime'],
   _$attr: ['setAttr', 'sokudo/runtime/dom'],
+  _$url: ['safeUrl', 'sokudo/runtime/dom'],
+  _$field: ['setField', 'sokudo/runtime/dom'],
+  _$bindField: ['bindField', 'sokudo/runtime/dom'],
   _$component: ['component', 'sokudo/runtime/dom'],
   _$slot: ['slot', 'sokudo/runtime/dom'],
   _$delegate: ['delegate', 'sokudo/runtime/dom'],
@@ -34,8 +37,6 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$Show: ['Show', 'sokudo/runtime/show'],
 };
 
-/** Written as DOM properties: the attribute only sets their initial value. */
-const PROPERTIES = new Set(['value', 'checked', 'disabled']);
 
 interface RowInScope {
   as: string;
@@ -159,17 +160,20 @@ export class TemplateCodegen {
           const isRead = this.reads.has(/^([\w$]+)\(\)$/.exec(op.code)?.[1] ?? '');
           const { shareable, throws } = nested ? inspectExpression(op.code, this.rows.map((r) => r.as), this.reads) : { shareable: false, throws: true };
           if (nested && shareable) {
-            const previous = this.write(op, target, last);
+            const previous = this.write(op, target, last, server);
             shared += throws ? `try { ${previous.code} } catch (e) { ${previous.last && `${previous.last} = `}${this.use('_$fail')}(e${text && `, ${text}`}); }\n` : `${previous.code}\n`;
             sharedCode.push(op.code);
           } else {
             // A signal only reports real changes. Anything else can give the same value again.
-            const { code } = this.write(op, target, nested || isRead ? null : last);
+            const { code } = this.write(op, target, isRead || (nested && !(op.type === 'attribute' && op.as === 'field')) ? null : last, server);
             const follow = this.rowsIn(op.code).map((r) => `${this.use('_$follow')}(${r.self}); `).join('');
             bindings += this.effect(`${follow}${code.includes('_$v') ? 'let _$v; ' : ''}${code}`, nested, text);
           }
           break;
         }
+        case 'bind':
+          bindings += `${this.use('_$bindField')}(${target}, "${op.name}", ${op.get}, ${op.set}, ${server});\n`;
+          break;
         case 'list': {
           const each = this.following(op.each);
           const row = this.row(op.row);
@@ -211,20 +215,21 @@ export class TemplateCodegen {
    * Write a text or attribute, when `seen` is given only if the value differs from the last
    * one, which it then declares. `_$v` holds the new value.
    */
-  private write(op: Extract<Op, { type: 'text' | 'attribute' }>, target: string, seen: string[] | null): { code: string; last: string } {
-    // The page can change these itself, so the last value says nothing.
-    if (op.type === 'attribute' && PROPERTIES.has(op.name)) return { code: `${target}.${op.name} = (${op.code});`, last: '' };
+  private write(op: Extract<Op, { type: 'text' | 'attribute' }>, target: string, seen: string[] | null, server: string): { code: string; last: string } {
     let value: string, set: (value: string) => string;
     if (op.type === 'text') {
       value = `${this.use('_$str')}(${op.code})`;
       set = (v) => `${target}.data = ${v}`;
     } else if (op.name === 'class') {
-      value = `(${op.code}) ?? ''`;
+      value = `(${op.code}) || ''`;
       // An SVG element's className is read-only.
       set = (v) => (op.svg ? `${this.use('_$attr')}(${target}, "class", ${v})` : `${target}.className = ${v}`);
     } else {
-      value = `(${op.code})`;
-      set = (v) => `${this.use('_$attr')}(${target}, ${JSON.stringify(op.name)}, ${v})`;
+      value = op.as === 'url' ? `${this.use('_$url')}(${op.code})` : `(${op.code})`;
+      const name = JSON.stringify(op.name);
+      set = (v) => (op.as === 'property' ? `${target}.${op.name} = ${v}`
+        : op.as === 'field' ? `${this.use('_$field')}(${target}, ${name}, ${v}, ${server})`
+          : `${this.use('_$attr')}(${target}, ${name}, ${v})`);
     }
     if (!seen) return { code: `${set(value)};`, last: '' };
     const last = this.id('p');

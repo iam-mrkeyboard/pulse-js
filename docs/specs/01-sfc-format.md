@@ -58,7 +58,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-31 | `attr={expr}` sets an attribute from an expression and keeps it live. `class={…}` can be combined with a static class. | Met |
 | SFC-FR-32 | `null`, `undefined` and `false` in text render nothing. | Met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). As a constant, `{false}` is still literal text, [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) |
 | SFC-FR-33 | Constant expressions (`{1 + 1}`, `{'hi'}`) render their value. | Gap: emitted as literal text, [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) |
-| SFC-FR-34 | A boolean attribute (`disabled={x}`, `checked={x}`) is present when truthy and absent when false, `null` or `undefined`, both in server output and in the browser. | Partly met: `checked` and `disabled` (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Others still get `"false"` or `"undefined"`, [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14) |
+| SFC-FR-34 | A boolean attribute (`disabled={x}`, `hidden={x}`) is present when true and absent when false, `null` or `undefined`, both in server output and in the browser. `aria-*`, `data-*` and attributes whose values are words (`draggable`, `contenteditable`, `spellcheck`) get `"true"` or `"false"`. | Met (unreleased) |
 | SFC-FR-35 | `class` and `style` accept objects (`class={{ active: on }}`). | Gap: [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) |
 | SFC-FR-36 | An expression that is not valid JavaScript fails the build with `Sokudo Error: cannot compile template expression {…}`. | Met (v0.18) |
 | SFC-FR-37 | Expressions compile to closures. No expression is ever evaluated from a string in the browser. | Met (v0.18), see [decision 0009](../decisions/0009-compiled-closures-instead-of-eval.md) |
@@ -69,9 +69,9 @@ The script runs once per component instance. The template reads its top-level na
 | ID | Requirement | Status |
 | --- | --- | --- |
 | SFC-FR-40 | `onEvent={handler}` (any case, for example `onClick`, `onclick`, `onKeydown`) attaches a handler for that DOM event. The handler gets the event. Inside a `<List>` row it also gets the row item, the index and the parent rows. | Met |
-| SFC-FR-41 | A handler sees the same propagation as a native listener: `stopPropagation()` works, handlers on ancestors run, `event.currentTarget` is the element with the handler. | Gap: [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64), [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65), [#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11) |
-| SFC-FR-42 | `bind:value={signal}` and `bind:checked={signal}` keep a form control and a signal in sync both ways, in rows and Show branches too. | Met for text values. Gap: numbers, [#66](https://github.com/iam-mrkeyboard/pulse-js/issues/66). Server output, [#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39) |
-| SFC-FR-43 | `bind:` on something that is not a signal, or on an unsupported property, fails the build instead of being ignored. | Gap: silently ignored, [#92](https://github.com/iam-mrkeyboard/pulse-js/issues/92) |
+| SFC-FR-41 | A handler sees the same propagation as a native listener: `stopPropagation()` works, handlers on ancestors run, `event.currentTarget` is the element with the handler. | Met (unreleased) |
+| SFC-FR-42 | `bind:value={signal}` and `bind:checked={signal}` keep a form control and a signal in sync both ways, in rows and Show branches too. `type="number"` and `type="range"` give a number, or `null` when empty. What the visitor typed before the script ran is kept. | Met (unreleased) |
+| SFC-FR-43 | `bind:` on something that is not a signal, or on a field or property it cannot work with, fails the build and says what to use instead. | Met (unreleased) |
 
 ## Primitives: `<List>` and `<Show>`
 

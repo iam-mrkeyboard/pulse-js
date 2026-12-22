@@ -36,7 +36,7 @@ function component(next: () => number): string {
   const act = (v: Vars) => pick(['() => setN(n() + 1)', '() => setB(!b())', "() => setS(s() ? '' : 'str')",
     ...v.map((x) => (x === 'row' ? '() => setPick(row.id)' : "() => setS(row.label + tag + index)"))]);
   const attrs = (v: Vars) => (chance(0.4) ? ` class={${text(v)}}` : '') + (chance(0.3) ? ` title={${text(v)}}` : '')
-    + (chance(0.3) ? ` onClick={${act(v)}}` : '');
+    + (chance(0.2) ? ` ${pick(['hidden', 'aria-busy', 'lang'])}={${pick(['b()', 'null', 'n() > 1 && s()'])}}` : '') + (chance(0.3) ? ` onClick={${act(v)}}` : '');
   const many = (depth: number, v: Vars) => Array.from({ length: 1 + Math.floor(next() * 3) }, () => node(depth, v)).join('');
   const box = (depth: number, v: Vars) => `<div${attrs(v)}>${many(depth - 1, v)}</div>`;
   const cell = (v: Vars) => (chance(0.3) ? `<Show when={${when(v)}}><td>{${text(v)}}</td></Show>` : `<td${attrs(v)}>{${text(v)}}</td>`);

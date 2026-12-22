@@ -12,6 +12,14 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Changed
 
+- **Events work as in plain HTML.** Check these when you upgrade:
+  - **Handlers on ancestors run too**, from the inside out, until one calls `stopPropagation()` ([#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64)). Only the innermost one used to run.
+  - **`event.currentTarget` is the element with the handler** ([#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65)). It was `document`.
+  - **`onFocus`, `onMouseEnter`, `onScroll` and other events that do not bubble** run only on their own element ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11)). Use `onFocusIn` on a parent to hear about its fields.
+- **`bind:value` on `type="number"` and `type="range"` gives a number**, or `null` when the field is empty ([#66](https://github.com/iam-mrkeyboard/pulse-js/issues/66)). It was a string.
+- **A `bind:` that cannot work fails the build** and says what to use ([#92](https://github.com/iam-mrkeyboard/pulse-js/issues/92)): on a value that is not a signal, on a component, on radio buttons, file inputs and `<select multiple>`, and for properties other than `value` and `checked`. It was ignored.
+- **`null`, `undefined` and `false` remove an attribute, and `true` sets it empty** ([#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14)). `hidden={false}` used to hide the element. `aria-*`, `data-*`, `draggable`, `contenteditable` and `spellcheck` keep `"true"` and `"false"`.
+- **Components without a script are compiled like all others.** Any expression works in them, updates keep the page's nodes, and every button can have its own handler. `props.onClick` is no longer attached to the first button by itself.
 - **`<List>` updates rows in place** ([decision 0017](docs/decisions/0017-list-updates-in-place.md)). Replacing an item (`{ ...todo, done: true }`) writes only what differs. Focus, typed text and component state in the row stay, and an edit is about 9 times faster. Check these when you upgrade:
   - **Components in a row are not remade when the item changes.** Read `props` in the template or an effect, not once at the top of the script.
   - **Without a `key`, an item replaced in the same place keeps its row.** Give a `key` when rows hold state and items are replaced by unrelated ones.
@@ -40,6 +48,11 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Fixed
 
+- **Forms are filled in by the server** ([#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39)). `value`, `checked` and `selected` are in the HTML, and what a visitor types before the script has loaded is kept.
+- **`bind:` with a setter of any name.** `const [n, updateN]` with `bind:value={n}` failed when the page loaded, because the compiler expected `setN`.
+- **`bind:value` and `onInput` on the same field** both run. The second one was dropped.
+- **A `<select>` with `bind:value`** shows the right option when its options arrive later.
+- **Components receive `style`** like any other prop ([#12](https://github.com/iam-mrkeyboard/pulse-js/issues/12)).
 - **An edited row that did not show** when the same update added or removed another ([#106](https://github.com/iam-mrkeyboard/pulse-js/issues/106)).
 - **`index` in rows** follows the row when it moves, in text and in handlers ([#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33)).
 - **Lists without a `key`** show repeated values, and `each` accepts a `Set`, `Map` or generator ([#72](https://github.com/iam-mrkeyboard/pulse-js/issues/72)).
@@ -63,6 +76,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **Signals that start from another value** ([#76](https://github.com/iam-mrkeyboard/pulse-js/issues/76)). `const base = 5; const [n, setN] = createSignal(base)` crashed. The declarations of a script now run in the order you write them. Code that reads a signal above the line that creates it now fails, as in any JavaScript: move the signal up.
 - **`onCleanup` in a root** ([#93](https://github.com/iam-mrkeyboard/pulse-js/issues/93)) runs when the root is disposed, and in a List row when the row is removed. It used to be ignored outside effects.
 - **Startup time of `sokudo dev`** ([#91](https://github.com/iam-mrkeyboard/pulse-js/issues/91)). It printed seconds as milliseconds, so usually `Ready in 0ms`.
+
+### Security
+
+- **A `javascript:` URL from an expression is replaced** by `about:blank#blocked` in `href`, `src`, `action`, `formaction` and `data` ([#94](https://github.com/iam-mrkeyboard/pulse-js/issues/94)).
 
 ## [0.18.0] - 2026-10-05
 

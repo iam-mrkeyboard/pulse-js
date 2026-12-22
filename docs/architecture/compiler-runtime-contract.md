@@ -69,7 +69,10 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `bind(fn, text?)` | An effect in a row or branch. An error is logged and blanks `text`, and the rest keeps working. |
 | `fail(error, text?)` | Logs an error in a shared run, blanks `text`, and returns the error as the last value, so the next one is written |
 | `row.fn`, `follow(row)` | A row's own bindings, and what nested code calls to run again when the row gets another item or index |
-| `setAttr(el, name, value)` | Writes an attribute. `style` goes through `style.cssText`. |
+| `setAttr(el, name, value)` | Writes an attribute. `null`, `undefined` and `false` remove it, `true` sets it empty, except where true and false are words (`aria-*`, `data-*`, `draggable`, …). `style` goes through `style.cssText`. |
+| `safeUrl(value)` | Around the value of `href`, `src`, `action`, `formaction` and `data`. A `javascript:` URL becomes `about:blank#blocked`. |
+| `setField(el, name, value, server?)` | Writes `value`, `checked`, `selected` or `muted` as a property. When hydrating, it leaves a field the server already filled in, because the visitor can have changed it. |
+| `bindField(el, name, get, set, server?)` | `bind:value` and `bind:checked`. It listens on the field itself, so the signal is up to date when `on*` handlers run. |
 | `component(node, C, props, server?)` | Renders `C` in place of `node`, or hydrates `node`. If that fails, it renders the component again. |
 | `slot(host, children, server?)` | Fills `<slot>` with a block or with nodes |
 | `List({ …, adopt: true })`, `Show({ …, adopt: true })` | `children` (and `fallback`) receive the server's node when there is one. A List row also receives its `row`. `index: true` says that a row shows its index. |
@@ -84,6 +87,7 @@ Handlers cost nothing until an event fires, so they are not attached. The markup
 - **Reference.** `data-on-<event>="<tag>:<index>"`. `<tag>` is the hash part of the component's scope id.
 - **Table.** The component's root element carries `__px = { t: tag, x: [handlers] }`. The runtime walks up from the event's target to the nearest table with that tag, so a handler always runs in the component that wrote it, even in markup passed to a child.
 - **Row.** A row's element carries `__pctx`, its row: `tag`, `item`, `index` and `outer` (enclosing rows). It is always current. Only rows whose handlers read the row have it.
+- **Order.** Handlers run from the target outwards, each with its own element as `currentTarget`, until one calls `stopPropagation()`. They are all found before the first one runs, because a handler can remove its element. An event that does not bubble runs only the handler on its target.
 - **Signature.** `(e)` outside rows, `(e, item, index, $p)` inside. If the result is a function, it is called with the event, so `onClick={save}` and `onClick={() => save()}` both work.
 
 A bare name (`data-on-click="save"`) is for hand-written roots that set `__pulseHandlers` (legacy).

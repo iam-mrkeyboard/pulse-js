@@ -8,7 +8,7 @@
 // 'unsafe-eval'.
 // ============================================================================
 
-import { createEffect, type Accessor } from './core.js';
+import { createEffect, report, untrack, type Accessor } from './core.js';
 import { P_COMPONENT, P_PROPS, markKey } from './ssr-markers.js';
 
 // ----------------------------------------------------------------------------
@@ -232,14 +232,14 @@ export function slot(host: Element, children: any, server?: unknown) {
   if (!first && children) host.append(...[].concat(children));
 }
 
-/**
- * Attribute binding write. `style` goes through CSSOM (`style.cssText`), which a
- * Content-Security-Policy without 'unsafe-inline' allows; a style attribute set
- * with setAttribute would be blocked.
- */
+/** Attributes where true and false are words. In all others they mean present and absent. */
+const WORDS = /^(aria-|data-|(contenteditable|draggable|spellcheck|writingsuggestions|focusable|preserveAlpha|autoReverse|externalResourcesRequired)$)/i;
+
+/** Set an attribute. `null`, `undefined` and `false` remove it. */
 export function setAttr(el: Element, name: string, value: any) {
   if (name === 'style') {
-    (el as HTMLElement).style.cssText = value == null ? '' : String(value);
+    // A strict Content-Security-Policy blocks style attributes, but not this.
+    (el as HTMLElement).style.cssText = value ? String(value) : '';
     // A production server render moves inline styles into generated "pd-" classes
     // (strict style-src CSP); once the binding owns the style, drop them.
     if (!(el as any).__pd) {
@@ -247,8 +247,57 @@ export function setAttr(el: Element, name: string, value: any) {
       const cl = el.classList;
       for (let i = cl.length - 1; i >= 0; i--) if (cl[i].startsWith('pd-')) cl.remove(cl[i]);
     }
-  } else if (value == null) el.removeAttribute(name);
+    return;
+  }
+  if (typeof value === 'boolean' && !WORDS.test(name)) value = value ? '' : null;
+  if (value == null) el.removeAttribute(name);
   else el.setAttribute(name, String(value));
+}
+
+/** A URL from an expression. A `javascript:` one would run code when it is opened, so it is replaced. */
+export function safeUrl(value: any) {
+  // Browsers ignore control characters in a URL's scheme.
+  if (!/^javascript:/i.test(String(value).replace(/[\0- ]+/g, ''))) return value;
+  if (process.env.NODE_ENV !== 'production') console.warn('[Sokudo] Blocked a javascript: URL:', value);
+  return 'about:blank#blocked';
+}
+
+/** What a field's markup alone gives it, before the visitor or a script changes it. */
+function initial(el: any, name: string) {
+  const value = el['default' + name[0].toUpperCase() + name.slice(1)];
+  if (value !== undefined || !el.options) return value;
+  const options: HTMLOptionElement[] = Array.from(el.options);
+  return (options.find((o) => o.hasAttribute('selected')) || options[0])?.value;
+}
+
+/** Set a form field's `value`, `checked`, `selected` or `muted`. The attribute only gives its initial state. */
+export function setField(el: any, name: string, value: any, server?: Node | null) {
+  value = name === 'value' ? String(value ?? '') : !!value;
+  if (server && !el['$' + name]) {
+    // The server rendered this value, so the visitor can have changed it since.
+    el['$' + name] = true;
+    if (initial(el, name) === value) return;
+  }
+  if (el[name] !== value) el[name] = value;
+}
+
+/** `bind:value` and `bind:checked`: the field and a signal follow each other. */
+export function bindField(el: any, name: 'value' | 'checked', get: () => any, set: (value: any) => void, server?: Node | null) {
+  const read = () => {
+    if (name === 'checked' || !/^(number|range)$/.test(el.type)) return el[name];
+    return Number.isNaN(el.valueAsNumber) ? null : el.valueAsNumber;
+  };
+  // Changed while the page's code was still loading.
+  if (server && el[name] !== initial(el, name)) set(read());
+  el.addEventListener(name === 'value' ? 'input' : 'change', () => set(read()));
+  const write = () => {
+    const value = get();
+    // Half-typed numbers ("-") read as null. Writing that back would clear the field.
+    if (read() !== value) setField(el, name, value);
+  };
+  createEffect(write);
+  // Options that come later can be the ones the signal asks for.
+  if (el.options) new MutationObserver(() => untrack(write)).observe(el, { childList: true, subtree: true, attributes: true, characterData: true });
 }
 
 // ----------------------------------------------------------------------------
@@ -337,7 +386,7 @@ function applyBindings(
         let value: any;
         try { value = fn(v, i, p); } catch (e) { value = ''; }
         if (isProp) (target as any)[name] = value;
-        else setAttr(target as Element, name, value);
+        else setAttr(target as Element, name, /^(href|xlink:href|src|action|formaction|data)$/i.test(name) ? safeUrl(value) : value);
       });
     }
   }
@@ -666,50 +715,56 @@ const DELEGATED_EVENTS = ['click', 'input', 'change', 'submit', 'keydown', 'keyu
 /** Events that do not bubble: delegated in the capture phase. */
 const NON_BUBBLING = new Set(['focus', 'blur', 'mouseenter', 'mouseleave', 'pointerenter', 'pointerleave', 'load', 'error', 'scroll', 'toggle', 'invalid']);
 
+/** The function that `data-on-<event>` on `el` refers to. */
+function handlerOf(el: Element, ref: string): ((event: Event) => any) | undefined {
+  let root: any = el;
+  const colon = ref.indexOf(':');
+  if (colon > 0) {
+    // Compiled handler "<tag>:<index>": a closure of the component that owns it (nearest
+    // ancestor root with that tag; also finds the parent for markup it passed into a
+    // child's slot). Inside a List row it gets the row item, index and enclosing rows.
+    const tag = ref.slice(0, colon);
+    let row: RowRef | null = null;
+    while (root && !(root.__px && root.__px.t === tag)) {
+      if (!row && root.__pctx && root.__pctx.tag === tag) row = root.__pctx;
+      root = root.parentElement;
+    }
+    const fn = root?.__px.x[+ref.slice(colon + 1)];
+    return fn && ((event) => {
+      const result = row ? fn(event, row.item, row.index, row.outer?.map((r) => r.item)) : fn(event);
+      return typeof result === 'function' ? result(event) : result;
+    });
+  }
+  // Named handler on a hand-written root: data-on-click="increment" / "{increment}".
+  while (root && !root.__pulseHandlers) root = root.parentElement;
+  return root?.__pulseHandlers[ref.replace(/^\{\s*([\w$]+)\s*\}$/, '$1')];
+}
+
+/** Runs handlers as if each was a listener on its own element. */
 function handleEvent(event: Event) {
   if ((globalThis as any).__SOKUDO_SSR__) return;
-  let target = event.target as HTMLElement | null;
-  if (target && target.nodeType !== 1) target = target.parentElement;
-  const dataAttr = `data-on-${event.type.toLowerCase()}`;
-
-  // Bubble up
-  while (target && target !== document.body) {
-    if (target.hasAttribute && target.hasAttribute(dataAttr)) {
-      const ref = target.getAttribute(dataAttr) || '';
-      const colon = ref.indexOf(':');
-      if (colon > 0) {
-        // Compiled handler "<tag>:<index>": run the closure of the component that
-        // owns it (nearest ancestor root with that tag; also finds the parent for
-        // markup it passed into a child's slot). Inside a List row the closure gets
-        // the row item / index / enclosing rows from the nearest row root.
-        const tag = ref.slice(0, colon);
-        let root: any = target;
-        let row: RowRef | null = null;
-        while (root && !(root.__px && root.__px.t === tag)) {
-          if (!row && root.__pctx && root.__pctx.tag === tag) row = root.__pctx;
-          root = root.parentElement;
-        }
-        const fn = root ? root.__px.x[+ref.slice(colon + 1)] : undefined;
-        if (typeof fn === 'function') {
-          const result = row ? fn(event, row.item, row.index, row.outer?.map((r) => r.item)) : fn(event);
-          if (typeof result === 'function') result(event);
-          return;
-        }
-      } else {
-        // Named handler on a hand-written root: data-on-click="increment" / "{increment}".
-        let root: any = target;
-        while (root && !root.__pulseHandlers) root = root.parentElement;
-        const name = ref.replace(/^\{\s*([\w$]+)\s*\}$/, '$1');
-        const handler = root ? root.__pulseHandlers[name] : undefined;
-        if (typeof handler === 'function') {
-          handler(event);
-          return;
-        }
-      }
-      console.warn(`Sokudo: Handler '${ref}' not found`, target);
-    }
-    target = target.parentElement as HTMLElement | null;
+  const attribute = `data-on-${event.type.toLowerCase()}`;
+  let el = event.target as Element | null;
+  if (el && el.nodeType !== 1) el = el.parentElement;
+  // Find them all first: a handler can take its element off the page.
+  const found: [Element, (event: Event) => any][] = [];
+  for (; el; el = event.bubbles ? el.parentElement : null) {
+    const ref = el.getAttribute(attribute);
+    if (ref === null) continue;
+    const handler = handlerOf(el, ref);
+    if (typeof handler === 'function') found.push([el, handler]);
+    else console.warn(`Sokudo: Handler '${ref}' not found`, el);
   }
+  for (const [element, handler] of found) {
+    Object.defineProperty(event, 'currentTarget', { configurable: true, value: element });
+    try {
+      handler(event);
+    } catch (error) {
+      report(error);
+    }
+    if (event.cancelBubble) break; // stopPropagation() was called.
+  }
+  if (found.length) delete (event as any).currentTarget;
 }
 
 /**

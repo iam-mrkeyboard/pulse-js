@@ -37,6 +37,34 @@ export function ensureSSRDom(): void {
 
 ensureSSRDom();
 
+/**
+ * What a form shows is kept in properties, which HTML text does not have. Write them as
+ * attributes, so the page is right before its script runs, or without one.
+ */
+function writeFields(root: Element) {
+  const toggle = (el: any, name: string) => { if (el[name] !== el.hasAttribute(name)) el.toggleAttribute(name, el[name]); };
+  for (const el of root.querySelectorAll<any>('input, textarea, select, video, audio')) {
+    if (el.localName === 'textarea') {
+      // The HTML parser drops a first line break.
+      if (el.value !== el.textContent) el.textContent = el.value.replace(/^\n/, '\n\n');
+    } else if (el.localName === 'select') {
+      // The first option is chosen without an attribute. (happy-dom has no selectedIndex in a cloned select.)
+      const options: any[] = Array.from(el.options);
+      if (options.some((option, i) => (i && option.selected) || option.hasAttribute('selected'))) options.forEach((option) => toggle(option, 'selected'));
+    } else if (el.localName !== 'input') toggle(el, 'muted');
+    else if (el.type === 'checkbox' || el.type === 'radio') toggle(el, 'checked');
+    else if (el.type !== 'file' && el.value !== valueOf(el.getAttributeNames(), el)) el.setAttribute('value', el.value);
+  }
+}
+
+/** The value of an input with only these attributes: a range without one is at its middle. */
+function valueOf(attributes: string[], input: Element): string {
+  const plain = document.createElement('input');
+  for (const name of attributes) plain.setAttribute(name, input.getAttribute(name)!);
+  return plain.value;
+}
+
+
 export class SSRRenderer {
   /** .pulse files compiled for the last rendered page (its component tree). */
   public lastFiles: string[] = [];
@@ -105,11 +133,13 @@ export class SSRRenderer {
       const rootNode = Component(props);
       if (rootNode instanceof Element) {
         markRoot(rootNode);
+        writeFields(rootNode);
         if (this.options.extractStyles) this.lastStyleRules = this.extractInlineStyles(rootNode);
         return rootNode.outerHTML;
       }
       const holder = document.createElement('div');
       holder.appendChild(rootNode);
+      writeFields(holder);
       if (this.options.extractStyles) {
         this.lastStyleRules = Array.from(holder.children).flatMap((c) => this.extractInlineStyles(c));
       }
