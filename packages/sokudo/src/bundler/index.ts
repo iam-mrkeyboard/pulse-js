@@ -293,6 +293,8 @@ export class SokudoBundler {
       // build.sourcemap: external .map files next to each asset, linked with a
       // sourceMappingURL comment (DevTools loads them on demand; pages never do).
       sourcemap: this.ctx.config.build.sourcemap ? 'linked' : 'none',
+      // Removes the runtime's development checks and warnings.
+      define: { 'process.env.NODE_ENV': '"production"' },
       naming: { entry: '[name]-[hash].[ext]', chunk: 'chunk-[hash].[ext]' },
       plugins: [sokudoPlugin(compiler)],
     });

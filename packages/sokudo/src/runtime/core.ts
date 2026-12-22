@@ -25,7 +25,7 @@ const enum State {
   Disposed = 3,
 }
 
-const enum Kind { Memo, Effect, Selector }
+const enum Kind { Memo, Effect, Selector, Row }
 
 /** One subscription: `reader` read `source`. */
 interface Link {
@@ -58,9 +58,23 @@ export interface Owner {
 }
 
 interface Computation extends Owner, Source {
-  fn: () => any;
+  fn: ((item?: any, index?: number) => any) | null;
   kind: Kind;
   value: any;
+}
+
+/**
+ * One row of a List. It owns what the row creates, its `fn` writes the row's bindings,
+ * and nested parts read it to run again when the row gets another item or index.
+ */
+export interface Row extends Computation {
+  item: any;
+  index: number;
+  key: any;
+  node: Node;
+  /** For event handlers: the component's tag, and the rows around this one. */
+  tag: string;
+  outer: { item: any }[] | null;
 }
 
 /** The computation that reads subscribe to. */
@@ -126,9 +140,10 @@ function mark(link: Link, state: State.Check | State.Dirty) {
   // A failed memo has no value to keep, so it always computes again.
   node.state = was === State.Failed ? State.Dirty : state;
   if (was > State.Clean) return; // Already queued, and its readers already marked.
+  // A selector decides which effects are affected, so it goes first.
   if (node.kind === Kind.Memo) for (let l = node.readers; l; l = l.nextReader) mark(l, State.Check);
-  else if (node.kind === Kind.Effect) queue.push(node);
-  else queue.unshift(node); // A selector decides which effects are affected, so it goes first.
+  else if (node.kind === Kind.Selector) queue.unshift(node);
+  else queue.push(node);
 }
 
 function notify(source: Source) {
@@ -176,7 +191,8 @@ function dispose(node: Owner) {
 }
 
 function execute(node: Computation) {
-  if (node.children || node.cleanups) reset(node);
+  const isRow = node.kind === Kind.Row; // Its bindings run again, but what it contains stays.
+  if (!isRow && (node.children || node.cleanups)) reset(node);
   const prevOwner = owner, prevReader = reader, prevRun = run;
   owner = reader = node;
   run = ++runs;
@@ -184,7 +200,7 @@ function execute(node: Computation) {
   node.state = State.Running;
   depth++;
   try {
-    const result = node.fn();
+    const result = isRow ? node.fn!((node as Row).item, (node as Row).index) : node.fn!();
     if (node.kind === Kind.Effect && typeof result === 'function') onCleanup(result);
     return result;
   } finally {
@@ -363,10 +379,49 @@ export function createScope(): <T>(fn: () => T) => T {
   return (fn) => runOwned(scope, fn);
 }
 
+/** @internal A row owned by the current effect. It stays when that effect reruns, until `disposeRow`. */
+export function createRow(item: any, index: number, key: any): Row {
+  return {
+    state: State.Clean, owner, children: null, sibling: null, cleanups: null, sources: null, lastSource: null,
+    readers: null, lastReader: null, fn: null, kind: Kind.Row, value: undefined,
+    item, index, key, node: null!, tag: '', outer: null,
+  };
+}
+
+/** @internal Run `fn` with new effects owned by the row, then write the bindings it set as `row.fn`. */
+export function buildRow(row: Row, fn: () => void) {
+  runOwned(row, fn);
+  runRow(row);
+}
+
+function runRow(row: Row) {
+  if (!row.fn) return;
+  try { execute(row); } catch (error) { report(error); }
+}
+
+/** @internal Give the row another item or index: write what differs, then update nested parts. */
+export function updateRow(row: Row, item: any, index: number) {
+  row.item = item;
+  row.index = index;
+  runRow(row);
+  if (row.readers) {
+    notify(row);
+    flush();
+  }
+}
+
+/** @internal Reads of a row's variables outside its own bindings run again when the row changes. */
+export function follow(row: Row) {
+  if (reader) track(row);
+}
+
+/** @internal */
+export const disposeRow: (row: Row) => void = dispose;
+
 /** Runs `fn` before the current effect or memo reruns, and when its owner is disposed. */
 export function onCleanup(fn: () => void) {
   if (owner) (owner.cleanups ||= []).push(fn);
-  else if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
+  else if (process.env.NODE_ENV !== 'production') {
     console.warn('[Sokudo] onCleanup called outside a root or effect. The cleanup will not run.');
   }
 }

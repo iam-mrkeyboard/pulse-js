@@ -23,8 +23,8 @@ const enum Branch { None = -1, Fallback = 0, When = 1 }
 
 export function Show(props: ShowProps) {
   const { host, adopt } = props;
-  const frag = document.createDocumentFragment();
   let { start, end } = props;
+  let result = (host || end?.parentNode) as Node;
   if (!end) {
     end = document.createComment(ANCHOR);
     if (host) {
@@ -34,7 +34,8 @@ export function Show(props: ShowProps) {
       else host.appendChild(end);
     } else {
       start = document.createComment('Show');
-      frag.append(start, ...(props.initialNodes || []), end);
+      result = document.createDocumentFragment();
+      (result as DocumentFragment).append(start, ...(props.initialNodes || []), end);
     }
   }
 
@@ -106,5 +107,5 @@ export function Show(props: ShowProps) {
     if (nodes) parent.insertBefore(nodes, end!);
   });
 
-  return host ? (host as unknown as DocumentFragment) : frag;
+  return result as DocumentFragment;
 }

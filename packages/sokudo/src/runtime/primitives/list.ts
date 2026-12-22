@@ -1,459 +1,261 @@
-import { createEffect, createRoot, createScope, createSignal, onCleanup } from '../core.js';
-import { P_KEY, markKey, collectKeyedRows } from '../ssr-markers.js';
-
-interface VirtualConfig {
-  rowHeight: number;
-  containerHeight?: number;
-}
+import { buildRow, createEffect, createRow, createScope, disposeRow, onCleanup, updateRow, type Row } from '../core.js';
+import { P_KEY, markKey } from '../ssr-markers.js';
 
 export type ListProps = {
-  each: () => any[];
-  key?: (item: any, index: number) => any;
-  children: (item: any, index: number, node?: Node) => Node;
+  /** The items: an array, or anything else that can be iterated. */
+  each: () => Iterable<any> | null | undefined;
   /**
-   * Hydration: bind an adopted SSR row (events, bindings) without re-rendering it.
-   * `true` means `children` does it when given the row's node.
+   * Identifies an item, so its row keeps its state when the item is replaced by a newer version.
+   * Without it, a row follows the item itself, and one replaced in the same place updates its row.
+   */
+  key?: (item: any, index: number) => any;
+  /** The row's node. When the item of a row changes, it is called again for a new node. */
+  children: (item: any, index: number, server?: Node, row?: Row) => Node;
+  /**
+   * Hydration: bind a row the server rendered. `true` is for compiled components: `children`
+   * gets the server's node, and sets `row.fn` to write a changed item to the row it has.
    */
   adopt?: true | ((node: Node, item: any, index: number) => void);
+  /** Rows the server rendered, when they are not in `host` or between `start` and `end`. */
   initialNodes?: Node[];
-  /** When set, reconcile inside this host (no replaceWith). Preferred for SSR/hydration. */
+  /** Keep the rows inside this element. */
   host?: Element;
   /** Instead of a host: two comments in the page, with the rows between them. */
   start?: Node;
   end?: Node;
-  virtual?: VirtualConfig;
-  flip?: boolean;
+  /** The row shows its index, so it is written again when that changes. */
+  index?: boolean;
 };
 
-type Entry = { key: any; node: Node; item: any; dispose?: () => void };
+/** Only these survive as an attribute. An object would become "[object Object]" for every row. */
+const isPlainKey = (key: any) => typeof key === 'string' || typeof key === 'number';
 
-/**
- * The server's row for each key, or undefined when it rendered none. A row that carries a
- * key only ever goes to the item with that key. A row without one goes by position.
- */
-function pairServerRows(rows: Node[], keys: any[]): (Node | undefined)[] {
-  const rowKeys = rows.map((row) => (row instanceof Element ? row.getAttribute(P_KEY) : null));
-  const unclaimed = new Map<string, Node>();
-  rowKeys.forEach((key, i) => { if (key !== null) unclaimed.set(key, rows[i]); });
-  return keys.map((key, i) => {
-    // An object key is not in the markup: every row would say "[object Object]".
-    const name = typeof key === 'string' || typeof key === 'number' ? String(key) : null;
-    const row = name === null ? undefined : unclaimed.get(name);
-    if (row) unclaimed.delete(name!);
-    return row ?? (rowKeys[i] === null ? rows[i] : undefined);
-  });
-}
-
-/**
- * Keyed List — prefix/suffix + Map, then LIS only on the changed middle.
- * Host mode keeps SSR rows in place and adopts them by data-p-key.
- */
 export function List(props: ListProps) {
-  const anchor = props.end || document.createComment('List Anchor');
-  const frag = document.createDocumentFragment();
-
-  const cache = new Map<any, Entry>();
-  let prevKeys: any[] = [];
-  let renderedNodes: Node[] = [];
-  let hydrating = false;
-
-  // Each row has its own root, so rows survive reruns of the effect below. When the List
-  // itself is disposed (it was inside a removed row), its rows go with it.
-  createScope()(() => onCleanup(() => { for (const entry of cache.values()) entry.dispose?.(); }));
-
-  const [getScrollTop, setScrollTop] = createSignal(0);
-  let scrollContainer: HTMLElement | null = null;
-
-  // Place anchor
-  if (props.end) {
-    for (let n = props.start!.nextSibling; n && n !== anchor; n = n.nextSibling) renderedNodes.push(n);
-    hydrating = renderedNodes.length > 0;
-  } else if (props.host) {
-    // Adopt existing keyed rows already in the host
-    const existing = collectKeyedRows(props.host);
-    if (existing.length > 0 || (props.initialNodes && props.initialNodes.length > 0)) {
-      hydrating = true;
-    }
-    props.host.appendChild(anchor);
-  } else {
-    frag.appendChild(anchor);
-    if (props.initialNodes && props.initialNodes.length > 0) {
-      hydrating = true;
-      for (const n of props.initialNodes) {
-        frag.insertBefore(n, anchor);
-        renderedNodes.push(n);
-      }
-    }
+  const { host, start, key: keyOf, children, adopt } = props;
+  const compiled = adopt === true;
+  /** Rows go before this node. In a host they simply go last. */
+  const end = props.end || (host ? null : document.createComment('List'));
+  let result = (host || end!.parentNode) as Node;
+  if (!result) {
+    result = document.createDocumentFragment();
+    (result as DocumentFragment).append(...(props.initialNodes || []), end!);
   }
 
-  const keyOf = (item: any, index: number) =>
-    props.key ? props.key(item, index) : item;
+  let rows: Row[] = [];
+  let hydrating = true;
 
-  const getRects = (nodes: Node[]) => {
-    const rects = new Map<Node, DOMRect>();
-    for (const n of nodes) {
-      if (n instanceof Element) rects.set(n, n.getBoundingClientRect());
-    }
-    return rects;
-  };
-
-  // Only primitive keys are serializable as data-p-key; object keys (the item
-  // itself when no key fn is given) would all become "[object Object]" and make
-  // hydration adopt the same row for every item. Those rows adopt by position.
-  const isPrimitiveKey = (k: any) => typeof k === 'string' || typeof k === 'number';
-
-  const tagNode = (node: Node, k: any) => {
-    if (node instanceof Element && isPrimitiveKey(k)) markKey(node, k);
-    return node;
-  };
+  // Rows stay when the effect below reruns, and stop when the List itself is disposed.
+  createScope()(() => onCleanup(() => rows.forEach(disposeRow)));
 
   createEffect(() => {
-    const parent = (props.host || anchor.parentNode) as HTMLElement | null;
+    const parent = (host || end!.parentNode) as Element | null;
     if (!parent) return;
-
-    if (props.virtual && !scrollContainer) {
-      scrollContainer = parent;
-      const onScroll = () => setScrollTop(scrollContainer!.scrollTop);
-      scrollContainer.addEventListener('scroll', onScroll, { passive: true });
-      onCleanup(() => scrollContainer?.removeEventListener('scroll', onScroll));
-    }
 
     let items: any[] = [];
     try {
-      let r: any = props.each();
-      if (typeof r === 'function') r = r(); // each={getItems}
-      if (Array.isArray(r)) items = r;
-    } catch (e) {
-      console.error('Sokudo List each error:', e);
-    }
-
-    let startIndex = 0;
-    let workItems = items;
-    if (props.virtual) {
-      const { rowHeight } = props.virtual;
-      const scrollTop = getScrollTop();
-      const containerHeight =
-        props.virtual.containerHeight || scrollContainer?.clientHeight || window.innerHeight;
-      startIndex = Math.floor(scrollTop / rowHeight);
-      const endIndex = Math.min(
-        items.length,
-        Math.ceil((scrollTop + containerHeight) / rowHeight) + 2,
-      );
-      workItems = items.slice(startIndex, endIndex);
-    }
-
-    const newKeys = workItems.map((it, i) => keyOf(it, startIndex + i));
-
-    // Dev-only: Map reconcile collapses duplicate keys (last wins). Warn once per update.
-    if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
-      const seen = new Set();
-      for (const k of newKeys) {
-        if (seen.has(k)) {
-          console.warn(
-            `[Sokudo List] Duplicate key ${JSON.stringify(k)} — only the last item with this key is kept. Keys must be unique.`,
-          );
-          break;
-        }
-        seen.add(k);
+      let each: any = props.each();
+      if (typeof each === 'function') each = each(); // each={getItems}
+      if (Array.isArray(each)) items = each;
+      else if (each != null) {
+        if (each[Symbol.iterator]) items = Array.from(each);
+        else if (process.env.NODE_ENV !== 'production') console.warn('[Sokudo] <List each> needs an array or another iterable, and got:', each);
       }
+    } catch (error) {
+      console.error('Sokudo List each error:', error);
     }
+    const keys = keyOf ? items.map((item, i) => keyOf(item, i)) : items;
+    if (process.env.NODE_ENV !== 'production' && keyOf && new Set(keys).size < keys.length) {
+      console.warn(`[Sokudo List] Duplicate key ${JSON.stringify(keys.find((k, i) => keys.indexOf(k) < i))}. Keys must be unique, or rows can lose their state.`);
+    }
+
+    const mount = (i: number, server?: Node): Row => {
+      const item = items[i];
+      const row = createRow(item, i, keys[i]);
+      buildRow(row, () => {
+        try {
+          if (server && !compiled) (adopt as Function)?.(server, item, i);
+          row.node = server && !compiled ? server : children(item, i, server, row);
+        } catch (error) {
+          row.fn = null;
+          console.error(`Sokudo List ${server ? 'adopt' : 'render'} error:`, error);
+          // Compiled code stops at the first missing node, so that row is built again below.
+          row.node = server && !compiled ? server : document.createComment('list-error');
+          if (server && compiled) row.index = -1;
+        }
+      });
+      if (keyOf && isPlainKey(row.key) && (globalThis as any).__SOKUDO_SSR__ && row.node.nodeType === 1) markKey(row.node as Element, row.key);
+      return row;
+    };
 
     if (hydrating) {
       hydrating = false;
-      const server: Node[] = props.initialNodes?.length ? props.initialNodes
-        : props.host ? collectKeyedRows(props.host).map((row) => row.node)
-        : renderedNodes;
-      const pairs = pairServerRows(server, newKeys);
-      for (let i = 0; i < workItems.length; i++) {
-        const k = newKeys[i];
-        const node = pairs[i];
-        if (node && !cache.has(k)) {
-          let dispose: (() => void) | undefined;
-          let failed = false;
-          if (props.adopt) {
-            const { adopt, children } = props;
-            const item = workItems[i];
-            const index = startIndex + i;
-            createRoot((d) => {
-              dispose = d;
-              try {
-                if (adopt === true) children(item, index, node);
-                else adopt(node, item, index);
-              } catch (e) {
-                console.error('Sokudo List adopt error:', e);
-                // Direct code stops at the first missing node, so build this row again.
-                failed = adopt === true;
-              }
-            });
-          }
-          if (failed) {
-            dispose!();
-            continue;
-          }
-          tagNode(node, k);
-          cache.set(k, { key: k, node, item: workItems[i], dispose });
-        }
-      }
-      // Bound rows become the previous state, as they are in the page. The update below
-      // then moves them and adds what the server did not render.
-      const keyOfNode = new Map<Node, any>();
-      for (const entry of cache.values()) keyOfNode.set(entry.node, entry.key);
-      renderedNodes = server.filter((node) => keyOfNode.has(node));
-      prevKeys = renderedNodes.map((node) => keyOfNode.get(node));
-      for (const node of server) if (!keyOfNode.has(node)) node.parentNode?.removeChild(node);
-
-      if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
-        const same = server.length === newKeys.length && newKeys.every((k, i) => k === prevKeys[i]);
-        if (!same) console.warn("[Sokudo List] The server's rows do not match the items in the browser. The list was updated to match the items.");
-      }
+      let nodes: Node[] = props.initialNodes || [];
+      if (!nodes.length && host) nodes = Array.from(host.children).filter((n) => n.tagName !== 'TEMPLATE');
+      else if (start) for (let n = start.nextSibling; n && n !== end; n = n.nextSibling) nodes.push(n);
+      if (nodes.length) rows = hydrate(nodes, parent, items.length, keyOf && keys, mount);
     }
 
-    const prevRects = props.flip && !props.virtual ? getRects(renderedNodes) : null;
-
-    const mountChild = (item: any, index: number, k: any): Entry => {
-      let dispose: () => void = () => {};
-      const node = createRoot((d) => {
-        dispose = d;
-        try {
-          return props.children(item, index);
-        } catch (e) {
-          console.error('Sokudo List render error:', e);
-          return document.createComment('list-error');
+    const next: Row[] = new Array(items.length);
+    /** Reuse a row for item `i`. */
+    const keep = (row: Row, i: number) => {
+      const item = items[i];
+      if (row.item === item) {
+        if (row.index !== i) {
+          if (props.index) updateRow(row, item, i);
+          else row.index = i;
         }
-      });
-      tagNode(node, k);
-      const entry: Entry = { key: k, node, item, dispose };
-      cache.set(k, entry);
-      return entry;
+      } else if (compiled) updateRow(row, item, i);
+      else {
+        // Code that is not compiled does not say what depends on the item.
+        const old = row;
+        row = mount(i);
+        parent.replaceChild(row.node, old.node);
+        disposeRow(old);
+      }
+      row.key = keys[i];
+      next[i] = row;
+    };
+    const drop = (row: Row) => {
+      disposeRow(row);
+      row.node.parentNode?.removeChild(row.node);
+    };
+    /** Add rows for items `from` to `to` before `ref`. */
+    const fill = (from: number, to: number, ref: Node | null) => {
+      if (from > to) return;
+      const added = from < to ? document.createDocumentFragment() : null;
+      for (let i = from; i <= to; i++) {
+        next[i] = mount(i);
+        if (added) added.appendChild(next[i].node);
+      }
+      parent.insertBefore(added || next[from].node, ref);
+    };
+    const clear = () => {
+      rows.forEach(disposeRow);
+      // Much faster than one by one, when the rows are all there is.
+      const others = [start, end].filter(Boolean) as Node[];
+      if (rows.length && parent.childNodes.length === rows.length + others.length) parent.replaceChildren(...others);
+      else for (const { node } of rows) node.parentNode?.removeChild(node);
     };
 
-    const dropEntry = (k: any) => {
-      const entry = cache.get(k);
-      if (!entry) return;
-      entry.dispose?.();
-      if (entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
-      cache.delete(k);
-    };
+    // Most updates leave the start and the end of the list as they are.
+    let first = 0, lastOld = rows.length - 1, last = items.length - 1;
+    for (; first <= lastOld && first <= last && rows[first].key === keys[first]; first++) keep(rows[first], first);
+    for (; first <= lastOld && first <= last && rows[lastOld].key === keys[last]; lastOld--, last--) keep(rows[lastOld], last);
+    const after = last + 1 < items.length ? next[last + 1].node : end;
 
-    if (newKeys.length === 0) {
-      if (cache.size > 0) {
-        for (const entry of cache.values()) entry.dispose?.();
-        cache.clear();
-      }
-      // Fast clear: when the list exclusively owns the host (no TEMPLATE keepers),
-      // textContent='' is cheaper than replaceChildren of many nodes.
-      if (props.host) {
-        const keep: Node[] = [];
-        for (const child of Array.from(parent.childNodes)) {
-          if (child === anchor || (child as Element).tagName === 'TEMPLATE') keep.push(child);
-        }
-        parent.replaceChildren(...keep);
-        if (anchor.parentNode !== parent) parent.appendChild(anchor);
-      } else if (props.end) {
-        for (const node of renderedNodes) if (node.parentNode === parent) parent.removeChild(node);
-      } else {
-        parent.replaceChildren(anchor);
-      }
-      prevKeys = newKeys;
-      renderedNodes = [];
-      return;
-    }
-
-    // Same key sequence: remount only rows whose item identity changed (immutable updates).
-    // Unchanged object refs keep their DOM (signals inside handle field updates).
-    if (prevKeys.length === newKeys.length) {
-      let keysSame = true;
-      for (let i = 0; i < newKeys.length; i++) {
-        if (prevKeys[i] !== newKeys[i]) {
-          keysSame = false;
-          break;
-        }
-      }
-      if (keysSame) {
-        for (let i = 0; i < newKeys.length; i++) {
-          const k = newKeys[i];
-          const item = workItems[i];
-          const entry = cache.get(k);
-          if (!entry) {
-            const neu = mountChild(item, startIndex + i, k);
-            parent.insertBefore(neu.node, anchor);
-            continue;
-          }
-          if (entry.item !== item) {
-            const refNode = entry.node.nextSibling;
-            dropEntry(k);
-            const neu = mountChild(item, startIndex + i, k);
-            parent.insertBefore(neu.node, refNode);
-          }
-        }
-        prevKeys = newKeys;
-        renderedNodes = newKeys.map((k) => cache.get(k)!.node).filter(Boolean);
-        return;
-      }
-    }
-
-    let start = 0;
-    const minLen = Math.min(prevKeys.length, newKeys.length);
-    while (start < minLen && prevKeys[start] === newKeys[start]) start++;
-
-    let endOld = prevKeys.length - 1;
-    let endNew = newKeys.length - 1;
-    while (endOld >= start && endNew >= start && prevKeys[endOld] === newKeys[endNew]) {
-      endOld--;
-      endNew--;
-    }
-
-    let ref: Node =
-      endNew + 1 < newKeys.length
-        ? (cache.get(newKeys[endNew + 1])?.node ?? anchor)
-        : anchor;
-
-    const place = (entry: Entry, index: number) => {
-      if (props.virtual && entry.node instanceof HTMLElement) {
-        const actualIndex = startIndex + index;
-        entry.node.style.position = 'absolute';
-        entry.node.style.top = `${actualIndex * props.virtual.rowHeight}px`;
-        entry.node.style.left = '0';
-        entry.node.style.right = '0';
-      }
-    };
-
-    // Fast path: only additions in the middle (create / append). Skip LIS.
-    if (start > endOld) {
-      for (let i = endNew; i >= start; i--) {
-        const k = newKeys[i];
-        let entry = cache.get(k);
-        if (!entry) entry = mountChild(workItems[i], startIndex + i, k);
-        else if (entry.item !== workItems[i]) {
-          dropEntry(k);
-          entry = mountChild(workItems[i], startIndex + i, k);
-        }
-        place(entry, i);
-        // Remount/drop can detach `ref` (e.g. duplicate keys collapsing in the Map).
-        if (ref !== anchor && ref.parentNode !== parent) ref = anchor;
-        parent.insertBefore(entry.node, ref);
-        ref = entry.node;
-      }
+    if (first > lastOld) fill(first, last, after);
+    else if (first > last) {
+      if (items.length) for (; first <= lastOld; first++) drop(rows[first]);
+      else clear();
     } else {
-      const toBePatched = endNew - start + 1;
-      const keyToNewIndex = new Map<any, number>();
-      for (let i = start; i <= endNew; i++) keyToNewIndex.set(newKeys[i], i);
-
-      const newIndexToOldIndexMap = new Array(Math.max(0, toBePatched)).fill(0);
-      let moved = false;
-      let maxNewIndexSoFar = 0;
-
-      for (let i = start; i <= endOld; i++) {
-        const k = prevKeys[i];
-        const newIndex = keyToNewIndex.get(k);
-        if (newIndex === undefined) {
-          dropEntry(k);
-        } else {
-          const entry = cache.get(k);
-          if (entry && entry.item !== workItems[newIndex]) {
-            // Key survived but item identity changed — remount so bindings refresh.
-            dropEntry(k);
-            // Will remount in the placement loop below.
-          }
-          newIndexToOldIndexMap[newIndex - start] = i + 1;
-          if (newIndex >= maxNewIndexSoFar) {
-            maxNewIndexSoFar = newIndex;
-          } else {
-            moved = true;
-          }
+      /** Where each key goes first, and for each place, the next one with the same key. */
+      const place = new Map<any, number>(), again = new Int32Array(last + 1);
+      for (let i = last; i >= first; i--) {
+        again[i] = place.get(keys[i]) ?? -1;
+        place.set(keys[i], i);
+      }
+      /** For each new place, the old one plus 1, or 0 for a new row. */
+      const from = new Int32Array(last - first + 1);
+      const gone: Row[] = [];
+      for (let i = first; i <= lastOld; i++) {
+        const { key } = rows[i], to = place.get(key) ?? -1;
+        if (to >= 0) {
+          from[to - first] = i + 1;
+          place.set(key, again[to]);
+        } else gone.push(rows[i]);
+      }
+      // Without a key, a new item in the place of one that left is taken as its next version.
+      if (!keyOf) for (let i = gone.length - 1; i >= 0; i--) {
+        const at = gone[i].index;
+        if (at <= last && !from[at - first]) {
+          from[at - first] = at + 1;
+          gone.splice(i, 1);
         }
       }
-
-      // LIS only when existing middle nodes actually reordered (swap / shuffle).
-      const increasing = moved ? longestIncreasingSubsequence(newIndexToOldIndexMap) : [];
-      let j = increasing.length - 1;
-
-      for (let i = endNew; i >= start; i--) {
-        const k = newKeys[i];
-        const pos = i - start;
-        let entry = cache.get(k);
-        if (!entry) {
-          entry = mountChild(workItems[i], startIndex + i, k);
-          place(entry, i);
-          parent.insertBefore(entry.node, ref);
-        } else {
-          place(entry, i);
-          if (moved && (j < 0 || pos !== increasing[j])) {
-            parent.insertBefore(entry.node, ref);
-          } else if (moved) {
-            j--;
-          }
-        }
-        ref = entry.node;
+      let highest = 0, moved = false;
+      for (const old of from) {
+        if (old && old < highest) moved = true;
+        else if (old) highest = old;
       }
-    }
-
-    const newRendered: Node[] = [];
-    for (const k of newKeys) {
-      const e = cache.get(k);
-      if (e) newRendered.push(e.node);
-    }
-
-    if (prevRects && !props.virtual) {
-      for (const node of newRendered) {
-        if (!(node instanceof HTMLElement)) continue;
-        const prev = prevRects.get(node);
-        if (!prev) continue;
-        const current = node.getBoundingClientRect();
-        const dx = prev.left - current.left;
-        const dy = prev.top - current.top;
-        if (dx !== 0 || dy !== 0) {
-          node.style.transform = `translate(${dx}px, ${dy}px)`;
-          node.style.transition = 'none';
-          requestAnimationFrame(() => {
-            node.style.transform = '';
-            node.style.transition = 'transform 0.3s ease-out';
-          });
+      if (gone.length === rows.length) {
+        clear();
+        fill(first, last, after);
+      } else {
+        gone.forEach(drop);
+        const still = moved ? longestIncreasing(from) : null;
+        let s = still ? still.length - 1 : 0, ref = after;
+        for (let i = last; i >= first; i--) {
+          const old = from[i - first];
+          if (!old) fill(i, i, ref);
+          else {
+            keep(rows[old - 1], i);
+            if (still) {
+              if (still[s] === i - first) s--;
+              else parent.insertBefore(next[i].node, ref);
+            }
+          }
+          ref = next[i].node;
         }
       }
     }
-
-    prevKeys = newKeys;
-    renderedNodes = newRendered;
+    rows = next;
   });
 
-  // Host mode: list lives inside host; return host for identity. Otherwise return fragment.
-  return props.host ? (props.host as unknown as DocumentFragment) : frag;
+  return result as DocumentFragment;
 }
 
-/** Vue/Inferno-style LIS. `arr[i] === 0` means a new node and is skipped. Returns indices into `arr`. */
-function longestIncreasingSubsequence(arr: number[]): number[] {
-  const p = arr.slice();
-  const result = [0];
-  let i: number, j: number, u: number, v: number, c: number;
-  const len = arr.length;
-  for (i = 0; i < len; i++) {
-    const arrI = arr[i];
-    if (arrI !== 0) {
-      j = result[result.length - 1];
-      if (arr[j] < arrI) {
-        p[i] = j;
-        result.push(i);
-        continue;
-      }
-      u = 0;
-      v = result.length - 1;
-      while (u < v) {
-        c = ((u + v) / 2) | 0;
-        if (arr[result[c]] < arrI) u = c + 1;
-        else v = c;
-      }
-      if (arrI < arr[result[u]]) {
-        if (u > 0) p[i] = result[u - 1];
-        result[u] = i;
-      }
+/**
+ * Take over the server's rows: by key when both have one, otherwise by position. Returns
+ * them in the server's order, for the update that follows. The rest are removed.
+ */
+function hydrate(nodes: Node[], parent: Node, count: number, keys: any[] | undefined, mount: (i: number, server: Node) => Row): Row[] {
+  const byKey = new Map<string, Node>();
+  const keyOn = (node: Node | undefined) => (node && node.nodeType === 1 ? (node as Element).getAttribute(P_KEY) : null);
+  for (const node of nodes) {
+    const key = keyOn(node);
+    if (key !== null) byKey.set(key, node);
+  }
+  const taken = new Map<Node, Row>();
+  for (let i = 0; i < count; i++) {
+    // Never take a row with another key by position: a later item may need it.
+    const node = (keys && isPlainKey(keys[i]) && byKey.get(String(keys[i]))) || (keys && keyOn(nodes[i]) !== null ? undefined : nodes[i]);
+    if (!node || taken.has(node)) continue;
+    const row = mount(i, node);
+    if (row.index < 0) disposeRow(row);
+    else taken.set(node, row);
+  }
+  const rows: Row[] = [];
+  let differs = nodes.length !== count;
+  for (const node of nodes) {
+    const row = taken.get(node);
+    if (row) {
+      differs ||= row.index !== rows.length;
+      rows.push(row);
+    } else {
+      differs = true;
+      if (node.parentNode === parent) parent.removeChild(node);
     }
   }
-  u = result.length;
-  v = result[u - 1];
-  while (u-- > 0) {
-    result[u] = v;
-    v = p[v];
+  if (process.env.NODE_ENV !== 'production' && differs) {
+    console.warn('[Sokudo List] Server and client rows differ during hydration. Reconciling the list.');
   }
+  return rows;
+}
+
+/** Indexes of the longest increasing run of values, skipping zeros: the rows that can stay where they are. */
+function longestIncreasing(values: Int32Array): number[] {
+  const previous = new Int32Array(values.length), result: number[] = [];
+  for (let i = 0; i < values.length; i++) {
+    if (!values[i]) continue;
+    let low = 0, high = result.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (values[result[mid]] < values[i]) low = mid + 1;
+      else high = mid;
+    }
+    previous[i] = low ? result[low - 1] : -1;
+    result[low] = i;
+  }
+  for (let i = result.length - 1, at = result[i]; i >= 0; i--, at = previous[at]) result[i] = at;
   return result;
 }
