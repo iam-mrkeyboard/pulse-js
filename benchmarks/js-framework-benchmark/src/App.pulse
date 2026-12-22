@@ -1,77 +1,43 @@
 <script>
-// Idiomatic Pulse SFC for js-framework-benchmark (keyed).
-// NOTE: The production build uses src/main.js (Pulse runtime API) because the
-// current SFC compiler has bugs that break select/update for keyed lists
-// (see RESULTS.md). This file documents the intended component form.
-
 const adjectives = ["pretty", "large", "big", "small", "tall", "short", "long", "handsome", "plain", "quaint", "clean", "elegant", "easy", "angry", "crazy", "helpful", "mushy", "odd", "unsightly", "adorable", "important", "inexpensive", "cheap", "expensive", "fancy"];
 const colors = ["red", "yellow", "blue", "green", "pink", "brown", "purple", "brown", "white", "black", "orange"];
 const nouns = ["table", "chair", "house", "bbq", "desk", "car", "pony", "cookie", "sandwich", "burger", "pizza", "mouse", "keyboard"];
+const random = (max) => Math.round(Math.random() * 1000) % max;
 
-const [data, setData] = createSignal([]);
+const [rows, setRows] = createSignal([]);
 const [selected, setSelected] = createSignal(null);
+const isSelected = createSelector(() => selected());
 
 let nextId = 1;
-function random(max) {
-  return Math.round(Math.random() * 1000) % max;
-}
 function buildData(count) {
-  const rows = new Array(count);
-  for (let i = 0; i < count; i++) {
-    rows[i] = {
-      id: nextId++,
-      label: `${adjectives[random(adjectives.length)]} ${colors[random(colors.length)]} ${nouns[random(nouns.length)]}`,
-    };
-  }
-  return rows;
+  return Array.from({ length: count }, () => {
+    const [label, setLabel] = createSignal(`${adjectives[random(adjectives.length)]} ${colors[random(colors.length)]} ${nouns[random(nouns.length)]}`);
+    return { id: nextId++, label, setLabel };
+  });
 }
 
-function run() {
-  setData(buildData(1000));
-  setSelected(null);
-}
-function runLots() {
-  setData(buildData(10000));
-  setSelected(null);
-}
-function add() {
-  setData(data().concat(buildData(1000)));
-}
-function update() {
-  // Plain-object label mutation does NOT notify List item bindings today —
-  // the runtime entry uses per-row label signals instead.
-  const d = data().slice();
-  for (let i = 0; i < d.length; i += 10) {
-    d[i] = { ...d[i], label: d[i].label + " !!!" };
-  }
-  setData(d);
-}
-function clear() {
-  setData([]);
-  setSelected(null);
-}
-function swapRows() {
-  const list = data().slice();
+const run = () => setRows(buildData(1000));
+const runLots = () => setRows(buildData(10000));
+const add = () => setRows((list) => [...list, ...buildData(1000)]);
+const update = () => batch(() => {
+  for (let i = 0; i < rows().length; i += 10) rows()[i].setLabel((text) => text + " !!!");
+});
+const clear = () => setRows([]);
+const swapRows = () => {
+  const list = rows().slice();
   if (list.length > 998) {
-    const tmp = list[1];
-    list[1] = list[998];
-    list[998] = tmp;
-    setData(list);
+    [list[1], list[998]] = [list[998], list[1]];
+    setRows(list);
   }
-}
-function remove(id) {
-  setData(data().filter((r) => r.id !== id));
-}
-function select(id) {
-  setSelected(id);
-}
+};
+const remove = (id) => setRows((list) => list.filter((row) => row.id !== id));
 </script>
 
 <div class="container">
   <div class="jumbotron">
     <div class="row">
       <div class="col-md-6">
-        <h1>Pulse ("keyed")</h1>
+        <h1>Sokudo</h1>
       </div>
       <div class="col-md-6">
         <div class="row">
@@ -99,17 +65,11 @@ function select(id) {
   </div>
   <table class="table table-hover table-striped test-data">
     <tbody>
-      <List each={data} as="row" key={row.id}>
-        <tr class={selected === row.id ? "danger" : ""}>
+      <List each={rows()} as="row" key="id">
+        <tr class={isSelected(row.id) ? 'danger' : ''}>
           <td class="col-md-1">{row.id}</td>
-          <td class="col-md-4">
-            <a onClick={() => select(row.id)}>{row.label}</a>
-          </td>
-          <td class="col-md-1">
-            <a onClick={() => remove(row.id)}>
-              <span class="glyphicon glyphicon-remove" aria-hidden="true"></span>
-            </a>
-          </td>
+          <td class="col-md-4"><a onClick={() => setSelected(row.id)}>{row.label()}</a></td>
+          <td class="col-md-1"><a onClick={() => remove(row.id)}><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></a></td>
           <td class="col-md-6"></td>
         </tr>
       </List>

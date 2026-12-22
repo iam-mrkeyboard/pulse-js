@@ -2,6 +2,7 @@
   import Navbar from '../components/Navbar.pulse';
   
   const [posts, setPosts] = createSignal([
+    { id: -8, title: 'Sokudo v0.19: it does what you wrote', date: '2026-12-23', excerpt: 'Scripts are plain JavaScript, lists keep their rows, events work as in HTML, and Pulse has a new name. About 7% faster than v0.18, and level with Solid 2.', link: '/blog/v0.19' },
     { id: -7, title: 'Sokudo v0.16.0: Correctness & Speed', date: '2026-09-24', excerpt: 'Adopt-and-bind hydration, unified SFC compiler, keyed List with prefix/suffix + LIS, createSelector, and a hardened runtime. Local js-framework-benchmark CPU geomean about 1.16x vanilla JS.', link: '/blog/v0.16' },
     { id: -6, title: 'Sokudo v0.15.0 Released', date: '2026-02-06', excerpt: 'The Performance Update: functional runtime, Reactivity V2, template cloning, LLM introspector, and beautiful errors.', link: '/blog/v0.15' },
     { id: -5, title: 'Sokudo v0.14: The "Vibe Coding" Update', date: '2026-02-05', excerpt: 'Unified Runtime, Microtask Scheduling, Virtualized Lists, and a full Bun Test suite.', link: '/blog/v0-14' },

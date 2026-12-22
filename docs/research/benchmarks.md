@@ -1,6 +1,6 @@
 # Benchmarks: method and results
 
-**Updated** 2026-12-19. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
+**Updated** 2026-12-23. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
 
 ## Rules
 
@@ -41,6 +41,17 @@ A button that counts clicks, built for production. Sokudo's counter is `examples
 
 Bun's tree-shaking kept large parts of Svelte's runtime that Rolldown removed. This matters to Sokudo users who import npm libraries. It is tracked in [big ideas](big-ideas.md#11-watch-buns-bundle-quality) and in the [Bun-versus-Vite research](bun-vs-vite.md).
 
+## Size: the whole runtime, by release
+
+Every module and export in one bundle, measured on 2026-12-23 with Bun 1.5.0 (`bun benchmarks/runtime-size.ts`).
+
+| Release | Minified | gzip |
+| --- | ---: | ---: |
+| v0.18.0 | 18,062 B | 7,041 B |
+| v0.19 | 22,121 B | 8,660 B |
+
+The new reactive core and List are larger. Pages load less, because they no longer carry code that interprets the markup: `examples/counter`'s page went from 4,657 to 3,432 B gzip.
+
 ## Size: runtime modules
 
 Each module bundled alone with `Bun.build --minify`:
@@ -73,15 +84,48 @@ The structural fix (compile only the paths a page uses) is larger and is describ
 
 Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark).
 
+### v0.19 against v0.18 and Solid 2
+
+**Setup.** 2026-12-23, Intel i5-5300U on mains power, Linux, Chrome 159.0.8154.112 headless, [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) at `b1b9f73` with its own CPU throttling. Three rounds of 4 runs per test (14 for select), so 12 runs of each (42 for select), all entries in the same run. A test was repeated when other programs were using the processor. Memory is the median of 3 runs. All entries pass the harness's keyed check.
+
+| Test, median ms | Vanilla JS | Sokudo v0.18, by hand | Sokudo v0.19, `.pulse` | Solid 2.0.0-rc.18 | Sokudo v0.19, by hand |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 rows | 121.8 | 143.8 (1.18×) | 130.1 (1.07×) | 137.6 (1.13×) | 136.7 (1.12×) |
+| Replace all rows | 129.0 | 152.0 (1.18×) | 141.7 (1.10×) | 142.2 (1.10×) | 142.1 (1.10×) |
+| Update every 10th row | 63.9 | 74.5 (1.17×) | 68.9 (1.08×) | 72.7 (1.14×) | 70.4 (1.10×) |
+| Select a row | 15.9 | 18.9 (1.18×) | 16.6 (1.04×) | 17.6 (1.11×) | 15.5 (0.97×) |
+| Swap two rows | 78.8 | 89.9 (1.14×) | 90.7 (1.15×) | 89.0 (1.13×) | 88.9 (1.13×) |
+| Remove a row | 65.4 | 67.9 (1.04×) | 67.8 (1.04×) | 67.0 (1.02×) | 67.9 (1.04×) |
+| Create 10,000 rows | 1268.7 | 1458.2 (1.15×) | 1388.3 (1.09×) | 1365.7 (1.08×) | 1396.2 (1.10×) |
+| Append 1,000 rows | 132.4 | 158.6 (1.20×) | 145.9 (1.10×) | 146.0 (1.10×) | 145.6 (1.10×) |
+| Clear all rows | 43.0 | 54.8 (1.27×) | 44.8 (1.04×) | 47.0 (1.10×) | 64.0 (1.49×) |
+| **Geometric mean** | **1.00×** | **1.17×** | **1.08×** | **1.10×** | **1.12×** |
+| Each round alone | 1.00× | 1.19, 1.14, 1.18× | 1.09, 1.06, 1.09× | 1.10, 1.08, 1.12× | 1.14, 1.09, 1.13× |
+
+| | Vanilla JS | Sokudo v0.18, by hand | Sokudo v0.19, `.pulse` | Solid 2.0.0-rc.18 | Sokudo v0.19, by hand |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Memory, page ready | 0.57 MB | 0.60 MB | 0.62 MB | 0.74 MB | 0.59 MB |
+| Memory, 1,000 rows | 1.86 MB | 2.89 MB | 2.50 MB | 2.91 MB | 2.45 MB |
+| Memory, rows cleared | 0.66 MB | 0.81 MB | 0.79 MB | 1.16 MB | 0.81 MB |
+| Script, compressed | 2.5 KB | 3.9 KB | 5.5 KB | 20.3 KB | 4.2 KB |
+
+**What it shows.**
+
+- **v0.19 takes about 7% less time than v0.18** (95% range: 6 to 9%). Swapping and removing a row did not change. The other seven tests are 5 to 18% faster.
+- **v0.19 and Solid 2 are close.** Sokudo is 2% ahead overall (95% range: 0.4 to 3%).
+- **v0.18 had to be written by hand** against the runtime API. Its compiler could not put rows in a `<tbody>` ([#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82)).
+- **Clearing rows is 17% slower when the same handwritten code runs on v0.19** (95% range: 7 to 21%). Compiled components are 18% faster at it. The cause is not known yet ([#125](https://github.com/iam-mrkeyboard/pulse-js/issues/125)).
+- **Swapping rows spends the most time in our own code compared with vanilla JS**: 7.7 ms, against 6.2 ms in v0.18 and 5.8 ms in Solid 2 ([#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124)).
+
+Summarize the raw results of any run with `bun benchmarks/js-framework-benchmark/summary.ts <results folder> …`.
+
+### Earlier runs
+
 | Run | Result |
 | --- | --- |
-| 2026-09-24, Chrome 151 headless, count 10, 9 CPU tests, same run as vanillajs, Solid 1.9.3 and Vue | Sokudo geometric mean **1.16×** vanilla. Solid 1.9.3 **1.13×** in the same run. |
+| 2026-09-24, Chrome 151 headless, count 10, 9 CPU tests, v0.16 with vanillajs, Solid 1.9.3 and Vue | Sokudo geometric mean **1.16×** vanilla. Solid 1.9.3 **1.13×** in the same run. |
 
-Per-test ratios are in the [CHANGELOG v0.16.0 measurements](../../CHANGELOG.md). Slowest test: clear all rows (1.39×).
-
-**Known problem.** The entry uses a vendored copy of the runtime that has drifted from `packages/sokudo` ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)). The September result is therefore not a measurement of today's runtime. Until #23 is fixed (build the entry from the workspace package), the README must not quote it as current.
-
-**Next run must include:** Solid 2.0, Svelte 5, Preact 11 with signals, Vue 3.6 Vapor and vanillajs, with memory and startup tests as well as CPU.
+**Still to do.** The folder still holds the old copy of the runtime, which nothing uses now ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)). A later run should add Svelte 5, Preact 11 with signals and Vue 3.6 Vapor.
 
 ### What the benchmark's results and issues teach
 
@@ -139,9 +183,9 @@ Studied 2026-12-19 from the benchmark's [README](https://github.com/krausest/js-
 - **The isKeyed test can be wrong** for unusual frameworks such as Qwik ([#1496](https://github.com/krausest/js-framework-benchmark/issues/1496)).
 - **Inactive entries are retired** after 180 to 730 days depending on stars ([#2092](https://github.com/krausest/js-framework-benchmark/issues/2092)). An entry needs a maintained, published package.
 
-**What this means for Sokudo's own entry.** `benchmarks/js-framework-benchmark/src/main.js` builds rows with `createElement` and sets `className` by hand, and adds its own click listener on `<tbody>`. Submitted as is, it would carry notes #772 and #801. The September 1.16× result measured hand-written code, not the framework. The plan:
+**What this means for Sokudo's own entry.** The September entry built rows with `createElement`, set `className` by hand and added its own click listener on `<tbody>`. It would have carried notes #772 and #801, and its 1.16× result measured hand-written code, not the framework. The plan:
 
-1. Build the entry from `src/App.pulse` with the real compiler and the workspace package ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)), so delegation and DOM updates come from the framework.
+1. **Done in v0.19.** Build the entry from `src/App.pulse` with the real compiler and the workspace package, so delegation and DOM updates come from the framework.
 2. Keep selection as one signal plus `createSelector`, which is already idiomatic and avoids #800.
 3. Check it with the benchmark's own tools before submitting: `npm run rebuild-ci keyed/sokudo`, `npm run isKeyed keyed/sokudo` and `npm run checkCSP keyed/sokudo`.
 4. Submit only after the package is on npm with fixed versions, so it isn't retired ([#2092](https://github.com/krausest/js-framework-benchmark/issues/2092)).

@@ -2,6 +2,41 @@
 
 **All numbers below are local measurements on this machine. Nothing is invented or copied from published leaderboards.**
 
+## v0.19 against v0.18 and Solid 2 (2026-12-23)
+
+**Setup.** 2026-12-23, Intel i5-5300U on mains power, Linux, Chrome 159.0.8154.112 headless, [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) at `b1b9f73` with its own CPU throttling. Three rounds of 4 runs per test (14 for select), so 12 runs of each (42 for select), all entries in the same run. A test was repeated when other programs were using the processor. Memory is the median of 3 runs. All entries pass the harness's keyed check.
+
+| Test, median ms | Vanilla JS | Sokudo v0.18, by hand | Sokudo v0.19, `.pulse` | Solid 2.0.0-rc.18 | Sokudo v0.19, by hand |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 rows | 121.8 | 143.8 (1.18×) | 130.1 (1.07×) | 137.6 (1.13×) | 136.7 (1.12×) |
+| Replace all rows | 129.0 | 152.0 (1.18×) | 141.7 (1.10×) | 142.2 (1.10×) | 142.1 (1.10×) |
+| Update every 10th row | 63.9 | 74.5 (1.17×) | 68.9 (1.08×) | 72.7 (1.14×) | 70.4 (1.10×) |
+| Select a row | 15.9 | 18.9 (1.18×) | 16.6 (1.04×) | 17.6 (1.11×) | 15.5 (0.97×) |
+| Swap two rows | 78.8 | 89.9 (1.14×) | 90.7 (1.15×) | 89.0 (1.13×) | 88.9 (1.13×) |
+| Remove a row | 65.4 | 67.9 (1.04×) | 67.8 (1.04×) | 67.0 (1.02×) | 67.9 (1.04×) |
+| Create 10,000 rows | 1268.7 | 1458.2 (1.15×) | 1388.3 (1.09×) | 1365.7 (1.08×) | 1396.2 (1.10×) |
+| Append 1,000 rows | 132.4 | 158.6 (1.20×) | 145.9 (1.10×) | 146.0 (1.10×) | 145.6 (1.10×) |
+| Clear all rows | 43.0 | 54.8 (1.27×) | 44.8 (1.04×) | 47.0 (1.10×) | 64.0 (1.49×) |
+| **Geometric mean** | **1.00×** | **1.17×** | **1.08×** | **1.10×** | **1.12×** |
+| Each round alone | 1.00× | 1.19, 1.14, 1.18× | 1.09, 1.06, 1.09× | 1.10, 1.08, 1.12× | 1.14, 1.09, 1.13× |
+
+| | Vanilla JS | Sokudo v0.18, by hand | Sokudo v0.19, `.pulse` | Solid 2.0.0-rc.18 | Sokudo v0.19, by hand |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Memory, page ready | 0.57 MB | 0.60 MB | 0.62 MB | 0.74 MB | 0.59 MB |
+| Memory, 1,000 rows | 1.86 MB | 2.89 MB | 2.50 MB | 2.91 MB | 2.45 MB |
+| Memory, rows cleared | 0.66 MB | 0.81 MB | 0.79 MB | 1.16 MB | 0.81 MB |
+| Script, compressed | 2.5 KB | 3.9 KB | 5.5 KB | 20.3 KB | 4.2 KB |
+
+**What it shows.**
+
+- **v0.19 takes about 7% less time than v0.18** (95% range: 6 to 9%). Swapping and removing a row did not change. The other seven tests are 5 to 18% faster.
+- **v0.19 and Solid 2 are close.** Sokudo is 2% ahead overall (95% range: 0.4 to 3%).
+- **v0.18 had to be written by hand** against the runtime API. Its compiler could not put rows in a `<tbody>` ([#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82)).
+- **Clearing rows is 17% slower when the same handwritten code runs on v0.19** (95% range: 7 to 21%). Compiled components are 18% faster at it. The cause is not known yet ([#125](https://github.com/iam-mrkeyboard/pulse-js/issues/125)).
+- **Swapping rows spends the most time in our own code compared with vanilla JS**: 7.7 ms, against 6.2 ms in v0.18 and 5.8 ms in Solid 2 ([#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124)).
+
+---
+
 ## After v0.16 perf-and-fixes branch (this PR)
 
 | Field | Value |

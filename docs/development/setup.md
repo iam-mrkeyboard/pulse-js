@@ -60,9 +60,9 @@ pulse-js/                       (to be renamed "sokudo", #86)
 
 What each part does at runtime is in [architecture/system.md](../architecture/system.md). Why the repository is shaped this way is [decision 0008](../decisions/0008-monorepo-layout.md).
 
-## Keeping the benchmark runtime in sync
+## Running the js-framework-benchmark
 
-The js-framework-benchmark entry uses a vendored copy of the runtime. After changing `packages/sokudo/src/runtime`, refresh it with `bun run --cwd benchmarks/js-framework-benchmark sync-runtime`. The copy has already drifted ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)); the fix is to build the entry from the workspace package.
+`bun benchmarks/js-framework-benchmark/build.ts <checkout>` compiles `src/App.pulse` with this repository's compiler and puts it in a [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) checkout. How to compare releases is in [benchmarks](../research/benchmarks.md#js-framework-benchmark).
 
 ## Working on an app against local framework changes
 

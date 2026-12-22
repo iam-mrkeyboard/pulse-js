@@ -55,25 +55,26 @@ All of these change together, in one commit:
    - the real-browser hydration and CSP check ([testing](testing.md#hydration-and-csp-checks-in-a-real-browser))
    - sizes against the budgets
    - docs that match the release
-3. **CHANGELOG.** Move `Unreleased` into a dated section with Added, Changed, Fixed, Security and Removed. List every break with a migration note. Link issues and pull requests.
-4. **Version bump.** Update every file in the table above, in one commit: `chore(release): vX.Y.Z`.
-5. **Verify from a clean checkout:**
+3. **Progress recorded.** Add the release's row to the [progress table](../roadmap.md#progress), measured in the same run as the previous release, and put the same result in the description of its GitHub milestone.
+4. **CHANGELOG.** Move `Unreleased` into a dated section with Added, Changed, Fixed, Security and Removed. List every break with a migration note. Link issues and pull requests.
+5. **Version bump.** Update every file in the table above, in one commit: `chore(release): vX.Y.Z`.
+6. **Verify from a clean checkout:**
 
    ```bash
    bun run clean && bun install --frozen-lockfile
    bun run build && bun run typecheck && bun test
    ```
 
-6. **Pack and smoke-test.** `bun pm pack` in `packages/sokudo` and `packages/create-sokudo`. In an empty folder:
+7. **Pack and smoke-test.** `bun pm pack` in `packages/sokudo` and `packages/create-sokudo`. In an empty folder:
    - install the tarballs
    - scaffold an app with the packed `create-sokudo`
    - run `sokudo build`
    - open the result
 
    This catches files missing from `files` in `package.json`.
-7. **Tag and release.** Tag the release commit `vX.Y.Z`, push the tag, and create a GitHub release from it with the CHANGELOG section as notes.
-8. **Publish to npm** (below).
-9. **After release.** Add an empty `## [Unreleased]` section to the CHANGELOG, update the README and docs site if they quote versions or sizes, and close the milestone.
+8. **Tag and release.** Tag the release commit `vX.Y.Z`, push the tag, and create a GitHub release from it with the CHANGELOG section as notes.
+9. **Publish to npm** (below).
+10. **After release.** Add an empty `## [Unreleased]` section to the CHANGELOG, update the README and docs site if they quote versions or sizes, and close the milestone.
 
 ## Publishing to npm
 

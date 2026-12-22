@@ -4,7 +4,9 @@ Method, rules and the latest results are in [docs/research/benchmarks.md](../doc
 
 | Folder | What it measures | How to run |
 |--------|------------------|------------|
-| [`js-framework-benchmark/`](js-framework-benchmark) | Sokudo keyed entry for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark): create, replace, update, select, swap, remove and clear rows. Results in `RESULTS.md`. | Run `bun run sync-runtime` here so `pulse-runtime/` matches `packages/sokudo/src/runtime`. Copy this folder to `frameworks/keyed/sokudo` in a js-framework-benchmark checkout, then run `bun run build-prod` and the harness's `benchmarkRunner`. |
+| [`js-framework-benchmark/`](js-framework-benchmark) | Sokudo keyed entry for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark): create, replace, update, select, swap, remove and clear rows. Results in `RESULTS.md`. | `bun js-framework-benchmark/build.ts <checkout>` puts the entry in a js-framework-benchmark checkout, compiled from `src/App.pulse` by this repository's compiler. Run the harness there, then `bun js-framework-benchmark/summary.ts <results folder> …` for the table. |
 | [`micro/`](micro) | Headless-Chrome micro benchmarks: compiled component creation, signal updates, List reconcile, hydrate versus remount. Results in `RESULTS.md`. | `bun run bench` from the repository root (needs Chrome). |
 
-`js-framework-benchmark/pulse-runtime/` is a vendored copy because the harness builds each framework folder in isolation. It was last synced for v0.17 and has drifted from the current runtime ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)), so its published results do not describe today's runtime.
+`bun runtime-size.ts` prints the size of the whole client runtime, or of an older release's.
+
+`js-framework-benchmark/pulse-runtime/`, `sync-runtime.sh` and `src/App.compiled.js` belong to the runs of September 2026. Nothing uses them now ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)).
