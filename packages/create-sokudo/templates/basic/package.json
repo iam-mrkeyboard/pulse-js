@@ -12,7 +12,7 @@
     "sokudo": "^0.18.0"
   },
   "devDependencies": {
-    "@types/bun": "latest",
-    "typescript": "^5.3.3"
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   }
 }

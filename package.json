@@ -28,7 +28,7 @@
     "clean": "rm -rf packages/sokudo/dist apps/docs/dist apps/docs/.sokudo examples/*/dist examples/*/.sokudo"
   },
   "devDependencies": {
-    "@types/bun": "latest",
-    "typescript": "^5.3.3"
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   }
 }
