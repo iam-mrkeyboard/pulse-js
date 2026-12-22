@@ -232,7 +232,13 @@ const {
       <p>
         <code is:raw>{expression}</code> is evaluated everywhere in the template, including inside
         <code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>, <code>&lt;textarea&gt;</code> and <code>&lt;title&gt;</code>.
-        Only <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> bodies are raw.
+        The text of a <code>&lt;script&gt;</code> or <code>&lt;style&gt;</code> is not.
+      </p>
+      <p>
+        Your setup code is the first <code>&lt;script&gt;</code> that is not inside another element, and your
+        component CSS is the first such <code>&lt;style&gt;</code>. Any other script or style is part of the page
+        and stays as you wrote it. That includes a script with <code>src</code> and data such as
+        <code>application/ld+json</code>.
       </p>
       <p>
         To show code samples with literal braces, add <code>is:raw</code> to the element: its children are
