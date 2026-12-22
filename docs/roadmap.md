@@ -21,13 +21,28 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 | Milestone | Outcome | Exit check |
 | --- | --- | --- |
-| **v0.19 Correctness** | Everything the specs say works today, works: script compiler, reactivity, events, lists, hydration, server output, build errors. | Every gap in specs 01–05 linked to a v0.19 issue is Met and has a test. The docs site and `examples/counter` hydrate with 0 errors and 0 CSP violations in an automated browser test. The js-framework-benchmark geometric mean is no worse than v0.18's 1.14–1.16× vanilla on the same machine. |
+| **v0.19 Correctness** | Everything the specs say works today, works: script compiler, reactivity, events, lists, hydration, server output, build errors. | Every gap in specs 01–05 linked to a v0.19 issue is Met and has a test. The docs site and `examples/counter` hydrate with 0 errors and 0 CSP violations in an automated browser test. The js-framework-benchmark geometric mean is no worse than v0.18's in the same run (1.17× vanilla). |
 | **v0.20 Published as Sokudo** | Components work inside tables and lists, and their CSS stays inside. Anyone can run `bun create sokudo my-app`. No Pulse names remain except the `.pulse` extension. The docs site, README and SECURITY.md are true. CI is hardened and runs a real-browser test. | On a clean machine with only Bun installed: scaffold from npm, build, preview, and see the counter work. `grep -ri pulse` on the built output finds only `.pulse` file names. Every config option is honored or removed. |
 | **v0.21 Developer experience** | TypeScript in `.pulse` with `sokudo check`, hot reload that keeps state, an error overlay for every compile error, and a working VS Code extension. | Edit a component while a counter shows 5: the change appears and the count stays 5. A type error in a page fails `sokudo check` with file and line, and shows in the editor. Every compile error from the [SFC spec](specs/01-sfc-format.md) shows in the overlay. |
 | **v0.22 App features** | File-based routing with layouts and dynamic routes, build-time data loading, `<head>` management, and server rendering without fake browser globals. | The docs site's blog uses `[slug].pulse`, a layout, `load()` and per-page `<title>` and meta tags. `typeof window` is `'undefined'` during server rendering. |
 | **1.0** | Islands, and the speed and size targets met. | Only interactive components hydrate, with `hydrate="visible"` working. js-framework-benchmark geomean at or below Solid 2's in the same run. All runtime modules together ≤ 6 KB gzip. The release review gate passes with no open bug of crash, data-loss or security severity. |
 
 After 1.0: the Vite plugin and Node.js support ([research](research/bun-vs-vite.md)), client-side navigation, and the ecosystem.
+
+## Progress
+
+Where we come from and where we are going, on the same benchmark. Every release adds its row before it ships ([release checklist](development/releasing.md#release-checklist)). Speed is the geometric mean of the nine js-framework-benchmark CPU tests, divided by plain JavaScript in the same run, so 1.00× is as fast as plain JavaScript and lower is better.
+
+| Release | Speed | Solid, same run | All runtime modules, gzip | Counter page, gzip | How the entry was written |
+| --- | --- | --- | --- | --- | --- |
+| v0.15 runtime (2026-09-24) | 1.39× | 1.13× (1.9.3) | not recorded | not recorded | By hand, runtime API |
+| v0.16 (2026-09-24) | 1.16× | 1.13× (1.9.3) | not recorded | not recorded | By hand, runtime API |
+| v0.18 (2026-12-23) | 1.17× | 1.10× (2.0.0-rc.18) | 7,041 B | 4,657 B | By hand: its compiler could not put rows in a table |
+| **v0.19** (2026-12-23) | **1.08×** | 1.10× (2.0.0-rc.18) | 8,660 B | 3,432 B | **A normal `.pulse` component**. The code written by hand for v0.18: 1.12× |
+| v0.20 to v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.pulse` component |
+| **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.pulse` component |
+
+Compare the speed of two rows only when they were measured in the same run: Chrome and the machine's state change the ratios. v0.18 and v0.19 were. The results per test are in [benchmarks](research/benchmarks.md#js-framework-benchmark).
 
 ## Issue plan
 
@@ -38,7 +53,7 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 Every issue is fixed. The release review is next.
 
 
-### v0.20 Published as Sokudo (27)
+### v0.20 Published as Sokudo (29)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
 - [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) Leftover Pulse names in runtime/markup after Sokudo rename
@@ -67,6 +82,8 @@ Every issue is fixed. The release review is next.
 - [#89](https://github.com/iam-mrkeyboard/pulse-js/issues/89) CI hardening: no permissions block, bun-version latest, actions not SHA-pinned, no concurrency/timeout/cache
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
 - [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96) Runtime: every interactive page ships unused code (dead islands loader, List/Show)
+- [#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124) List: swapping two rows looks at every row between them
+- [#125](https://github.com/iam-mrkeyboard/pulse-js/issues/125) Clearing rows is 17% slower than in v0.18 for code that calls the runtime directly
 
 ### v0.21 Developer experience (13)
 
@@ -115,10 +132,10 @@ If the review fails, fix the failures and repeat the failed parts.
 
 | Budget | 1.0 target | Now | Measured |
 | --- | --- | --- | --- |
-| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.16× vanilla (Solid 1.9.3: 1.13× in the same run) | 2026-09-24 |
-| All runtime modules, min + gzip | ≤ 6 KB | 7,233 B (18,458 B minified) | 2026-12-18 |
+| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.08× vanilla (Solid 2.0.0-rc.18: 1.10× in the same run) | 2026-12-23 |
+| All runtime modules, min + gzip | ≤ 6 KB | 8,660 B (22,121 B minified). It grew by 23% in v0.19 | 2026-12-23 |
 | JS on a static page | 0 bytes | 0 bytes (17 of 30 docs pages) | 2026-12-18 |
-| JS on `examples/counter`'s counter page | Tracked, no target | 11,754 B (4,657 B gzip) | 2026-12-18 |
+| JS on `examples/counter`'s counter page | Tracked, no target | 8,271 B (3,432 B gzip) | 2026-12-23 |
 | Docs site build time, 30 pages | Tracked, no target | 1.6 s | 2026-12-18 |
 
 How each number is measured is in [benchmarks](research/benchmarks.md).
