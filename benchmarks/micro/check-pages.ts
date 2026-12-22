@@ -104,6 +104,7 @@ for (const app of ['apps/docs', 'examples/counter']) {
     if (dev) {
       const shoot = async (target: Page) => {
         await target.bringToFront();
+        await target.evaluate(() => document.getAnimations().forEach((animation) => { animation.pause(); animation.currentTime = 0; }));
         return (await target.screenshot({ encoding: 'base64' })) as string;
       };
       const pixels = await difference(browser, await shoot(plain), await shoot(page));
