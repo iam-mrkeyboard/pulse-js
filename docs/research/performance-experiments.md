@@ -17,6 +17,8 @@ The other research documents describe what other frameworks do. This one tests t
 
 Hand-written vanilla code takes 6.9 ms to create and clear the rows, so the prototype has almost no overhead left there.
 
+These are script-only numbers. [On a real page](#a-real-page-on-a-slow-phone) the differences between frameworks are much smaller, and how the CSS loads matters more than the runtime.
+
 **Limits of these numbers:**
 
 - They are script CPU time only. Layout and paint are excluded and cost the same for every variant. In an early run with layout on, creating 1,000 rows took about 55–65 ms in total, so a user sees a much smaller gain on that step than 2.6×. Update, select, hydration and memory gain more in practice.
@@ -102,9 +104,56 @@ Lowest of 6 samples, second of two runs. Both runs gave the same order on every 
 
 **Costs of design B:**
 
-- Any change in a row re-evaluates every expression in that row. That is cheap for `row.label`, but an expensive call such as `{format(row.body)}` would run again when an unrelated signal in the row changes. The compiler could give calls their own effect.
+- Any change in a row re-evaluates every expression in that row. Design C [below](#slow-expressions-in-a-row) fixes this for function calls.
 - An expression that builds a new object or array each time (`tags={row.tags.filter(…)}`) looks changed on every run.
 - The compiler needs more work: it must emit the comparison code for each nested part.
+
+## Slow expressions in a row
+
+Each row calls a slow function, `{fmt(row.body)}` (a few microseconds per call), and also reads a signal that belongs to the page. **Design C** is design B with a guard: each function call gets its own effect, which re-runs only when an argument or a signal it read has changed.
+
+| 1,000 rows | Today | A | B | C | Solid 1.9 | Svelte 5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Calls to `fmt` when 100 labels change | 100 | 100 | 100 | **0** | 0 | 100 |
+| Calls to `fmt` when the page signal changes | 0 | 0 | 1,000 | **0** | 0 | 0 |
+| Create and clear | 21.70 ms | 11.25 ms | 10.97 ms | 11.03 ms | 12.62 ms | 17.18 ms |
+| Change 100 labels | 2.22 ms | 0.52 ms | 0.58 ms | **0.07 ms** | 0.10 ms | 0.75 ms |
+| Change the page signal | 0.51 ms | 0.41 ms | 3.88 ms | **0.40 ms** | 0.58 ms | 0.66 ms |
+| Memory per row | 1,559 B | 1,195 B | 658 B | 689 B | 1,533 B | 1,538 B |
+
+Design B's weakness is real: nearly 10 times slower than A when a page signal changes. Design C removes it for 31 bytes per row. The guard compares arguments by identity, so a function that reads an object changed in place would not re-run. Row data is already expected to be replaced, not changed in place.
+
+## A real page on a slow phone
+
+A server-rendered page with an article, a filter box and 300 product cards, each with an Add button. All four versions show the same text and pass the same interaction checks. Conditions: 412 px screen, slow 4G as in Lighthouse's DevTools settings (562.5 ms latency, 1.47 Mbps), CPU slowed 4×. Median of 7 loads. The interaction rows are the browser's own event durations, the measure behind INP, and include layout and paint.
+
+| | Today | Prototype (C) | Solid 1.9 | Svelte 5 |
+| --- | --- | --- | --- | --- |
+| First and largest contentful paint | 1,360 ms | 1,352 ms | 1,348 ms | 1,356 ms |
+| Page is interactive | 1,437 ms | **1,361 ms** | 1,425 ms | 1,443 ms |
+| Long-task time over 50 ms | 46 ms | **0 ms** | 19 ms | 51 ms |
+| Type a letter (300 to 126 cards) | 48 ms | 40 ms | 40 ms | 56 ms |
+| Delete it (back to 300 cards) | 136 ms | **96 ms** | 152 ms | 120 ms |
+| Tap Add | 64 ms | 56 ms | 56 ms | 64 ms |
+| JavaScript, gzip | 8,060 B | **2,771 B** | 7,351 B | 26,972 B |
+
+**What it shows:**
+
+- First paint does not depend on the framework here. All four pages show server HTML and wait for the same CSS file.
+- The prototype is interactive 76 ms sooner than today, with no long tasks.
+- Interactions gain 8 to 40 ms, not 10×. For the heaviest one, today's script takes 16 ms and layout 25 ms, measured without the slowdown. The prototype cuts the script to 3.5 ms, but the layout stays.
+- Every version is already under the 200 ms INP target on this page. Event durations come in steps of 8 ms, so the smallest gaps are within one step.
+
+### Two page-level changes gain more
+
+| Median of 4 loads | Today | Today, CSS inlined | Today, `content-visibility` | Prototype | Prototype, CSS inlined | Prototype, `content-visibility` |
+| --- | --- | --- | --- | --- | --- | --- |
+| First paint | 1,396 ms | **708 ms** | 1,264 ms | 1,360 ms | 780 ms | 1,264 ms |
+| Interactive | 1,475 ms | 1,320 ms | 1,361 ms | 1,369 ms | **1,215 ms** | 1,269 ms |
+| Delete the filter letter | 144 ms | 136 ms | 96 ms | 96 ms | 96 ms | **80 ms** |
+
+- **Inline the critical CSS.** First paint is about twice as fast with today's runtime unchanged, because the page no longer waits a full round trip for a stylesheet. Strict CSP needs a hash for the inline block ([SEO and loading](seo-and-loading.md), [big idea 7](big-ideas.md#7-security-headers-generated-for-the-host)). This page's CSS is very small, so real sites would inline only part of theirs.
+- **`content-visibility: auto` on list items.** The browser skips layout for cards off screen. With today's runtime, that gives the same 96 ms as the new runtime does. It needs a size estimate per item, and a wrong estimate makes the scroll bar jump, so it should be an option on `List` and not automatic.
 
 ## Bugs found on the way
 
@@ -120,13 +169,16 @@ Known issues also got in the way: #17 (shorthand properties), #51 (dropped state
 | Counter size target | Under 2.5 KB gzip | Looks cautious. Under 2 KB may be possible once fallbacks are added back. |
 | Reactive core | Spike, expected to cut memory | Tested: faster in every shape, but 1,152 B misses the "under 1 KB" goal |
 | Order of work | Core first, then size | Direct row code gives the largest gain on create and helps size too |
+| First paint | Idea 7, planned for v0.22 | Inlining critical CSS is the largest user-visible gain measured so far, and needs no runtime work |
+| Runtime rewrite | Expected to make pages feel faster | Mostly saves JavaScript size, memory and long tasks. Interactions improve by tens of milliseconds on heavy lists. |
 | Immutable updates | Not covered | In-place row updates matter for both speed and keeping what the user typed |
 
 ## Still to test
 
-- Expensive expressions in a row under design B, and components nested several levels deep
+- Components nested several levels deep
+- Inline CSS combined with `content-visibility`, on a page with realistic amounts of CSS
+- A real phone, to check the emulated numbers
 - Hydrating nested rows
 - Memory and hydration against Solid 2, Vue Vapor and Preact
 - Bytes added per extra component: generated code against data
-- Real pages on a slow phone profile, with layout and paint included
 - Navigation: speculation rules against a client router
