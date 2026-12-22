@@ -103,6 +103,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 ### Security
 
 - **A `javascript:` URL from an expression is replaced** by `about:blank#blocked` in `href`, `src`, `action`, `formaction` and `data` ([#94](https://github.com/iam-mrkeyboard/pulse-js/issues/94)).
+- **Rendering pages loads no files from the network.** `sokudo build` and `sokudo dev` used to request the iframes and stylesheets a page names. happy-dom is updated to version 21, which also fixes its published security advisories.
 
 ## [0.18.0] - 2026-10-05
 
