@@ -16,7 +16,6 @@ import {
 } from '../bundler/compiler/errors';
 import { SafeCompiler } from '../bundler/compiler/safe-compiler';
 import { CompilationError } from '../bundler/compiler/errors';
-import { ScriptParser } from './script-parser';
 
 // Extracted modules
 import { serveHMRClient, getHMRScript } from './hmr-client';
@@ -36,17 +35,15 @@ export class DevServer {
   private safeCompiler?: SafeCompiler;
   private lastError?: DevError;
   private compiledComponents: Map<string, string>;
-  private scriptParser: ScriptParser;
   private templateTransformer: TemplateTransformer;
 
   constructor(config: SokudoConfig) {
     this.config = config;
     this.hmr = new HMRManager();
-    this.scriptParser = new ScriptParser();
     this.cache = new CompilationCache();
     this.watcher = new FileWatcher();
     this.templateTransformer = new TemplateTransformer();
-    this.compiler = new ComponentCompiler(config, this.scriptParser, this.templateTransformer);
+    this.compiler = new ComponentCompiler(config, this.templateTransformer);
     // SSR needs compiler
     this.ssr = new SSRRenderer(config, this.compiler);
     this.safeCompiler = new SafeCompiler(this.compiler);
@@ -396,7 +393,7 @@ export class DevServer {
 
     } catch (error: any) {
       console.error('Component serve error:', error);
-      return new Response(`console.error("Component serve error: ${error.message}")`, {
+      return new Response(`console.error(${JSON.stringify(`Component serve error: ${error.message}`)})`, {
         status: 500,
         headers: { 'Content-Type': 'application/javascript' },
       });
@@ -445,10 +442,19 @@ export class DevServer {
   }
 
   private async serveModule(pathname: string): Promise<Response> {
-    const modulePath = pathname.replace('/__modules/', '');
-    const srcPath = path.join(this.config.root, modulePath);
+    let modulePath = pathname.replace('/__modules/', '');
+    let srcPath = path.join(this.config.root, modulePath);
 
-    const file = Bun.file(srcPath);
+    let file = Bun.file(srcPath);
+    if (!path.extname(srcPath)) {
+      // import './format' means format.ts, format.js or format/index.ts, as in a build.
+      for (const end of ['.ts', '.js', '.mjs', '.json', '/index.ts', '/index.js']) {
+        if (!(await Bun.file(srcPath + end).exists())) continue;
+        [modulePath, srcPath] = [modulePath + end, srcPath + end];
+        file = Bun.file(srcPath);
+        break;
+      }
+    }
     if (!(await file.exists())) {
       return new Response('console.error("Module not found")', { status: 404 });
     }
@@ -466,14 +472,26 @@ export class DevServer {
       } else {
         const err = result.error as CompilationError;
         console.error('Module compilation error:', err);
-        return new Response(`console.error("Module compilation error: ${err.message}")`, {
+        return new Response(`console.error(${JSON.stringify(`Module compilation error: ${err.message}`)})`, {
           status: 500,
           headers: { 'Content-Type': 'application/javascript' }
         });
       }
     }
 
+    // Other files a component imports, as the JavaScript a browser can load.
+    const kind = path.extname(srcPath);
+    if (kind === '.json') return this.javascript(`export default ${await file.text()};`);
+    if (/^\.[mc]?[jt]s$/.test(kind)) {
+      const transpiler = new Bun.Transpiler({ loader: 'ts', define: { 'process.env.NODE_ENV': '"development"' } });
+      return this.javascript(rewriteRuntimeImports(await transpiler.transform(await file.text())));
+    }
+
     return new Response(file);
+  }
+
+  private javascript(code: string): Response {
+    return new Response(code, { headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-cache, no-store, must-revalidate' } });
   }
 
   private async servePublic(pathname: string): Promise<Response> {

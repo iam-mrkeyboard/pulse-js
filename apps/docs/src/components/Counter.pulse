@@ -1,22 +1,20 @@
-const state = {
-  count: 0
-};
+const [count, setCount] = createSignal(0);
 
 // Derived state via function call in template
 function doubled() {
-  return state.count * 2;
+  return count() * 2;
 }
 
 function increment() {
-  state.count++;
+  setCount(count() + 1);
 }
 
 function decrement() {
-  state.count--;
+  setCount(count() - 1);
 }
 
 function reset() {
-  state.count = 0;
+  setCount(0);
 }
 
 <style>
@@ -90,8 +88,8 @@ function reset() {
 
 <div class="counter">
   <h2>🔢 Counter</h2>
-  <div class="count-display">{state.count}</div>
-  <div class="doubled">Doubled: {doubled}</div>
+  <div class="count-display">{count}</div>
+  <div class="doubled">Doubled: {doubled()}</div>
   <div class="buttons">
     <button class="btn-decrement" onClick={decrement}>-</button>
     <button class="btn-reset" onClick={reset}>Reset</button>

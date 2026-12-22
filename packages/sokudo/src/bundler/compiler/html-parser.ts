@@ -3,6 +3,9 @@
 // Proper HTML parser using state machine
 // ============================================================================
 
+import { readExpression } from './braces';
+import { SourceError } from './errors';
+
 export interface ParsedNode {
   type: 'element' | 'text' | 'comment' | 'expression';
   tag?: string;
@@ -10,16 +13,29 @@ export interface ParsedNode {
   children?: ParsedNode[];
   content?: string;
   raw?: string;
+  /** Where an element or an expression's code starts, in the parsed text. */
+  at?: number;
 }
 
 export interface ParsedExpression {
   type: 'expression';
   code: string;
-  dependencies: Set<string>;
+  at?: number;
 }
 
 /** Elements whose text content is never parsed (HTML raw-text elements). */
 const RAW_TEXT_ELEMENTS = new Set(['script', 'style']);
+
+/** Elements without content or a closing tag. */
+const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+
+/** Elements whose closing tag HTML lets you leave out, and the tags that then end them (besides the parent's). */
+const TABLE_PARTS = ['thead', 'tbody', 'tfoot'];
+const OPTIONAL_END: Record<string, string[]> = {
+  p: [], li: ['li'], dt: ['dt', 'dd'], dd: ['dt', 'dd'], option: ['option', 'optgroup'], optgroup: ['optgroup'],
+  td: ['td', 'th', 'tr', ...TABLE_PARTS], th: ['td', 'th', 'tr', ...TABLE_PARTS], tr: ['tr', ...TABLE_PARTS],
+  thead: TABLE_PARTS, tbody: TABLE_PARTS, tfoot: TABLE_PARTS,
+};
 
 /** Attribute that keeps an element's children literal (like Astro `is:raw` / Vue `v-pre`). */
 export const RAW_ATTRIBUTE = 'is:raw';
@@ -76,403 +92,180 @@ function normalizeChildren(children: ParsedNode[]): ParsedNode[] {
 export class HTMLParser {
   private pos = 0;
   private input = '';
+  /** The length of the whitespace before the input. */
+  private indent = 0;
   /** > 0 while parsing inside <pre>/<textarea>: whitespace is kept verbatim. */
   private preserveWs = 0;
+  /** The elements around the current position, in lower case. */
+  private open: string[] = [];
 
   parse(html: string): ParsedNode {
     this.input = html.trim();
+    this.indent = html.length - html.trimStart().length;
     this.pos = 0;
-
-    const root: ParsedNode = {
-      type: 'element',
-      tag: 'root',
-      children: [],
-    };
-
-    let loopSafety = 0;
-    while (this.pos < this.input.length) {
-      if (loopSafety++ > 100000) {
-        console.error('[HTMLParser] Infinite Loop Detected at pos:', this.pos, this.peek(20));
-        break;
-      }
-      const node = this.parseNode();
-      if (node) {
-        root.children!.push(node);
-      } else {
-        // Should not happen unless EOF logic in parseNode failure?
-        // If parseNode returns null but not EOF, we must break or advance manually.
-        if (this.pos < this.input.length) {
-          console.warn('[HTMLParser] parseNode returned null but not EOF. Force advancing.');
-          this.consume(1);
-        }
-      }
-    }
-
-    root.children = normalizeChildren(root.children!);
-    return root;
+    this.open = [];
+    return { type: 'element', tag: 'root', children: normalizeChildren(this.parseChildren()) };
   }
 
-  private parseNode(): ParsedNode | null {
-    if (this.pos >= this.input.length) {
-      return null;
+  /** Stop the build at `pos`. */
+  private fail(message: string, pos = this.pos): never {
+    throw new SourceError(message, this.indent + pos);
+  }
+
+  /** Nodes up to the end, or to a tag that ends the current element. */
+  private parseChildren(): ParsedNode[] {
+    const children: ParsedNode[] = [];
+    while (this.pos < this.input.length) {
+      const [, slash, name] = this.match(/<(\/?)([A-Za-z][^\s\/>]*)/y) ?? [];
+      const tag = name?.toLowerCase(), current = this.open[this.open.length - 1];
+      if (slash) {
+        if (this.open.includes(tag)) break;
+        this.fail(`</${name}> closes nothing: there is no open <${name}> here`);
+      }
+      if (tag && OPTIONAL_END[current]?.includes(tag)) break;
+      children.push(this.parseNode());
     }
+    return children;
+  }
 
-    // Check for comment
-    if (this.peek(4) === '<!--') {
-      return this.parseComment();
+  private parseNode(): ParsedNode {
+    if (this.peek(4) === '<!--') return this.parseComment();
+    if (this.peek(1) === '{') return this.parseExpression();
+    if (this.match(/<[A-Za-z]/y)) return this.parseElement();
+    if (this.peek(2) === '<!') {
+      // <!DOCTYPE html>: the page around a component is written by Sokudo.
+      const end = this.input.indexOf('>', this.pos);
+      this.pos = end === -1 ? this.input.length : end + 1;
+      return { type: 'comment', content: '' };
     }
-
-    // Check for expression
-    if (this.peek(1) === '{') {
-      return this.parseExpression();
-    }
-
-    // Check for element
-    if (this.peek(1) === '<') {
-      const el = this.parseElement();
-      if (el) return el;
-
-      // Fallback: Not a valid element. Treat '<' as text token.
-      // We can allow parseText to start with '<' by passing a flag or manual consumption.
-      return this.parseText(true);
-    }
-
-    // Must be text
     return this.parseText();
   }
 
-  private parseElement(): ParsedNode | null {
-    if (this.peek(1) !== '<') return null;
-
-    // Check for closing tag beforehand to avoid consuming '<' for invalid elements
-    if (this.peek(2) === '</') return null;
-
-    this.consume(1); // consume '<'
-
-    // Check for closing tag (double check, though peek(2) above handles most)
-    if (this.peek(1) === '/') {
-      return null;
-    }
-
-    // Parse tag name
-    const tagName = this.parseTagName();
-    if (!tagName) return null;
-
-    // Parse attributes
-    const attributes = this.parseAttributes();
-
-    // Check for self-closing
-    this.skipWhitespace();
+  private parseElement(): ParsedNode {
+    const start = this.pos, at = this.indent + start;
+    const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = tag.toLowerCase();
+    this.pos += tag.length + 1;
+    const attributes = this.parseAttributes(tag, start);
+    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, children });
     if (this.peek(2) === '/>') {
-      this.consume(2);
-      return {
-        type: 'element',
-        tag: tagName,
-        attributes,
-        children: [],
-      };
+      this.pos += 2;
+      return element([]);
     }
-
-    // Consume '>'
-    if (this.peek(1) === '>') {
-      this.consume(1);
-    }
+    this.pos++; // >
+    if (VOID_ELEMENTS.has(lowerTag)) return element([]);
 
     // Raw-text content: <script>/<style>, or any element marked `is:raw`
     // (children kept literal: no {expressions}, no tags, whitespace verbatim).
-    const lowerTag = tagName.toLowerCase();
     if (RAW_TEXT_ELEMENTS.has(lowerTag) || attributes.has(RAW_ATTRIBUTE)) {
       attributes.delete(RAW_ATTRIBUTE);
-      const closeTag = `</${tagName}`;
-      const contentStart = this.pos;
-      let contentEnd = this.input.indexOf(closeTag, this.pos);
-      if (contentEnd === -1) contentEnd = this.input.length;
-
-      const rawContent = this.input.slice(contentStart, contentEnd);
-      this.pos = contentEnd;
-
-      // Consume `</tagName ... >`
-      if (this.pos < this.input.length) {
-        const afterTag = this.input.indexOf('>', this.pos);
-        this.pos = afterTag !== -1 ? afterTag + 1 : this.input.length;
-      }
-
-      return {
-        type: 'element',
-        tag: tagName,
-        attributes,
-        children: rawContent ? [{ type: 'text', content: rawContent, raw: rawContent }] : [],
-      };
+      const end = this.input.indexOf(`</${tag}`, this.pos);
+      if (end === -1) this.fail(`<${tag}> is never closed`, start);
+      const content = this.input.slice(this.pos, end);
+      this.pos = end;
+      this.closeTag();
+      return element(content ? [{ type: 'text', content, raw: content }] : []);
     }
 
-    // Parse children for standard elements
-    const children: ParsedNode[] = [];
-
-    // Handle void elements (no children)
-    const voidElements = new Set(['img', 'br', 'hr', 'input', 'meta', 'link']);
-    if (voidElements.has(tagName.toLowerCase())) {
-      return {
-        type: 'element',
-        tag: tagName,
-        attributes,
-        children: [],
-      };
-    }
-
-    // Parse until closing tag
     const preserve = PRESERVE_WS_ELEMENTS.has(lowerTag);
     if (preserve) this.preserveWs++;
-    while (this.pos < this.input.length) {
-      if (this.peek(2 + tagName.length) === `</${tagName}`) {
-        // Found closing tag
-        // Check exact match to avoid `</div>` matching `</d`?
-        // Should consume `</tagName` then `>`.
-
-        // Find end of closing tag `>`
-        const closeTagStart = this.pos;
-        const closeTagEnd = this.input.indexOf('>', closeTagStart);
-        if (closeTagEnd !== -1) {
-          this.pos = closeTagEnd + 1;
-        } else {
-          this.pos = this.input.length;
-        }
-        break;
-      }
-
-      const child = this.parseNode();
-      if (child) {
-        children.push(child);
-      } else {
-        // If we can't parse a node and didn't find closing tag, break to avoid infinite loop
-        break;
-      }
-    }
-
+    this.open.push(lowerTag);
+    const children = this.parseChildren();
+    this.open.pop();
+    const [closing, name] = this.match(/<\/([A-Za-z][^\s\/>]*)/y) ?? [];
+    if (name?.toLowerCase() === lowerTag) this.closeTag();
+    else if (!(lowerTag in OPTIONAL_END)) this.fail(`<${tag}> is never closed${closing ? `, and ${closing}> comes after it` : ''}`, start);
+    const keep = this.preserveWs > 0;
     if (preserve) this.preserveWs--;
-
-    return {
-      type: 'element',
-      tag: tagName,
-      attributes,
-      children: this.preserveWs > 0 || preserve ? children.filter((c) => c.type !== 'comment') : normalizeChildren(children),
-    };
+    return element(keep ? children.filter((c) => c.type !== 'comment') : normalizeChildren(children));
   }
 
-  private parseTagName(): string {
-    let name = '';
-    while (this.pos < this.input.length) {
-      const char = this.input[this.pos];
-      if (/[a-zA-Z0-9\-:]/.test(char!)) {
-        name += char;
-        this.pos++;
-      } else {
-        break;
-      }
-    }
-    return name;
+  private closeTag() {
+    const end = this.input.indexOf('>', this.pos);
+    if (end === -1) this.fail(`${this.input.slice(this.pos)} has no >`);
+    this.pos = end + 1;
   }
 
-  private parseAttributes(): Map<string, string | ParsedExpression> {
+  /** Attributes up to the `>` or `/>` of a tag that begins at `start`. */
+  private parseAttributes(tag: string, start: number): Map<string, string | ParsedExpression> {
     const attributes = new Map<string, string | ParsedExpression>();
-
-    while (this.pos < this.input.length) {
+    for (;;) {
       this.skipWhitespace();
-
-      if (this.peek(1) === '>' || this.peek(2) === '/>') {
-        break;
+      if (this.pos >= this.input.length) this.fail(`the tag <${tag} has no >`, start);
+      if (this.peek(1) === '>' || this.peek(2) === '/>') return attributes;
+      if (this.peek(1) === '/') {
+        this.pos++; // Alone it means nothing.
+        continue;
       }
-
-      const name = this.parseAttributeName();
-      if (!name) break;
-
+      const name = this.match(/[^\s"'<>\/={}]+/y)?.[0];
+      if (!name) {
+        if (this.peek(1) === '{') this.fail(`an expression in <${tag}> needs a name: name={…}`);
+        this.fail(`${this.peek(1)} does not belong in the tag <${tag}>`);
+      }
+      this.pos += name.length;
       this.skipWhitespace();
-
-      if (this.peek(1) === '=') {
-        this.consume(1);
-        this.skipWhitespace();
-
-        const value = this.parseAttributeValue();
-        attributes.set(name, value);
-      } else {
-        // Boolean attribute
+      if (this.peek(1) !== '=') {
         attributes.set(name, '');
+        continue;
       }
+      this.pos++;
+      this.skipWhitespace();
+      attributes.set(name, this.parseAttributeValue(name));
     }
-
-    return attributes;
   }
 
-  private parseAttributeName(): string {
-    let name = '';
-    while (this.pos < this.input.length) {
-      const char = this.input[this.pos];
-      if (/[a-zA-Z0-9\-:@]/.test(char!)) {
-        name += char;
-        this.pos++;
-      } else {
-        break;
-      }
-    }
-    return name;
-  }
-
-  private parseAttributeValue(): string | ParsedExpression {
+  private parseAttributeValue(name: string): string | ParsedExpression {
     const quote = this.peek(1);
-
     if (quote === '"' || quote === "'") {
-      this.consume(1);
-      let value = '';
-
-      while (this.pos < this.input.length) {
-        if (this.peek(1) === quote) {
-          this.consume(1);
-          break;
-        }
-        value += this.input[this.pos];
-        this.pos++;
-      }
-
+      const end = this.input.indexOf(quote, this.pos + 1);
+      if (end === -1) this.fail(`the ${quote} that starts the value of ${name} has no partner`);
+      const value = this.input.slice(this.pos + 1, end);
+      this.pos = end + 1;
       return value;
     }
-
-    // Handle expression attributes: attr={value}
-    if (this.peek(1) === '{') {
-      return this.parseInlineExpression();
-    }
-
-    // Unquoted value
-    let value = '';
-    while (this.pos < this.input.length) {
-      const char = this.peek(1);
-      if (char === ' ' || char === '>' || char === '/') {
-        break;
-      }
-      value += this.input[this.pos];
-      this.pos++;
-    }
-
+    if (quote === '{') return { type: 'expression', ...this.readBraces(true) };
+    const value = this.match(/(?:(?!\/>)[^\s>])*/y)![0];
+    this.pos += value.length;
     return value;
   }
 
-  private parseText(allowStartChar = false): ParsedNode {
-    let content = '';
-
-    while (this.pos < this.input.length) {
-      if (!allowStartChar && (this.peek(1) === '<' || this.peek(1) === '{')) {
-        break;
-      }
-      allowStartChar = false; // Only apply for first char
-      content += this.input[this.pos];
-      this.pos++;
-    }
-
-    // NO TRIM (FIX applied previously)
-    return {
-      type: 'text',
-      content: content,
-    };
+  private parseText(): ParsedNode {
+    // The first character can be a "<" that starts no tag, as in "a < b".
+    const from = this.pos++;
+    while (this.pos < this.input.length && !/[<{]/.test(this.input[this.pos])) this.pos++;
+    return { type: 'text', content: this.input.slice(from, this.pos) };
   }
 
+  /** `{expression}` in text. One with only a comment in it is a comment. */
   private parseExpression(): ParsedNode {
-    if (this.peek(1) !== '{') {
-      return { type: 'text', content: '' };
-    }
-
-    this.consume(1); // consume '{'
-
-    let depth = 1;
-    let code = '';
-
-    while (this.pos < this.input.length && depth > 0) {
-      const char = this.input[this.pos];
-
-      if (char === '{') {
-        depth++;
-      } else if (char === '}') {
-        depth--;
-        if (depth === 0) {
-          this.pos++;
-          break;
-        }
-      }
-
-      code += char;
-      this.pos++;
-    }
-
-    return {
-      type: 'expression',
-      content: code.trim(),
-    };
+    const { code, at } = this.readBraces();
+    return code ? { type: 'expression', content: code, at } : { type: 'comment', content: '' };
   }
 
-  private parseInlineExpression(): ParsedExpression {
-    if (this.peek(1) !== '{') {
-      return { type: 'expression', code: '', dependencies: new Set() };
-    }
-
-    const startPos = this.pos;
-    this.consume(1);
-
-    let depth = 1;
-    let code = '';
-
-    while (this.pos < this.input.length && depth > 0) {
-      const char = this.input[this.pos];
-      if (char === '{') depth++;
-      else if (char === '}') {
-        depth--;
-        if (depth === 0) {
-          this.pos++;
-          break;
-        }
-      }
-      code += char;
-      this.pos++;
-    }
-
-    // Extract dependencies (simple regex)
-    const dependencies = new Set<string>();
-    const depMatch = code.matchAll(/\b(state\.\w+|get_\w+)\b/g);
-    for (const match of depMatch) {
-      dependencies.add(match[1]);
-    }
-
-    return {
-      type: 'expression',
-      code: code.trim(),
-      dependencies,
-    };
+  private readBraces(isValue = false): { code: string; at: number } {
+    const { code, at, end } = readExpression(this.input, this.pos, this.indent, isValue);
+    this.pos = end;
+    return { code, at };
   }
 
   private parseComment(): ParsedNode {
-    this.consume(4); // <!--
-    let content = '';
-    while (this.pos < this.input.length) {
-      if (this.peek(3) === '-->') {
-        this.consume(3);
-        break;
-      }
-      content += this.input[this.pos];
-      this.pos++;
-    }
-    return {
-      type: 'comment',
-      content: content.trim(),
-    };
+    const end = this.input.indexOf('-->', this.pos + 4);
+    if (end === -1) this.fail('this comment is never closed');
+    const content = this.input.slice(this.pos + 4, end).trim();
+    this.pos = end + 3;
+    return { type: 'comment', content };
   }
 
   private peek(n: number): string {
     return this.input.slice(this.pos, this.pos + n);
   }
 
-  private consume(n: number): void {
-    this.pos += n;
+  /** What a sticky pattern finds at the current position. */
+  private match(pattern: RegExp): RegExpExecArray | null {
+    pattern.lastIndex = this.pos;
+    return pattern.exec(this.input);
   }
 
   private skipWhitespace(): void {
-    while (this.pos < this.input.length && /\s/.test(this.input[this.pos])) {
-      this.pos++;
-    }
+    while (this.pos < this.input.length && /\s/.test(this.input[this.pos])) this.pos++;
   }
 }

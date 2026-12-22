@@ -1,33 +1,31 @@
 <script>
-const state = {
-  todos: [],
-  input: '',
-  filter: 'all' // all, active, completed
-};
+const [todos, setTodos] = createSignal([]);
+const [input, setInput] = createSignal('');
+const [filter, setFilter] = createSignal('all'); // all, active, completed
 
 function addTodo() {
-  if (state.input.trim()) {
-    state.todos = [...state.todos, {
+  if (input().trim()) {
+    setTodos([...todos(), {
       id: Date.now(),
-      text: state.input,
+      text: input(),
       completed: false
-    }];
-    state.input = '';
+    }]);
+    setInput('');
   }
 }
 
 function toggleTodo(id) {
-  state.todos = state.todos.map(todo =>
+  setTodos(todos().map(todo =>
     todo.id === id ? { ...todo, completed: !todo.completed } : todo
-  );
+  ));
 }
 
 function deleteTodo(id) {
-  state.todos = state.todos.filter(todo => todo.id !== id);
+  setTodos(todos().filter(todo => todo.id !== id));
 }
 
 function handleInput(e) {
-  state.input = e.target.value;
+  setInput(e.target.value);
 }
 
 function handleKeyPress(e) {
@@ -35,20 +33,20 @@ function handleKeyPress(e) {
 }
 
 function clearCompleted() {
-  state.todos = state.todos.filter(todo => !todo.completed);
+  setTodos(todos().filter(todo => !todo.completed));
 }
 
 // Optimization: derived state via simple functions in template
 // or getters if simple enough.
 // Note: methods in script are fine.
 function filteredTodos() {
-  if (state.filter === 'active') return state.todos.filter(t => !t.completed);
-  if (state.filter === 'completed') return state.todos.filter(t => t.completed);
-  return state.todos;
+  if (filter() === 'active') return todos().filter(t => !t.completed);
+  if (filter() === 'completed') return todos().filter(t => t.completed);
+  return todos();
 }
 
 function activeCount() {
-  return state.todos.filter(t => !t.completed).length;
+  return todos().filter(t => !t.completed).length;
 }
 </script>
 
@@ -184,7 +182,7 @@ function activeCount() {
   <div class="input-group">
     <input 
       type="text" 
-      value={state.input}
+      value={input}
       onInput={handleInput}
       onKeyPress={handleKeyPress}
       placeholder="What needs to be done?"
@@ -194,24 +192,24 @@ function activeCount() {
   
   <div class="filters">
     <button 
-      class={state.filter === 'all' ? 'filter-btn active' : 'filter-btn'}
-      onClick={() => state.filter = 'all'}>
+      class={filter === 'all' ? 'filter-btn active' : 'filter-btn'}
+      onClick={() => setFilter('all')}>
       All
     </button>
     <button 
-      class={state.filter === 'active' ? 'filter-btn active' : 'filter-btn'}
-      onClick={() => state.filter = 'active'}>
+      class={filter === 'active' ? 'filter-btn active' : 'filter-btn'}
+      onClick={() => setFilter('active')}>
       Active
     </button>
     <button 
-      class={state.filter === 'completed' ? 'filter-btn active' : 'filter-btn'}
-      onClick={() => state.filter = 'completed'}>
+      class={filter === 'completed' ? 'filter-btn active' : 'filter-btn'}
+      onClick={() => setFilter('completed')}>
       Completed
     </button>
   </div>
   
   <ul>
-    <List each={filteredTodos} as="todo" key={todo.id}>
+    <List each={filteredTodos()} as="todo" key={todo.id}>
       <li class={todo.completed ? 'completed' : ''}>
         <input 
           type="checkbox" 

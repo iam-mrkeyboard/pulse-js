@@ -6,7 +6,6 @@
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
 import { buildFixture, $, type Fixture } from './helpers/fixture';
 import { ComponentCompiler } from '../src/server/component-compiler';
-import { ScriptParser } from '../src/server/script-parser';
 import { TemplateTransformer } from '../src/server/template-transformer';
 import { createDefaultConfig } from '../src/bundler/types';
 import { createSignal } from '../src/runtime/core';
@@ -317,7 +316,7 @@ describe('tables and selects', () => {
   });
 
   test('markup a browser would rearrange fails the build', async () => {
-    const compiler = new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer());
+    const compiler = new ComponentCompiler(createDefaultConfig({}), new TemplateTransformer());
     const compile = (template: string) => compiler.compile('X.pulse', `<script>const [n, setN] = createSignal(1);</script>${template}`);
     for (const [template, message] of [
       ['<p>{n}<div>x</div></p>', '<div> cannot be inside <p>'],

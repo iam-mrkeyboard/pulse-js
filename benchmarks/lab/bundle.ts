@@ -3,8 +3,10 @@ import { compile } from 'svelte/compiler'; import babel from '@babel/core';
 const L=import.meta.dir, SOKUDO=Bun.fileURLToPath(new URL('../../packages/sokudo/src/',import.meta.url));
 /** The compiler in `src`, a copy of packages/sokudo/src (default: this checkout), as a production build uses it. */
 export async function compiler(src = SOKUDO) {
-  const { ComponentCompiler } = await import(src+'server/component-compiler'); const { ScriptParser } = await import(src+'server/script-parser'); const { TemplateTransformer } = await import(src+'server/template-transformer'); const { createDefaultConfig } = await import(src+'bundler/types');
-  return new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer({ extractStyles: true }));
+  const { ComponentCompiler } = await import(src+'server/component-compiler'); const { TemplateTransformer } = await import(src+'server/template-transformer'); const { createDefaultConfig } = await import(src+'bundler/types');
+  // Before v0.19 the compiler took a ScriptParser first.
+  const old = await import(src+'server/script-parser').catch(() => null);
+  return new ComponentCompiler(createDefaultConfig({}), ...(old ? [new old.ScriptParser()] : []), new TemplateTransformer({ extractStyles: true }));
 }
 export async function bundle(entry: string, o: { target?: 'browser'|'bun', format?: 'iife'|'esm', ssr?: boolean, hydratable?: boolean, source?: string } = {}) {
   const source = o.source || SOKUDO, RT = source + 'runtime/';

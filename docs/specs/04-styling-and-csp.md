@@ -34,7 +34,7 @@ Each component gets a scope id: a hash of its path relative to the project root 
 | ST-FR-20 | A static `style="…"` attribute compiles to a generated class (`ps-<hash>`) in the page stylesheet, merged with the element's own classes. | Met (v0.18) |
 | ST-FR-21 | A static inline style has the same priority in development and production. | Gap: production adds `!important` to every declaration, so it beats component rules that inline styles would not beat, and development behaves differently, [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) |
 | ST-FR-22 | A bound `style={…}` is applied through `style.cssText`, which CSP allows. A style rendered on the server becomes a `pd-<hash>` class that the binding removes when it first runs. | Met (v0.18) |
-| ST-FR-23 | `style` and `class` passed to a component reach its root element. | Gap for `style`: [#12](https://github.com/iam-mrkeyboard/pulse-js/issues/12) |
+| ST-FR-23 | `style` and `class` passed to a component reach its root element. | Partial: both reach the component as props (`props.class`, `props.style`), and it has to put them on an element itself. To decide together with the wrapper element, [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
 | ST-FR-24 | `class={…}` and `style={…}` accept objects. | Gap: [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) |
 
 ## CSP guarantees

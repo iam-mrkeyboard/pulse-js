@@ -1,0 +1,185 @@
+// ============================================================================
+// FILE: src/server/script-compiler.ts
+// A component's script as the code of its setup function. Every statement stays,
+// in order. Only imports move out, and reads of signals become calls.
+// ============================================================================
+
+import { walk } from 'estree-walker';
+import { SourceError } from '../bundler/compiler/errors';
+import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, varNames, type Binding, type Bindings, type Edit, type Reference } from './scope';
+
+export interface CompiledScript {
+  /** Import statements, as written. */
+  imports: string[];
+  /** Imported names that can be used as tags. */
+  components: string[];
+  /** What each top-level name is. */
+  bindings: Bindings;
+  /** The setup code. */
+  body: string;
+  /** Runtime functions it uses without importing them. */
+  runtime: Set<string>;
+  /** The top-level functions. */
+  functions: Map<string, ScriptFunction>;
+}
+
+export interface ScriptFunction {
+  /** Other names it uses. */
+  uses: Set<string>;
+  /** Plain variables and objects that it changes, with the place. The page does not follow them. */
+  changes: Map<string, number>;
+}
+
+const RUNTIME_SOURCE = /^(sokudo|pulse|pulse-framework)\/runtime(\/core)?$/;
+const isFunctionNode = (node: any) => node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
+/** Known from other frameworks. */
+const MISSING = new Set(['onMount', 'createStore', 'createResource', 'createDerived']);
+/** const props = { label: { type: String, default: 'x' } } */
+const declaresProps = ({ id, init }: any) => id.name === 'props' && init?.type === 'ObjectExpression';
+
+export function compileScript(code: string, ast: any): CompiledScript {
+  const imports: string[] = [], components: string[] = [], edits: Edit[] = [];
+  const bindings: Bindings = new Map();
+  const fail = (message: string, node: any): never => { throw new SourceError(message, node.start, 'script'); };
+  const declare = (id: any, binding: Binding = { kind: 'value' }) => {
+    if (id.name === 'props') fail('props already holds what the parent passed. Use another name', id);
+    bindings.set(id.name, binding);
+  };
+
+  // Names first: a function can use what is declared below it.
+  const declarations: { declaration: any; kind: string }[] = [];
+  for (const statement of ast.body) {
+    if (statement.type === 'ImportDeclaration') {
+      imports.push(code.slice(statement.start, statement.end));
+      edits.push({ start: statement.start, end: statement.end, text: '' });
+      const fromRuntime = RUNTIME_SOURCE.test(statement.source.value);
+      for (const s of statement.specifiers) {
+        declare(s.local, fromRuntime && s.imported ? { kind: 'runtime', api: s.imported.name } : { kind: 'import' });
+        if (/^[A-Z]/.test(s.local.name)) components.push(s.local.name);
+      }
+      continue;
+    }
+    let node = statement;
+    if (/^Export/.test(node.type)) {
+      if (!node.declaration || node.type !== 'ExportNamedDeclaration') fail('a component\'s script cannot export. Move what other files need to a .js file', node);
+      // Nothing can import it, so it is an ordinary declaration.
+      edits.push({ start: node.start, end: node.declaration.start, text: '' });
+      node = node.declaration;
+    }
+    if (node.type === 'VariableDeclaration') {
+      for (const declaration of node.declarations) {
+        declarations.push({ declaration, kind: node.kind });
+        if (!declaresProps(declaration)) declaredIn(declaration.id).forEach((id) => declare(id));
+      }
+    } else if (node.type === 'FunctionDeclaration') declare(node.id, { kind: 'function' });
+    else if (node.type === 'ClassDeclaration') declare(node.id);
+  }
+  // A var in an if or a loop belongs to the whole script.
+  for (const id of varNames(ast)) if (!bindings.has(id.name) && id.name !== 'props') declare(id);
+
+  // Then what they are. `runtimeApi` needs to know which names the script declares itself.
+  const fromProps: any[] = [];
+  for (const { declaration, kind } of declarations) {
+    const { id, init } = declaration;
+    if (declaresProps(declaration)) {
+      fromProps.push(declaration);
+      for (const p of init.properties) if (p.type === 'Property' && !p.computed) bindings.set(keyOf(p), { kind: 'prop', prop: keyOf(p) });
+      continue;
+    }
+    if (id.type === 'ObjectPattern' && init?.type === 'Identifier' && init.name === 'props' && kind === 'const') {
+      fromProps.push(declaration);
+      for (const p of id.properties) {
+        const target = p.value?.left ?? p.value;
+        for (const name of declaredIn(p.value ?? p)) declare(name, { kind: 'prop', prop: name === target && !p.computed ? keyOf(p) : '' });
+      }
+      continue;
+    }
+    if (id.type === 'Identifier' && isFunctionNode(init)) declare(id, { kind: 'function' });
+    const api = init?.type === 'CallExpression' ? runtimeApi(init.callee, bindings) : null;
+    if (api === 'createSignal' && id.type === 'ArrayPattern' && id.elements[0]?.type === 'Identifier') {
+      const [value, setter] = id.elements;
+      const named = setter?.type === 'Identifier';
+      if (id.elements.length > 1 && !named) fail('write a signal as const [value, setValue] = createSignal(…)', id);
+      // bind:value needs the setter.
+      if (!named) edits.push({ start: value.end, end: value.end, text: `, _$set_${value.name}` });
+      declare(value, { kind: 'signal', setter: named ? setter.name : `_$set_${value.name}`, named });
+    } else if (id.type === 'Identifier' && (api === 'createMemo' || api === 'createSelector')) {
+      declare(id, { kind: api === 'createMemo' ? 'memo' : 'selector' });
+    }
+  }
+
+  const references = outerReferences(ast);
+  const missing = references.find((r) => MISSING.has(r.name) && !bindings.has(r.name));
+  if (missing) fail(`${missing.name} does not exist. Sokudo has ${[...RUNTIME].join(', ')}, and runs the script once, when the component starts`, missing.node);
+  const runtime = new Set(references.map((r) => r.name).filter((name) => RUNTIME.has(name) && !bindings.has(name)));
+  edits.push(...readEdits(references, bindings, 'script'));
+  for (const declaration of fromProps) {
+    /** Code inside the declaration. The names in `inside` are ordinary variables there. */
+    const source = (node: any, inside: string[] = []) => applyEdits(code, edits.filter((e) => !inside.includes(code.slice(e.start, e.end))), node.start, node.end);
+    edits.push({ start: declaration.start, end: declaration.end, text: liveProps(declaration, source) || '_$none = 0' });
+  }
+  noTopLevelAwait(ast);
+  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings) };
+}
+
+/**
+ * Destructured props as functions, so they stay live: `{ label, size = 1 } = props` becomes
+ * `label = () => props["label"], size = _$prop(props, "size", () => (1))`.
+ */
+function liveProps({ id, init }: any, source: (node: any, inside?: string[]) => string): string {
+  const live = (name: string, key: string, fallback?: any) => {
+    if (!fallback) return `${name} = () => props[${JSON.stringify(key)}]`;
+    const get = `() => (${source(fallback)})`;
+    // A new array or object each time would look like a change.
+    return `${name} = _$prop(props, ${JSON.stringify(key)}, ${fallback.type === 'Literal' ? get : `_$memo(${get})`})`;
+  };
+  if (id.type === 'Identifier') {
+    return init.properties.filter((p: any) => p.type === 'Property' && !p.computed).map((p: any) => {
+      const options = p.value.type === 'ObjectExpression' ? p.value.properties : [];
+      return live(keyOf(p), keyOf(p), options.find((o: any) => o.type === 'Property' && keyOf(o) === 'default')?.value);
+    }).join(', ');
+  }
+  const taken: string[] = [];
+  return id.properties.map((p: any) => {
+    if (p.type === 'RestElement') {
+      const { name } = p.argument;
+      const others = [...taken, '_hydrationNode'].map((key, i) => `${JSON.stringify(key)}: _$${i}, `).join('');
+      return `${name} = () => { const { ${others}...${name} } = props; return ${name}; }`;
+    }
+    const fallback = p.value.type === 'AssignmentPattern' ? p.value.right : undefined, target = fallback ? p.value.left : p.value;
+    if (!p.computed) taken.push(keyOf(p));
+    if (!p.computed && target.type === 'Identifier') return live(target.name, keyOf(p), fallback);
+    // A pattern inside, as in { user: { name } }.
+    const names = declaredIn(p.value).map((inside) => inside.name);
+    return names.map((name) => `${name} = () => { const { ${source(p, names)} } = props; return ${name}; }`).join(', ');
+  }).filter(Boolean).join(', ');
+}
+
+const keyOf = (property: any) => String(property.key.name ?? property.key.value);
+
+function topLevelFunctions(ast: any, references: Reference[], bindings: Bindings): Map<string, ScriptFunction> {
+  const functions = new Map<string, ScriptFunction>();
+  const add = (name: string, { start, end }: any) => {
+    const inside = references.filter(({ node }) => node.start >= start && node.end <= end);
+    const changes = inside.filter((r) => r.changesLater && bindings.get(r.name)?.kind === 'value').reverse();
+    functions.set(name, { uses: new Set(inside.map((r) => r.name)), changes: new Map(changes.map((r) => [r.name, r.node.start])) });
+  };
+  for (const statement of ast.body) {
+    const node = statement.declaration ?? statement;
+    if (node.type === 'FunctionDeclaration') add(node.id.name, node);
+    for (const { id, init } of node.declarations ?? []) if (isFunctionNode(init) && id.type === 'Identifier') add(id.name, init);
+  }
+  return functions;
+}
+
+/** The setup function is not async: the page needs its nodes at once. */
+function noTopLevelAwait(ast: any) {
+  walk(ast, {
+    enter(node: any) {
+      if (/Function/.test(node.type)) this.skip();
+      else if (node.type === 'AwaitExpression' || (node.type === 'ForOfStatement' && node.await)) {
+        throw new SourceError('await works only in an async function here. For data that comes later, use promise.then(setItems)', node.start, 'script');
+      }
+    },
+  });
+}

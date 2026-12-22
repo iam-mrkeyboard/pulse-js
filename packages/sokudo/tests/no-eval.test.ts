@@ -6,9 +6,9 @@
 import { describe, test, expect } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkExpression, compileHandler, TemplateTransformer, type Block } from '../src/server/template-transformer';
+import { compileHandler, TemplateTransformer, type Block } from '../src/server/template-transformer';
 import { ComponentCompiler } from '../src/server/component-compiler';
-import { ScriptParser } from '../src/server/script-parser';
+import { bindings } from './helpers/bindings';
 import { createDefaultConfig } from '../src/bundler/types';
 
 const EVAL_RE = /\bnew\s+Function\b|(?<![\w$.])Function\s*\(|(?<![\w$.])eval\s*\(|\bsetTimeout\s*\(\s*['"`]|\bsetInterval\s*\(\s*['"`]/;
@@ -59,11 +59,11 @@ describe('compileHandler', () => {
   });
 
   test('invalid expressions fail the build instead of the page', () => {
+    const compiler = new ComponentCompiler(createDefaultConfig({}));
     for (const bad of ['a +', 'a b']) {
-      expect(() => compileHandler(bad, [])).toThrow(/cannot compile template expression/);
-      expect(() => checkExpression(bad)).toThrow(/cannot compile template expression/);
+      expect(compiler.compile('Bad.pulse', `<p>{${bad}}</p>`)).rejects.toThrow(/cannot compile template expression/);
+      expect(compiler.compile('Bad.pulse', `<p onClick={${bad}}></p>`)).rejects.toThrow(/cannot compile template expression/);
     }
-    const compiler = new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer());
     expect(compiler.compile('Bad.pulse', '<script>const [n, setN] = createSignal(1);</script><p>{n +}</p>')).rejects.toThrow(/cannot compile/);
   });
 
@@ -75,7 +75,7 @@ describe('compileHandler', () => {
     <Show when={todo.open}><List each={todo.tags} as="tag"><i onClick={() => pick(todo, tag)}>{tag}</i></List></Show>
   </li>
 </List>`);
-    const r = t.transform(root, [{ name: 'todos', value: '[]' }, { name: 'draft', value: "''" }], [], [], 'c1');
+    const r = t.transform(root, { bindings: bindings({ signal: ['todos', 'draft'], function: ['remove', 'pick'] }), tag: 'c1' });
     const markup: string[] = [];
     const collect = (block: Block) => {
       markup.push(block.html);
@@ -121,7 +121,7 @@ describe('no string-to-code in the browser', () => {
       ...filesUnder(path.join(repo, 'examples'), /\.pulse$/).filter((f) => !f.includes('node_modules')),
     ];
     expect(files.length).toBeGreaterThan(30);
-    const compiler = new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer());
+    const compiler = new ComponentCompiler(createDefaultConfig({}), new TemplateTransformer());
     const offenders: string[] = [];
     for (const f of files) {
       const code = await compiler.compile(f, fs.readFileSync(f, 'utf8'));

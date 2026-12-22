@@ -105,7 +105,7 @@ const [items, setItems] = createSignal([
             </tr>
             <tr>
               <td><strong>Form Inputs</strong></td>
-              <td>❌ Shows {name} literal</td>
+              <td>❌ Shows <code is:raw>{name}</code> literal</td>
               <td>✅ Shows actual value</td>
             </tr>
             <tr>

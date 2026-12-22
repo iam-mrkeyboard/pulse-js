@@ -5,4 +5,4 @@
   const isSelected = createSelector(() => selected());
   const api = (window.app = { rows: () => rows(), setRows: (v) => setRows(v), select: (v) => setSelected(v), tick: (v) => setTick(v) });
 </script>
-<div class="table"><List each={rows()} as="row" key={row.id}><div class={isSelected(row.id) ? "row danger" : "row"}><span class="c2">{row.label}</span><span class="c3">{fmt(row.body)}</span><span class="c4">{row.n + tick()}</span></div></List></div>
+<div class="table"><List each={rows()} as="row" key={row.id}><div class={isSelected(row.id) ? "row danger" : "row"}><span class="c2">{row.label}</span><span class="c3">{window.fmt(row.body)}</span><span class="c4">{row.n + tick()}</span></div></List></div>

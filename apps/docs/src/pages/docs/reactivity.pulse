@@ -57,8 +57,15 @@ setUser(prev => ({ ...prev, name: 'John' }));
 
 // Arrays
 const [items, setItems] = createSignal([]);
-setItems(prev => [...prev, newItem]);</code></pre>
+setItems(prev => [...prev, newItem]);
+
+// Functions: a setter calls a function it gets, so return the one to store
+const [handler, setHandler] = createSignal(null);
+setHandler(() => onSave);</code></pre>
       </div>
+
+      <h3>Reading by Name</h3>
+      <p>In a component, the name of a signal or memo is its value: <code is:raw>{count}</code> and <code is:raw>{count()}</code> are the same, in the script and in the template. To hand the signal itself to a function, wrap it: <code is:raw>watch(() => count)</code>.</p>
     </section>
 
     <section id="effects">

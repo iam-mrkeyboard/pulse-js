@@ -59,8 +59,8 @@ dist/
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Partial: bad expressions do ([SFC-FR-36](01-sfc-format.md#template-expressions)); unterminated expressions do not, [#47](https://github.com/iam-mrkeyboard/pulse-js/issues/47) |
-| BLD-FR-31 | A bundling error shows Bun's real messages, not just "Bundle failed". | Gap: `Bun.build` throws an `AggregateError` that is not unwrapped, [#19](https://github.com/iam-mrkeyboard/pulse-js/issues/19) |
+| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Partial: always for interactive pages (unreleased). On a static page it is a warning until [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
+| BLD-FR-31 | A bundling error shows Bun's real messages, not just "Bundle failed". | Met (unreleased) |
 | BLD-FR-32 | A server-rendering error fails the build with code 1 and names the page. | Gap: exits 0, [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
 | BLD-FR-33 | The build summary shows only meaningful numbers. | Gap: "Cache Hit Rate: NaN%", and "Islands" counts pages, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74), [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
 

@@ -3,7 +3,6 @@
  */
 import { describe, test, expect } from 'bun:test';
 import { usesReactiveScript } from '../src/bundler/dependency-analyzer';
-import { ScriptParser } from '../src/server/script-parser';
 import { HTMLParser } from '../src/bundler/compiler/html-parser';
 import { UnifiedParser } from '../src/bundler/compiler/unified-parser';
 
@@ -16,7 +15,6 @@ describe('classifier: usesReactiveScript', () => {
     expect(usesReactiveScript(`const [c, setC] = createSignal(0);`)).toBe(true);
     expect(usesReactiveScript(`createEffect(() => {});`)).toBe(true);
     expect(usesReactiveScript(`onMount(() => {});`)).toBe(true);
-    expect(usesReactiveScript(`state.count = 1;`)).toBe(true);
     expect(usesReactiveScript(`const t = localStorage.getItem('t');`)).toBe(true);
     expect(usesReactiveScript(`setTimeout(() => {}, 10);`)).toBe(true);
   });
@@ -25,24 +23,23 @@ describe('classifier: usesReactiveScript', () => {
   });
 });
 
-describe('ScriptParser: function vs data declarations', () => {
-  const p = new ScriptParser();
-  test('a string that contains "=>" is data, not a handler', () => {
-    const r = p.parse(`const code = 'createMemo(() => count * 2)' + '\\n';`);
-    expect(r.declarations.map((d) => d.name)).toEqual(['code']);
-    expect(r.functions).toEqual([]);
-  });
-  test('arrow and function expressions are handlers', () => {
-    const r = p.parse(`const inc = () => setC(c + 1);\nconst dec = async function () {};`);
-    expect(r.functions.map((f) => f.name)).toEqual(['inc', 'dec']);
-  });
-});
-
 describe('HTMLParser: raw text, comments, whitespace', () => {
   const parse = (s: string) => new HTMLParser().parse(s) as any;
   test('<pre>/<code> children are parsed (expressions interpolate)', () => {
     const code = parse('<pre><code>{code}</code></pre>').children[0].children[0];
-    expect(code.children).toEqual([{ type: 'expression', content: 'code' }]);
+    expect(code.children).toEqual([{ type: 'expression', content: 'code', at: 12 }]);
+  });
+  test('markup that HTML allows', () => {
+    const show = (n: any): string => n.type === 'text' ? n.content : `<${n.tag}${[...n.attributes].map(([k, v]) => ` ${k}=${v}`).join('')}>${n.children.map(show).join('')}</>`;
+    const cases = {
+      'a < b, 1 <2': 'a < b, 1 <2',
+      '<ul><li>a<li>b</ul>': '<ul><li>a</><li>b</></>',
+      '<table><tr><td>1<td>2<tr><td>3</table>': '<table><tr><td>1</><td>2</></><tr><td>3</></></>',
+      '<picture><source src=/a/b.png><img src=c></picture>': '<picture><source src=/a/b.png></><img src=c></></>',
+      '<i data-a_b="1" x.y @z hidden/>': '<i data-a_b=1 x.y= @z= hidden=></>',
+      '<!DOCTYPE html><DIV>a</div>': '<DIV>a</>',
+    };
+    for (const [html, tree] of Object.entries(cases)) expect(parse(html).children.map(show).join('')).toBe(tree);
   });
   test('is:raw keeps children as literal text and is stripped', () => {
     const code = parse('<code is:raw>{a} <b>{c}</b></code>').children[0];

@@ -8,7 +8,6 @@ import { $, Glob } from 'bun';
 import fs from 'node:fs';
 import { DependencyAnalyzer } from './dependency-analyzer';
 import { ComponentCompiler as ServerComponentCompiler } from '../server/component-compiler';
-import { ScriptParser } from '../server/script-parser';
 import { TemplateTransformer } from '../server/template-transformer';
 import { SSRRenderer, SOKUDO_BASE_CSS } from '../server/ssr';
 import { sokudoPlugin } from '../server/sokudo-plugin';
@@ -117,7 +116,6 @@ export class SokudoBundler {
       // linked .css files and the markup carries no inline style attributes.
       const compiler = new ServerComponentCompiler(
         this.ctx.config,
-        new ScriptParser(),
         new TemplateTransformer({ extractStyles: true }),
       );
 
@@ -204,11 +202,9 @@ export class SokudoBundler {
         duration,
       };
     } catch (error: any) {
-      errors.push({
-        file: 'build',
-        message: error.message,
-        stack: error.stack,
-      });
+      // Bun.build reports "Bundle failed" and has the reasons inside.
+      const reasons = error instanceof AggregateError && error.errors.length ? error.errors : [error];
+      for (const { message, stack } of reasons) errors.push({ file: 'build', message, stack });
 
       return {
         success: false,

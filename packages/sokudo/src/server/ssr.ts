@@ -64,6 +64,26 @@ function valueOf(attributes: string[], input: Element): string {
   return plain.value;
 }
 
+/**
+ * What only matters after the HTML is written. A timer would keep the build running, and
+ * the answer to a request comes too late. The browser runs the same code again.
+ */
+const LATER = ['setTimeout', 'setInterval', 'setImmediate', 'requestAnimationFrame', 'requestIdleCallback'];
+
+/** Run `render` with timers that never fire and requests that never answer. */
+function withoutLater<T>(render: () => T): T {
+  const g = globalThis as any, saved: Record<string, unknown> = {};
+  for (const name of [...LATER, 'fetch']) {
+    if (!(name in g)) continue;
+    saved[name] = g[name];
+    g[name] = name === 'fetch' ? () => new Promise(() => {}) : () => 0;
+  }
+  try {
+    return render();
+  } finally {
+    Object.assign(g, saved);
+  }
+}
 
 export class SSRRenderer {
   /** .pulse files compiled for the last rendered page (its component tree). */
@@ -98,14 +118,21 @@ export class SSRRenderer {
     this.lastFiles = files;
     this.lastStyleRules = [];
     // 1. Bundle the page for the server (compile .pulse, resolve sokudo/runtime)
-    const buildResult = await Bun.build({
-      entrypoints: [pagePath],
-      target: 'bun',
-      format: 'esm',
-      external: ['bun:test', 'lightningcss', 'acorn', 'estree-walker'],
-      sourcemap: 'none',
-      plugins: [sokudoPlugin(this.compiler, (file) => files.push(file))],
-    });
+    let buildResult;
+    try {
+      buildResult = await Bun.build({
+        entrypoints: [pagePath],
+        target: 'bun',
+        format: 'esm',
+        external: ['bun:test', 'lightningcss', 'acorn', 'estree-walker'],
+        sourcemap: 'none',
+        plugins: [sokudoPlugin(this.compiler, (file) => files.push(file))],
+      });
+    } catch (error) {
+      // "Bundle failed", with the reasons inside.
+      if (error instanceof AggregateError && error.errors.length) throw new Error(error.errors.map((e) => e.message).join('\n'));
+      throw error;
+    }
 
     if (!buildResult.success) {
       throw new Error(buildResult.logs.map((l) => l.message).join('\n'));
@@ -130,7 +157,7 @@ export class SSRRenderer {
       }
 
       // 4. Render: component returns a (happy-dom) Node
-      const rootNode = Component(props);
+      const rootNode = withoutLater(() => Component(props));
       if (rootNode instanceof Element) {
         markRoot(rootNode);
         writeFields(rootNode);

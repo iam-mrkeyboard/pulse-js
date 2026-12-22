@@ -29,7 +29,7 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | --- | --- | --- |
 | RX-FR-1 | Reading a signal inside an effect or memo subscribes that effect. Reading outside one does not. | Met |
 | RX-FR-2 | Writing a value equal (`===`) to the current one notifies nobody. | Met |
-| RX-FR-3 | A signal can store any value, including a function. Storing a function must not call it as an updater. The API to do so is documented. | Gap: [#32](https://github.com/iam-mrkeyboard/pulse-js/issues/32) |
+| RX-FR-3 | A signal can store any value, including a function. A setter calls a function it gets with the current value, so to store one, return it: `setHandler(() => handler)`. | Met (unreleased) |
 
 ### Effects and scheduling
 
@@ -76,7 +76,6 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 
 ## Known gaps
 
-- A signal cannot store a function, [#32](https://github.com/iam-mrkeyboard/pulse-js/issues/32).
 - A hidden Show branch keeps its DOM and keeps running, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34). Disposing it instead would lose what the user typed inside it, so this needs a decision.
 - Inside a `batch`, a memo that reads `isSelected(key)` shows the old result until the batch ends. `isSelected(key)` itself is current.
 
