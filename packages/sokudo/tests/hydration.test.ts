@@ -202,6 +202,78 @@ describe('Adopt-and-bind hydration', () => {
     }
   });
 
+  describe('List: the server rendered other rows than the browser has items', () => {
+    /** Hydrate a list of `ids` over server rows with these keys. null is a row without a key. */
+    function hydrateRows(server: (string | null)[], ids: string[]) {
+      const host = document.createElement('ul');
+      const rows = server.map((key) => {
+        const row = document.createElement('li');
+        if (key !== null) markKey(row, key);
+        row.textContent = key;
+        return host.appendChild(row);
+      });
+      root.append(host);
+      const bound: string[] = [];
+      const [items, setItems] = createSignal(ids);
+      const { warn } = console;
+      const warnings: unknown[] = [];
+      console.warn = (message) => warnings.push(message);
+      try {
+        List({
+          each: items, host, key: (id) => id,
+          adopt: (row, id) => {
+            bound.push(id);
+            row.textContent = id;
+          },
+          children: (id) => {
+            const row = document.createElement('li');
+            row.textContent = id;
+            return row;
+          },
+        });
+      } finally {
+        console.warn = warn;
+      }
+      const now = () => Array.from(host.children);
+      return { rows, now, bound, setItems, warnings, shown: () => now().map((row) => row.textContent) };
+    }
+
+    const cases: [string, (string | null)[], string[], string[]][] = [
+      // name, server rows, items, rows taken over
+      ['the same rows', ['a', 'b'], ['a', 'b'], ['a', 'b']],
+      ['more items than rows', ['b'], ['a', 'b', 'c'], ['b']],
+      ['more rows than items', ['a', 'x', 'b', 'y'], ['a', 'b'], ['a', 'b']],
+      ['another order', ['c', 'a', 'b'], ['a', 'b', 'c'], ['a', 'b', 'c']],
+      ['no row in common', ['x', 'y'], ['a', 'b'], []],
+      ['no items', ['a', 'b'], [], []],
+    ];
+    for (const [name, server, ids, taken] of cases) {
+      test(name, () => {
+        const list = hydrateRows(server, ids);
+        expect(list.shown()).toEqual(ids);
+        expect(list.bound).toEqual(taken);
+        for (const id of taken) expect(list.now()[ids.indexOf(id)]).toBe(list.rows[server.indexOf(id)]);
+        expect(list.warnings).toHaveLength(name === 'the same rows' ? 0 : 1);
+        // The list still works afterwards, and keeps its rows.
+        const before = list.now();
+        list.setItems([...ids, 'z']);
+        expect(list.shown()).toEqual([...ids, 'z']);
+        expect(list.now().slice(0, -1)).toEqual(before);
+      });
+    }
+
+    test('rows without a key are taken by position', () => {
+      const list = hydrateRows([null, null], ['a', 'b', 'c']);
+      expect(list.now().slice(0, 2)).toEqual(list.rows);
+      expect(list.shown()).toEqual(['a', 'b', 'c']);
+    });
+
+    test('one row is not given to two items with the same key', () => {
+      const list = hydrateRows(['a', 'b'], ['a', 'a', 'b']);
+      expect(list.bound).toEqual(['a', 'b']);
+    });
+  });
+
   test('Mismatch: missing SSR root falls back to client render', () => {
     root.innerHTML = ''; // empty — no SSR
     const warnings: string[] = [];
