@@ -28,9 +28,9 @@ Requirements are numbered `RN-FR-n`. The code the compiler prints and the marker
 | ID | Requirement | Status |
 | --- | --- | --- |
 | RN-FR-10 | A keyed `<List>` reconciles with prefix and suffix skipping, reuses rows by key, and moves only the rows outside the longest increasing subsequence. | Met (v0.16) |
-| RN-FR-11 | A row whose key is unchanged but whose item object was replaced is re-rendered, so immutable updates show. | Met (v0.16) |
-| RN-FR-12 | `index` inside a row is live and updates when the row moves. | Gap: [#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33) |
-| RN-FR-13 | Duplicate keys warn in development only. Production code contains no development checks. | Gap: the check ships to production, [#36](https://github.com/iam-mrkeyboard/pulse-js/issues/36) |
+| RN-FR-11 | A row whose key is unchanged but whose item was replaced is updated in place: only values that differ are written, and typed text, focus and component state stay. | Met, in place (unreleased, [0017](../decisions/0017-list-updates-in-place.md)) |
+| RN-FR-12 | `index` inside a row is live and updates when the row moves. | Met (unreleased, [0017](../decisions/0017-list-updates-in-place.md)) |
+| RN-FR-13 | Duplicate keys warn in development only. Production code contains no development checks. | Met (unreleased, [0017](../decisions/0017-list-updates-in-place.md)) |
 | RN-FR-14 | `<Show>` re-renders only when the condition changes between truthy and falsy, not when it changes from one truthy value to another. | Met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)) |
 | RN-FR-15 | List and Show host elements (`pulse-list`, `pulse-show`) do not affect layout (`display: contents`). They are renamed to Sokudo names with one release of compatibility. | Met. Rename planned, [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) |
 | RN-FR-16 | Lists, Shows and components work inside elements with restricted content models (`<table>`, `<tbody>`, `<ul>`, `<select>`, `<svg>`), on the server and after hydration. | Met for Lists (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Gap for components: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
