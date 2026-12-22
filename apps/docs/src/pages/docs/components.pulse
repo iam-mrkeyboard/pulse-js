@@ -117,6 +117,7 @@ const {
   disabled = false
 } = props;</code></pre>
       </div>
+      <p>The names stay live: when the parent passes a new value, the component shows it. Use <code>let</code> instead of <code>const</code> for a copy that the component changes itself.</p>
 
       <div class="info-box">
         <h4>💡 Props Best Practices</h4>

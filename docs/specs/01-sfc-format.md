@@ -28,7 +28,7 @@ A `.pulse` file has up to three parts, in any order:
 | SFC-FR-2 | Comments before the first markup (`// …`, `/* … */`, `<!-- … -->`) are file headers and never render. HTML comments inside the template never render. | Met (v0.17) |
 | SFC-FR-3 | A file under `src/pages/` is a page. Any other `.pulse` file is a component, used by importing it. | Met |
 | SFC-FR-4 | Whitespace collapses the way HTML does, keeping one space next to inline content. `<pre>` and `<textarea>` keep it verbatim. | Met (v0.17) |
-| SFC-FR-5 | A malformed file (unclosed tag, unterminated `{`) fails the build with the file, line and reason. | Gap: [#47](https://github.com/iam-mrkeyboard/pulse-js/issues/47) |
+| SFC-FR-5 | A malformed file (an unclosed tag, quote or `{`, a closing tag too many) fails the build with the file, line, column and reason. Closing tags that HTML lets you leave out, such as `</li>`, stay optional. | Met (unreleased) |
 
 ## Script block
 
@@ -36,19 +36,21 @@ The script runs once per component instance. The template reads its top-level na
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| SFC-FR-10 | `import` statements are kept. Components are imported by default import from a `.pulse` path. | Met |
+| SFC-FR-10 | `import` statements are kept as written: default, named, renamed, namespace and side-effect imports. Components are imported by default import from a `.pulse` path. | Met (unreleased) |
 | SFC-FR-11 | The runtime functions `createSignal`, `createEffect`, `createMemo`, `batch`, `onCleanup`, `untrack`, `createSelector` and `createRoot` are available without an import. Importing them from `sokudo/runtime` also works. | Met |
-| SFC-FR-12 | `const [value, setValue] = createSignal(initial)` declares state. The template reads it as `{value}` or `{value()}`. | Met |
-| SFC-FR-13 | `const name = createMemo(() => …)` declares derived state that the template can read. | Met |
-| SFC-FR-14 | Functions (`function f() {}` and `const f = () => …`) and plain constants are available to the template and to handlers. | Partial: template calls to script functions fail, [#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52) |
-| SFC-FR-15 | Every top-level statement runs in source order, including bare calls (`createEffect(…)`, `console.log(…)`, `if` blocks). | Partial: declarations run in order. Other statements are dropped, [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51) |
-| SFC-FR-16 | Any valid name works for state, including names that start with `set` (`settings`). | Gap: [#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16) |
-| SFC-FR-17 | A local name that shadows state (a parameter, an inner `const`) is never rewritten as state. | Gap: [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17) |
-| SFC-FR-18 | The script is parsed as JavaScript, with a real parser, so any valid syntax works. | Gap: regex-based extraction, [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80) (root cause of FR-14 to FR-17) |
+| SFC-FR-12 | `const [value, setValue] = createSignal(initial)` declares state. The name is its value: `value` and `value()` mean the same in the script and in the template. Assigning to it fails the build and names the setter. | Met (unreleased, [0018](../decisions/0018-scripts-as-javascript.md)) |
+| SFC-FR-13 | `const name = createMemo(() => …)` declares derived state, read in the same two ways. | Met |
+| SFC-FR-14 | Everything the script declares or imports is available to the template and to handlers: functions, constants, classes, JSON. | Met (unreleased) |
+| SFC-FR-15 | Every top-level statement runs in source order, including bare calls (`createEffect(…)`, `console.log(…)`, `if` blocks). | Met (unreleased, [0018](../decisions/0018-scripts-as-javascript.md)) |
+| SFC-FR-16 | Any valid name works for state, including names that start with `set` (`settings`). | Met (unreleased) |
+| SFC-FR-17 | A local name that shadows state (a parameter, an inner `const`, a caught error) is never rewritten as state, in the script and in the template. | Met (unreleased) |
+| SFC-FR-18 | The script is parsed as JavaScript, with a real parser, so any valid syntax works. | Met (unreleased). `await` works in async functions, not at the top |
 | SFC-FR-19 | `<script lang="ts">` accepts TypeScript, and `sokudo check` reports type errors with file and line, including in templates. | Planned for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 | SFC-FR-20 | `<script server>` runs only at build time, never ships to the browser, and can export `load()` and `paths()` for data and dynamic routes. | Proposed for 1.0: [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71), [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44). Design sketch in the developer-flow mockups. |
 
-**The `state` object (legacy).** The parser also accepts `const state = { … }` and `state.name = value`. Each property becomes a signal with a getter and setter. The docs site's `list.pulse` page uses it. It is not in any guide, and the package README describes it incompletely ([#53](https://github.com/iam-mrkeyboard/pulse-js/issues/53)). Whether to keep it, document it or remove it is an open question in the [roadmap](../roadmap.md#open-questions).
+**Passing a signal itself.** The first argument of `createSelector`, `createMemo`, `createEffect` and `untrack` may be a signal's name, because they call it: `createSelector(selected)`. For any other function, write `() => count`. Signals created inside functions are ordinary JavaScript, read with `count()`.
+
+**The `state` object is gone** ([0018](../decisions/0018-scripts-as-javascript.md)). `const state = { … }` used to become signals because of its name. It is an ordinary object now.
 
 ## Template expressions
 
@@ -56,13 +58,13 @@ The script runs once per component instance. The template reads its top-level na
 | --- | --- | --- |
 | SFC-FR-30 | `{expr}` in text renders the value of any JavaScript expression and stays live when the signals it reads change. | Met |
 | SFC-FR-31 | `attr={expr}` sets an attribute from an expression and keeps it live. `class={…}` can be combined with a static class. | Met |
-| SFC-FR-32 | `null`, `undefined` and `false` in text render nothing. | Met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). As a constant, `{false}` is still literal text, [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) |
-| SFC-FR-33 | Constant expressions (`{1 + 1}`, `{'hi'}`) render their value. | Gap: emitted as literal text, [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) |
+| SFC-FR-32 | `null`, `undefined` and `false` in text render nothing. | Met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)) |
+| SFC-FR-33 | Constant expressions (`{1 + 1}`, `{'hi'}`) render their value, written into the markup at build time. | Met (unreleased) |
 | SFC-FR-34 | A boolean attribute (`disabled={x}`, `hidden={x}`) is present when true and absent when false, `null` or `undefined`, both in server output and in the browser. `aria-*`, `data-*` and attributes whose values are words (`draggable`, `contenteditable`, `spellcheck`) get `"true"` or `"false"`. | Met (unreleased) |
 | SFC-FR-35 | `class` and `style` accept objects (`class={{ active: on }}`). | Gap: [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) |
-| SFC-FR-36 | An expression that is not valid JavaScript fails the build with `Sokudo Error: cannot compile template expression {…}`. | Met (v0.18) |
+| SFC-FR-36 | An expression that is not valid JavaScript, that is empty (`{}`), or that uses a name nothing declares, fails the build with its file, line and column. In handlers, unknown names are allowed: another script on the page can declare them. | Met (unreleased) |
 | SFC-FR-37 | Expressions compile to closures. No expression is ever evaluated from a string in the browser. | Met (v0.18), see [decision 0009](../decisions/0009-compiled-closures-instead-of-eval.md) |
-| SFC-FR-38 | `{expr}` inside `<pre>`, `<code>`, `<textarea>` and `<title>` interpolates. `is:raw` on an element keeps its children literal, braces included. | Met (v0.17) |
+| SFC-FR-38 | `{expr}` inside `<pre>`, `<code>`, `<textarea>` and `<title>` interpolates. `is:raw` on an element keeps its children literal, braces included. `{/* comment */}` renders nothing. Braces in a quoted attribute are text, and a declared name in them fails the build with the right way to write it. | Met (unreleased) |
 
 ## Events and form bindings
 
@@ -100,10 +102,10 @@ The script runs once per component instance. The template reads its top-level na
 | ID | Requirement | Status |
 | --- | --- | --- |
 | SFC-FR-60 | `<Name attr="text" other={expr} />` renders an imported component. `{expr}` props are live values: a signal passed in stays reactive. | Met (v0.18) |
-| SFC-FR-61 | A component reads props as `props.name`, or as `{name}` in a component without a script. | Met |
-| SFC-FR-62 | `class` and `style` given to a component apply to its root element. | Gap: `style` dropped, [#12](https://github.com/iam-mrkeyboard/pulse-js/issues/12) |
+| SFC-FR-61 | A component reads props as `props.name`, or as `{name}` when its script declares nothing. A page has no parent, so an unknown name there is an error. | Met (unreleased) |
+| SFC-FR-62 | `class` and `style` given to a component apply to its root element. | Partial: both reach the component as props (`props.class`, `props.style`), and it has to put them on an element itself. To decide together with the wrapper element, [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
 | SFC-FR-63 | Children passed between a component's tags render where the component puts `<slot />`. Named slots are supported. | Partly met: one `<slot />`, or `{props.children}`, works (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Named slots are missing |
-| SFC-FR-64 | Destructured props (`const { title } = props`) stay reactive. | Gap: [#69](https://github.com/iam-mrkeyboard/pulse-js/issues/69) |
+| SFC-FR-64 | Props destructured with `const` stay reactive, with defaults, renames, nested patterns and `...rest`. With `let` they are copies. | Met (unreleased, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-65 | A component works inside `<table>`, `<ul>`, `<select>` and other elements with restricted content. | Gap: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
 | SFC-FR-66 | Props are declared once, with types in TypeScript components (`defineProps<Props>()`, proposal). The object form (`const props = { label: { type: String } }`) keeps working until a decision record retires it. | Proposed for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 
@@ -112,16 +114,17 @@ The script runs once per component instance. The template reads its top-level na
 | Situation | Observable result | Test |
 | --- | --- | --- |
 | Counter component with a signal and a button | The display shows 0, then 1 and 2 after two clicks | `tests/counter.test.ts` |
-| Template with `{1 + 1}`, `{null}`, `{false}` | Renders `2` and nothing, nothing | `null`: `direct-code.test.ts`. The others: none yet ([#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37)) |
-| `{a +}` in a template | Build fails, naming the file and expression | `tests/no-eval.test.ts` |
+| Template with `{1 + 1}`, `{null}`, `{false}` | Renders `2` and nothing, nothing | `tests/script.test.ts` |
+| `{a +}` in a template, an unclosed `{` or tag, a script with a syntax error | Build fails, naming the file, line, column and reason | `tests/script.test.ts` |
 | `const base = 5; const [n, setN] = createSignal(base)`, and signals that start from a memo or a function | The server renders the right values, and the page hydrates | `tests/script-order.test.ts` |
 | JSON-LD in the markup, with and without setup code | It is in the page unchanged | `tests/sections.test.ts` |
-| A script with `createEffect(() => …)` at top level | The effect runs on mount and reruns on change | None yet ([#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51)) |
-| State named `settings` | Template renders the value, not the function source | None yet ([#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16)) |
+| A script with `createEffect(() => …)`, `if`, loops and calls at top level | They run in order, and the effect reruns on change | `tests/script.test.ts` |
+| State named `settings`, and locals named like state | Each reads its own value | `tests/script.test.ts`, `tests/scope-fuzz.test.ts` (random code compared with plain JavaScript) |
+| `const { label, variant = 'primary' } = props` with a signal passed in | The default shows, and a new value replaces it | `tests/script.test.ts` |
 | `<List each={rows} key="id">` reordered | Row DOM nodes are moved, not recreated; `{index}` shows the new position | `tests/list.test.ts` (move); index: none yet ([#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33)) |
 | `<Card><p>Hi</p></Card>` with `<slot />` in Card | `<p>Hi</p>` renders inside Card, on the server and after hydration | `direct-code.test.ts` |
 | `<pre>{code}</pre>` and `<code is:raw>{x}</code>` | First interpolates; second shows `{x}` literally | `tests/compiler-v017.test.ts` |
 
 ## Known gaps
 
-All gaps are listed in the tables above with their issues. The root cause of most script gaps is [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80): replacing the regex extraction with an AST-based script compiler fixes [#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16), [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17), [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51) and [#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52) together. The [roadmap](../roadmap.md) places it first in v0.19.
+All gaps are listed in the tables above with their issues.

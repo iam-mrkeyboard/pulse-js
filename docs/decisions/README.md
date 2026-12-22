@@ -21,6 +21,7 @@ These records explain why Sokudo is built the way it is. Progress on the work th
 | [0015 Reactive core](0015-reactive-core.md) | Proposed (2026-12-22) | A write marks what depends on it, then each affected effect runs once. Effects own what they create, and errors stay in their effect. |
 | [0016 Templates compile to plain DOM code](0016-templates-as-dom-code.md) | Proposed (2026-12-22) | The compiler prints the code that renders and hydrates each part of a template. The runtime no longer interprets markup. |
 | [0017 List updates rows in place](0017-list-updates-in-place.md) | Proposed (2026-12-22) | A changed item updates its row's values. One reactive node per row runs its simple bindings together. |
+| [0018 Scripts are JavaScript, and a signal's name is its value](0018-scripts-as-javascript.md) | Proposed (2026-12-22) | Every statement of a script runs. Scripts and templates share one rule for reading state, and what cannot work fails the build with its place. |
 
 ## Writing a record
 

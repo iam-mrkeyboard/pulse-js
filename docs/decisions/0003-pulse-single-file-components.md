@@ -10,4 +10,4 @@
 
 - The compiler owns the format, so it can emit closures, scoped CSS and static markup without runtime parsing ([0009](0009-compiled-closures-instead-of-eval.md), [0004](0004-template-cloning-with-path-walk.md)).
 - Editors need a language extension (`packages/vscode-extension`), and TypeScript support has to be built into the compiler ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)).
-- The script block must be compiled with a real JavaScript parser. The v0.18 regex extraction is the root cause of several bugs ([#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80)).
+- The script block must be compiled with a real JavaScript parser. It is since [0018](0018-scripts-as-javascript.md). The v0.18 regex extraction was the root cause of several bugs ([#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80)).

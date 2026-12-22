@@ -12,6 +12,14 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Changed
 
+- **Scripts are read as JavaScript** ([decision 0018](docs/decisions/0018-scripts-as-javascript.md), [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80)). Every statement runs, in the order of the file, and any declaration works. Check these when you upgrade:
+  - **Code that was dropped now runs**: top-level `createEffect(…)`, calls, `if`, loops and imports without names ([#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51)). It runs once on the server too, where timers do not start and `fetch` does not answer.
+  - **`const state = { … }` is an ordinary object.** It used to turn into signals. Use `createSignal`. The build warns when the page shows such an object and an event handler changes it.
+  - **Every `{…}` in a template is an expression** ([#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37)). Text with braces used to be printed as it stood. Put `is:raw` on the element, or write `{'{'}`.
+  - **A name that nothing declares fails the build.** It used to be printed as text, braces included. In a component whose script declares nothing, it is still a prop.
+  - **A memo's name is its value in scripts too**, like a signal's. `const x = double + 1` used to join the function's source.
+  - **`const { label } = props` stays live**, so `label` reads the prop each time ([#69](https://github.com/iam-mrkeyboard/pulse-js/issues/69)). Use `let` for a copy.
+- **Broken markup fails the build**: an element, tag, quote, comment or `{` that is never closed, and a closing tag too many ([#47](https://github.com/iam-mrkeyboard/pulse-js/issues/47)). Browsers repaired it in their own ways. Closing tags HTML lets you leave out, such as `</li>`, are still optional.
 - **Events work as in plain HTML.** Check these when you upgrade:
   - **Handlers on ancestors run too**, from the inside out, until one calls `stopPropagation()` ([#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64)). Only the innermost one used to run.
   - **`event.currentTarget` is the element with the handler** ([#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65)). It was `document`.
@@ -48,6 +56,14 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Fixed
 
+- **Templates can call functions and use imports from the script** ([#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52)): `{formatDate(day)}`, `{site.title}`. The dev server now sends `.ts` and `.json` imports as JavaScript, so they work there too.
+- **Default values and `...rest` in destructured props** ([#69](https://github.com/iam-mrkeyboard/pulse-js/issues/69)). A component using them, as the guide teaches, failed to show.
+- **Compile errors name the file, line and column**, and a failed build prints them instead of "Bundle failed" ([#19](https://github.com/iam-mrkeyboard/pulse-js/issues/19)).
+- **State with a name that starts with `set`**, such as `settings`, shows its value ([#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16)).
+- **Parameters, locals and `{ count }` in expressions** ([#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17)). A parameter named like a signal broke the build, and newer syntax such as `1_000` showed the source of a function.
+- **`createSelector(count)`** works with a signal's name ([#107](https://github.com/iam-mrkeyboard/pulse-js/issues/107)).
+- **`a < b` in text, `href=/docs` without quotes, and attribute names with `_` or `.`** The first lost its `<`, and the others broke the tag.
+- **A page can be named after a keyword**, such as `new.pulse`, or after something it imports.
 - **Forms are filled in by the server** ([#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39)). `value`, `checked` and `selected` are in the HTML, and what a visitor types before the script has loaded is kept.
 - **`bind:` with a setter of any name.** `const [n, updateN]` with `bind:value={n}` failed when the page loaded, because the compiler expected `setN`.
 - **`bind:value` and `onInput` on the same field** both run. The second one was dropped.

@@ -18,7 +18,7 @@ Run one file with `bun test packages/sokudo/tests/list.test.ts`, or one test by 
 | Area | Files |
 | --- | --- |
 | Reactive core | `core.test.ts` |
-| Compiler | `compiler.test.ts`, `compiler-v017.test.ts`, `component-props.test.ts`, `scope-id.test.ts` |
+| Compiler | `script.test.ts`, `scope-fuzz.test.ts`, `compiler.test.ts`, `compiler-v017.test.ts`, `component-props.test.ts`, `scope-id.test.ts` |
 | DOM runtime and lists | `dom.test.ts`, `list.test.ts`, `counter.test.ts` |
 | Hydration | `hydration.test.ts`, `hydration-bindings.test.ts`, `hydrate-devserver.test.ts` |
 | Build and SSR | `ssr-build.test.ts`, `build-output.test.ts`, `integration.test.ts` |

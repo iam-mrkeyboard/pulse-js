@@ -14,11 +14,8 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
   - per-page stylesheets
   - a dev server with live reload
 - **What blocks real use:**
-  - the regex script parser ([#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80)) and its five dependent bugs
-  - event propagation ([#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64))
-  - the List hydration crash ([#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88))
   - not being on npm ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49))
-- **Next:** v0.19 Correctness. Start with [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80), the script compiler. The reactivity owner tree and scheduler are done ([decision 0015](decisions/0015-reactive-core.md)), and so is compiling templates to direct code ([decision 0016](decisions/0016-templates-as-dom-code.md)).
+- **Next:** the rest of v0.19 Correctness: scoped CSS, build output and components in tables. The reactive core ([0015](decisions/0015-reactive-core.md)), templates as direct code ([0016](decisions/0016-templates-as-dom-code.md)), List ([0017](decisions/0017-list-updates-in-place.md)) and the script compiler ([0018](decisions/0018-scripts-as-javascript.md)) are done.
 
 ## Milestones
 
@@ -36,27 +33,16 @@ After 1.0: the Vite plugin and Node.js support ([research](research/bun-vs-vite.
 
 The milestone of every open issue. GitHub milestones mirror this list; when they differ, GitHub is updated to match this file.
 
-### v0.19 Correctness (19)
+### v0.19 Correctness (8)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
-- [#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16) Compiler: state variables whose names start with 'set' (settings, setup…) are never unwrapped
-- [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17) Compiler: transformExpression ignores scope — shorthand props and shadowing params break the build; ES2021+ syntax leaks accessor source into HTML
-- [#19](https://github.com/iam-mrkeyboard/pulse-js/issues/19) Build: client bundle errors are reported only as "Bundle failed" (Bun.build throws AggregateError)
-- [#32](https://github.com/iam-mrkeyboard/pulse-js/issues/32) Signals cannot store functions (setter treats them as updaters) — undocumented
-- [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) Constant template expressions ({1 + 1}, {'hi'}, {false}) are emitted as literal text with braces
 - [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) public/ directory is not copied to dist on build; dev serves it under /public/ instead of /
-- [#47](https://github.com/iam-mrkeyboard/pulse-js/issues/47) Parser: unterminated {expression} is silently accepted and produces broken markup
-- [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51) Script statements are silently dropped: top-level createEffect(), onMount(), and side effects never run
-- [#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52) Template cannot call functions declared in the script ({helper()} renders literally)
 - [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) sokudo build exits 0 when SSR throws (e.g. ReferenceError) — ships pages that fail at runtime
 - [#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60) Scoped CSS leaks into child components (descendant-selector scoping: parent 'p {}' styles child <p>)
 - [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61) CSS scoper: :global() mid-selector left in output (invalid CSS); commas inside :is()/:where()/:not() split the selector
 - [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62) @keyframes names are not scoped — same-named animations in different components collide
-- [#69](https://github.com/iam-mrkeyboard/pulse-js/issues/69) Destructuring props as the docs teach (const { label, variant = 'primary' } = props) breaks: literal output or component fails to mount
 - [#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79) Production source maps are on by default (sourcemap ?? true) — full source published unless opted out
-- [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80) Script parser is regex-based — root cause of dropped statements, destructuring/helper/ordering bugs; 'state' is a magic variable name
 - [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) Components inside <table>/<tbody>/<ul> corrupt the page: <tr>/<td> stripped, rows hoisted out, sibling elements vanish (wrapper <div>)
-- [#107](https://github.com/iam-mrkeyboard/pulse-js/issues/107) Compiler: passing a signal to a function passes its value — createSelector(count) crashes the component
 
 ### v0.20 Published as Sokudo (24)
 
@@ -176,7 +162,6 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 
 | Question | Decides | Needed by |
 | --- | --- | --- |
-| Keep, document or remove the legacy `state` object ([SFC spec](specs/01-sfc-format.md#script-block))? | Owner | v0.19 (#80 rewrite) |
 | Islands: automatic for every interactive component, or opt-in? Which `hydrate=` values? | Owner, from the developer-flow mockups | 1.0 design, before v0.22 ends |
 | `load()`: build time only, or also per request on a server? | Owner | v0.22 |
 | Layouts by folder (`_layout.pulse`) or named per page? | Owner | v0.22 |

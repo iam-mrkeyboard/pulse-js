@@ -56,6 +56,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | Met (unreleased) |
 | RN-FR-33 | A render error fails the build with the page and the error ([XCUT-6](00-overview.md#requirements-for-every-feature)). | Gap: [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
 | RN-FR-34 | Pages can set their `<head>` (title, meta, canonical, JSON-LD). | Planned for 1.0: [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41). JSON-LD works in the page body. |
+| RN-FR-35 | The script runs on the server like in the browser, effects included. Timers do not start and `fetch` never answers while a page renders, so neither can hold up or change the HTML. | Met (unreleased, [0018](../decisions/0018-scripts-as-javascript.md)) |
 
 ## Hydration
 
