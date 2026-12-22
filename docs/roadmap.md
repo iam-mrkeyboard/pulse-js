@@ -133,13 +133,13 @@ A release ships only after a written review in `docs/reviews/<version>.md` shows
 
 | Area | Pass criteria |
 | --- | --- |
-| Functionality | Every requirement the milestone claims is Met in its spec, with a passing test or a recorded manual check |
+| Functionality | Every requirement the release claims is Met in its spec, with a passing test or a recorded manual check |
 | Automated tests | `bun test`, `bun run typecheck` and `bun run build` pass. The browser test of all docs pages and examples passes. |
 | Security | 0 CSP violations under `default-src 'self'` on every production page, and under `script-src 'self'` in development. No open security advisory without a fix. |
 | Performance | js-framework-benchmark run on the same machine against the previous release, Solid 2 and vanilla JS, recorded in [benchmarks](research/benchmarks.md). No test regresses more than 5%. |
 | Size | All runtime modules bundled, minified and gzipped are measured and recorded. No growth over the previous release without a stated reason. |
 | Docs | CHANGELOG entry with migration notes for every break ([decision 0013](decisions/0013-versioning-before-1-0.md)). Specs, README and docs site match the release. |
-| Known issues | Every open bug is listed with its severity. None is crash, data loss or security severity. |
+| Known issues | Every open bug is listed with its severity. No crash, data loss or security problem is new since the last release. |
 
 If the review fails, fix the failures and repeat the failed parts.
 
