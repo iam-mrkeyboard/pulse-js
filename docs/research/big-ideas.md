@@ -115,6 +115,8 @@ Warnings by default, errors with `--strict`, and JSON output for CI and agents.
 
 **Prove it.** All reactivity specs met, micro benchmarks equal or faster, memory after 10,000 create and dispose cycles flat, core still under 1 KB gzip.
 
+**Result (2026-12-22).** Built, see [decision 0015](../decisions/0015-reactive-core.md). The scheduling and ownership specs are met, it is as fast or faster, and memory stays flat after 80,000 rows. The size goal is missed: 1,629 B gzip.
+
 ## 9. Typed routes without slow types
 
 **Evidence.** TanStack Router's types are the best in class but slow editors on large apps. Vue Router 5 generates types from files instead ([routing](routing.md)).

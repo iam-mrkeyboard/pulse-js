@@ -12,6 +12,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Changed
 
+- **New reactive core** ([decision 0015](docs/decisions/0015-reactive-core.md)). Same functions, about half the memory per list row, and 700 to 800 B more gzip per interactive page. Three behaviors change:
+  - **`createMemo` computes when it is read**, not when it is created. If you used a memo for a side effect, use `createEffect`.
+  - **An error in an effect no longer reaches the code that wrote the signal.** It is reported as an uncaught error in the browser, and the other effects still run. An error in an effect's first run still reaches the code that created it.
+  - **A write inside an effect runs other effects after that effect finishes**, not in the middle of it.
 - **Renamed the framework to Sokudo for npm.** Package name is `sokudo` (was `pulse`); CLI binary is `sokudo` (was `pulse`); config file is `sokudo.config.ts` (was `pulse.config.ts`); TypeScript import is `import … from 'sokudo'` / `sokudo/runtime` / …. The monorepo package lives in `packages/sokudo`. Scaffold with `bun create sokudo` (`create-sokudo`). The GitHub repository remains `iam-mrkeyboard/pulse-js`. The `.pulse` single-file component extension and DOM tags (`pulse-list`, `pulse-show`, `data-p-*`) are unchanged so existing markup and hydration markers stay valid. Legacy `pulse/runtime` and `pulse-framework/runtime` import specifiers still resolve in the Bun plugin / rewrite for one release.
 
 ### Added
@@ -21,6 +25,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Fixed
 
+- **Effects inside effects** ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29)). They are replaced when the outer effect reruns. Before, every rerun left one more copy running.
+- **One failing effect** ([#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30)) no longer stops the others.
+- **Repeated effect runs** ([#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)). An effect runs once per write, even when it reads a signal and memos of it. An effect that keeps triggering itself is reported and stopped after 100 rounds.
+- **Leaks in removed List rows** ([#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34), in part). The effects of a Show or a List inside a removed row now stop. A hidden Show branch still keeps running.
 - **List hydration with mismatched server rows** ([#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88), [#97](https://github.com/iam-mrkeyboard/pulse-js/pull/97)). When the client had more, fewer, reordered or different rows than the server, List could read a missing row and remount the whole page, or bind two items to one node. Rows are now adopted by key once each, unused server rows are removed, and normal reconciliation adds the rest. Development builds warn about the mismatch.
 - **JSON-LD and other raw `<script>` text in templates** ([#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67), [#100](https://github.com/iam-mrkeyboard/pulse-js/pull/100)). A nested `<script type="application/ld+json">` was taken as component setup code and the page rendered empty. Only a top-level inline JavaScript `<script>` is setup code and only a top-level `<style>` is component CSS. Nested scripts and styles, scripts with `src` and data scripts stay in the markup unchanged.
 
