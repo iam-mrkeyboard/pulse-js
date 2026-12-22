@@ -140,7 +140,7 @@ export class DevServer {
       `  HMR:      ${this.config.devServer.hmr ? '✓ Enabled' : '✗ Disabled'}`,
     );
     console.log(`  Cache:    ✓ Enabled`);
-    console.log(`\n  Ready in ${process.uptime().toFixed(0)}ms\n`);
+    console.log(`\n  Ready in ${Math.round(process.uptime() * 1000)}ms\n`);
   }
 
   private async servePage(pathname: string): Promise<Response> {
@@ -201,7 +201,9 @@ export class DevServer {
       // import map the served modules import the runtime by URL (see
       // rewriteRuntimeImports).
       const clientScript = `<script type="module" src="${DevServer.hydrateEntryUrl(relativePath)}"></script>`;
-      const head = getHMRScript(this.config);
+      // Both are imported by the entry above. Named here, they load at the same time as it.
+      const imported = [DevServer.moduleUrl(relativePath), '/runtime/hydration.js'];
+      const head = imported.map((url) => `<link rel="modulepreload" href="${url}">\n`).join('') + getHMRScript(this.config);
 
       const fullHtml = this.ssr.wrapHTML(`
         <div id="app">${ssrHtml}</div>
@@ -246,6 +248,11 @@ export class DevServer {
     return `/__sokudo/hydrate.js?page=${encodeURIComponent(relativePagePath.split(path.sep).join('/'))}`;
   }
 
+  /** URL of a source file as a browser module (path relative to the project root). */
+  private static moduleUrl(relativePath: string): string {
+    return '/__modules/' + relativePath.split(path.sep).map(encodeURIComponent).join('/');
+  }
+
   private serveHydrateEntry(page: string | null): Response {
     const root = path.resolve(this.config.root);
     const abs = page ? path.resolve(root, page) : '';
@@ -255,7 +262,7 @@ export class DevServer {
         headers: { 'Content-Type': 'application/javascript' },
       });
     }
-    const moduleUrl = '/__modules/' + path.relative(root, abs).split(path.sep).map(encodeURIComponent).join('/');
+    const moduleUrl = DevServer.moduleUrl(path.relative(root, abs));
     const js =
       `import Page from ${JSON.stringify(moduleUrl)};\n` +
       `import { hydrate } from '/runtime/hydration.js';\n` +

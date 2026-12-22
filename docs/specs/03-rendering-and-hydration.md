@@ -55,7 +55,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | RN-FR-31 | Server rendering does not pretend to be a browser. `typeof window === 'undefined'` is true, and no simulated user agent, viewport size or `localStorage` leaks into the HTML. | Gap: [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) |
 | RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | `checked={false}` is met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Gap: [#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39), and other boolean attributes, [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14) |
 | RN-FR-33 | A render error fails the build with the page and the error ([XCUT-6](00-overview.md#requirements-for-every-feature)). | Gap: [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
-| RN-FR-34 | Pages can set their `<head>` (title, meta, canonical, JSON-LD). | Planned for 1.0: [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41), [#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67) |
+| RN-FR-34 | Pages can set their `<head>` (title, meta, canonical, JSON-LD). | Planned for 1.0: [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41). JSON-LD works in the page body. |
 
 ## Hydration
 
@@ -63,7 +63,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | --- | --- | --- |
 | RN-FR-40 | Hydration adopts the server DOM. It never replaces a node that the server rendered correctly. | Met (v0.16) |
 | RN-FR-41 | A text binding whose server value was empty still updates after hydration. | Met (v0.18) |
-| RN-FR-42 | A mismatch between server DOM and the component is recovered from by re-rendering only the mismatched part, warned about in development, and never crashes the page. | Gap: any mismatch crashes or re-renders the whole page, [#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88) |
+| RN-FR-42 | A mismatch between server DOM and the component is recovered from by re-rendering only the mismatched part, warned about in development, and never crashes the page. | Partial: met for the rows of a List. Any other mismatch renders the whole page again. |
 | RN-FR-43 | Hydration keeps what the user did before it finished: typed input values, focus, scroll position. | Not verified; needs a test |
 
 ## Page-level hydration and islands
@@ -86,7 +86,7 @@ An older islands loader (`hydrateAll`, the `data-island` attribute, `/islands/*.
 | --- | --- | --- |
 | All 30 docs pages built, then loaded in a browser | Every page hydrates with 0 errors and 0 CSP violations | Manual today (run for the [December audit](../reviews/2026-12-audit.md)); to automate ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)) |
 | Keyed List, two rows swap places | Both row nodes are reused, not recreated | `tests/list.test.ts` |
-| Hydrate a page whose List has a different number of rows than the data | The page stays interactive, with a dev warning | None yet ([#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88)) |
+| Hydrate a page whose List has a different number of rows than the data | The page stays interactive, with a dev warning | `tests/hydration.test.ts` |
 | `onClick` on a `<li>` and on its `<ul>` | Clicking the `li` runs both, `li` first; `stopPropagation()` in the first stops the second | None yet ([#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64)) |
 | `onFocus` on a form and on an input in it | Focusing the input runs only the input's handler | None yet ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11)) |
 | `<a href={url}>` with `url = "javascript:alert(1)"` | The rendered link does not run script | None yet ([#94](https://github.com/iam-mrkeyboard/pulse-js/issues/94)) |
@@ -94,4 +94,4 @@ An older islands loader (`hydrateAll`, the `data-island` attribute, `/islands/*.
 
 ## Known gaps
 
-All listed above. The event gaps ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11), [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64), [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65)) are one change to the delegation loop: walk all ancestors, set `currentTarget`, honor `stopPropagation`, and dispatch non-bubbling events only to their target. The [roadmap](../roadmap.md) puts it in v0.19, together with the hydration crash ([#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88)).
+All listed above. The event gaps ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11), [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64), [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65)) are one change to the delegation loop: walk all ancestors, set `currentTarget`, honor `stopPropagation`, and dispatch non-bubbling events only to their target. The [roadmap](../roadmap.md) puts it in v0.19.

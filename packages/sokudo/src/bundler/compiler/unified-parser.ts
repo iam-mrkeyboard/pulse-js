@@ -7,6 +7,7 @@ import * as acorn from 'acorn';
 // @ts-ignore
 import { transform } from 'lightningcss';
 import { HTMLParser } from './html-parser';
+import { splitSections } from './sections';
 import {
   type ComponentAST,
   type ScriptAST,
@@ -72,31 +73,6 @@ class Scanner {
   }
 }
 
-type Sections = {
-  script: string;
-  template: string;
-  styles: string;
-};
-
-/** Remove comments (JS line/block or HTML) that precede the first markup of a template. */
-export function stripLeadingComments(text: string): string {
-  let t = text.trim();
-  for (;;) {
-    if (t.startsWith('//')) {
-      const nl = t.indexOf('\n');
-      t = nl === -1 ? '' : t.slice(nl + 1).trimStart();
-    } else if (t.startsWith('/*')) {
-      const end = t.indexOf('*/');
-      t = end === -1 ? '' : t.slice(end + 2).trimStart();
-    } else if (t.startsWith('<!--')) {
-      const end = t.indexOf('-->');
-      t = end === -1 ? '' : t.slice(end + 3).trimStart();
-    } else {
-      return t;
-    }
-  }
-}
-
 // ----------------------------------------------------------------------------
 // UNIFIED PARSER
 // ----------------------------------------------------------------------------
@@ -106,7 +82,7 @@ export class UnifiedParser {
 
   parse(source: string, filePath: string): ComponentAST {
     // Step 1: Split sections
-    const sections = this.splitSections(source);
+    const sections = splitSections(source);
 
     // Step 2: Parse each section
     const script = this.parseScript(sections.script, filePath);
@@ -131,58 +107,6 @@ export class UnifiedParser {
     const parts = filePath.split('/');
     const filename = parts[parts.length - 1];
     return filename.replace('.pulse', '');
-  }
-
-  private splitSections(source: string): Sections {
-    const sections: Sections = {
-      script: '',
-      template: '',
-      styles: ''
-    };
-
-    // Extract Script (first <script> block). Everything after is searched for
-    // <style> separately so a "<style>" inside a script string is not treated
-    // as the component's style block.
-    let rest = source;
-    const scriptOpen = source.indexOf('<script');
-    if (scriptOpen !== -1) {
-      const tagEnd = source.indexOf('>', scriptOpen);
-      const scriptClose = source.indexOf('</script>', scriptOpen);
-      if (tagEnd !== -1 && scriptClose !== -1 && tagEnd < scriptClose) {
-        sections.script = source.slice(tagEnd + 1, scriptClose);
-        rest = source.slice(0, scriptOpen) + source.slice(scriptClose + '</script>'.length);
-      }
-    }
-
-    // Extract Style (outside the script block)
-    const styleOpen = rest.indexOf('<style');
-    if (styleOpen !== -1) {
-      const tagEnd = rest.indexOf('>', styleOpen);
-      const styleClose = rest.indexOf('</style>', styleOpen);
-      if (tagEnd !== -1 && styleClose !== -1 && tagEnd < styleClose) {
-        sections.styles = rest.slice(tagEnd + 1, styleClose);
-        rest = rest.slice(0, styleOpen) + rest.slice(styleClose + '</style>'.length);
-      }
-    }
-
-    // Template is everything ELSE, minus a leading file-header comment block
-    // (`// ...` lines, `/* ... */`, `<!-- ... -->` before the first markup), which
-    // is an authoring note, not page text.
-    sections.template = stripLeadingComments(rest);
-
-    // Bare leading script (Counter.pulse style): JS before first markup tag when no <script>
-    if (!sections.script.trim()) {
-      const m = sections.template.match(/<[A-Za-z\/!]/);
-      if (m && m.index && m.index > 0) {
-        const preamble = sections.template.slice(0, m.index).trim();
-        if (/\b(const|let|var|function|import|export)\b/.test(preamble)) {
-          sections.script = preamble;
-          sections.template = sections.template.slice(m.index).trim();
-        }
-      }
-    }
-
-    return sections;
   }
 
   private parseScript(code: string, filePath: string): ScriptAST {

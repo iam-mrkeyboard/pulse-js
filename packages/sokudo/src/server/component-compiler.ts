@@ -70,7 +70,7 @@ export class ComponentCompiler {
     template = template.trim();
 
     // We need to identify declarations vs state.
-    const { stateVars, computedVars, functions, declarations, imports } = this.scriptParser.parse(scriptContent);
+    const { stateVars, computedVars, functions, declarations, statements, imports } = this.scriptParser.parse(scriptContent);
 
     if (this.config.debug) {
       console.log(`[ComponentCompiler] ${componentName} - StateVars found:`, stateVars.map(v => v.name));
@@ -266,40 +266,20 @@ export default function ${componentName}(props) {
   const _$h = props._hydrationNode;
 `;
 
-      // Reactive state - Use user's setter name if available
-      stateVars.forEach(({ name, value, setterName }) => {
-        const setter = setterName || `set_${name}`;
-        moduleCode += `  const [get_${name}, ${setter}] = createSignal(${value});\n`;
-      });
-      // Template bindings call state as \`name()\`; expose the accessor under that name.
-      const declared = new Set([
-        ...computedVars.map((c) => c.name),
-        ...declarations.map((d) => d.name),
-        ...functions.map((f) => f.name),
-      ]);
-      stateVars.forEach(({ name }) => {
-        if (!declared.has(name) && /^[A-Za-z_$][\w$]*$/.test(name)) {
-          moduleCode += `  const ${name} = get_${name};\n`;
+      const declared = new Set([...computedVars, ...declarations, ...functions].map((d) => d.name));
+      // In the order of the file, so a statement can use everything above it. The properties
+      // of a state object are not statements of their own and go first.
+      const properties = stateVars.filter((s) => !statements.includes(s));
+      for (const statement of [...properties, ...statements]) {
+        if ('code' in statement) {
+          moduleCode += `  ${transformUserCode(statement.code)}\n`;
+          continue;
         }
-      });
-
-      // Emit Computed Vars
-      computedVars.forEach((cv) => {
-        const transformedCode = transformUserCode(cv.code);
-        moduleCode += `  ${transformedCode}\n`;
-      });
-
-      // Emit Declarations
-      declarations.forEach((d) => {
-        const transformedCode = transformUserCode(d.code);
-        moduleCode += `  ${transformedCode}\n`;
-      });
-
-      // Emit Functions
-      functions.forEach((f) => {
-        const transformedCode = transformUserCode(f.code);
-        moduleCode += `  ${transformedCode}\n`;
-      });
+        const { name, value, setterName } = statement;
+        moduleCode += `  const [get_${name}, ${setterName || `set_${name}`}] = createSignal(${value});\n`;
+        // Template bindings call state as `name()`.
+        if (!declared.has(name) && /^[A-Za-z_$][\w$]*$/.test(name)) moduleCode += `  const ${name} = get_${name};\n`;
+      }
 
       // `state.x` reads and writes signals, for components written with a state object.
       if (/\bstate\b/.test(scriptContent + template)) {

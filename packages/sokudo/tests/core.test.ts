@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { createSignal, createEffect, createMemo, batch, createSelector } from '../src/runtime/core';
+import { createSignal, createEffect, createMemo, createRoot, onCleanup, batch, createSelector } from '../src/runtime/core';
 
 describe('Sokudo Core Reactivity', () => {
   test('createSignal should track values', () => {
@@ -98,6 +98,54 @@ describe('Sokudo Core Reactivity', () => {
     expect(runs.get(9)).toBe(2);
     for (let i = 1; i <= 20; i++) {
       if (i !== 4 && i !== 9) expect(runs.get(i)).toBe(1);
+    }
+  });
+});
+
+describe('onCleanup', () => {
+  test('in a root: runs when the root is disposed, once', () => {
+    let cleaned = 0;
+    const dispose = createRoot((d) => {
+      onCleanup(() => cleaned++);
+      return d;
+    });
+    expect(cleaned).toBe(0);
+    dispose();
+    dispose();
+    expect(cleaned).toBe(1);
+  });
+
+  test('in an effect: runs before each rerun, beside a returned function', () => {
+    const log: string[] = [];
+    const [id, setId] = createSignal('a');
+    const dispose = createRoot((d) => {
+      createEffect(() => {
+        const current = id();
+        onCleanup(() => log.push(`close ${current}`));
+        return () => log.push(`leave ${current}`);
+      });
+      return d;
+    });
+    setId('b');
+    expect(log).toEqual(['close a', 'leave a']);
+    dispose();
+    expect(log).toEqual(['close a', 'leave a', 'close b', 'leave b']);
+  });
+
+  test('with nothing to clean up after: warns, except in production', () => {
+    const { warn } = console;
+    const env = process.env.NODE_ENV;
+    const warnings: unknown[] = [];
+    console.warn = (message) => warnings.push(message);
+    try {
+      for (const mode of ['production', 'development']) {
+        process.env.NODE_ENV = mode;
+        onCleanup(() => {});
+        expect(warnings).toHaveLength(mode === 'production' ? 0 : 1);
+      }
+    } finally {
+      console.warn = warn;
+      process.env.NODE_ENV = env;
     }
   });
 });

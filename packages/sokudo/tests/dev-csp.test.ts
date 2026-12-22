@@ -16,6 +16,7 @@ let root = '';
 let dev: DevServer;
 let base = '';
 const origLog = console.log;
+const printed: string[] = [];
 
 beforeAll(async () => {
   // The test preload installs happy-dom's Response/fetch globally; Bun.serve needs
@@ -27,7 +28,7 @@ beforeAll(async () => {
   });
   const port = 40000 + Math.floor(Math.random() * 20000);
   const config = createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port, hmr: true, open: false } } as any);
-  console.log = () => {};
+  console.log = (...args) => { printed.push(args.join(' ')); };
   const { ensureSSRDom } = await import('../src/server/ssr');
   ensureSSRDom();
   dev = new DevServer(config);
@@ -38,6 +39,21 @@ afterAll(() => {
   dev?.stop();
   console.log = origLog;
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('the startup time is the age of the process in milliseconds', () => {
+  const ms = Number(printed.join('\n').match(/Ready in (\d+)ms/)?.[1]);
+  // A test process takes far longer than 20 ms to get here, and seconds would print as a small number.
+  expect(ms).toBeGreaterThan(20);
+  expect(ms).toBeLessThanOrEqual(process.uptime() * 1000 + 1);
+});
+
+test('the page names the modules its entry imports, so they load together', async () => {
+  const html = await (await fetch(base + '/')).text();
+  const entry = await (await fetch(base + '/__sokudo/hydrate.js?page=src%2Fpages%2Findex.pulse')).text();
+  const named = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+  const imported = [...entry.matchAll(/from ["']([^"']+)["']/g)].map((m) => m[1]);
+  expect(named).toEqual(imported);
 });
 
 describe('dev server without inline scripts', () => {

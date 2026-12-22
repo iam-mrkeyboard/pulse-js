@@ -259,8 +259,9 @@ export class SokudoBundler {
   private async buildClientBundles(
     pages: Array<{ file: string; route: string; node: any }>,
     compiler: ServerComponentCompiler,
-  ): Promise<Map<string, string>> {
-    const entries = new Map<string, string>(); // page file -> /assets/... URL
+  ): Promise<Map<string, string[]>> {
+    /** For each page file, the URLs it loads at the start: its entry, then what that imports. */
+    const entries = new Map<string, string[]>();
     if (pages.length === 0) return entries;
 
     const entryDir = path.join(this.ctx.config.root, '.sokudo/cache/entries');
@@ -302,6 +303,9 @@ export class SokudoBundler {
       );
     }
 
+    const transpiler = new Bun.Transpiler({ loader: 'js' });
+    /** The files each output needs before it can run. One loaded with import() can wait. */
+    const needs = new Map<string, string[]>();
     for (const output of result.outputs) {
       this.track(output.path);
       if (output.kind === 'sourcemap') continue; // written by Bun.build; not compressed or counted
@@ -310,13 +314,15 @@ export class SokudoBundler {
       this.ctx.output.runtime.size += output.kind === 'chunk' ? size : 0;
       await this.compressFile(output.path, code);
 
-      if (output.kind !== 'entry-point') continue;
       const base = path.basename(output.path);
+      needs.set(base, transpiler.scanImports(code)
+        .filter((i) => i.kind === 'import-statement' && i.path.startsWith('./')).map((i) => path.basename(i.path)));
+      if (output.kind !== 'entry-point') continue;
       const entryName = base.replace(/-[a-z0-9]+\.js$/, '');
       const pageFile = entryNameToPage.get(entryName);
       if (!pageFile) continue;
       const url = '/assets/' + base;
-      entries.set(pageFile, url);
+      entries.set(pageFile, [base]);
 
       const node = this.ctx.graph.nodes.get(pageFile)!;
       const manifest: IslandManifest = {
@@ -332,6 +338,13 @@ export class SokudoBundler {
       console.log(`  ✓ ${entryName}: ${this.formatBytes(size)}`);
     }
 
+    for (const [pageFile, files] of entries) {
+      // The list grows while it is read, until no file needs one that is not in it.
+      for (const file of files) {
+        for (const name of needs.get(file) ?? []) if (!files.includes(name)) files.push(name);
+      }
+      entries.set(pageFile, files.map((name) => '/assets/' + name));
+    }
     return entries;
   }
 
@@ -514,7 +527,7 @@ export class SokudoBundler {
     node: any,
     route: string,
     body: string,
-    clientEntry: string | undefined,
+    preloads: string[] = [],
     isStatic: boolean,
     css: PageCss,
   ): Promise<PageManifest> {
@@ -522,12 +535,13 @@ export class SokudoBundler {
     // verbatim: whitespace / comments are part of the DOM that hydration walks.
     const minify = !!this.ctx.config.build.minify;
     const nl = minify ? '' : '\n';
+    const [clientEntry] = preloads;
     const head = [
       '<meta charset="UTF-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
       `<title>${this.escapeHTML(node.name)}</title>`,
       css.inline !== undefined ? `<style>${css.inline}</style>` : `<link rel="stylesheet" href="${css.url}">`,
-      clientEntry ? `<link rel="modulepreload" href="${clientEntry}">` : '',
+      ...preloads.map((url) => `<link rel="modulepreload" href="${url}">`),
     ]
       .filter(Boolean)
       .join(nl);
@@ -552,7 +566,7 @@ export class SokudoBundler {
       html: finalHTML,
       islands: clientEntry ? [node.id] : [],
       isStatic,
-      preloads: clientEntry ? [clientEntry] : [],
+      preloads,
       css: css.url ? [css.url] : [],
       styleHash: css.hash,
       size: Buffer.byteLength(finalHTML),

@@ -31,11 +31,15 @@ export interface ParsedImport {
   isDefault: boolean;
 }
 
+type Statement = ParsedState | ParsedDeclaration | ParsedFunction;
+
 export interface ScriptParseResult {
   stateVars: ParsedState[];
   computedVars: ParsedDeclaration[]; // Derived state like createMemo
   functions: ParsedFunction[];
   declarations: ParsedDeclaration[];
+  /** The functions, declarations, memos and signals above, in the order of the script. */
+  statements: Statement[];
   imports: ParsedImport[];
   rawStateObject: string | null;
 }
@@ -363,6 +367,7 @@ export class ScriptParser {
       functions: [],
       declarations: [],
       imports: [],
+      statements: [],
       rawStateObject: null
     };
 
@@ -442,6 +447,10 @@ export class ScriptParser {
 
     // 3. Manual parsing for Functions and Declarations (No Regex)
     // Scan through code to find 'function', 'const', 'let', 'var'
+    const add = <T extends Statement>(list: T[], statement: T) => {
+      list.push(statement);
+      result.statements.push(statement);
+    };
     let i = 0;
     while (i < cleanedScript.length) {
       // Skip consumed ranges
@@ -473,7 +482,7 @@ export class ScriptParser {
             const bodyEnd = this.findMatchingBracket(cleanedScript, bodyStart);
             if (bodyEnd !== -1) {
               const code = cleanedScript.slice(start, bodyEnd + 1);
-              result.functions.push({ name, code, params: [] });
+              add(result.functions, { name, code, params: [] });
               consumedRanges.push([start, bodyEnd]);
               i = bodyEnd + 1;
               continue;
@@ -517,14 +526,14 @@ export class ScriptParser {
           // Convert to function syntax or keep as const?
           // If we keep as const, we must push to result.functions
           // code: "const foo = () => ..."
-          result.functions.push({
+          add(result.functions, {
             name,
             code: `${type} ${name} = ${value}`, // Full declaration
             params: []
           });
         } else if (value.startsWith('createMemo(') || value.startsWith('createDerived(') || value.startsWith('createEffect(')) {
           // Derived state / Memo
-          result.computedVars.push({
+          add(result.computedVars, {
             name,
             code: `${type} ${name} = ${value};`,
             value
@@ -535,7 +544,7 @@ export class ScriptParser {
           // For now, let's NOT push to declarations if it's computed, so ComponentCompiler must handle computedVars explicitly.
         } else {
           // Standard declaration
-          result.declarations.push({
+          add(result.declarations, {
             name,
             code: `${type} ${name} = ${value};`,
             value
@@ -576,7 +585,7 @@ export class ScriptParser {
               }
             }
 
-            result.stateVars.push({
+            add(result.stateVars, {
               name: name,
               setterName: setterName,
               value: innerValue,
@@ -585,7 +594,7 @@ export class ScriptParser {
           }
         } else {
           // Treat as standard declaration (destructuring)
-          result.declarations.push({
+          add(result.declarations, {
             name: namesContent,
             code: `${type} [${namesContent}] = ${value};`,
             value
