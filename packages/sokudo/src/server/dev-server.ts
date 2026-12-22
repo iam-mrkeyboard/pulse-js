@@ -6,7 +6,6 @@ import path from 'node:path';
 import type { SokudoConfig } from '../bundler/types';
 import { HMRManager } from './hmr';
 import { SSRRenderer } from './ssr';
-import { CompilationCache } from './compilation-cache';
 import { ErrorOverlay, OVERLAY_CLIENT_JS, type DevError } from './error-overlay';
 import { FileWatcher } from './file-watcher';
 
@@ -20,7 +19,8 @@ import { CompilationError } from '../bundler/compiler/errors';
 // Extracted modules
 import { serveHMRClient, getHMRScript } from './hmr-client';
 import { serve404, generateSuggestion } from './html-wrapper';
-import { fileFor } from './public-files';
+import { fileFor, isFile, isHidden } from './public-files';
+import { addresses, refusal, refused } from './hosts';
 import { TemplateTransformer } from './template-transformer';
 import { ComponentCompiler } from './component-compiler';
 import { VERSION } from '../version';
@@ -30,25 +30,23 @@ export class DevServer {
   private config: SokudoConfig;
   private ssr: SSRRenderer;
   private server?: any;
-  private cache: CompilationCache;
   private watcher: FileWatcher;
   private compiler?: ComponentCompiler; // Reusing existing name but now implies the class
   private safeCompiler?: SafeCompiler;
   private lastError?: DevError;
-  private compiledComponents: Map<string, string>;
+  /** Files that code this server sent imports. */
+  private imported = new Set<string>();
   private templateTransformer: TemplateTransformer;
 
   constructor(config: SokudoConfig) {
     this.config = config;
     this.hmr = new HMRManager();
-    this.cache = new CompilationCache();
     this.watcher = new FileWatcher();
     this.templateTransformer = new TemplateTransformer();
     this.compiler = new ComponentCompiler(config, this.templateTransformer);
     // SSR needs compiler
     this.ssr = new SSRRenderer(config, this.compiler);
     this.safeCompiler = new SafeCompiler(this.compiler);
-    this.compiledComponents = new Map();
   }
 
   async start() {
@@ -56,7 +54,10 @@ export class DevServer {
 
     this.server = Bun.serve({
       port,
+      hostname: this.config.devServer.host ?? 'localhost',
       fetch: async (req, server) => {
+        const reason = refusal(req, this.config.devServer);
+        if (reason) return refused(reason);
         const url = new URL(req.url);
 
         // WebSocket upgrade for HMR
@@ -88,18 +89,6 @@ export class DevServer {
           return await this.serveRuntime(url.pathname);
         }
 
-        // Serve components via absolute path
-        if (url.pathname === '/__component') {
-          const filePath = url.searchParams.get('path');
-          if (filePath) return await this.serveComponentByPath(filePath);
-          return new Response('Missing path parameter', { status: 400 });
-        }
-
-        // Serve component modules
-        if (url.pathname.startsWith('/components/')) {
-          return await this.serveComponent(url.pathname);
-        }
-
         // Serve compiled modules
         if (url.pathname.startsWith('/__modules/')) {
           return await this.serveModule(url.pathname);
@@ -127,8 +116,7 @@ export class DevServer {
     this.startFileWatcher();
 
     console.log(`\n⚡ Sokudo v${VERSION} Dev Server running\n`);
-    console.log(`  Local:    http://localhost:${port}`);
-    console.log(`  Network:  http://0.0.0.0:${port}`);
+    console.log(addresses(this.config.devServer.host, port));
     console.log(
       `  HMR:      ${this.config.devServer.hmr ? '✓ Enabled' : '✗ Disabled'}`,
     );
@@ -299,7 +287,7 @@ export class DevServer {
           },
         });
       }
-      return new Response(`console.error("Runtime file ${fileName} not found at ${filePath}")`, { status: 404 });
+      return new Response(`console.error("Runtime file ${fileName} not found")`, { status: 404 });
     };
 
     // Core runtime
@@ -338,175 +326,51 @@ export class DevServer {
     return new Response('console.error("Runtime file not found")', { status: 404 });
   }
 
-  private async serveComponent(pathname: string): Promise<Response> {
-    try {
-      // Strip .js extension if present
-      const cleanPathname = pathname.endsWith('.js') ? pathname.slice(0, -3) : pathname;
-      const componentPath = path.join(
-        this.config.root,
-        cleanPathname
-      );
-
-      // Check cache
-      let file = Bun.file(componentPath);
-      let foundPath = componentPath;
-
-      if (!(await file.exists())) {
-        const srcPath = path.join(this.config.root, 'src', cleanPathname);
-        file = Bun.file(srcPath);
-        if (await file.exists()) {
-          foundPath = srcPath;
-        } else {
-          return new Response('console.error("Component not found")', { status: 404 });
-        }
-      }
-
-      const content = await file.text();
-      const hash = this.cache.computeHash(content);
-      let compiled = this.compiledComponents.get(foundPath);
-
-      if (!compiled || !this.cache.get(foundPath, hash)) {
-        console.log(`🔨 Compiling component: ${path.basename(foundPath)}`);
-        // Use SafeCompiler
-        const result = await this.safeCompiler!.compile(content, foundPath);
-
-        if (result.isOk()) {
-          compiled = result.value.code;
-          this.compiledComponents.set(foundPath, compiled);
-          this.cache.set(foundPath, hash, compiled, []);
-        } else {
-          // Wrap error in DevError format or throw
-          const err = result.error as CompilationError;
-          throw err;
-        }
-      }
-
-      return new Response(rewriteRuntimeImports(compiled!), {
-        headers: {
-          'Content-Type': 'application/javascript',
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-        },
-      });
-
-    } catch (error: any) {
-      console.error('Component serve error:', error);
-      return new Response(`console.error(${JSON.stringify(`Component serve error: ${error.message}`)})`, {
-        status: 500,
-        headers: { 'Content-Type': 'application/javascript' },
-      });
-    }
-  }
-
-  private async serveComponentByPath(filePath: string): Promise<Response> {
-    try {
-      const file = Bun.file(filePath);
-      if (!(await file.exists())) {
-        return new Response('Component not found', { status: 404 });
-      }
-
-      const content = await file.text();
-      const hash = this.cache.computeHash(content);
-
-      // Check cache
-      let compiled = this.compiledComponents.get(filePath);
-      if (!compiled || !this.cache.get(filePath, hash)) {
-        console.log(`🔨 Compiling component: ${path.basename(filePath)}`);
-        // Use SafeCompiler
-        const result = await this.safeCompiler!.compile(content, filePath);
-
-        if (result.isOk()) {
-          compiled = result.value.code;
-          this.compiledComponents.set(filePath, compiled);
-          this.cache.set(filePath, hash, compiled, []);
-        } else {
-          const err = result.error as CompilationError;
-          throw err;
-        }
-      }
-
-      return new Response(rewriteRuntimeImports(compiled!), {
-        headers: {
-          'Content-Type': 'application/javascript',
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-        },
-      });
-    } catch (error: any) {
-      console.error('Component serve error:', error);
-      return new Response(this.generateErrorComponent(error, filePath), {
-        headers: { 'Content-Type': 'application/javascript' },
-      });
-    }
-  }
-
+  /** A source file as JavaScript. Other files of the project are not for the browser. */
   private async serveModule(pathname: string): Promise<Response> {
-    let modulePath = pathname.replace('/__modules/', '');
-    let srcPath = path.join(this.config.root, modulePath);
+    const srcPath = this.sourceFile(pathname.slice('/__modules/'.length));
+    if (!srcPath) return new Response('console.error("Module not found")', { status: 404, headers: { 'Content-Type': 'application/javascript' } });
+    const content = await Bun.file(srcPath).text();
 
-    let file = Bun.file(srcPath);
-    if (!path.extname(srcPath)) {
-      // import './format' means format.ts, format.js or format/index.ts, as in a build.
-      for (const end of ['.ts', '.js', '.mjs', '.json', '/index.ts', '/index.js']) {
-        if (!(await Bun.file(srcPath + end).exists())) continue;
-        [modulePath, srcPath] = [modulePath + end, srcPath + end];
-        file = Bun.file(srcPath);
-        break;
-      }
-    }
-    if (!(await file.exists())) {
-      return new Response('console.error("Module not found")', { status: 404 });
-    }
-
-    // If it's a .pulse file, we must compile it!
-    if (modulePath.endsWith('.pulse')) {
-      const content = await file.text();
+    if (srcPath.endsWith('.pulse')) {
       const result = await this.safeCompiler!.compile(content, srcPath);
-
-      if (result.isOk()) {
-        const compiled = result.value.code;
-        return new Response(rewriteRuntimeImports(compiled), {
-          headers: { 'Content-Type': 'application/javascript' },
-        });
-      } else {
-        const err = result.error as CompilationError;
-        console.error('Module compilation error:', err);
-        return new Response(`console.error(${JSON.stringify(`Module compilation error: ${err.message}`)})`, {
-          status: 500,
-          headers: { 'Content-Type': 'application/javascript' }
-        });
-      }
+      if (result.isOk()) return this.javascript(result.value.code, srcPath);
+      const err = result.error as CompilationError;
+      console.error('Module compilation error:', err);
+      return new Response(`console.error(${JSON.stringify(`Module compilation error: ${err.message}`)})`, {
+        status: 500,
+        headers: { 'Content-Type': 'application/javascript' }
+      });
     }
-
-    // Other files a component imports, as the JavaScript a browser can load.
-    const kind = path.extname(srcPath);
-    if (kind === '.json') return this.javascript(`export default ${await file.text()};`);
-    if (/^\.[mc]?[jt]s$/.test(kind)) {
-      const transpiler = new Bun.Transpiler({ loader: 'ts', define: { 'process.env.NODE_ENV': '"development"' } });
-      return this.javascript(rewriteRuntimeImports(await transpiler.transform(await file.text())));
-    }
-
-    return new Response(file);
+    if (srcPath.endsWith('.json')) return this.javascript(`export default ${content};`);
+    const transpiler = new Bun.Transpiler({ loader: 'ts', define: { 'process.env.NODE_ENV': '"development"' } });
+    return this.javascript(await transpiler.transform(content), srcPath);
   }
 
-  private javascript(code: string): Response {
+  /** The file a module URL names: code in srcDir or the pages folder, or a file that such code imports. */
+  private sourceFile(url: string): string | undefined {
+    const root = path.resolve(this.config.root);
+    let names: string[];
+    try { names = decodeURIComponent(url).split(/[\\/]/); } catch { return; } // malformed URL
+    if (names.includes('..')) return;
+    const file = withExtension(path.join(root, ...names));
+    if (!file) return;
+    if (this.imported.has(file)) return file;
+    const inSource = [this.config.srcDir, this.config.pages.dir].some((dir) => file.startsWith(path.resolve(root, dir) + path.sep));
+    // Data can be private. It is sent when code that runs in the browser imports it.
+    return inSource && !file.endsWith('.json') && !names.some(isHidden) ? file : undefined;
+  }
+
+  /** Send code. What the file `from` imports by path can be asked for next. */
+  private javascript(code: string, from?: string): Response {
+    if (from) {
+      for (const { path: name } of new Bun.Transpiler({ loader: 'js' }).scanImports(code)) {
+        const file = /^\.\.?\//.test(name) && withExtension(path.resolve(path.dirname(from), name));
+        if (file) this.imported.add(file);
+      }
+      code = rewriteRuntimeImports(code);
+    }
     return new Response(code, { headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-cache, no-store, must-revalidate' } });
-  }
-
-  private generateErrorComponent(error: Error, path: string): string {
-    return `
-      export default function ErrorComponent() {
-        const el = document.createElement('div');
-        el.style.cssText = 'border: 2px solid red; padding: 20px; margin: 10px; background: #fff0f0; border-radius: 8px; font-family: monospace;';
-        el.innerHTML = \`
-          <h3 style="color: #d32f2f; margin-top: 0;">⚠️ Component Error</h3>
-          <p><strong>File:</strong> ${path}</p>
-          <div style="background: #ffebee; padding: 10px; border-radius: 4px; overflow-x: auto;">
-            <p style="margin: 0; color: #b71c1c;"><strong>Error:</strong> ${error.message.replace(/`/g, '\\`')}</p>
-          </div>
-          <pre style="margin-top: 10px; font-size: 11px; color: #555;">${(error.stack || '').replace(/`/g, '\\`')}</pre>
-        \`;
-        return el;
-      }
-    `;
   }
 
   private startFileWatcher(): void {
@@ -520,9 +384,6 @@ export class DevServer {
       (event) => {
         const filePath = event.file;
         console.log(`📝 File ${event.type}: ${path.basename(filePath)}`);
-
-        // Clear cache
-        this.cache.invalidate(filePath);
 
         // Handle HMR
         if (this.config.devServer.hmr) {
@@ -548,6 +409,12 @@ export class DevServer {
     this.server?.stop();
     console.log('\n👋 Dev server stopped\n');
   }
+}
+
+/** The code file at a path: import './format' means format.ts, format.js or format/index.ts, as in a build. */
+function withExtension(file: string): string | undefined {
+  const ends = ['', '.ts', '.js', '.mjs', '.json', '/index.ts', '/index.js'];
+  return ends.map((end) => path.normalize(file + end)).find((name) => /\.(pulse|json|[mc]?[jt]s)$/.test(name) && isFile(name));
 }
 
 const RUNTIME_URLS: Record<string, string> = {

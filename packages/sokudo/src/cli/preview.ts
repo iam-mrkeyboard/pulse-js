@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
+import { addresses, refusal, refused } from '../server/hosts';
 import { fileFor } from '../server/public-files';
 
 /** Policy the build recorded for a page URL (optimization.inlineCSS), so preview behaves like the host. */
@@ -64,10 +65,17 @@ export async function previewCommand(config: SokudoConfig): Promise<void> {
     process.exit(1);
   }
 
-  Bun.serve({ port, fetch: (req) => previewResponse(outDir, manifest, req) });
+  const { host } = config.devServer;
+  Bun.serve({
+    port,
+    hostname: host ?? 'localhost',
+    fetch: (req) => {
+      const reason = refusal(req, config.devServer);
+      return reason ? refused(reason) : previewResponse(outDir, manifest, req);
+    },
+  });
 
-  console.log(pc.gray('  Local:    ') + pc.cyan(`http://localhost:${port}`));
-  console.log(pc.gray('  Network:  ') + pc.cyan(`http://0.0.0.0:${port}`));
+  console.log(addresses(host, port));
   console.log(pc.gray('  Serving:  ') + pc.white(outDir));
   console.log('\n' + pc.gray('Press Ctrl+C to stop\n'));
 }

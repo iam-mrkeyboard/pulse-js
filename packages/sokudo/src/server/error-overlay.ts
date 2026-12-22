@@ -290,7 +290,7 @@ export class ErrorOverlay {
         ${error.file ? `
           <div class="location">
             <span class="location-icon">📄</span>
-            ${error.file}${error.line ? `:${error.line}` : ''}
+            ${this.escapeHTML(error.file)}${error.line ? `:${error.line}` : ''}
           </div>
         ` : ''}
       </div>

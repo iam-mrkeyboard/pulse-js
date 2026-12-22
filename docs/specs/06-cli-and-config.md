@@ -21,13 +21,14 @@ Requirements are numbered `CLI-FR-n`.
 | --- | --- |
 | `-c, --config <path>` | Config file. Default: `sokudo.config.ts` in the current directory, or built-in defaults with a warning. |
 | `-p, --port <n>` | Port for `dev` and `preview` |
+| `--host [address]` | Open `dev` and `preview` to your network, or listen on one address |
 | `-m, --minify` / `--no-minify` | Turn minification on or off for `build` |
 | `-d, --debug` | Print stack traces and compiler detail |
 | `-h, --help`, `-v, --version` | Usage, version |
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| CLI-FR-1 | Exit code 0 on success, 1 on any failure, including a failed build and an unknown command. | Met for build failures and unknown commands. Server-rendering failures exit 0, [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
+| CLI-FR-1 | Exit code 0 on success, 1 on any failure, including a failed build and an unknown command. | Met (unreleased) |
 | CLI-FR-2 | An unknown flag is rejected with the closest valid flag suggested. | Gap: silently ignored, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-3 | A busy port gives one clear line, or moves to the next free port and says so. | Gap: stack trace, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Gap: "Cache Hit Rate: NaN%", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
@@ -61,13 +62,15 @@ Requirements are numbered `CLI-FR-n`.
 | `optimization.prefetch` | `true` | **No** |
 | `optimization.compress` | `'both'` | Yes: `'gzip'`, `'brotli'`, `'both'` |
 | `devServer.port` | `3000` | Yes |
+| `devServer.host` | `'localhost'` | Yes (unreleased) |
+| `devServer.allowedHosts` | `[]` | Yes (unreleased): more names to answer to, such as a tunnel's |
 | `devServer.hmr` | `true` | Yes (turns live reload on or off) |
 | `devServer.open` | `false` | **No** |
 | `debug` | `false` | Yes |
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| CLI-FR-10 | Every option in the config type works. An option that is not implemented is not in the type. | Gap: 10 of 23 options are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
+| CLI-FR-10 | Every option in the config type works. An option that is not implemented is not in the type. | Gap: 10 of 25 options are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
 | CLI-FR-11 | The config is validated when loaded. Unknown keys and wrong types produce a warning that names the key. | Gap |
 | CLI-FR-12 | A `defineConfig()` helper gives editor completion without filling in defaults. | Proposed |
 

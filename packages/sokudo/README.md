@@ -26,6 +26,10 @@ sokudo preview   # serve dist/
 sokudo analyze   # dependency graph / which components are interactive
 ```
 
+`dev` and `preview` listen on `localhost`. Add `--host` to open them to your network, for
+example to test on a phone. Behind a tunnel or a proxy with its own name, add that name to
+`devServer.allowedHosts`.
+
 ## Exports
 
 | Specifier | Contents |

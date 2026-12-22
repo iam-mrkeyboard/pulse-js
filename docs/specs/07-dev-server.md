@@ -17,7 +17,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | `/__sokudo_client.js`, `/__sokudo/overlay.js` | Reload client and error overlay script |
 | `/__sokudo_hmr` | Reload WebSocket |
 | `/runtime/*` | Runtime modules, served to the browser by URL (no import map) |
-| `/components/*`, `/__modules/*`, `/__component` | Compiled components and modules |
+| `/__modules/*` | Source files as JavaScript |
 | Any other path that is not a page | A file from `public/`, as in the build |
 
 ## Requirements
@@ -35,6 +35,14 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | DEV-FR-9 | `devServer.open: true` opens the browser. | Gap: ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
 | DEV-FR-10 | Files a component imports by path (`.js`, `.ts`, `.json`, or without an extension) work in the browser as they do in a build. | Met (unreleased) |
 
+## What it answers
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| DEV-FR-20 | `sokudo dev` and `sokudo preview` listen on `localhost`. `--host` or `devServer.host` opens them to other computers. | Met (unreleased) |
+| DEV-FR-21 | A module URL gives code in `srcDir` or the pages folder, and files that such code imports. Any other file of the project, and names that start with a dot, give 404. | Met (unreleased) |
+| DEV-FR-22 | A request for a host name that is not `localhost`, an IP address, `devServer.host` or in `devServer.allowedHosts` gets 403, and so does a reload connection from a page of another site. | Met (unreleased) |
+
 ## Acceptance checks
 
 | Situation | Observable result | Test |
@@ -42,5 +50,6 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | A page served by `sokudo dev` | External scripts only, no import map; runtime modules served as JS; hydration keeps the server-rendered nodes | `tests/dev-csp.test.ts`, `tests/hydrate-devserver.test.ts` |
 | Load each of the 30 docs pages from `sokudo dev` in a browser | Hydrates with 0 errors and 0 CSP violations under `script-src 'self'` | Checked by hand for v0.18; to automate ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)) |
 | Click the counter to 5, then edit the counter's markup | The new markup shows and the count is still 5 | None yet ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)) |
+| Ask for a file no page imports, or with an unknown host name | 404, and 403 | `tests/dev-host.test.ts` |
 | Edit a component's `.css` import | Styles change without a reload | None yet |
 | Save a component with `{a +}` | The overlay names the file and line; fixing it clears the overlay without a manual reload | None yet ([#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46)) |
