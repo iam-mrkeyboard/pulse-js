@@ -65,6 +65,23 @@ The prototype also passes tests for behavior that is broken today: #29 (nested e
 
 `createSelector` compares every subscribed row on each change today. Looking up only the old and new key makes selection independent of the row count.
 
+**In the framework (2026-12-22).** The real core ([decision 0015](../decisions/0015-reactive-core.md)) replaces the old one under today's List and compiler. `bun run core` compares the two runtimes with the same compiled app.
+
+| What | v0.18 core | New core |
+| --- | --- | --- |
+| Create and clear 1,000 rows | 17.4 ms | 15.2 ms |
+| Update every 10th row | 1.89 ms | 1.75 ms |
+| Select a row | 0.044 ms | 0.003 ms |
+| Create and clear 1,000 nested rows | 86 ms | 89 ms (within noise) |
+| Memory per row, flat | 1,281 B | 675 B |
+| Memory per row, nested | 4,297 B | 2,287 B |
+| Hydrate 1,000 rows, first run (lowest) | 16.1 ms | 14.0 ms |
+| 10 memos into 1 effect, 1,000 writes | 18.6 ms | 0.8 ms |
+| Core, gzip | 895 B | 1,629 B |
+| Counter page, gzip | 4,835 B | 5,648 B |
+
+CPU figures are the lowest sample. By the median, creating rows is 5% faster and replacing them is the same. As the prototype predicted, the large gains on rows need the new list and direct row code. The real core is bigger than the prototype because it also handles failed memos, disposal during a run, endless loops and error reporting. Random tests found two bugs in those parts before release.
+
 ### 3. New list, one effect per row
 
 - **Update in place.** Today, replacing a row's object rebuilds its DOM, which also loses focus and typed text in that row. The prototype keeps the DOM and writes only the values that changed.
@@ -207,7 +224,7 @@ Known issues also got in the way: #17 (shorthand properties), #51 (dropped state
 | Topic | Before | Now |
 | --- | --- | --- |
 | Counter size target | Under 2.5 KB gzip | Looks cautious. Under 2 KB may be possible once fallbacks are added back. |
-| Reactive core | Spike, expected to cut memory | Tested: faster in every shape, but 1,152 B misses the "under 1 KB" goal |
+| Reactive core | Spike, expected to cut memory | Built: half the memory per row, but 1,629 B misses the "under 1 KB" goal |
 | Order of work | Core first, then size | Direct row code gives the largest gain on create and helps size too |
 | First paint | Idea 7, planned for v0.22 | Inlining critical CSS is the largest user-visible gain measured so far, and needs no runtime work |
 | Runtime rewrite | Expected to make pages feel faster | Mostly saves JavaScript size, memory and long tasks. Interactions improve by tens of milliseconds on heavy lists. |

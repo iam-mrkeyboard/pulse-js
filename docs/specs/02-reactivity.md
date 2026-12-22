@@ -1,6 +1,6 @@
 # Specs 02: Reactivity
 
-**Status** Describes v0.18.0 (`packages/sokudo/src/runtime/core.ts`). **Updated** 2026-12-18.
+**Status** Describes `packages/sokudo/src/runtime/core.ts` on master, after v0.18.0. **Updated** 2026-12-22. The design is in [decision 0015](../decisions/0015-reactive-core.md).
 
 **User story.** I change a value, and exactly the parts of the page that show it update, once, in a consistent state. Nothing I removed keeps running.
 
@@ -14,8 +14,8 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | --- | --- |
 | `createSignal(initial)` | Returns `[read, write]`. `write(value)` or `write(prev => next)`. |
 | `createEffect(fn)` | Runs `fn` now and again whenever a signal it read changes. If `fn` returns a function, it is called before the next run and on disposal. |
-| `createMemo(fn)` | A read-only signal holding the value of `fn`, recomputed when its inputs change. |
-| `createRoot(fn)` | Runs `fn(dispose)` and collects the effects created inside it. `dispose()` stops them all. |
+| `createMemo(fn)` | A read-only signal holding the value of `fn`. It computes when read, then again only after an input changed. |
+| `createRoot(fn)` | Runs `fn(dispose)` and collects the effects created inside it. `dispose()` stops them all. A rerun of the surrounding effect does not, and reads inside `fn` do not subscribe that effect. |
 | `createSelector(source, equals?)` | Returns `isSelected(key)`. When `source` changes, only the readers whose result changed rerun (typically 2 rows out of 1,000). |
 | `batch(fn)` | Defers effects until `fn` returns, then runs each affected effect once. |
 | `untrack(fn)` | Reads signals inside `fn` without subscribing. |
@@ -36,20 +36,23 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | ID | Requirement | Status |
 | --- | --- | --- |
 | RX-FR-10 | An effect runs once when created, then after every change to a signal it read in its last run. Its dependencies are recollected on every run. | Met |
-| RX-FR-11 | After one write, each affected effect runs **at most once**, after every memo it depends on is up to date. Diamond dependencies never show a mixed old and new state. | Gap: effects run once per path, [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31) |
+| RX-FR-11 | After one write, each affected effect runs **at most once**, after every memo it depends on is up to date. Diamond dependencies never show a mixed old and new state. | Met (unreleased) |
 | RX-FR-12 | Inside `batch`, no effect runs until the outermost batch ends, and then each runs once. | Met |
-| RX-FR-13 | An effect that writes a signal it reads is detected and reported, instead of overflowing the stack. | Gap: [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31) |
-| RX-FR-14 | An effect that throws does not stop other effects from running. The error is reported, not thrown into the code that wrote the signal. | Gap: [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30) |
-| RX-FR-15 | Memos compute lazily or at least never compute a value nobody reads twice per write. | Gap: eager memos, [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31) |
+| RX-FR-13 | An effect that writes a signal it reads runs again until the value settles. After 100 rounds it is reported as an endless loop and stopped, and the rest of the page keeps working. | Met (unreleased) |
+| RX-FR-14 | An effect that throws does not stop other effects from running. The error is reported, not thrown into the code that wrote the signal: in a browser as an uncaught error (`reportError`), elsewhere with `console.error`. An error in an effect's first run reaches the code that created it. | Met (unreleased) |
+| RX-FR-15 | A memo computes when it is read, at most once per change. If its new value equals the old one, its readers do not run. | Met (unreleased) |
+| RX-FR-16 | A memo that throws does so for every reader, and works again once its inputs change. | Met (unreleased) |
+| RX-FR-17 | A write inside an effect reaches other effects after the running effect finishes. | Met (unreleased) |
 
 ### Ownership and cleanup
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RX-FR-20 | Every effect belongs to the owner that was running when it was created: an enclosing effect or a `createRoot`. Disposing or rerunning the owner disposes its children first. | Gap: effects inside effects are never disposed, [#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29) |
+| RX-FR-20 | Every effect belongs to the owner that was running when it was created: an enclosing effect or a `createRoot`. Disposing or rerunning the owner disposes its children first. | Met (unreleased) |
 | RX-FR-21 | `onCleanup` registers with the current owner, whether an effect or a root, and runs when the owner reruns or is disposed. Called with no owner, it warns in development. | Met |
-| RX-FR-22 | A `<List>` row and a `<Show>` branch are owners. Removing a row or hiding a branch disposes everything created inside it. | Met for List rows (v0.16). Gap for Show branches, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
+| RX-FR-22 | A `<List>` row and a `<Show>` branch are owners. Removing a row or hiding a branch disposes everything created inside it. | Met for List rows, including nested lists. Partial for Show: a branch stops when the Show is disposed (unreleased), but keeps running while hidden, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
 | RX-FR-23 | A disposed effect never runs again, even if it was already queued. | Met |
+| RX-FR-25 | A cleanup that throws is reported and does not stop the others. | Met (unreleased) |
 | RX-FR-24 | `createSelector` drops a key's subscribers when the reading effect is disposed. | Met |
 
 ### Async (1.0)
@@ -62,14 +65,19 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 
 | Situation | Observable result | Test |
 | --- | --- | --- |
-| Effect reads `a` and `memo(a * 2)`; `setA(2)` | The effect runs once and sees `2/4` | None yet ([#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)) |
-| Two effects on one signal, the first throws | The second still runs; the setter's caller does not throw | None yet ([#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30)) |
-| Outer effect reruns three times, then the inner signal changes | The inner effect runs once | None yet ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29)) |
+| Effect reads `a` and `memo(a * 2)`; `setA(2)` | The effect runs once and sees `2/4` | `tests/reactive-graph.test.ts` |
+| Two effects on one signal, the first throws | The second still runs; the setter's caller does not throw | `tests/reactive-graph.test.ts` |
+| Outer effect reruns three times, then the inner signal changes | The inner effect runs once | `tests/reactive-graph.test.ts` |
 | `onCleanup` at the top of `createRoot`, then `dispose()` | The cleanup runs once | `tests/core.test.ts`, `tests/list.test.ts` |
 | `batch(() => { setA(1); setB(2); })` with one effect reading both | The effect runs once, after the batch | `tests/core.test.ts` |
 | `createSelector` read by 20 effects, selection moves | Only the effects for the old and new key rerun | `tests/core.test.ts` |
-| List row removed | Its effects stop running | None yet (behavior exists since v0.16, untested) |
+| List row removed | Its effects stop running, and so do those of a Show or List inside it | `tests/ownership-dom.test.ts` |
+| 300 random programs with nested effects, roots, memos, selectors and errors | After every write, each live effect has seen the current values and no disposed effect has run | `tests/reactive-fuzz.test.ts` |
 
 ## Known gaps
 
-The scheduler and ownership gaps ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31), [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34)) share one fix: an owner tree plus a two-phase scheduler (mark dirty, then run in order). That is how Solid and Preact signals avoid these problems. The [roadmap](../roadmap.md) puts it in v0.19. Any scheduler change must be checked against the js-framework-benchmark results first, because `select` and `update every 10th` depend on its speed ([benchmarks](../research/benchmarks.md)).
+- A signal cannot store a function, [#32](https://github.com/iam-mrkeyboard/pulse-js/issues/32).
+- A hidden Show branch keeps its DOM and keeps running, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34). Disposing it instead would lose what the user typed inside it, so this needs a decision.
+- Inside a `batch`, a memo that reads `isSelected(key)` shows the old result until the batch ends. `isSelected(key)` itself is current.
+
+Check a change to the scheduler against `bun run core` in [`benchmarks/lab`](../../benchmarks/lab), which compares two versions of the runtime.
