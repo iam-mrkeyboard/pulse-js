@@ -10,6 +10,23 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-23
+
+Your code does what you wrote: scripts are plain JavaScript, lists keep their rows, and events and forms work as in HTML. Pulse is now called Sokudo. This release has many breaking changes, each with what to do. The package is not on npm yet.
+
+### Performance
+
+js-framework-benchmark, nine CPU tests, everything in the same run ([full results](docs/research/benchmarks.md#js-framework-benchmark)):
+
+| | v0.18 | v0.19 | Solid 2.0.0-rc.18 |
+| --- | --- | --- | --- |
+| Time compared with vanilla JS, geometric mean | 1.17× | **1.08×** | 1.10× |
+| Memory with 1,000 rows | 2.89 MB | **2.50 MB** | 2.91 MB |
+| JavaScript of `examples/counter`'s page, gzip | 4.7 KB | **3.4 KB** | not measured |
+| All runtime modules, gzip | 7.0 KB | 8.7 KB | not measured |
+
+Code that calls the runtime directly, without components, clears rows about 17% slower ([#125](https://github.com/iam-mrkeyboard/pulse-js/issues/125)).
+
 ### Changed
 
 - **`sokudo dev` and `sokudo preview` listen on `localhost` only.** Add `--host`, or set `devServer.host`, to open them to your network. A tunnel or proxy with its own name needs that name in `devServer.allowedHosts`.
@@ -38,13 +55,13 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
   - **Without a `key`, an item replaced in the same place keeps its row.** Give a `key` when rows hold state and items are replaced by unrelated ones.
   - **`data-p-key` is only on rows of the server's HTML, and only when the List has a `key`.**
   - **`virtual` and `flip` are removed** from the `List` function. `<List>` in a template never had them.
-- **Templates compile to plain DOM code** ([decision 0016](docs/decisions/0016-templates-as-dom-code.md)). The browser no longer interprets bindings from the markup. The counter page is 3.4 KB gzip instead of 5.5 KB, creating 1,000 rows takes about a third less time, and rows with nested parts about 60% less. Check these when you upgrade:
+- **Templates compile to plain DOM code** ([decision 0016](docs/decisions/0016-templates-as-dom-code.md)). The browser no longer interprets bindings from the markup. Creating 1,000 rows takes about a third less time, and rows with nested parts about 60% less. Check these when you upgrade:
   - **Children appear only where the component puts them**, with `<slot />` or `{props.children}`. A component with neither used to get them at its end.
   - **Markup that browsers rearrange fails the build**, for example `<div>` in `<p>`, or `<tr>` at the top of a component. The error names both elements. Rows directly in a `<table>` get the `<tbody>` a browser would add.
   - **A `<Show>` or `<List>` can't be the only content of a row in a table or select.** Filter the array in `each`, or put it inside the `<tr>`.
   - **Errors in row and branch expressions are logged** as `[Sokudo] Error in a template expression`. They were silent.
   - **The attributes `each`, `when`, `key`, `fallback`, `data-bindings`, `data-template-id`, `data-pulse-component`, `data-p-list` and `data-p-c` are gone from the page.** Don't select on them in CSS or tests.
-- **New reactive core** ([decision 0015](docs/decisions/0015-reactive-core.md)). Same functions, about half the memory per list row, and 700 to 800 B more gzip per interactive page. Three behaviors change:
+- **New reactive core** ([decision 0015](docs/decisions/0015-reactive-core.md)). Same functions, about half the memory per list row. Three behaviors change:
   - **`createMemo` computes when it is read**, not when it is created. If you used a memo for a side effect, use `createEffect`.
   - **An error in an effect no longer reaches the code that wrote the signal.** It is reported as an uncaught error in the browser, and the other effects still run. An error in an effect's first run still reaches the code that created it.
   - **A write inside an effect runs other effects after that effect finishes**, not in the middle of it.
@@ -102,6 +119,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Security
 
+- **Upgrade if you use the development server.** This release changes which files it sends and who can reach it (see Changed).
 - **A `javascript:` URL from an expression is replaced** by `about:blank#blocked` in `href`, `src`, `action`, `formaction` and `data` ([#94](https://github.com/iam-mrkeyboard/pulse-js/issues/94)).
 - **Rendering pages loads no files from the network.** `sokudo build` and `sokudo dev` used to request the iframes and stylesheets a page names. happy-dom is updated to version 21, which also fixes its published security advisories.
 

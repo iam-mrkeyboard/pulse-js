@@ -2,7 +2,7 @@
 
 **A Bun-native web framework** that compiles `.pulse` components to direct DOM updates with fine-grained signals. Pages without interactivity ship no JavaScript, and production pages run under a strict Content Security Policy with no configuration.
 
-[![Version](https://img.shields.io/badge/version-0.18.0-blue.svg)](https://github.com/iam-mrkeyboard/pulse-js)
+[![Version](https://img.shields.io/badge/version-0.19.0-blue.svg)](https://github.com/iam-mrkeyboard/pulse-js)
 [![CI](https://github.com/iam-mrkeyboard/pulse-js/actions/workflows/ci.yml/badge.svg)](https://github.com/iam-mrkeyboard/pulse-js/actions/workflows/ci.yml)
 [![Bun](https://img.shields.io/badge/Bun-Native-black.svg)](https://bun.sh)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
