@@ -1,0 +1,6 @@
+<script>
+  import Badge from './Badge.pulse';
+  const [rows, setRows] = createSignal([]);
+  const api = (window.app = { rows: () => rows(), setRows: (v) => setRows(v) });
+</script>
+<div class="table"><List each={rows()} as="row" key={row.id}><div class="row"><span class="c1">{row.id}</span><span class="c2">{row.label}</span><Badge text={row.label} /><Show when={row.open}><div class="more"><em>{row.note}</em><List each={row.tags} as="tag" key={tag.id}><u>{tag.t}</u></List></div></Show></div></List></div>

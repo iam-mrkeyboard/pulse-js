@@ -1,0 +1,10 @@
+out/
+src/*.compiled.js
+hydration/hcur.js
+hydration/e-*.js
+hydration/cur.*
+hydration/new.*
+page/gen/
+page/app/src/pages/
+page/app/dist/
+page/app/.sokudo/
