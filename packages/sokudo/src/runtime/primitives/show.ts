@@ -1,4 +1,4 @@
-import { createEffect } from '../core.js';
+import { createEffect, createScope } from '../core.js';
 import { P_SHOW } from '../ssr-markers.js';
 
 export type ShowProps = {
@@ -18,6 +18,9 @@ export function Show(props: ShowProps) {
   let cachedFalseNodes: Node[] | null = null;
   let currentNodes: Node[] = [];
   let isHydrating = false;
+  // Branches are cached and stay live while hidden, so they belong to the Show, not to
+  // the effect below (its rerun would dispose them). They stop when the Show is disposed.
+  const branch = createScope();
 
   if (props.host) {
     props.host.setAttribute(P_SHOW, '1');
@@ -79,7 +82,7 @@ export function Show(props: ShowProps) {
         targetNodes = cachedTrueNodes;
       } else {
         try {
-          const content = props.children();
+          const content = branch(props.children);
           if (content.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
             targetNodes = Array.from(content.childNodes);
           } else {
@@ -94,7 +97,7 @@ export function Show(props: ShowProps) {
       targetNodes = cachedFalseNodes;
     } else if (props.fallback) {
       try {
-        const content = props.fallback();
+        const content = branch(props.fallback);
         if (content.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
           targetNodes = Array.from(content.childNodes);
         } else {

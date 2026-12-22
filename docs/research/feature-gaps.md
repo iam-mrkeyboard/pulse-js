@@ -7,7 +7,7 @@
 | Feature | Sokudo 0.18 | Solid 2 | Svelte 5 | Astro 7 | Sokudo issue |
 | --- | --- | --- | --- | --- | --- |
 | Fine-grained reactivity | ✅ | ✅ | ✅ | via island framework | — |
-| Correct reactive core (ownership, glitch-free, error isolation) | ◐ | ✅ | ✅ | — | [#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31), [#93](https://github.com/iam-mrkeyboard/pulse-js/issues/93) |
+| Correct reactive core (ownership, glitch-free, error isolation) | ✅ (unreleased) | ✅ | ✅ | — | [Decision 0015](../decisions/0015-reactive-core.md); hidden Show branches: [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
 | TypeScript in components | ❌ | ✅ | ✅ | ✅ | [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 | Two-way binding | ◐ (signals, value and checked only) | ❌ by design | ✅ | — | [#92](https://github.com/iam-mrkeyboard/pulse-js/issues/92) |
 | Deep reactive stores | ❌ | ✅ | ✅ (`$state` proxies) | — | None yet |

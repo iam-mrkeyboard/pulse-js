@@ -48,9 +48,9 @@ Vue 3.6's reactivity was rewritten on [alien-signals](https://github.com/stackbl
 - dependencies kept as linked lists instead of `Set`s
 - a push-then-pull update that marks dirty nodes and computes each derived value at most once, in order, without glitches
 
-Sokudo's `core.ts` uses a `Set` of subscribers per signal and a `Set` of dependencies per effect, runs effects synchronously, and has no glitch-free ordering or owner tree ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)).
+Sokudo's v0.18 `core.ts` used a `Set` of subscribers per signal and a `Set` of dependencies per effect, ran effects synchronously, and had no glitch-free ordering or owner tree ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)).
 
-**Verdict: Spike.** Rewrite the core on the same algorithm (MIT-licensed, study the source) rather than importing the package. That fixes the v0.19 correctness issues and should reduce memory. Keep the size budget: the whole Sokudo core is 789 B gzip today, and alien-signals with all exports is 1,935 B. Measure create, update and dispose on 10,000 nodes before and after.
+**Verdict: Spike.** Rewrite the core on the same algorithm (MIT-licensed, study the source) rather than importing the package. That fixes the v0.19 correctness issues and should reduce memory. Keep the size budget: the whole Sokudo core is 789 B gzip today, and alien-signals with all exports is 1,935 B. Measure create, update and dispose on 10,000 nodes before and after. Done in [decision 0015](../decisions/0015-reactive-core.md).
 
 ### Solid 2 and Vue Vapor: compiled templates confirm the direction
 

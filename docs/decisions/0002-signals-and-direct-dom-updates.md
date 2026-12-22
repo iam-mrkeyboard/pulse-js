@@ -11,5 +11,5 @@ The v0.16 micro benchmarks compared one effect per binding writing `textContent`
 **Consequence.**
 
 - Updates cost one write per changed binding. A component function runs once, not on every change.
-- Correctness depends on the reactive core: ownership, glitch-free ordering and error isolation ([specs 02](../specs/02-reactivity.md)). v0.18 has gaps in all three ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)). The fix must keep direct writes on the hot path and must be benchmarked before merge.
+- Correctness depends on the reactive core: ownership, glitch-free ordering and error isolation ([specs 02](../specs/02-reactivity.md)). v0.18 had gaps in all three ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)). [0015](0015-reactive-core.md) closes them and keeps direct writes on the hot path.
 - React components cannot be used in Sokudo (a non-goal in the [product overview](../specs/00-overview.md#not-goals)).

@@ -19,7 +19,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
   - component children ([#63](https://github.com/iam-mrkeyboard/pulse-js/issues/63))
   - the List hydration crash ([#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88))
   - not being on npm ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49))
-- **Next:** v0.19 Correctness. Start with [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80), the script compiler, then the reactivity owner tree and scheduler ([#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29), [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31)).
+- **Next:** v0.19 Correctness. Start with [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80), the script compiler. The reactivity owner tree and scheduler are done ([decision 0015](decisions/0015-reactive-core.md)).
 
 ## Milestones
 
@@ -37,7 +37,7 @@ After 1.0: the Vite plugin and Node.js support ([research](research/bun-vs-vite.
 
 The milestone of every open issue. GitHub milestones mirror this list; when they differ, GitHub is updated to match this file.
 
-### v0.19 Correctness (44)
+### v0.19 Correctness (41)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
 - [#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11) Non-bubbling events (mouseenter, focus, scroll…) fire on ancestors via capture delegation
@@ -48,9 +48,6 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17) Compiler: transformExpression ignores scope — shorthand props and shadowing params break the build; ES2021+ syntax leaks accessor source into HTML
 - [#18](https://github.com/iam-mrkeyboard/pulse-js/issues/18) Compiler: List row variable used only via spread (...row) is dropped from the closure and renders empty
 - [#19](https://github.com/iam-mrkeyboard/pulse-js/issues/19) Build: client bundle errors are reported only as "Bundle failed" (Bun.build throws AggregateError)
-- [#29](https://github.com/iam-mrkeyboard/pulse-js/issues/29) Reactivity: effects created inside an effect are never disposed (leak + duplicate runs)
-- [#30](https://github.com/iam-mrkeyboard/pulse-js/issues/30) Reactivity: a throwing effect aborts notification of remaining subscribers and throws into the setter caller
-- [#31](https://github.com/iam-mrkeyboard/pulse-js/issues/31) Reactivity scheduler: no dedup/topological order (redundant runs), self-writing effect overflows the stack, eager memos
 - [#32](https://github.com/iam-mrkeyboard/pulse-js/issues/32) Signals cannot store functions (setter treats them as updaters) — undocumented
 - [#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33) List: row index is never updated when keyed rows move (stale {index} and handlers)
 - [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) Show: branch effects created after mount are unowned — leak after the row is removed, keep running while hidden
