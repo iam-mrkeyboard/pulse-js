@@ -71,7 +71,7 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
 - [#91](https://github.com/iam-mrkeyboard/pulse-js/issues/91) Dev server prints 'Ready in 0ms': process.uptime() seconds labeled as milliseconds
 
-### v0.21 Developer experience (11)
+### v0.21 Developer experience (13)
 
 - [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) Dev: page compile errors return HTTP 200 with "SSR Error: Bundle failed" instead of the error overlay
 - [#55](https://github.com/iam-mrkeyboard/pulse-js/issues/55) VS Code extension: tree-sitter-html.wasm is not copied to server/out — language server fails to start (ENOENT)
@@ -84,6 +84,8 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73) Show fallback with markup (as documented: fallback={<p>…</p>}) fails the build — only text fallbacks work
 - [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) "HMR" is a full page reload for every .pulse edit (even style-only); hot-update client path is dead code
 - [#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87) VS Code extension still Pulse-branded throughout (language id, settings pulse.*, grammar scopes, diagnostics source, classes)
+- [#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118) Dev server: importing an npm package by name stops the page from hydrating
+- [#119](https://github.com/iam-mrkeyboard/pulse-js/issues/119) Compiler: `&quot;` and other character references in a quoted handler are not decoded
 
 ### v0.22 App features (5)
 
