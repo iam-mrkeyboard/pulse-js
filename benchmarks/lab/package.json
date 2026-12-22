@@ -10,7 +10,7 @@
     "nested": "node verify.mjs n-cur,n-sig,n-block,n-solid,n-svelte && node cpu.mjs n-cur,n-sig,n-block,n-solid,n-svelte 3 nested && node heap.mjs n-cur,n-sig,n-block,n-solid,n-svelte",
     "hydrate": "node hydration/run.mjs",
     "graph": "bun graph.ts",
-    "core": "bun compile.ts && bun hydration/build.ts && bun core/build.ts && node cpu.mjs old-flat,new-flat 6 core-flat && node cpu.mjs old-nested,new-nested 4 core-nested && node heap.mjs old-flat,new-flat,old-nested,new-nested && node hydration/run.mjs old-hydrate,new-hydrate ../out",
+    "core": "bun core/build.ts && node cpu.mjs old-flat,new-flat 6 core-flat && node cpu.mjs old-nested,new-nested 4 core-nested && node heap.mjs old-flat,new-flat,old-nested,new-nested && node hydration/run.mjs old-hydrate,new-hydrate ../out",
     "test": "bun test ./core2.test.ts",
     "calls": "node verify.mjs c-cur,c-sig,c-block,c-guard,c-solid,c-svelte && node cpu.mjs c-cur,c-sig,c-block,c-guard,c-solid,c-svelte 5 calls && node heap.mjs c-cur,c-sig,c-block,c-guard,c-solid,c-svelte",
     "page": "node page/run.mjs 7 && node page/run.mjs 4 4 cur,cur-inline,cur-cv,proto,proto-inline,proto-cv && node page/where.mjs cur,proto,solid,svelte",
