@@ -9,6 +9,7 @@ import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
 import { GLOBALS, RUNTIME, applyEdits, outerReferences, parseExpression, readEdits, type Bindings, type Edit } from './scope';
 import * as acorn from 'acorn';
+import { walk } from 'estree-walker';
 import { createHash } from 'node:crypto';
 
 export interface TemplateOptions {
@@ -106,6 +107,7 @@ export class TemplateTransformer {
         }
       }
       edits.push(...readEdits(references, bindings, 'template', start));
+      if (use === 'handler') edits.push(...elementReads(isBody ? node.expression.body : node));
       const result = applyEdits(code, edits, node.start, node.end);
       return isBody ? result.slice(before.length, -3).trim() : result;
     };
@@ -488,6 +490,21 @@ export function styleClass(css: string, prefix = 'ps'): { cls: string; rule: str
 
 const shorten = (code: string) => { const text = code.trim().replace(/\s+/g, ' '); return text.length > 60 ? `${text.slice(0, 60)}…` : text; };
 
+/** The element of an event handler, in compiled code. */
+const ELEMENT = '_$this';
+
+/** `this` in a handler is its element, as in plain HTML. Functions and classes inside have their own. */
+function elementReads(handler: any): Edit[] {
+  const edits: Edit[] = [];
+  walk(handler, {
+    enter(node: any) {
+      if (node.type === 'ThisExpression') edits.push({ start: node.start, end: node.end, text: ELEMENT });
+      else if (/^(FunctionExpression|FunctionDeclaration|ClassBody)$/.test(node.type)) this.skip();
+    },
+  });
+  return edits;
+}
+
 /** An expression, and where it is in the template: exactly, or `near` for one in quotes. */
 interface Source {
   code: string;
@@ -571,6 +588,7 @@ export function compileHandler(code: string, rowVars: string[], declared: (name:
   }
   const event = rowVars.includes('e') || declared('e') ? '_$e' : 'e';
   const index = rowVars.includes('index') ? '_$i' : 'index';
+  if (uses(ELEMENT)) prelude.push(`const ${ELEMENT} = ${event}.currentTarget;`);
   if (free('event')) prelude.push(`const event = ${event};`);
   if (cur && free('row')) prelude.push(`const row = ${cur};`);
 
