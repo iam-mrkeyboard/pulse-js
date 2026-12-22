@@ -29,17 +29,26 @@ Run one file with `bun test packages/sokudo/tests/list.test.ts`, or one test by 
 
 ## Hydration and CSP checks in a real browser
 
-The tests run in happy-dom. Before a release, also check every page in Chrome. It is not in CI yet ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)).
+The tests run in happy-dom. CI also checks every page in Chrome. To run it here:
 
 ```bash
 bun run build
-bun benchmarks/micro/check-pages.ts production   # the built docs site and counter, with default-src 'self'
-bun benchmarks/micro/check-pages.ts dev          # sokudo dev, with script-src 'self', compared with the built pages
+bun run check:pages       # the built docs site and counter, with default-src 'self'
+bun run check:pages dev   # sokudo dev, with script-src 'self', compared with the built pages
 ```
 
 It opens every page and clicks every button. A page fails on a console error or warning, an exception, a missing file, a CSP violation, text that changes when the page hydrates, or a development page that looks different from the built one. It lists the buttons that changed nothing: check those by hand. Set `CHROME` if Chrome is not at `/usr/bin/google-chrome-stable`.
 
 Record the result in the release review ([roadmap](../roadmap.md#release-review-gate)).
+
+## The packages
+
+```bash
+bun run build:sokudo
+bun run check:package
+```
+
+It packs `sokudo` and `create-sokudo`, makes an app with them outside this repository, installs, typechecks and builds it, and clicks its counter in Chrome with `sokudo preview` and `sokudo dev`. It finds what the tests cannot: a file missing from the package, or an import that only works inside this repository.
 
 ## Writing tests
 
@@ -54,16 +63,14 @@ Record the result in the release review ([roadmap](../roadmap.md#release-review-
 
 `.github/workflows/ci.yml` runs on every push to `master` and every pull request, on `ubuntu-24.04`:
 
-1. Checkout (`actions/checkout@v5`)
-2. Set up Bun (`oven-sh/setup-bun@v2`, `bun-version: latest`)
-3. `bun install --frozen-lockfile`
-4. `bun run build:sokudo`
-5. `bun run typecheck`
-6. `bun test`
-7. `bun run build:docs` and `bun run build:examples`
+| Job | What it runs |
+| --- | --- |
+| **test** | Install from the lock file, build, typecheck, `bun test`, and the docs site and example builds. Twice: on the oldest Bun we support, and on the one in `packageManager` (`package.json`). |
+| **browser** | [Every page in Chrome](#hydration-and-csp-checks-in-a-real-browser), built and in development, and the [packages as a user gets them](#the-packages) |
+
+The token can only read. Actions are pinned by commit, with the version in a comment, and Dependabot proposes updates once a month. To move to a new Bun, change `packageManager` and the workflow together; a test compares them.
 
 **Missing, and tracked:**
 
-- **Supply chain and pinning ([#89](https://github.com/iam-mrkeyboard/pulse-js/issues/89)):** a pinned minimum Bun version alongside `latest`, actions pinned by SHA, and least-privilege tokens.
-- **Browser and tooling coverage ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)):** real-browser tests with a CSP check on every docs page, lint and format, coverage, and the VS Code extension build.
+- **Tooling ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)):** lint and format, test coverage, Windows and macOS, and the VS Code extension build.
 - **Size budget ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96), [big ideas](../research/big-ideas.md#2-a-size-budget-that-fails-the-build)):** fail when the runtime or counter page grows.

@@ -63,3 +63,10 @@ test('every source file of the package is used', () => {
   const all = [...new Bun.Glob('**/*.ts').scanSync(source)];
   expect(all.filter((name) => !used.has(path.join(source, name)))).toEqual([]);
 });
+
+test('CI tests the oldest Bun we support and the one we develop on', () => {
+  const versions = JSON.parse(read('.github/workflows/ci.yml').match(/bun: (\[.*\])/)![1].replaceAll("'", '"'));
+  const minimum = (file: string) => JSON.parse(read(file)).engines.bun.replace('>=', '');
+  expect(versions).toEqual([minimum('packages/sokudo/package.json'), JSON.parse(read('package.json')).packageManager.replace('bun@', '')]);
+  expect(minimum('packages/create-sokudo/package.json')).toBe(versions[0]);
+});

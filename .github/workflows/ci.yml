@@ -5,32 +5,52 @@ on:
     branches: [master]
   pull_request:
 
+# Pull requests run code from their authors, so the token can only read.
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run of the old one. Every commit on master is checked.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
-  sokudo:
-    name: install / typecheck / test / build
+  test:
+    name: test (Bun ${{ matrix.bun }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # The minimum in packages/sokudo/package.json, and the version in the root package.json.
+        bun: ['1.4.0', '1.5.0']
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version: latest
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ matrix.bun }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build:sokudo
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build:docs
+      - run: bun run build:examples
 
-      - name: Install dependencies (bun workspaces)
-        run: bun install --frozen-lockfile
-
-      - name: Build framework (packages/sokudo)
-        run: bun run build:sokudo
-
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: Test
-        run: bun test
-
-      - name: Build docs site (apps/docs) and examples
-        run: |
-          bun run build:docs
-          bun run build:examples
+  browser:
+    name: every page and a new app, in Chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run check:pages
+      - run: bun run check:pages dev
+      - run: bun run check:package
