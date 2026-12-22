@@ -47,7 +47,7 @@ Inlining the CSS needed for first paint removes the stylesheet request, but [001
 
 Meta-tag CSP cannot set `frame-ancestors` or reporting, so the headers file is the stronger default. The `criticalCSS` config option exists and is ignored today ([#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)).
 
-**Verdict: Spike.** Measure cold first paint on the docs site with and without inlining. Keep the default strict.
+**Verdict: Tested, looks worth adopting.** On the docs site, first paint on slow 4G drops from 1,360 to 760 ms, with 0 violations and identical pixels. Sites that already send `default-src 'self'` without the hash would lose their styles, so it should start as an option ([experiment](performance-experiments.md#inline-css-on-the-docs-site-under-strict-csp)).
 
 ### Preload what the page will import
 
