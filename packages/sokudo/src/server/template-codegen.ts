@@ -19,6 +19,7 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$tmpl: ['tmpl', 'sokudo/runtime/dom'],
   _$text: ['textNode', 'sokudo/runtime/dom'],
   _$end: ['rangeEnd', 'sokudo/runtime/dom'],
+  _$str: ['str', 'sokudo/runtime/dom'],
   _$bind: ['bind', 'sokudo/runtime/dom'],
   _$attr: ['setAttr', 'sokudo/runtime/dom'],
   _$component: ['component', 'sokudo/runtime/dom'],
@@ -93,7 +94,7 @@ export class TemplateCodegen {
       const target = nodeAt(op.path);
       switch (op.type) {
         case 'text':
-          bindings += this.effect(`${target}.data = (${op.code}) ?? '';`, nested, target);
+          bindings += this.effect(`${target}.data = ${this.use('_$str')}(${op.code});`, nested, target);
           break;
         case 'attribute':
           bindings += this.effect(this.attribute(op, target), nested);
@@ -153,7 +154,7 @@ export class TemplateCodegen {
 
   private fallback(code: string): string {
     const server = this.id('s'), text = this.id('n');
-    return `(${server}) => {\n  const ${text} = ${server} || document.createTextNode('');\n  ${this.effect(`${text}.data = (${code}) ?? '';`, true, text)}  return ${text};\n}`;
+    return `(${server}) => {\n  const ${text} = ${server} || document.createTextNode('');\n  ${this.effect(`${text}.data = ${this.use('_$str')}(${code});`, true, text)}  return ${text};\n}`;
   }
 
   private template({ html, ns }: Block, fragment = false): string {

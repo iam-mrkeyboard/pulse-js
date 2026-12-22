@@ -335,10 +335,10 @@ export default function ${componentName}(props) {
       // afterwards would turn them into literal "${props.x}" text). Prop values are
       // HTML-escaped: they are data, not markup.
       const staticHTML = escapeTemplate((scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '') + processedTemplate)
-        .replace(/\u0000PULSEPROP:(\w+)\u0000/g, (_m, name) => '${__esc(props.' + name + ')}');
+        .replace(/\u0000PULSEPROP:(\w+)(!?)\u0000/g, (_m, name, text) => '${__esc(props.' + name + (text && ', true') + ')}');
 
       if (usesProps) {
-        moduleCode += `const __esc = (v) => v == null ? '' : String(v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');\n`;
+        moduleCode += `const __esc = (v, text) => v == null || (text && v === false) ? '' : String(v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');\n`;
       }
       moduleCode += `export default function ${componentName}(props = {}) {\n`;
       moduleCode += `  const render = () => \`${staticHTML}\`;\n`;
@@ -384,7 +384,7 @@ export default function ${componentName}(props) {
     if (node.type === 'expression') {
       const code = (node.content || '').trim();
       const m = /^(?:props\.)?([A-Za-z_$][\w$]*)$/.exec(code);
-      return m ? PROP(m[1]) : `{${code}}`;
+      return m ? PROP(`${m[1]}!`) : `{${code}}`; // `!`: text, where false shows nothing
     }
     if (node.type === 'element') {
       let attrs = '';
