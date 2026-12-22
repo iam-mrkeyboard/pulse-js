@@ -15,14 +15,14 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
   - a dev server with live reload
 - **What blocks real use:**
   - not being on npm ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49))
-- **Next:** the rest of v0.19 Correctness: scoped CSS, build output and components in tables. The reactive core ([0015](decisions/0015-reactive-core.md)), templates as direct code ([0016](decisions/0016-templates-as-dom-code.md)), List ([0017](decisions/0017-list-updates-in-place.md)) and the script compiler ([0018](decisions/0018-scripts-as-javascript.md)) are done.
+- **Next:** release v0.19.0. The reactive core ([0015](decisions/0015-reactive-core.md)), templates as direct code ([0016](decisions/0016-templates-as-dom-code.md)), List ([0017](decisions/0017-list-updates-in-place.md)), the script compiler ([0018](decisions/0018-scripts-as-javascript.md)) and the build fixes are done. Scoped CSS and components in tables moved to v0.20: they need components without a wrapper element, which is a breaking change of its own.
 
 ## Milestones
 
 | Milestone | Outcome | Exit check |
 | --- | --- | --- |
-| **v0.19 Correctness** | Everything the specs say works today, works: script compiler, reactivity, events, lists, hydration, server output, scoped CSS, build errors. | Every gap in specs 01–05 linked to a v0.19 issue is Met and has a test. The docs site and `examples/counter` hydrate with 0 errors and 0 CSP violations in an automated browser test. The js-framework-benchmark geometric mean is no worse than v0.18's 1.14–1.16× vanilla on the same machine. |
-| **v0.20 Published as Sokudo** | Anyone can run `bun create sokudo my-app`. No Pulse names remain except the `.pulse` extension. The docs site, README and SECURITY.md are true. CI is hardened and runs a real-browser test. | On a clean machine with only Bun installed: scaffold from npm, build, preview, and see the counter work. `grep -ri pulse` on the built output finds only `.pulse` file names. Every config option is honored or removed. |
+| **v0.19 Correctness** | Everything the specs say works today, works: script compiler, reactivity, events, lists, hydration, server output, build errors. | Every gap in specs 01–05 linked to a v0.19 issue is Met and has a test. The docs site and `examples/counter` hydrate with 0 errors and 0 CSP violations in an automated browser test. The js-framework-benchmark geometric mean is no worse than v0.18's 1.14–1.16× vanilla on the same machine. |
+| **v0.20 Published as Sokudo** | Components work inside tables and lists, and their CSS stays inside. Anyone can run `bun create sokudo my-app`. No Pulse names remain except the `.pulse` extension. The docs site, README and SECURITY.md are true. CI is hardened and runs a real-browser test. | On a clean machine with only Bun installed: scaffold from npm, build, preview, and see the counter work. `grep -ri pulse` on the built output finds only `.pulse` file names. Every config option is honored or removed. |
 | **v0.21 Developer experience** | TypeScript in `.pulse` with `sokudo check`, hot reload that keeps state, an error overlay for every compile error, and a working VS Code extension. | Edit a component while a counter shows 5: the change appears and the count stays 5. A type error in a page fails `sokudo check` with file and line, and shows in the editor. Every compile error from the [SFC spec](specs/01-sfc-format.md) shows in the overlay. |
 | **v0.22 App features** | File-based routing with layouts and dynamic routes, build-time data loading, `<head>` management, and server rendering without fake browser globals. | The docs site's blog uses `[slug].pulse`, a layout, `load()` and per-page `<title>` and meta tags. `typeof window` is `'undefined'` during server rendering. |
 | **1.0** | Islands, and the speed and size targets met. | Only interactive components hydrate, with `hydrate="visible"` working. js-framework-benchmark geomean at or below Solid 2's in the same run. All runtime modules together ≤ 6 KB gzip. The release review gate passes with no open bug of crash, data-loss or security severity. |
@@ -33,43 +33,40 @@ After 1.0: the Vite plugin and Node.js support ([research](research/bun-vs-vite.
 
 The milestone of every open issue. GitHub milestones mirror this list; when they differ, GitHub is updated to match this file.
 
-### v0.19 Correctness (8)
+### v0.19 Correctness (0)
+
+Every issue is fixed. The release review is next.
+
+
+### v0.20 Published as Sokudo (27)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
-- [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) public/ directory is not copied to dist on build; dev serves it under /public/ instead of /
-- [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) sokudo build exits 0 when SSR throws (e.g. ReferenceError) — ships pages that fail at runtime
-- [#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60) Scoped CSS leaks into child components (descendant-selector scoping: parent 'p {}' styles child <p>)
-- [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61) CSS scoper: :global() mid-selector left in output (invalid CSS); commas inside :is()/:where()/:not() split the selector
-- [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62) @keyframes names are not scoped — same-named animations in different components collide
-- [#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79) Production source maps are on by default (sourcemap ?? true) — full source published unless opted out
-- [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) Components inside <table>/<tbody>/<ul> corrupt the page: <tr>/<td> stripped, rows hoisted out, sibling elements vanish (wrapper <div>)
-
-### v0.20 Published as Sokudo (24)
-
 - [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) Leftover Pulse names in runtime/markup after Sokudo rename
 - [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
 - [#21](https://github.com/iam-mrkeyboard/pulse-js/issues/21) Unreferenced modules shipped in the package: dev/error-overlay-v2, dev/auto-fixer, llm/code-understanding
 - [#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22) package.json metadata: claims Node >=18 support (Bun-only), bogus bun peerDependency, @types/acorn in dependencies
 - [#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23) js-framework-benchmark runtime copy has drifted from packages/sokudo (dom, list, show differ)
-- [#24](https://github.com/iam-mrkeyboard/pulse-js/issues/24) Docs site: remove scratch pages, add getting started, references (SFC, runtime API, config, CLI), SSR/hydration, CSP/deploy, migration
 - [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
 - [#26](https://github.com/iam-mrkeyboard/pulse-js/issues/26) Project docs: ARCHITECTURE.md, versioning/release policy, browser support matrix, RFC process, governance, 1.0 criteria
 - [#27](https://github.com/iam-mrkeyboard/pulse-js/issues/27) Make ROADMAP actionable: milestones, project board, linked issues, area labels
 - [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
 - [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) Config options are declared but ignored (target, splitting, defaultLayout, criticalCSS, prefetch, devServer.open, …)
 - [#45](https://github.com/iam-mrkeyboard/pulse-js/issues/45) SECURITY.md is outdated (still Pulse, lists 0.17.x as supported, no scope)
-- [#48](https://github.com/iam-mrkeyboard/pulse-js/issues/48) sokudo preview: index.html cached immutable for a year; compressed hashed assets uncached; no Vary header
 - [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) sokudo / create-sokudo are not published to npm — documented 'bun create sokudo' fails; names unclaimed
 - [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50) create-sokudo: template lacks .gitignore/tsconfig; can't scaffold into '.', no --help, no prompts
 - [#53](https://github.com/iam-mrkeyboard/pulse-js/issues/53) README documents nonexistent APIs (createStore, createResource, onMount, state façade, on: directives)
+- [#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60) Scoped CSS leaks into child components (descendant-selector scoping: parent 'p {}' styles child <p>)
+- [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61) CSS scoper: :global() mid-selector left in output (invalid CSS); commas inside :is()/:where()/:not() split the selector
+- [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62) @keyframes names are not scoped — same-named animations in different components collide
 - [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) CLI polish: NaN% cache rate, unknown flags silently ignored, stack trace on busy port, 'Fastest Web Framework' claim
+- [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) Components inside <table>/<tbody>/<ul> corrupt the page: <tr>/<td> stripped, rows hoisted out, sibling elements vanish (wrapper <div>)
 - [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) Emitted output still Pulse-branded: pulse-component-<name> class on every component, <pulse-list>/<pulse-show>, data-pulse-*, __pulse_* globals
 - [#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84) Docs site still says Pulse (logo, 'Getting Started with Pulse', landing page); landing page claims 0.8KB runtime (actual ~7 KB gzip)
 - [#85](https://github.com/iam-mrkeyboard/pulse-js/issues/85) Compiler error docs link points to https://pulsejs.org — a domain the project does not appear to control
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 - [#89](https://github.com/iam-mrkeyboard/pulse-js/issues/89) CI hardening: no permissions block, bun-version latest, actions not SHA-pinned, no concurrency/timeout/cache
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
-- [#91](https://github.com/iam-mrkeyboard/pulse-js/issues/91) Dev server prints 'Ready in 0ms': process.uptime() seconds labeled as milliseconds
+- [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96) Runtime: every interactive page ships unused code (dead islands loader, List/Show)
 
 ### v0.21 Developer experience (13)
 
@@ -87,11 +84,10 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118) Dev server: importing an npm package by name stops the page from hydrating
 - [#119](https://github.com/iam-mrkeyboard/pulse-js/issues/119) Compiler: `&quot;` and other character references in a quoted handler are not decoded
 
-### v0.22 App features (5)
+### v0.22 App features (4)
 
 - [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) No head management: page <title>/<meta> can't be set; <head> in a page lands inside <body>
 - [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) Routing: dynamic routes, 404 page, _-prefixed non-page files, base path, layouts
-- [#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67) Inline <script type="application/ld+json"> in a template breaks the build and blanks the page (JSON braces parsed as expressions)
 - [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71) No async data loading: top-level await in a page script fails SSR silently; no build-time loader API
 - [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) SSR runs page code with fake browser globals (window, localStorage, navigator) — typeof window guards fail; HappyDOM UA / 1024px baked into HTML
 

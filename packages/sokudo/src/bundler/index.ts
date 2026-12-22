@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import { DependencyAnalyzer } from './dependency-analyzer';
 import { ComponentCompiler as ServerComponentCompiler } from '../server/component-compiler';
 import { TemplateTransformer } from '../server/template-transformer';
-import { SSRRenderer, SOKUDO_BASE_CSS } from '../server/ssr';
+import { PageBuildError, SSRRenderer, SOKUDO_BASE_CSS } from '../server/ssr';
+import { publicFiles } from '../server/public-files';
 import { sokudoPlugin } from '../server/sokudo-plugin';
 import { Compressor } from './compressor';
 import { HEADERS_MARKER, MAX_HEADER_RULES, allowStyles, headersFile, inlineCssOptions, keepLinkedReason, styleHash } from './inline-css';
@@ -130,31 +131,40 @@ export class SokudoBundler {
       console.log('\n🔧 Phase 4: Server-rendering pages...');
       const ssr = new SSRRenderer(this.ctx.config, compiler, { extractStyles: true });
 
-      // Phase 5: Generate pages
-      console.log('\n📄 Phase 5: Generating pages...');
-
+      // Every page, before any is written: a build that fails leaves the old pages alone.
+      const rendered: { page: (typeof pages)[number]; body: string; cssFiles: string[]; ssrRules: string[] }[] = [];
       for (const page of pages) {
-        let body = '';
-        let cssFiles: string[] = [];
-        let ssrRules: string[] = [];
         try {
-          body = await ssr.renderPageStrict(page.file);
+          const body = await ssr.renderPageStrict(page.file);
           // Deterministic CSS order (imports depth-first, then the page), limited
           // to the files the page's render actually compiled.
           const compiled = new Set(ssr.lastFiles);
           const order = this.dependencyFiles(page.file);
-          cssFiles = [...order.filter((f) => compiled.has(f)), ...[...compiled].filter((f) => !order.includes(f)).sort()];
-          ssrRules = ssr.lastStyleRules;
+          const cssFiles = [...order.filter((f) => compiled.has(f)), ...[...compiled].filter((f) => !order.includes(f)).sort()];
+          rendered.push({ page, body, cssFiles, ssrRules: ssr.lastStyleRules });
         } catch (error: any) {
-          cssFiles = this.dependencyFiles(page.file);
-          const message = String(error?.message || error).split('\n')[0];
-          warnings.push({
-            file: path.relative(this.ctx.config.root, page.file),
-            message: `SSR failed, page falls back to client render: ${message}`,
-          });
-          console.warn(`  ⚠ SSR failed for /${page.route} (client render fallback): ${message}`);
+          const file = path.relative(this.ctx.config.root, page.file);
+          if (error instanceof PageBuildError) {
+            for (const message of error.reasons) if (!errors.some((e) => e.message === message)) errors.push({ file, message });
+            continue;
+          }
+          const message = `server rendering failed: ${String(error?.message || error).split('\n')[0]}`;
+          // Without a script, nothing would ever fill the page.
+          if (page.interactive && this.ctx.config.build.ssrErrors === 'warn') {
+            warnings.push({ file, message: `${message}. The page is empty until its script runs.` });
+            rendered.push({ page, body: '', cssFiles: this.dependencyFiles(page.file), ssrRules: [] });
+          } else {
+            const hint = page.interactive ? ". If the page can only run in a browser, set build.ssrErrors to 'warn'." : '';
+            errors.push({ file, message: message + hint, stack: error?.stack });
+          }
         }
+      }
+      if (errors.length) return { success: false, manifest: this.ctx.output, errors, warnings, duration: Date.now() - startTime };
 
+      // Phase 5: Generate pages
+      console.log('\n📄 Phase 5: Generating pages...');
+
+      for (const { page, body, cssFiles, ssrRules } of rendered) {
         const css = await this.writePageCss(page.route, compiler, cssFiles, ssrRules);
         const pageManifest = await this.generatePage(
           page.node,
@@ -174,6 +184,11 @@ export class SokudoBundler {
 
       // Phase 6: Calculate stats
       this.calculateStats();
+
+      for (const message of this.copyPublicFiles()) {
+        warnings.push({ file: this.ctx.config.publicDir, message });
+        console.warn(`  ⚠ ${message}`);
+      }
 
       const headerWarning = await this.writeHeaders();
       if (headerWarning) {
@@ -346,6 +361,27 @@ export class SokudoBundler {
     return entries;
   }
 
+  /** Copy public/ to the root of the output. Returns a warning for each file the build has its own version of. */
+  private copyPublicFiles(): string[] {
+    const from = path.resolve(this.ctx.config.root, this.ctx.config.publicDir), warnings: string[] = [];
+    for (const name of publicFiles(from)) {
+      const to = path.join(this.outDir(), name);
+      if (this.written.has(to) || name === 'manifest.json' || (fs.existsSync(to) && fs.statSync(to).isDirectory())) {
+        warnings.push(`${name} was not copied: the build writes its own ${name}. Rename yours${name === 'manifest.json' ? ', for example to site.webmanifest' : ''}.`);
+        continue;
+      }
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(path.join(from, name), to);
+      this.track(to);
+      this.copied.push(name);
+    }
+    if (this.copied.length) console.log(`  ✓ ${this.copied.length} file${this.copied.length === 1 ? '' : 's'} from ${this.ctx.config.publicDir}`);
+    return warnings;
+  }
+
+  /** Files from public/, relative to outDir. */
+  private copied: string[] = [];
+
   /** Absolute paths of every file this build wrote into outDir. */
   private written = new Set<string>();
 
@@ -361,9 +397,10 @@ export class SokudoBundler {
   private async removeStaleOutputs(): Promise<void> {
     const out = this.outDir();
     const recordPath = path.join(out, SokudoBundler.OUTPUT_RECORD);
-    let previous: string[] | null = null;
+    let previous: string[] | null = null, copied: unknown[] = [];
     try {
       const parsed = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
+      if (Array.isArray(parsed?.public)) copied = parsed.public;
       if (Array.isArray(parsed?.files)) previous = parsed.files.filter((f: unknown) => typeof f === 'string');
     } catch {
       previous = null;
@@ -374,8 +411,8 @@ export class SokudoBundler {
         const abs = path.resolve(out, rel);
         // Never leave outDir, whatever the record says.
         if (!abs.startsWith(out + path.sep)) continue;
-        // A _headers file the user took over is theirs, even if an older build wrote it.
-        if (rel === '_headers' && !this.ownsHeaders(abs)) continue;
+        // A _headers file the user took over is theirs, even if an older build wrote it. Not a copy from public/.
+        if (rel === '_headers' && !copied.includes(rel) && !this.ownsHeaders(abs)) continue;
         candidates.push(abs);
       }
     } else {
@@ -404,7 +441,7 @@ export class SokudoBundler {
     }
     if (removed) console.log(`🧹 Removed ${removed} stale output file${removed === 1 ? '' : 's'}`);
     const files = [...this.written].map((f) => path.relative(out, f).split(path.sep).join('/')).sort();
-    fs.writeFileSync(recordPath, JSON.stringify({ files }, null, 2) + '\n');
+    fs.writeFileSync(recordPath, JSON.stringify({ files, public: this.copied }, null, 2) + '\n');
   }
 
   /** A page file and every file it imports, transitively (dependency graph), imports first. */

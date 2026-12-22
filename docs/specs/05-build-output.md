@@ -41,7 +41,7 @@ dist/
 | BLD-FR-2 | A static page's HTML references no JavaScript file. | Met (v0.17) |
 | BLD-FR-3 | Asset file names carry a content hash, so they can be cached forever. HTML file names do not. | Met |
 | BLD-FR-4 | Files from the previous build that this build did not write are deleted. Files the build never wrote (a `dist/CNAME` you added) are never touched. | Met (v0.18) |
-| BLD-FR-5 | Every file in `public/` is copied to `dist/` unchanged. | Gap: [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) |
+| BLD-FR-5 | Every file in `public/` is copied to the root of `dist/` unchanged, except names that start with a dot (`.well-known` is copied). If the build writes a file with the same name, that one wins and the build warns. | Met (unreleased) |
 | BLD-FR-6 | Files larger than 1 KB get `.gz` (level 9) and `.br` copies when `optimization.compress` is on. | Met |
 | BLD-FR-7 | Output JavaScript targets the browser matrix in the [product overview](00-overview.md#platform-scope) (ES2022). | Gap: uses Bun's unpinned `browser` target |
 | BLD-FR-8 | A page with dynamic segments (`[slug].pulse`) produces one HTML file per path its `paths()` returns. | Planned for 1.0: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
@@ -52,16 +52,16 @@ dist/
 | ID | Requirement | Status |
 | --- | --- | --- |
 | BLD-FR-20 | `build.minify` (default on) minifies JavaScript, CSS and HTML. | Met |
-| BLD-FR-21 | Source maps are off by default in production and on with `build.sourcemap: true`, written as external `.map` files. | Gap: on by default, [#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79) |
+| BLD-FR-21 | Source maps are off by default in production and on with `build.sourcemap: true`, written as external `.map` files. | Met (unreleased) |
 | BLD-FR-22 | Every option in `sokudo.config.ts` either works or is removed from the type. | Gap: many are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43). Full list in [specs 06](06-cli-and-config.md#configuration). |
 
 ## Errors and exit codes
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Partial: always for interactive pages (unreleased). On a static page it is a warning until [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
+| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Met (unreleased) |
 | BLD-FR-31 | A bundling error shows Bun's real messages, not just "Bundle failed". | Met (unreleased) |
-| BLD-FR-32 | A server-rendering error fails the build with code 1 and names the page. | Gap: exits 0, [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
+| BLD-FR-32 | A server-rendering error fails the build with code 1 and names every page that has one. No page is written then. With `build.ssrErrors: 'warn'`, an interactive page is written without content instead. | Met (unreleased) |
 | BLD-FR-33 | The build summary shows only meaningful numbers. | Gap: "Cache Hit Rate: NaN%", and "Islands" counts pages, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74), [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
 
 ## Acceptance checks
@@ -71,6 +71,8 @@ dist/
 | Build a fixture app with a static and an interactive page | The static page ships no JS; the interactive page has SSR values, markers and one hydration script; nested routes land at `dist/<path>/index.html` | `tests/ssr-build.test.ts` |
 | Rebuild after deleting a page | Its HTML and assets are gone from `dist`; an unrelated file in `dist` survives | `tests/build-output.test.ts` |
 | `sourcemap: true` and `false` | An external `.map` per JS asset, or none | `tests/ssr-build.test.ts` |
+| `public/robots.txt`, and an `index.html` in `public/` | The first is in `dist/`, the second is not, with a warning. Deleting a file from `public/` removes it from `dist/` | `tests/public-files.test.ts` |
+| Two pages whose server render throws | Exit code 1, both named, `dist/` keeps its old pages | `tests/public-files.test.ts` |
 | A page throws during server rendering | Build prints the page and error, exits 1 | None yet ([#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54)) |
 | `public/robots.txt` exists | `dist/robots.txt` is identical | None yet ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)) |
 | Default production build | No `.map` files, no `sourceMappingURL` | None yet ([#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79)) |

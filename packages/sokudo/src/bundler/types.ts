@@ -175,12 +175,19 @@ export interface SokudoConfig {
   };
   build: {
     minify: boolean;
+    /** Write a .map file next to every JavaScript file. Anyone can read your source in them. Default false. */
     sourcemap: boolean;
     target: 'es2020' | 'es2022' | 'esnext';
     splitting: boolean;
     treeshake: boolean;
     islands: boolean;
     ssr: boolean;
+    /**
+     * What an error in a page's server render does. 'error' (default) fails the build.
+     * 'warn' leaves an interactive page empty until its script runs, for pages that can
+     * only run in a browser.
+     */
+    ssrErrors?: 'error' | 'warn';
   };
   optimization: {
     /** Not implemented: has no effect. */
@@ -292,12 +299,13 @@ export function createDefaultConfig(
     },
     build: {
       minify: partial.build?.minify ?? true,
-      sourcemap: partial.build?.sourcemap ?? true,
+      sourcemap: partial.build?.sourcemap ?? false,
       target: partial.build?.target || 'es2022',
       splitting: partial.build?.splitting ?? true,
       treeshake: partial.build?.treeshake ?? true,
       islands: partial.build?.islands ?? true,
       ssr: partial.build?.ssr ?? true,
+      ssrErrors: partial.build?.ssrErrors ?? 'error',
     },
     optimization: {
       inlineStyles: partial.optimization?.inlineStyles ?? true,

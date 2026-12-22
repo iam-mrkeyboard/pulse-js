@@ -85,6 +85,13 @@ function withoutLater<T>(render: () => T): T {
   }
 }
 
+/** The page or a component of it could not be compiled. `reasons` name their places. */
+export class PageBuildError extends Error {
+  constructor(public reasons: string[]) {
+    super(reasons.join('\n'));
+  }
+}
+
 export class SSRRenderer {
   /** .pulse files compiled for the last rendered page (its component tree). */
   public lastFiles: string[] = [];
@@ -130,12 +137,12 @@ export class SSRRenderer {
       });
     } catch (error) {
       // "Bundle failed", with the reasons inside.
-      if (error instanceof AggregateError && error.errors.length) throw new Error(error.errors.map((e) => e.message).join('\n'));
+      if (error instanceof AggregateError && error.errors.length) throw new PageBuildError(error.errors.map((e) => e.message));
       throw error;
     }
 
     if (!buildResult.success) {
-      throw new Error(buildResult.logs.map((l) => l.message).join('\n'));
+      throw new PageBuildError(buildResult.logs.map((l) => l.message));
     }
 
     // 2. Write to a per-page cache file (hash of the path avoids basename collisions)

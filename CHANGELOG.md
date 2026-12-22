@@ -12,6 +12,9 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Changed
 
+- **A page that fails to render on the server fails the build** ([#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54)). It used to be a warning, and the page was often blank for visitors too. For pages that can only run in a browser, set `build.ssrErrors: 'warn'`. A compile error on a page without JavaScript now fails the build as well.
+- **Source maps are off by default** ([#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79)). They publish your source. Set `build.sourcemap: true` to keep them.
+- **`public/logo.svg` is `/logo.svg` in development**, as in the build. It was `/public/logo.svg` ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)).
 - **Scripts are read as JavaScript** ([decision 0018](docs/decisions/0018-scripts-as-javascript.md), [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80)). Every statement runs, in the order of the file, and any declaration works. Check these when you upgrade:
   - **Code that was dropped now runs**: top-level `createEffect(…)`, calls, `if`, loops and imports without names ([#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51)). It runs once on the server too, where timers do not start and `fetch` does not answer.
   - **`const state = { … }` is an ordinary object.** It used to turn into signals. Use `createSignal`. The build warns when the page shows such an object and an event handler changes it.
@@ -56,6 +59,8 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Fixed
 
+- **Files in `public/` are in the build** ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)). They were left out, so favicons, `robots.txt` and images were missing online.
+- **`sokudo preview` shows every page and the latest build.** Pages with a dot in the URL, such as `/blog/v0.9`, gave 404 ([#111](https://github.com/iam-mrkeyboard/pulse-js/issues/111)). Pages were cached for a year, and compressed assets not at all ([#48](https://github.com/iam-mrkeyboard/pulse-js/issues/48)).
 - **Templates can call functions and use imports from the script** ([#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52)): `{formatDate(day)}`, `{site.title}`. The dev server now sends `.ts` and `.json` imports as JavaScript, so they work there too.
 - **Default values and `...rest` in destructured props** ([#69](https://github.com/iam-mrkeyboard/pulse-js/issues/69)). A component using them, as the guide teaches, failed to show.
 - **Compile errors name the file, line and column**, and a failed build prints them instead of "Bundle failed" ([#19](https://github.com/iam-mrkeyboard/pulse-js/issues/19)).
