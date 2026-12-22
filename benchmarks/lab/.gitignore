@@ -4,5 +4,7 @@ hydration/hcur.js
 hydration/e-*.js
 hydration/cur.*
 hydration/new.*
-nested/Cur.js
-nested/Badge.js
+page/gen/
+page/app/src/pages/
+page/app/dist/
+page/app/.sokudo/

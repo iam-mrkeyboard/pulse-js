@@ -11,6 +11,8 @@ bun run cpu       # CPU time per operation (Linux only: reads /proc)
 bun run heap      # memory per row
 bun run hydrate   # CPU time to hydrate 1,000 rows
 bun run graph     # reactive core shapes
+bun run calls     # rows that call a slow function
+bun run page      # a real page on an emulated slow phone
 bun run nested    # rows with a component, Show and a nested List
 ```
 
@@ -22,5 +24,7 @@ Set `CHROME` if Chrome is not at `/usr/bin/google-chrome-stable`. `verify` repor
 | `src/list2.js` | Prototype keyed list |
 | `src/dom2.js` | Prototype event delegation |
 | `nested/` | Rows with nested parts: today, two prototype designs, Solid, Svelte |
+| `calls/` | Rows that call a slow function |
+| `page/` | The same product page for each framework, server-rendered |
 | `profile.mjs` | CPU profile of one variant and batch |
 | `src/v-*` | One benchmark entry per variant (`cur` is compiled by the real compiler) |

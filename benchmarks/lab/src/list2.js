@@ -42,7 +42,9 @@ export function keyed(host, key, render, end = null) {
     }
     old = next;
   };
-  return { patch, dispose };
+  /** Hydration: take over server-rendered rows, starting at element `n`, without creating DOM. */
+  const adopt = (items, n) => { old = items.map((it, i) => { const nx = n && n.nextElementSibling, e = render(it, i, n); e.k = key(it); n = nx; return e; }); };
+  return { patch, dispose, adopt };
 }
 export function list(host, each, key, render) {
   const k = keyed(host, key, render);
