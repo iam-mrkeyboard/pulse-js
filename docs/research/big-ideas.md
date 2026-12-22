@@ -101,7 +101,7 @@ Warnings by default, errors with `--strict`, and JSON output for CI and agents.
 
 ## 7. Security headers generated for the host
 
-**Evidence.** Strict CSP costs one render-blocking stylesheet: 190–320 ms of cold first paint ([0010](../decisions/0010-strict-style-csp.md)). On an emulated slow 4G phone, inlining the CSS halved first paint, from about 1.4 s to 0.7 s ([performance experiments](performance-experiments.md#two-page-level-changes-gain-more)). Users still have to write their own CSP header to benefit.
+**Evidence.** Strict CSP costs one render-blocking stylesheet: 190–320 ms of cold first paint ([0010](../decisions/0010-strict-style-csp.md)). On the docs site, inlining each page's CSS with a CSP hash nearly halved first paint on an emulated slow 4G phone (1,360 to 760 ms), with 0 violations on 26 pages. It breaks sites that also send today's header without the hash, so the generated header is part of the feature ([performance experiments](performance-experiments.md#inline-css-on-the-docs-site-under-strict-csp)). Users still have to write their own CSP header to benefit.
 
 **Idea.** The build hashes any inlined critical CSS and writes the full header set for the target host: `_headers` for Netlify and Cloudflare, `vercel.json`, or a plain list. The set includes the CSP with exact hashes, `X-Content-Type-Options`, a referrer policy and the speculation rules header. Strict security plus inline critical CSS, with zero configuration.
 

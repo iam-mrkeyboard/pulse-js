@@ -155,6 +155,46 @@ A server-rendered page with an article, a filter box and 300 product cards, each
 - **Inline the critical CSS.** First paint is about twice as fast with today's runtime unchanged, because the page no longer waits a full round trip for a stylesheet. Strict CSP needs a hash for the inline block ([SEO and loading](seo-and-loading.md), [big idea 7](big-ideas.md#7-security-headers-generated-for-the-host)). This page's CSS is very small, so real sites would inline only part of theirs.
 - **`content-visibility: auto` on list items.** The browser skips layout for cards off screen. With today's runtime, that gives the same 96 ms as the new runtime does. It needs a size estimate per item, and a wrong estimate makes the scroll bar jump, so it should be an option on `List` and not automatic.
 
+## Inline CSS on the docs site, under strict CSP
+
+The page above had almost no CSS. This test uses the built docs site (26 pages) with a changed server, not a changed framework. Each page already has its own stylesheet of 0.6 to 2 KB gzip, so the whole file goes in a `<style>` element. There is no "critical" part to work out. The CSP allows that one block by its SHA-256 hash: `style-src 'self' 'sha256-…'`.
+
+**Safe and identical.** On all 26 pages there are 0 CSP violations, and full-page screenshots match the linked version exactly.
+
+**Faster on every page a visitor has not opened before.** First contentful paint, median of 5, CPU slowed 4×. Largest contentful paint was the same in every case, and layout shift was 0.
+
+| | Slow 4G: linked → inline | Faster 4G (150 ms): linked → inline | Broadband (40 ms): linked → inline |
+| --- | --- | --- | --- |
+| First visit to `/` | 1,360 → **760 ms** | 532 → **348 ms** | 280 → **252 ms** |
+| Then go to `/docs/components` | 1,256 → **692 ms** | 428 → **272 ms** | 204 → **164 ms** |
+| First visit to `/blog` | 1,256 → **692 ms** | 440 → **296 ms** | 224 → **180 ms** |
+| First visit to `/blog` with 30 KB gzip of extra CSS | 1,488 → **824 ms** | 644 → **396 ms** | 252 → **216 ms** |
+
+- The gain is about one network round trip. It shows up again on the next page, because every page has its own stylesheet and nothing is shared from the cache.
+- Returning to a page already visited gains nothing: 664 ms linked and 680 ms inline for `/` on slow 4G. With the 30 KB stylesheet, inlining is **slower** there (648 against 780 ms), because the CSS is sent again. Inlining suits small stylesheets, so it needs a size limit.
+- The average page's HTML grows from 1,687 to 2,611 B gzip, and one request of 1,015 B goes away.
+
+**What can go wrong:**
+
+| Case | Result |
+| --- | --- |
+| The site also sends today's strict header, `default-src 'self'`, without the hash | **The page has no styles.** The browser enforces every policy it receives. |
+| A host or CDN changes the CSS inside the HTML after the build | **The page has no styles**, because the hash no longer matches. |
+
+So this can't simply be switched on for everyone: sites that already send the strict header would lose their styles.
+
+**Ways to send the hash:**
+
+| Way | For | Against |
+| --- | --- | --- |
+| A header per page, written by the build | Strongest, keeps `frame-ancestors` | The host must support a header per path |
+| One header with every page's hash | One rule for the whole site | 1,440 B for 26 pages, and grows with each page |
+| A `<meta>` policy in each page | Works on any host | No `frame-ancestors`, and no stricter header may be sent as well |
+
+**Suggested shape, for discussion:** an opt-in build option first, with a size limit and the generated header file beside it. The [styling spec](../specs/04-styling-and-csp.md) defines strict CSP as having no hashes, so adopting this means changing that definition and [0010](../decisions/0010-strict-style-csp.md). The existing `criticalCSS` option does nothing today ([#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)) and could become that switch.
+
+**Limits:** the network is emulated per request, so connection setup and TCP slow start are not modeled. With a large stylesheet, slow start would reduce the gain. Return visits are the median of 4 loads.
+
 ## Bugs found on the way
 
 1. **`List` shows stale rows** ([#106](https://github.com/iam-mrkeyboard/pulse-js/issues/106)). If one update edits a row and also adds or removes another, the edit is not shown. `[a, b]` → `[EDITED, b, c]` renders `a, b, c`. Rows matched at the start or end of the list skip the check for a changed item (`primitives/list.ts`).
@@ -176,7 +216,6 @@ Known issues also got in the way: #17 (shorthand properties), #51 (dropped state
 ## Still to test
 
 - Components nested several levels deep
-- Inline CSS combined with `content-visibility`, on a page with realistic amounts of CSS
 - A real phone, to check the emulated numbers
 - Hydrating nested rows
 - Memory and hydration against Solid 2, Vue Vapor and Preact

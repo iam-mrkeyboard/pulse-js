@@ -12,7 +12,8 @@
     "graph": "bun graph.ts",
     "test": "bun test ./core2.test.ts",
     "calls": "node verify.mjs c-cur,c-sig,c-block,c-guard,c-solid,c-svelte && node cpu.mjs c-cur,c-sig,c-block,c-guard,c-solid,c-svelte 5 calls && node heap.mjs c-cur,c-sig,c-block,c-guard,c-solid,c-svelte",
-    "page": "node page/run.mjs 7 && node page/run.mjs 4 4 cur,cur-inline,cur-cv,proto,proto-inline,proto-cv && node page/where.mjs cur,proto,solid,svelte"
+    "page": "node page/run.mjs 7 && node page/run.mjs 4 4 cur,cur-inline,cur-cv,proto,proto-inline,proto-cv && node page/where.mjs cur,proto,solid,svelte",
+    "inline-css": "node inline-css/check.mjs && node inline-css/edge.mjs && node inline-css/run.mjs 5"
   },
   "devDependencies": {
     "@babel/core": "^7.0.0",
