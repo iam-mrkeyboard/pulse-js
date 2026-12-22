@@ -1,9 +1,10 @@
 // Shared bundling for the lab folders: compiles .pulse with the real compiler, plus Solid and Svelte.
 import { compile } from 'svelte/compiler'; import babel from '@babel/core';
-const L=import.meta.dir, R=Bun.fileURLToPath(new URL('../../packages/sokudo/src/',import.meta.url)), RT=R+'runtime/';
+const L=import.meta.dir, R=Bun.fileURLToPath(new URL('../../packages/sokudo/src/',import.meta.url)), RUNTIME=R+'runtime/';
 const { ComponentCompiler } = await import(R+'server/component-compiler'); const { ScriptParser } = await import(R+'server/script-parser'); const { TemplateTransformer } = await import(R+'server/template-transformer'); const { createDefaultConfig } = await import(R+'bundler/types');
 export const compiler = () => new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer());
-export async function bundle(entry: string, o: { target?: 'browser'|'bun', format?: 'iife'|'esm', ssr?: boolean, hydratable?: boolean } = {}) {
+export async function bundle(entry: string, o: { target?: 'browser'|'bun', format?: 'iife'|'esm', ssr?: boolean, hydratable?: boolean, runtime?: string } = {}) {
+  const RT = o.runtime || RUNTIME;
   const c = compiler();
   const r = await Bun.build({ entrypoints:[entry], target:o.target||'browser', minify:!o.ssr, format:o.format||'iife', conditions:o.ssr?['node','production']:['browser','production'], define:{'process.env.NODE_ENV':'"production"'}, plugins:[{name:'lab',setup(b){
     b.onResolve({filter:/^sokudo\/runtime/},a=>({path:RT+(a.path.endsWith('/dom')?'dom.ts':a.path.endsWith('/list')?'primitives/list.ts':a.path.endsWith('/show')?'primitives/show.ts':'core.ts')}));
