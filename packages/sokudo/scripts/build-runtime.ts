@@ -1,37 +1,34 @@
 /**
- * Emit browser ESM runtime files to dist/runtime.
- * The package `./runtime` export used to point at a missing/empty file.
+ * Emit browser ESM runtime files to dist/runtime, for code that imports `sokudo/runtime`
+ * without the compiler. They are built together, so they share one reactive core: with a
+ * copy in each file, List would not see a signal made by core.js.
  */
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dir, '..');
+const src = path.join(root, 'src/runtime');
 
-const entries: Array<[string, string]> = [
-  ['src/runtime/core.ts', 'dist/runtime'],
-  ['src/runtime/dom.ts', 'dist/runtime'],
-  ['src/runtime/hydration.ts', 'dist/runtime'],
-  ['src/runtime/ssr-markers.ts', 'dist/runtime'],
-  ['src/runtime/primitives/list.ts', 'dist/runtime/primitives'],
-  ['src/runtime/primitives/show.ts', 'dist/runtime/primitives'],
-];
+export const entries = ['core', 'dom', 'hydration', 'ssr-markers', 'primitives/list', 'primitives/show'];
 
-let failed = false;
-for (const [input, outdir] of entries) {
-  const result = await Bun.build({
-    entrypoints: [path.join(root, input)],
-    outdir: path.join(root, outdir),
+export async function buildRuntime(outdir: string) {
+  return Bun.build({
+    entrypoints: entries.map((name) => path.join(src, `${name}.ts`)),
+    root: src,
+    outdir,
     target: 'browser',
     format: 'esm',
     minify: true,
-    naming: '[name].js',
+    splitting: true,
+    naming: { entry: '[dir]/[name].js', chunk: 'chunk-[hash].js' },
+    define: { 'process.env.NODE_ENV': '"production"' },
   });
-  if (!result.success) {
-    failed = true;
-    console.error(result.logs);
-  } else {
-    const outs = result.outputs.map((o) => path.relative(root, o.path)).join(', ');
-    console.log(`runtime: ${outs}`);
-  }
 }
 
-if (failed) process.exit(1);
+if (import.meta.main) {
+  const result = await buildRuntime(path.join(root, 'dist/runtime'));
+  if (!result.success) {
+    console.error(result.logs);
+    process.exit(1);
+  }
+  for (const output of result.outputs) console.log(`runtime: ${path.relative(root, output.path)}`);
+}
