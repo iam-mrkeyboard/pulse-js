@@ -12,6 +12,7 @@ These documents describe what Sokudo is, how it works, why it is built this way,
 | Compiler–runtime contract | [architecture/compiler-runtime-contract.md](architecture/compiler-runtime-contract.md) | The markup, attributes and expression tables the compiler hands to the runtime |
 | Security | [architecture/security.md](architecture/security.md) | The threat model, the CSP guarantees, and how security reports are handled |
 | Research | [research/big-ideas.md](research/big-ideas.md) | The thirteen proposals for getting ahead, with evidence, cost and how to prove each |
+| Research | [research/performance-experiments.md](research/performance-experiments.md) | Which speed ideas were tested in our own code, and what they gained |
 | Research | [research/competitive-analysis.md](research/competitive-analysis.md) | How Sokudo compares with Solid 2, Svelte 5 and Astro 7, and where it aims to lead |
 | Research | [research/performance-techniques.md](research/performance-techniques.md), [research/seo-and-loading.md](research/seo-and-loading.md), [research/routing.md](research/routing.md) | What to take from Preact, Imba, Vue Vapor, alien-signals, Qwik and Marko; how pages load and rank; lessons from React Router, TanStack, Vue Router and Solid Router |
 | Research | [research/feature-gaps.md](research/feature-gaps.md), [research/benchmarks.md](research/benchmarks.md), [research/bun-vs-vite.md](research/bun-vs-vite.md) | What rivals have that Sokudo lacks, how speed and size are measured, and why Bun is the toolchain |

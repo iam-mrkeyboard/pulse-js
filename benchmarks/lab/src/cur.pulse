@@ -1,0 +1,9 @@
+<script>
+  const [rows, setRows] = createSignal([]);
+  const [selected, setSelected] = createSignal(0);
+  const isSelected = createSelector(() => selected());
+  const api = (window.app = { rows: () => rows(), setRows: (v) => setRows(v), select: (v) => setSelected(v) });
+  function select(id) { setSelected(id); }
+  function remove(id) { setRows(rows().filter((r) => r.id !== id)); }
+</script>
+<div class="table"><List each={rows()} as="row" key={row.id}><div class={isSelected(row.id) ? "row danger" : "row"}><span class="c1">{row.id}</span><span class="c2"><a onClick={() => select(row.id)}>{row.label}</a></span><span class="c1"><a onClick={() => remove(row.id)}><i class="x" aria-hidden="true"></i></a></span><span class="c3"></span></div></List></div>
