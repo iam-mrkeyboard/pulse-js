@@ -75,7 +75,7 @@ fails the build.
 
 A component is interactive when its script uses the reactive API
 (`createSignal`, `createMemo`, `createEffect`, `createSelector`, `createRoot`,
-`onCleanup`, `batch`, `untrack`), the legacy `state` object, or browser APIs
+`onCleanup`, `batch`, `untrack`), or browser APIs
 (`window`, `document`, `localStorage`, timers, `fetch`, observers, …), or when its
 markup has event handlers (`onClick={…}`) or `bind:`. Interactivity is inherited from imported components.
 Everything else, including `let`/`const` data rendered with `List`/`Show`, is
@@ -83,10 +83,19 @@ rendered on the server and ships no JS.
 
 ## Source maps
 
-`build.sourcemap: true` writes an external `.map` next to every JS asset and links it
-with `//# sourceMappingURL`; `false` writes none. Source maps are currently **on unless
-set to `false`**, which publishes your source; set `build.sourcemap: false` for public
-sites until the default changes (#79).
+Off by default: a source map publishes your source. `build.sourcemap: true` writes an
+external `.map` next to every JS asset and links it with `//# sourceMappingURL`.
+
+## Files in `public/`
+
+`public/logo.svg` is `/logo.svg` in development and in the build. Names that start with a
+dot are left out, except `.well-known`.
+
+## When a page fails to render
+
+An error while a page renders on the server fails the build, with the name of the page.
+For pages that can only run in a browser, `build.ssrErrors: 'warn'` ships the page empty
+and lets its script fill it.
 
 ## Layout
 

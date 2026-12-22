@@ -20,6 +20,7 @@ import { CompilationError } from '../bundler/compiler/errors';
 // Extracted modules
 import { serveHMRClient, getHMRScript } from './hmr-client';
 import { serve404, generateSuggestion } from './html-wrapper';
+import { fileFor } from './public-files';
 import { TemplateTransformer } from './template-transformer';
 import { ComponentCompiler } from './component-compiler';
 import { VERSION } from '../version';
@@ -104,12 +105,7 @@ export class DevServer {
           return await this.serveModule(url.pathname);
         }
 
-        // Serve public assets
-        if (url.pathname.startsWith('/public/')) {
-          return await this.servePublic(url.pathname);
-        }
-
-        // Serve pages
+        // Serve pages, then files from public/
         return await this.servePage(url.pathname);
       },
 
@@ -171,7 +167,8 @@ export class DevServer {
 
       const file = Bun.file(pagePath);
       if (!(await file.exists())) {
-        return serve404(pathname);
+        const asset = fileFor(path.resolve(this.config.root, this.config.publicDir), pathname);
+        return asset ? new Response(Bun.file(asset), { headers: { 'Cache-Control': 'no-cache' } }) : serve404(pathname);
       }
 
       // SSR Render
@@ -492,15 +489,6 @@ export class DevServer {
 
   private javascript(code: string): Response {
     return new Response(code, { headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-cache, no-store, must-revalidate' } });
-  }
-
-  private async servePublic(pathname: string): Promise<Response> {
-    const publicPath = path.join(this.config.root, pathname);
-    const file = Bun.file(publicPath);
-    if (await file.exists()) {
-      return new Response(file);
-    }
-    return new Response('Not Found', { status: 404 });
   }
 
   private generateErrorComponent(error: Error, path: string): string {

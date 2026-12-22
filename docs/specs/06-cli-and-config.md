@@ -44,16 +44,17 @@ Requirements are numbered `CLI-FR-n`.
 | `root` | current directory | Yes |
 | `srcDir` | `./src` | Yes |
 | `outDir` | `./dist` | Yes |
-| `publicDir` | `./public` | **No**: `public/` is not copied, [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) |
+| `publicDir` | `./public` | Yes (unreleased) |
 | `pages.dir` | `./src/pages` | Yes |
 | `pages.defaultLayout` | none | **No**, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) (layouts: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)) |
 | `build.minify` | `true` | Yes |
-| `build.sourcemap` | `true` | Yes, but the default should be `false`, [#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79) |
+| `build.sourcemap` | `false` (`true` in v0.18.0) | Yes |
 | `build.target` | `'es2022'` | **No**: not passed to `Bun.build`, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
 | `build.splitting` | `true` | **No**: always on |
 | `build.treeshake` | `true` | **No** |
 | `build.islands` | `true` | **No**: whole pages hydrate, [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
 | `build.ssr` | `true` | **No**: server rendering always runs |
+| `build.ssrErrors` | `'error'` | Yes (unreleased): `'warn'` accepts interactive pages that can only run in a browser |
 | `optimization.inlineStyles` | `true` | **No** |
 | `optimization.criticalCSS` | `true` | **No** |
 | `optimization.inlineCSS` | `false` | Yes: `true`, or `{ maxSize, csp }` ([specs 04](04-styling-and-csp.md#where-css-goes)) |
@@ -66,7 +67,7 @@ Requirements are numbered `CLI-FR-n`.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| CLI-FR-10 | Every option in the config type works. An option that is not implemented is not in the type. | Gap: 11 of 22 options are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
+| CLI-FR-10 | Every option in the config type works. An option that is not implemented is not in the type. | Gap: 10 of 23 options are ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
 | CLI-FR-11 | The config is validated when loaded. Unknown keys and wrong types produce a warning that names the key. | Gap |
 | CLI-FR-12 | A `defineConfig()` helper gives editor completion without filling in defaults. | Proposed |
 

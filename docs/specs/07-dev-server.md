@@ -18,7 +18,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | `/__sokudo_hmr` | Reload WebSocket |
 | `/runtime/*` | Runtime modules, served to the browser by URL (no import map) |
 | `/components/*`, `/__modules/*`, `/__component` | Compiled components and modules |
-| `/public/*` | Files from `public/` |
+| Any other path that is not a page | A file from `public/`, as in the build |
 
 ## Requirements
 
