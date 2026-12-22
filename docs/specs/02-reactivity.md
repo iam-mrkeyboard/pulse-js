@@ -29,30 +29,30 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | --- | --- | --- |
 | RX-FR-1 | Reading a signal inside an effect or memo subscribes that effect. Reading outside one does not. | Met |
 | RX-FR-2 | Writing a value equal (`===`) to the current one notifies nobody. | Met |
-| RX-FR-3 | A signal can store any value, including a function. A setter calls a function it gets with the current value, so to store one, return it: `setHandler(() => handler)`. | Met (unreleased) |
+| RX-FR-3 | A signal can store any value, including a function. A setter calls a function it gets with the current value, so to store one, return it: `setHandler(() => handler)`. | Met (v0.19) |
 
 ### Effects and scheduling
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | RX-FR-10 | An effect runs once when created, then after every change to a signal it read in its last run. Its dependencies are recollected on every run. | Met |
-| RX-FR-11 | After one write, each affected effect runs **at most once**, after every memo it depends on is up to date. Diamond dependencies never show a mixed old and new state. | Met (unreleased) |
+| RX-FR-11 | After one write, each affected effect runs **at most once**, after every memo it depends on is up to date. Diamond dependencies never show a mixed old and new state. | Met (v0.19) |
 | RX-FR-12 | Inside `batch`, no effect runs until the outermost batch ends, and then each runs once. | Met |
-| RX-FR-13 | An effect that writes a signal it reads runs again until the value settles. After 100 rounds it is reported as an endless loop and stopped, and the rest of the page keeps working. | Met (unreleased) |
-| RX-FR-14 | An effect that throws does not stop other effects from running. The error is reported, not thrown into the code that wrote the signal: in a browser as an uncaught error (`reportError`), elsewhere with `console.error`. An error in an effect's first run reaches the code that created it. | Met (unreleased) |
-| RX-FR-15 | A memo computes when it is read, at most once per change. If its new value equals the old one, its readers do not run. | Met (unreleased) |
-| RX-FR-16 | A memo that throws does so for every reader, and works again once its inputs change. | Met (unreleased) |
-| RX-FR-17 | A write inside an effect reaches other effects after the running effect finishes. | Met (unreleased) |
+| RX-FR-13 | An effect that writes a signal it reads runs again until the value settles. After 100 rounds it is reported as an endless loop and stopped, and the rest of the page keeps working. | Met (v0.19) |
+| RX-FR-14 | An effect that throws does not stop other effects from running. The error is reported, not thrown into the code that wrote the signal: in a browser as an uncaught error (`reportError`), elsewhere with `console.error`. An error in an effect's first run reaches the code that created it. | Met (v0.19) |
+| RX-FR-15 | A memo computes when it is read, at most once per change. If its new value equals the old one, its readers do not run. | Met (v0.19) |
+| RX-FR-16 | A memo that throws does so for every reader, and works again once its inputs change. | Met (v0.19) |
+| RX-FR-17 | A write inside an effect reaches other effects after the running effect finishes. | Met (v0.19) |
 
 ### Ownership and cleanup
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RX-FR-20 | Every effect belongs to the owner that was running when it was created: an enclosing effect or a `createRoot`. Disposing or rerunning the owner disposes its children first. | Met (unreleased) |
+| RX-FR-20 | Every effect belongs to the owner that was running when it was created: an enclosing effect or a `createRoot`. Disposing or rerunning the owner disposes its children first. | Met (v0.19) |
 | RX-FR-21 | `onCleanup` registers with the current owner, whether an effect or a root, and runs when the owner reruns or is disposed. Called with no owner, it warns in development. | Met |
-| RX-FR-22 | A `<List>` row and a `<Show>` branch are owners. Removing a row or hiding a branch disposes everything created inside it. | Met for List rows, including nested lists. Partial for Show: a branch stops when the Show is disposed (unreleased), but keeps running while hidden, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
+| RX-FR-22 | A `<List>` row and a `<Show>` branch are owners. Removing a row or hiding a branch disposes everything created inside it. | Met for List rows, including nested lists. Partial for Show: a branch stops when the Show is disposed (v0.19), but keeps running while hidden, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
 | RX-FR-23 | A disposed effect never runs again, even if it was already queued. | Met |
-| RX-FR-25 | A cleanup that throws is reported and does not stop the others. | Met (unreleased) |
+| RX-FR-25 | A cleanup that throws is reported and does not stop the others. | Met (v0.19) |
 | RX-FR-24 | `createSelector` drops a key's subscribers when the reading effect is disposed. | Met |
 
 ### Async (1.0)

@@ -24,7 +24,7 @@ Each component gets a scope id: a hash of its path relative to the project root 
 | --- | --- | --- |
 | ST-FR-10 | In production, each page links one hashed stylesheet, `assets/page-<route>-<hash>.css`. It holds the base rule for wrapper elements, the CSS of each component the page renders (imports first, then the page), and the generated style classes. | Met (v0.18) |
 | ST-FR-11 | Production HTML has no `<style>` elements and no `style` attributes, unless `optimization.inlineCSS` is on. | Met (v0.18) |
-| ST-FR-13 | With `optimization.inlineCSS` (off by default), page CSS up to `maxSize` (20,480 bytes) goes in one `<style>` in the `<head>` instead of a file. CSS with a relative URL, `@import`, `image-set()` or `</style` stays linked. | Met (unreleased) |
+| ST-FR-13 | With `optimization.inlineCSS` (off by default), page CSS up to `maxSize` (20,480 bytes) goes in one `<style>` in the `<head>` instead of a file. CSS with a relative URL, `@import`, `image-set()` or `</style` stays linked. | Met (v0.19) |
 | ST-FR-12 | In development, component CSS is a `<style>` inside the component root, so edits apply without a rebuild. | Met. Note: this differs from production; see ST-FR-21. |
 
 ## Static and bound inline styles
@@ -44,7 +44,7 @@ Each component gets a scope id: a hash of its path relative to the project root 
 | ST-FR-30 | Every production page works under `default-src 'self'`: no inline scripts, styles, style attributes or event handler attributes, and no `eval`. | Met (v0.18): 30 of 30 docs pages, 0 violations |
 | ST-FR-31 | Every page served by `sokudo dev` works under `script-src 'self'`. | Met (v0.18) |
 | ST-FR-32 | `sokudo dev` pages also work under a strict style policy, so a CSP problem is caught before production. | Gap: development keeps inline styles (ST-FR-12, ST-FR-21). To decide: a strict-CSP dev mode, or matching production output. |
-| ST-FR-33 | The build can emit a recommended CSP for the site that matches its output. | Partial (unreleased): with `optimization.inlineCSS` it writes `_headers` (Netlify, Cloudflare Pages) and records each page's policy in `manifest.json`. It never changes a `_headers` file the user owns. Other hosts, and sites without the option, are not covered. |
+| ST-FR-33 | The build can emit a recommended CSP for the site that matches its output. | Partial (v0.19): with `optimization.inlineCSS` it writes `_headers` (Netlify, Cloudflare Pages) and records each page's policy in `manifest.json`. It never changes a `_headers` file the user owns. Other hosts, and sites without the option, are not covered. |
 | ST-FR-34 | A CI check loads every docs page with a strict CSP header and fails on any violation. | Gap: checked by hand for v0.18; to automate under [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) |
 
 ## Acceptance checks

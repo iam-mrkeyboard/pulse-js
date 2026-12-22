@@ -60,7 +60,7 @@ Every spec, decision record and code review is checked against these.
 
 | Platform | Support | When |
 | --- | --- | --- |
-| Bun (dev server, build, SSR, CLI) | Required. Latest stable Bun is tested in CI. Developed on Bun 1.4.5. The minimum version will be pinned in `engines` ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)). | Now |
+| Bun (dev server, build, SSR, CLI) | Required. Latest stable Bun is tested in CI. Developed and tested on Bun 1.5.0. The minimum version will be pinned in `engines` ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)). | Now |
 | Node.js (build and dev) | Not supported. Planned after 1.0. | After 1.0 |
 | Built site | Static files, served by any host or CDN | Now |
 | Browsers | Evergreen browsers released in the last two years: Chrome, Edge, Firefox and Safari, desktop and mobile. Output syntax is pinned to ES2022 (today the build uses Bun's default `browser` target, which is not pinned). | Now |

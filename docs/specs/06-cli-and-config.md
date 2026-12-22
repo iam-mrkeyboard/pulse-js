@@ -28,7 +28,7 @@ Requirements are numbered `CLI-FR-n`.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| CLI-FR-1 | Exit code 0 on success, 1 on any failure, including a failed build and an unknown command. | Met (unreleased) |
+| CLI-FR-1 | Exit code 0 on success, 1 on any failure, including a failed build and an unknown command. | Met (v0.19) |
 | CLI-FR-2 | An unknown flag is rejected with the closest valid flag suggested. | Gap: silently ignored, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-3 | A busy port gives one clear line, or moves to the next free port and says so. | Gap: stack trace, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Gap: "Cache Hit Rate: NaN%", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
@@ -45,7 +45,7 @@ Requirements are numbered `CLI-FR-n`.
 | `root` | current directory | Yes |
 | `srcDir` | `./src` | Yes |
 | `outDir` | `./dist` | Yes |
-| `publicDir` | `./public` | Yes (unreleased) |
+| `publicDir` | `./public` | Yes (v0.19) |
 | `pages.dir` | `./src/pages` | Yes |
 | `pages.defaultLayout` | none | **No**, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) (layouts: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)) |
 | `build.minify` | `true` | Yes |
@@ -55,15 +55,15 @@ Requirements are numbered `CLI-FR-n`.
 | `build.treeshake` | `true` | **No** |
 | `build.islands` | `true` | **No**: whole pages hydrate, [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
 | `build.ssr` | `true` | **No**: server rendering always runs |
-| `build.ssrErrors` | `'error'` | Yes (unreleased): `'warn'` accepts interactive pages that can only run in a browser |
+| `build.ssrErrors` | `'error'` | Yes (v0.19): `'warn'` accepts interactive pages that can only run in a browser |
 | `optimization.inlineStyles` | `true` | **No** |
 | `optimization.criticalCSS` | `true` | **No** |
 | `optimization.inlineCSS` | `false` | Yes: `true`, or `{ maxSize, csp }` ([specs 04](04-styling-and-csp.md#where-css-goes)) |
 | `optimization.prefetch` | `true` | **No** |
 | `optimization.compress` | `'both'` | Yes: `'gzip'`, `'brotli'`, `'both'` |
 | `devServer.port` | `3000` | Yes |
-| `devServer.host` | `'localhost'` | Yes (unreleased) |
-| `devServer.allowedHosts` | `[]` | Yes (unreleased): more names to answer to, such as a tunnel's |
+| `devServer.host` | `'localhost'` | Yes (v0.19) |
+| `devServer.allowedHosts` | `[]` | Yes (v0.19): more names to answer to, such as a tunnel's |
 | `devServer.hmr` | `true` | Yes (turns live reload on or off) |
 | `devServer.open` | `false` | **No** |
 | `debug` | `false` | Yes |

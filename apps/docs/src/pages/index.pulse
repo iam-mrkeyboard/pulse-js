@@ -20,16 +20,16 @@
         v0.18.0 • Built with Bun
       </div>
       <h1>Build <span class="gradient">Blazing Fast</span> Web Apps</h1>
-      <p class="tagline">The modern web framework with fine-grained reactivity, islands architecture, and a runtime so small it's practically invisible.</p>
+      <p class="tagline">The modern web framework with fine-grained reactivity, and no JavaScript on pages that don't need any.</p>
       
       <div class="hero-stats">
         <div class="stat">
-          <span class="stat-value">0.8KB</span>
-          <span class="stat-label">Core Runtime</span>
+          <span class="stat-value">0KB</span>
+          <span class="stat-label">JS on Static Pages</span>
         </div>
         <div class="stat">
-          <span class="stat-value">3x</span>
-          <span class="stat-label">Faster Builds</span>
+          <span class="stat-value">3.4KB</span>
+          <span class="stat-label">JS on a Counter Page</span>
         </div>
         <div class="stat">
           <span class="stat-value">0</span>
@@ -74,8 +74,8 @@ bun run dev</code></pre>
       
       <div class="feature-card">
         <div class="feature-icon">📦</div>
-        <h3>Tiny Runtime</h3>
-        <p>The entire core runtime is just 0.8KB gzipped. Compare that to React's 42KB or Vue's 34KB. When you ship less code, your users experience faster load times.</p>
+        <h3>Small Pages</h3>
+        <p>A page with a counter loads 3.4KB of JavaScript (gzipped), and a page without interactivity loads none. When you ship less code, your users wait less.</p>
       </div>
       
       <div class="feature-card">
@@ -146,16 +146,6 @@ bun run dev</code></pre>
         </thead>
         <tbody>
           <tr>
-            <td>Runtime Size</td>
-            <td class="pulse-col highlight">~0.8KB</td>
-            <td>42KB</td>
-            <td>34KB</td>
-            <td>2KB</td>
-            <td>7KB</td>
-            <td>16KB</td>
-            <td>0KB*</td>
-          </tr>
-          <tr>
             <td>Reactivity</td>
             <td class="pulse-col highlight">Signals</td>
             <td>VDOM</td>
@@ -177,7 +167,7 @@ bun run dev</code></pre>
           </tr>
           <tr>
             <td>Islands</td>
-            <td class="pulse-col highlight">✓ Built-in</td>
+            <td class="pulse-col highlight">Planned</td>
             <td>✗</td>
             <td>✗</td>
             <td>✗</td>
@@ -207,7 +197,6 @@ bun run dev</code></pre>
           </tr>
         </tbody>
       </table>
-      <p class="table-note">* Astro core is 0KB but requires UI frameworks (React/Vue/etc) for interactivity.</p>
     </div>
   </section>
 
@@ -561,12 +550,6 @@ bun run dev</code></pre>
     border: 1px solid #2d2d44;
   }
 
-  .table-note {
-    text-align: center;
-    color: #6b7280;
-    font-size: 0.85rem;
-    margin-top: 15px;
-  }
 
   table {
     width: 100%;

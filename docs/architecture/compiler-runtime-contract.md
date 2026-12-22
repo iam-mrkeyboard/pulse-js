@@ -1,6 +1,6 @@
 # Compiler–runtime contract
 
-**Updated** 2026-12-22, unreleased ([decision 0016](../decisions/0016-templates-as-dom-code.md)). **Source** `server/template-transformer.ts`, `server/template-codegen.ts`, `server/html-nesting.ts`, `server/component-compiler.ts`, `runtime/dom.ts`, `runtime/ssr-markers.ts`.
+**Updated** 2026-12-22, for v0.19.0 ([decision 0016](../decisions/0016-templates-as-dom-code.md)). **Source** `server/template-transformer.ts`, `server/template-codegen.ts`, `server/html-nesting.ts`, `server/component-compiler.ts`, `runtime/dom.ts`, `runtime/ssr-markers.ts`.
 
 ## Why it matters
 

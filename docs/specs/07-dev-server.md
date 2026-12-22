@@ -33,15 +33,15 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | DEV-FR-7 | The legacy import specifiers `pulse/runtime*` and `pulse-framework/runtime*` resolve until the release after the rename, with a deprecation warning. | Met (no warning). Removal is tracked with [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) |
 | DEV-FR-8 | A busy port is reported in one line, or the next free port is used. | Gap: [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | DEV-FR-9 | `devServer.open: true` opens the browser. | Gap: ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) |
-| DEV-FR-10 | Files a component imports by path (`.js`, `.ts`, `.json`, or without an extension) work in the browser as they do in a build. | Met (unreleased) |
+| DEV-FR-10 | Files a component imports by path (`.js`, `.ts`, `.json`, or without an extension) work in the browser as they do in a build. | Met (v0.19) |
 
 ## What it answers
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| DEV-FR-20 | `sokudo dev` and `sokudo preview` listen on `localhost`. `--host` or `devServer.host` opens them to other computers. | Met (unreleased) |
-| DEV-FR-21 | A module URL gives code in `srcDir` or the pages folder, and files that such code imports. Any other file of the project, and names that start with a dot, give 404. | Met (unreleased) |
-| DEV-FR-22 | A request for a host name that is not `localhost`, an IP address, `devServer.host` or in `devServer.allowedHosts` gets 403, and so does a reload connection from a page of another site. | Met (unreleased) |
+| DEV-FR-20 | `sokudo dev` and `sokudo preview` listen on `localhost`. `--host` or `devServer.host` opens them to other computers. | Met (v0.19) |
+| DEV-FR-21 | A module URL gives code in `srcDir` or the pages folder, and files that such code imports. Any other file of the project, and names that start with a dot, give 404. | Met (v0.19) |
+| DEV-FR-22 | A request for a host name that is not `localhost`, an IP address, `devServer.host` or in `devServer.allowedHosts` gets 403, and so does a reload connection from a page of another site. | Met (v0.19) |
 
 ## Acceptance checks
 
