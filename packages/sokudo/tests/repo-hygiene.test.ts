@@ -33,6 +33,33 @@ test('docs footer GitHub link points to the project repo', () => {
   expect(footer).not.toContain('pulse-framework/pulse');
 });
 
+test('docs name only functions that exist', () => {
+  const exported = new Set(['core.ts', '../bundler/types.ts'].flatMap((file) =>
+    [...read(path.join('packages/sokudo/src/runtime', file)).matchAll(/^export (?:function|const) (\w+)/gm)].map((match) => match[1])));
+  const pages = [...new Bun.Glob('apps/docs/src/**/*.pulse').scanSync(repo)].filter((file) => !file.includes('/blog')); // Posts describe their own version.
+  for (const file of ['README.md', 'packages/sokudo/README.md', 'packages/create-sokudo/templates/basic/README.md', ...pages]) {
+    const missing = [...read(file).matchAll(/\b(create[A-Z]\w+|onMount|onCleanup|onError|untrack)\b/g)].map((match) => match[1]).filter((name) => !exported.has(name));
+    expect({ file, missing }).toEqual({ file, missing: [] });
+  }
+});
+
 test('docs do not document the nonexistent Portal primitive', () => {
   expect(read('apps/docs/src/pages/docs/primitives.pulse')).not.toContain('Portal');
+});
+
+test('every source file of the package is used', () => {
+  const source = path.join(repo, 'packages/sokudo/src');
+  // What package.json exports, and what the bundler and the runtime build read by path.
+  const pending = ['index', 'compiler/index', 'cli/index', ...['core', 'dom', 'hydration', 'ssr-markers', 'primitives/list', 'primitives/show'].map((name) => `runtime/${name}`)]
+    .map((name) => path.join(source, `${name}.ts`));
+  const used = new Set(pending);
+  for (const file of pending) {
+    for (const [, specifier] of fs.readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
+      const target = path.resolve(path.dirname(file), specifier.replace(/\.js$/, ''));
+      const found = [`${target}.ts`, path.join(target, 'index.ts'), target].find((name) => fs.statSync(name, { throwIfNoEntry: false })?.isFile());
+      if (found && !used.has(found)) { used.add(found); pending.push(found); }
+    }
+  }
+  const all = [...new Bun.Glob('**/*.ts').scanSync(source)];
+  expect(all.filter((name) => !used.has(path.join(source, name)))).toEqual([]);
 });

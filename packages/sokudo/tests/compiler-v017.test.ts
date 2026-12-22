@@ -14,7 +14,7 @@ describe('classifier: usesReactiveScript', () => {
   test('signals, effects, lifecycle, state and browser APIs are reactive', () => {
     expect(usesReactiveScript(`const [c, setC] = createSignal(0);`)).toBe(true);
     expect(usesReactiveScript(`createEffect(() => {});`)).toBe(true);
-    expect(usesReactiveScript(`onMount(() => {});`)).toBe(true);
+    expect(usesReactiveScript(`onCleanup(() => {});`)).toBe(true);
     expect(usesReactiveScript(`const t = localStorage.getItem('t');`)).toBe(true);
     expect(usesReactiveScript(`setTimeout(() => {}, 10);`)).toBe(true);
   });

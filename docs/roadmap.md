@@ -53,23 +53,18 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 Every issue is fixed ([review](reviews/0.19.0.md)).
 
 
-### v0.20 Published as Sokudo (29)
+### v0.20 Published as Sokudo (23)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
 - [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) Leftover Pulse names in runtime/markup after Sokudo rename
 - [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
-- [#21](https://github.com/iam-mrkeyboard/pulse-js/issues/21) Unreferenced modules shipped in the package: dev/error-overlay-v2, dev/auto-fixer, llm/code-understanding
 - [#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22) package.json metadata: claims Node >=18 support (Bun-only), bogus bun peerDependency, @types/acorn in dependencies
-- [#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23) js-framework-benchmark runtime copy has drifted from packages/sokudo (dom, list, show differ)
 - [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
 - [#26](https://github.com/iam-mrkeyboard/pulse-js/issues/26) Project docs: ARCHITECTURE.md, versioning/release policy, browser support matrix, RFC process, governance, 1.0 criteria
-- [#27](https://github.com/iam-mrkeyboard/pulse-js/issues/27) Make ROADMAP actionable: milestones, project board, linked issues, area labels
 - [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
 - [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43) Config options are declared but ignored (target, splitting, defaultLayout, criticalCSS, prefetch, devServer.open, …)
-- [#45](https://github.com/iam-mrkeyboard/pulse-js/issues/45) SECURITY.md is outdated (still Pulse, lists 0.17.x as supported, no scope)
 - [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) sokudo / create-sokudo are not published to npm — documented 'bun create sokudo' fails; names unclaimed
 - [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50) create-sokudo: template lacks .gitignore/tsconfig; can't scaffold into '.', no --help, no prompts
-- [#53](https://github.com/iam-mrkeyboard/pulse-js/issues/53) README documents nonexistent APIs (createStore, createResource, onMount, state façade, on: directives)
 - [#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60) Scoped CSS leaks into child components (descendant-selector scoping: parent 'p {}' styles child <p>)
 - [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61) CSS scoper: :global() mid-selector left in output (invalid CSS); commas inside :is()/:where()/:not() split the selector
 - [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62) @keyframes names are not scoped — same-named animations in different components collide
@@ -77,7 +72,6 @@ Every issue is fixed ([review](reviews/0.19.0.md)).
 - [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) Components inside <table>/<tbody>/<ul> corrupt the page: <tr>/<td> stripped, rows hoisted out, sibling elements vanish (wrapper <div>)
 - [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) Emitted output still Pulse-branded: pulse-component-<name> class on every component, <pulse-list>/<pulse-show>, data-pulse-*, __pulse_* globals
 - [#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84) Docs site still says Pulse (logo, 'Getting Started with Pulse', landing page); landing page claims 0.8KB runtime (actual ~7 KB gzip)
-- [#85](https://github.com/iam-mrkeyboard/pulse-js/issues/85) Compiler error docs link points to https://pulsejs.org — a domain the project does not appear to control
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 - [#89](https://github.com/iam-mrkeyboard/pulse-js/issues/89) CI hardening: no permissions block, bun-version latest, actions not SHA-pinned, no concurrency/timeout/cache
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings

@@ -52,15 +52,8 @@ export interface CompilationErrorOptions {
   location?: { line: number; column: number };
   suggestion?: string;
   originalError?: Error;
-  quickFixes?: QuickFix[];
-  docsUrl?: string;
   source?: string; // For code frame generation
 }
-
-export type QuickFix = {
-  label: string;
-  apply: (source: string) => string;
-};
 
 export class CompilationError extends Error {
   public code: string;
@@ -69,10 +62,7 @@ export class CompilationError extends Error {
   public location?: { line: number; column: number };
   public suggestion?: string;
   public originalError?: Error;
-  public quickFixes?: QuickFix[];
-  public docsUrl?: string;
   public codeFrame?: CodeFrame;
-  public preview?: string; // HTML preview of error state if applicable
 
   constructor(options: CompilationErrorOptions) {
     super(options.message);
@@ -83,8 +73,6 @@ export class CompilationError extends Error {
     this.location = options.location;
     this.suggestion = options.suggestion;
     this.originalError = options.originalError;
-    this.quickFixes = options.quickFixes;
-    this.docsUrl = options.docsUrl || 'https://pulsejs.org/docs/errors';
 
     if (options.source && options.location) {
       this.codeFrame = this.generateCodeFrame(options.source, options.location);
