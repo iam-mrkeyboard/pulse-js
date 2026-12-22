@@ -1,103 +1,122 @@
 # Compiler–runtime contract
 
-**Updated** 2026-12-18 for v0.18.0. **Source** `server/template-transformer.ts`, `server/component-compiler.ts`, `runtime/dom.ts`, `runtime/ssr-markers.ts`.
+**Updated** 2026-12-22, unreleased ([decision 0016](../decisions/0016-templates-as-dom-code.md)). **Source** `server/template-transformer.ts`, `server/template-codegen.ts`, `server/html-nesting.ts`, `server/component-compiler.ts`, `runtime/dom.ts`, `runtime/ssr-markers.ts`.
 
 ## Why it matters
 
-The compiler and the runtime meet in the markup: attributes and host elements in the HTML, and the expression table a compiled component builds. Server-rendered HTML carries the same markup, so hydration depends on it too. If the compiler emits something the runtime reads differently, hydration fails or handlers run the wrong code, and no type checker catches it. This document is the single description of that interface. Changing it needs a [decision record](../decisions/README.md) and follows the [versioning policy](../decisions/0013-versioning-before-1-0.md).
+The compiler prints code that calls the runtime and that walks the page's nodes by position. The same code runs on a fresh copy of the template and on the server's HTML. If the runtime behaves differently from what the compiler expects, or the browser's nodes differ from the ones the compiler counted, bindings land on the wrong nodes, and no type checker catches it. This document describes that interface. Changing it needs a [decision record](../decisions/README.md) and follows the [versioning policy](../decisions/0013-versioning-before-1-0.md).
 
-## The expression table
+## What a component compiles to
 
-Every compiled component instance builds one table of closures:
+```html
+<ul>
+  <List each={todos} as="todo" key="id">
+    <li class={todo.done ? 'done' : ''}><b onClick={() => remove(todo.id)}>x</b>{todo.text}</li>
+  </List>
+</ul>
+```
 
 ```js
-const __px = { t: 'k3x9a1', x: [
-  () => count(),
-  (e) => setCount(count() + 1),
-  (todo, index, $p) => todo.done ? 'done' : '',
-] };
-container.__px = __px;
+const _$t1 = _$tmpl(`<div class="data-v-4mrvk2c9 pulse-component-todos"><ul><pulse-list></pulse-list></ul></div>`);
+const _$t8 = _$tmpl(`<li><b data-on-click="4mrvk2c9:0">x</b> </li>`);
+
+export default function Todos(props) {
+  const _$h = props._hydrationNode;          // the server's element, when hydrating
+  // …the component's script…
+  const _$n0 = _$h || _$t1();                // take the server's nodes, or a fresh copy
+  const _$n4 = _$n0.firstChild.firstChild;   // walk to what is dynamic
+  _$List({
+    host: _$n4,
+    each: () => todos(),
+    key: (todo, index) => todo.id,
+    adopt: true,
+    children: (todo, index, _$s5) => {       // _$s5: the server's row, when hydrating
+      const _$n6 = _$s5 || _$t8();
+      const _$n7 = _$text(_$n6, _$n6.firstChild.nextSibling);
+      _$bind(() => { _$n6.className = (todo.done ? 'done' : '') ?? ''; });
+      _$bind(() => { _$n7.data = _$str(todo.text); }, _$n7);
+      _$n6.__pctx = { t: '4mrvk2c9', v: todo, i: index };
+      return _$n6;
+    },
+  });
+  _$n0.__px = { t: '4mrvk2c9', x: [(e, todo) => (() => remove(todo.id))] };
+  return _$n0;
+}
 ```
 
-| Field | Meaning |
+A template is split into **blocks**: the component's root, each List row, each Show branch, and the children passed to each component. Every block is printed the same way:
+
+1. **Nodes.** Take the server's nodes if there are any, otherwise clone the block's markup, which is parsed once.
+2. **Walk.** Find every node the block needs, before anything changes the tree.
+3. **Mount.** Lists, Shows, components and slots.
+4. **Bind.** Text and attributes, one effect each. They come last because `<select value={x}>` needs its options to exist.
+
+Row variables are function parameters, so nested blocks read outer rows like any other JavaScript variable. Generated names start with `_$`, which component code must not use.
+
+## Runtime calls
+
+| Call | Does |
 | --- | --- |
-| `t` | The component's expression tag: the hash part of its scope id `data-v-<hash>` |
-| `x` | The closures, in the order the compiler met them |
+| `tmpl(html, all?, inner?)` | Returns a function that gives a fresh copy of the markup: its first element, or all its nodes. `inner` drops an outer `<svg>` or `<math>` that is only there for the parser. |
+| `textNode(parent, node)` | Returns `node` if it is a text node, otherwise inserts one before it. The server's HTML has no text node where the text was empty. |
+| `str(value)` | The text of `{value}`: empty for `null`, `undefined` and `false` |
+| `rangeEnd(start)` | Finds the comment that closes a range, skipping ranges inside it |
+| `bind(fn, text?)` | An effect in a row or branch. An error is logged and blanks `text`, and the rest keeps working. |
+| `setAttr(el, name, value)` | Writes an attribute. `style` goes through `style.cssText`. |
+| `component(node, C, props, server?)` | Renders `C` in place of `node`, or hydrates `node`. If that fails, it renders the component again. |
+| `slot(host, children, server?)` | Fills `<slot>` with a block or with nodes |
+| `List({ …, adopt: true })`, `Show({ …, adopt: true })` | `children` (and `fallback`) receive the server's node as last argument when there is one |
+| `createEffect` | Bindings of the component's root. An error in the first run fails the component. |
 
-A reference in markup is `"<tag>:<index>"`, for example `data-on-click="k3x9a1:1"`. The runtime resolves it by walking up from the element to the nearest ancestor whose `__px.t` equals the tag, so a reference always runs in the component that wrote it. This holds even when the markup was passed into a child component.
+`value`, `checked` and `disabled` are written as DOM properties, and `class` as `className` (as an attribute inside SVG).
 
-Closure signatures:
+## Event handlers
 
-| Kind | Top level | Inside a List row |
-| --- | --- | --- |
-| Value (binding, `each`, `when`, `key`, props) | `()` | `(item, index, $p)` |
-| Handler (`on*`, `bind:` events) | `(e)` | `(e, item, index, $p)` |
+Handlers cost nothing until an event fires, so they are not attached. The markup names them, and one listener per event type on `document` finds them ([0011](../decisions/0011-event-delegation-on-document.md)).
 
-`$p` is the array of enclosing rows' items, outermost first. A handler that returns a function has that function called with the event, so `onClick={handler}` and `onClick={() => handler()}` both work.
+- **Reference.** `data-on-<event>="<tag>:<index>"`. `<tag>` is the hash part of the component's scope id.
+- **Table.** The component's root element carries `__px = { t: tag, x: [handlers] }`. The runtime walks up from the event's target to the nearest table with that tag, so a handler always runs in the component that wrote it, even in markup passed to a child.
+- **Row.** A row's element carries `__pctx = { t, v, i, p }`: tag, item, index and enclosing rows. Only rows whose handlers read the row have it.
+- **Signature.** `(e)` outside rows, `(e, item, index, $p)` inside. If the result is a function, it is called with the event, so `onClick={save}` and `onClick={() => save()}` both work.
 
-## Attributes
+A bare name (`data-on-click="save"`) is for hand-written roots that set `__pulseHandlers` (legacy).
 
-| Attribute | On | Value |
-| --- | --- | --- |
-| `data-on-<event>` | Any element with a handler | `"<tag>:<index>"`, or a bare name for hand-written roots that set `__pulseHandlers` (legacy) |
-| `each` | `pulse-list` | `"<tag>:<index>"`, the array |
-| `key` | `pulse-list` | `"<index>"`, the key closure |
-| `when` | `pulse-show` | `"<tag>:<index>"`, the condition |
-| `fallback` | `pulse-show` | `"<tag>:<index>"`, the fallback text |
-| `data-bindings` | `pulse-list`, `pulse-show` | JSON array of row or branch bindings (below), HTML-escaped |
-| `data-template-id` | `pulse-list` | Name of the row template the component registered |
-| `data-pulse-component` | Component placeholder `<div>` | Component name, resolved against the parent's imports |
-| `data-pulse-props` | Component placeholder | `"<tag>:<index>"`, a closure returning the props object (getters keep signals live) |
+## Elements and comments in the page
 
-A row or branch binding in `data-bindings`:
-
-```json
-{ "type": "text" | "attribute", "path": [0, 2, 1], "name": "class", "x": 4 }
-```
-
-`path` is the list of child indexes from the row or branch root to the node. `x` is the index of the value closure in the table. Bindings outside rows and branches are not in the markup: the compiled module walks to them itself with `nodeAt` and `textAt`.
-
-## Elements
-
-| Element | Purpose |
+| Node | Purpose |
 | --- | --- |
-| `<div class="data-v-<hash> pulse-component-<name>">` | The root of every component instance. Carries the scope class and `__px`. |
-| `<pulse-list>` | Host of a List. Rows are its children. Has `display: contents`. |
-| `<pulse-show>` | Host of a Show. Contains `<template data-pulse-template>` with the branch, then the rendered branch. Has `display: contents`. |
-| `<div data-pulse-component>` | Placeholder a parent leaves for a child component. Children passed to the component are in a `<template data-pulse-template>` inside it. |
-| `<!---->` | Separator between adjacent text and `{expr}` interpolations, so each stays its own text node |
+| `<div class="data-v-<hash> pulse-component-<name>">` | Root of every component. Carries the scope class and `__px`. |
+| `<pulse-list>`, `<pulse-show>` | Host of a List or Show, with `display: contents` |
+| `<!--[-->` … `<!--]-->` | Around a List or Show where a host element is not allowed: in `table`, `thead`, `tbody`, `tfoot`, `tr`, `colgroup`, `select`, `optgroup`, and anywhere in `<svg>` and `<math>` |
+| `<slot>` | Holds the children a component received. Browsers give it `display: contents`. |
+| `<!---->` | Between static text and `{expr}`, so each stays its own text node. Also the place of a component before it renders. |
 
-`display: contents` comes from the base rule in each page stylesheet in production (`pulse-list,pulse-show,[data-pulse-component]{display:contents}`). In development it is an inline `style`.
+A List row is one node. When a row's only content is another List or Show, that one has a host element. In a table or select none is allowed, so this fails the build.
 
-These names are renamed to Sokudo names with one release of compatibility ([0012](../decisions/0012-rename-to-sokudo.md), [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83)). The wrapper `<div>` around every component is what breaks components inside `<table>` and `<ul>` ([#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81)).
+These names are renamed to Sokudo names with one release of compatibility ([0012](../decisions/0012-rename-to-sokudo.md), [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83)). The `<div>` around every component is what still breaks components inside `<table>` and `<ul>` ([#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81)).
 
-## SSR markers
-
-Added by the server render and read by hydration ([0006](../decisions/0006-adopt-and-bind-hydration.md)):
+## Added by the server render
 
 | Marker | On | Meaning |
 | --- | --- | --- |
-| `data-p-h="1"` | Component root | Rendered on the server; adopt it |
-| `data-p-c="<Name>"` | Child component root | Which imported component hydrates here |
-| `data-p-pr` | Child component root | Reference to its props closure |
-| `data-p-list` | `pulse-list` | Adopt the rows inside |
-| `data-p-key="<key>"` | List row root | The row's key |
-| `data-p-show` | `pulse-show` | Adopt the rendered branch |
+| `data-p-h="1"` | Page root | Rendered on the server; adopt it |
+| `data-p-key="<key>"` | List row | The row's key. The client takes rows by key. |
+| `data-p-show="1"` on the host, or `<!--[1-->` | Show | The branch, not the fallback, was rendered. If the client disagrees, it renders again. |
 | `pd-<hash>` class | Any element | A style the server rendered for a `style` binding. The binding removes the class when it first runs. |
 | `ps-<hash>` class | Any element | A static `style="…"` compiled to a class ([0010](../decisions/0010-strict-style-csp.md)) |
 
-## Properties set on DOM nodes
+## The nodes must be the ones the compiler counted
 
-| Property | On | Meaning |
-| --- | --- | --- |
-| `__px` | Component root | The expression table |
-| `__pctx` | List row root | `{ t, v, i, p }`: tag, item, index, enclosing rows. Used to give delegated events their row. |
-| `__pulseHandlers` | Hand-written root | Named handlers (legacy, for markup not produced by the compiler) |
-| `document.__pulseEvents` | `document` | Event types already delegated |
+An HTML parser moves some elements: a `<div>` leaves a `<table>`, and a `<div>` ends an open `<p>`. The walk would then find other nodes. So the compiler:
+
+- adds the `<tbody>` a browser would add
+- fails the build for other markup a browser would rearrange, naming the elements
+
+The rules are in `html-nesting.ts` and were compared with Chrome on about 48,000 combinations. Where they are stricter than Chrome, it is for table parts and page sections directly in `<svg>`. They miss some elements that do not belong in a `<select>`.
 
 ## Versioning the contract
 
 - Any change to a name, shape or signature in this document is a breaking change under [0013](../decisions/0013-versioning-before-1-0.md). It is listed in the CHANGELOG with a migration note.
-- When a name changes, the runtime accepts both the old and new names for one minor release.
+- When a name changes, the runtime accepts both the old and new names for one minor release. `mountPrimitives`, which reads the markup of v0.18 and earlier, stays until the next minor release.
 - The compiled output and the runtime always come from the same `sokudo` version, because the build bundles both. Pages built by one version are never hydrated by another.
-- A conformance test should compile fixtures and assert this markup exactly, so an accidental change fails CI ([#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25)).
+- `tests/template-fuzz.test.ts` compiles random components and checks that the hydrated page equals the client-rendered one after every update.

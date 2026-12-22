@@ -16,10 +16,9 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 - **What blocks real use:**
   - the regex script parser ([#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80)) and its five dependent bugs
   - event propagation ([#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64))
-  - component children ([#63](https://github.com/iam-mrkeyboard/pulse-js/issues/63))
   - the List hydration crash ([#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88))
   - not being on npm ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49))
-- **Next:** v0.19 Correctness. Start with [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80), the script compiler. The reactivity owner tree and scheduler are done ([decision 0015](decisions/0015-reactive-core.md)).
+- **Next:** v0.19 Correctness. Start with [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80), the script compiler. The reactivity owner tree and scheduler are done ([decision 0015](decisions/0015-reactive-core.md)), and so is compiling templates to direct code ([decision 0016](decisions/0016-templates-as-dom-code.md)).
 
 ## Milestones
 
@@ -37,7 +36,7 @@ After 1.0: the Vite plugin and Node.js support ([research](research/bun-vs-vite.
 
 The milestone of every open issue. GitHub milestones mirror this list; when they differ, GitHub is updated to match this file.
 
-### v0.19 Correctness (41)
+### v0.19 Correctness (35)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
 - [#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11) Non-bubbling events (mouseenter, focus, scroll…) fire on ancestors via capture delegation
@@ -46,17 +45,13 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14) Attribute bindings: disabled={false} stays disabled, null renders as "null"
 - [#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16) Compiler: state variables whose names start with 'set' (settings, setup…) are never unwrapped
 - [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17) Compiler: transformExpression ignores scope — shorthand props and shadowing params break the build; ES2021+ syntax leaks accessor source into HTML
-- [#18](https://github.com/iam-mrkeyboard/pulse-js/issues/18) Compiler: List row variable used only via spread (...row) is dropped from the closure and renders empty
 - [#19](https://github.com/iam-mrkeyboard/pulse-js/issues/19) Build: client bundle errors are reported only as "Bundle failed" (Bun.build throws AggregateError)
 - [#32](https://github.com/iam-mrkeyboard/pulse-js/issues/32) Signals cannot store functions (setter treats them as updaters) — undocumented
 - [#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33) List: row index is never updated when keyed rows move (stale {index} and handlers)
 - [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) Show: branch effects created after mount are unowned — leak after the row is removed, keep running while hidden
-- [#35](https://github.com/iam-mrkeyboard/pulse-js/issues/35) Show re-inserts its branch on every truthy→truthy change (input loses focus, animations restart)
 - [#36](https://github.com/iam-mrkeyboard/pulse-js/issues/36) Dev-only List duplicate-key check always runs in production (process undefined in browser, no NODE_ENV define)
 - [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) Constant template expressions ({1 + 1}, {'hi'}, {false}) are emitted as literal text with braces
-- [#38](https://github.com/iam-mrkeyboard/pulse-js/issues/38) {null} / {undefined} render as the words "null" / "undefined" (SSR and client)
 - [#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39) SSR ignores bind:value / bind:checked — inputs, textareas and selects render empty until hydration
-- [#40](https://github.com/iam-mrkeyboard/pulse-js/issues/40) SSR renders checked="" for checked={false} (checkbox appears checked before hydration)
 - [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) public/ directory is not copied to dist on build; dev serves it under /public/ instead of /
 - [#47](https://github.com/iam-mrkeyboard/pulse-js/issues/47) Parser: unterminated {expression} is silently accepted and produces broken markup
 - [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51) Script statements are silently dropped: top-level createEffect(), onMount(), and side effects never run
@@ -65,7 +60,6 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60) Scoped CSS leaks into child components (descendant-selector scoping: parent 'p {}' styles child <p>)
 - [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61) CSS scoper: :global() mid-selector left in output (invalid CSS); commas inside :is()/:where()/:not() split the selector
 - [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62) @keyframes names are not scoped — same-named animations in different components collide
-- [#63](https://github.com/iam-mrkeyboard/pulse-js/issues/63) Component children are broken: rendered as escaped HTML / "[object Text]", not reactive, and vanish in stateful components
 - [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64) Event delegation stops at the first handler — ancestor on* handlers never run (no bubbling)
 - [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65) Event handlers get e.currentTarget === document (delegation doesn't set currentTarget)
 - [#66](https://github.com/iam-mrkeyboard/pulse-js/issues/66) bind:value on type=number/range stores a string ("5"), not a number
@@ -75,7 +69,6 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 - [#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79) Production source maps are on by default (sourcemap ?? true) — full source published unless opted out
 - [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80) Script parser is regex-based — root cause of dropped statements, destructuring/helper/ordering bugs; 'state' is a magic variable name
 - [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) Components inside <table>/<tbody>/<ul> corrupt the page: <tr>/<td> stripped, rows hoisted out, sibling elements vanish (wrapper <div>)
-- [#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82) <List> inside <tbody> renders rows outside the table (<pulse-list> host is foster-parented); <select>/<Show> affected too
 - [#88](https://github.com/iam-mrkeyboard/pulse-js/issues/88) List hydration crashes when client has more items than SSR (cache.get(k).node TypeError) → full-page re-render wipes user input
 - [#92](https://github.com/iam-mrkeyboard/pulse-js/issues/92) bind: on a non-signal or an unsupported property is silently ignored
 - [#93](https://github.com/iam-mrkeyboard/pulse-js/issues/93) onCleanup outside an effect is silently ignored, even inside createRoot

@@ -53,7 +53,7 @@ Inside `packages/sokudo/src`:
 | Folder | Contents | Runs in |
 | --- | --- | --- |
 | `runtime/` | `core.ts`, `dom.ts`, `hydration.ts`, `ssr-markers.ts`, `primitives/list.ts`, `primitives/show.ts` | Browser and SSR |
-| `server/` | The compiler (`component-compiler.ts`, `template-transformer.ts`, `script-parser.ts`), SSR (`ssr.ts`), the Bun plugin (`sokudo-plugin.ts`), the dev server, HMR and error overlay | Bun |
+| `server/` | The compiler (`component-compiler.ts`, `template-transformer.ts`, `template-codegen.ts`, `html-nesting.ts`, `script-parser.ts`), SSR (`ssr.ts`), the Bun plugin (`sokudo-plugin.ts`), the dev server, HMR and error overlay | Bun |
 | `bundler/` | `SokudoBundler` (`index.ts`), dependency analysis, compression, config types, and `compiler/` (HTML and CSS parsers, CSS scoper, validator) | Bun |
 | `cli/` | `sokudo` commands | Bun |
 | `compiler/` | Re-exports the compiler as `sokudo/compiler` | Bun |
@@ -65,8 +65,8 @@ The compiler living under `server/` and `bundler/compiler/` is historical. Split
 
 1. **Split.** `UnifiedParser` separates `<script>`, `<style>` and the template, and drops leading file-header comments.
 2. **Script.** `ScriptParser` finds imports, `createSignal` destructurings, `createMemo` declarations, functions and other declarations. In v0.18 this is bracket matching plus regular expressions, and statements that are not declarations are dropped ([#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80), [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51)).
-3. **Template.** `TemplateTransformer` walks the parsed HTML. Static markup stays as HTML. Each `{expr}`, `attr={expr}`, `on*` and `bind:` becomes a binding with a child-index path and a closure in the expression table. `<List>`, `<Show>` and components become host elements that carry references to closures. In production, static `style="…"` becomes a `ps-` class.
-4. **Emit.** `ComponentCompiler` writes an ES module whose default export builds or adopts the component. A component with no state uses a static path (an HTML string with escaped props). A component with state uses the stateful path (template clone, signals, `mountPrimitives`).
+3. **Template.** `TemplateTransformer` walks the parsed HTML. Static markup stays as HTML. Each `{expr}`, `attr={expr}`, `<List>`, `<Show>`, component and `<slot>` becomes an operation with a child-index path. `on*` and `bind:` handlers go in a table that the markup refers to. Markup that a browser would rearrange is an error. In production, static `style="…"` becomes a `ps-` class.
+4. **Emit.** `ComponentCompiler` writes an ES module whose default export builds or adopts the component. A component with no state uses a static path (an HTML string with escaped props). For the rest, `TemplateCodegen` prints the operations as DOM code: clone or take the server's nodes, walk, mount, bind ([0016](../decisions/0016-templates-as-dom-code.md)).
 5. **Style.** `CSSScoper` prefixes every selector with the component's scope class `data-v-<hash>`. The hash covers the file's relative path and content.
 
 The output format is specified in the [compiler–runtime contract](compiler-runtime-contract.md).
@@ -86,7 +86,7 @@ The output format is specified in the [compiler–runtime contract](compiler-run
 | Module | Size role | Loaded when |
 | --- | --- | --- |
 | `core` | Signals, effects, memos, roots, selector, batch, untrack, onCleanup | Every interactive page |
-| `dom` | Template cloning, `walk`/`nodeAt`/`textAt`, `setAttr`, `mountPrimitives`, event delegation | Every interactive page |
+| `dom` | Helpers the compiled code calls (`tmpl`, `textNode`, `bind`, `setAttr`, `component`, `slot`), event delegation. Only the ones a page uses are in its bundle. `mountPrimitives` is deprecated. | Every interactive page |
 | `list` | Keyed reconcile (prefix and suffix skip, Map reuse, longest increasing subsequence for moves) | Pages that use `<List>` |
 | `show` | Conditional branches | Pages that use `<Show>` |
 | `hydration` | `hydrate()`, `renderToString()`, client-render fallback | Every interactive page (page entry) |

@@ -1,6 +1,6 @@
 # 0004 Template cloning with path walk
 
-**Status** Accepted in v0.16.0 (2026-09-24), by measurement.
+**Status** Accepted in v0.16.0 (2026-09-24), by measurement. Extended by [0016](0016-templates-as-dom-code.md): the walk is compiled, and markup that changes the paths fails the build.
 
 **Context.** A compiled component can build its DOM in three ways:
 

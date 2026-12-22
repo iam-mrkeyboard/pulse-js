@@ -56,9 +56,9 @@ The script runs once per component instance. The template reads its top-level na
 | --- | --- | --- |
 | SFC-FR-30 | `{expr}` in text renders the value of any JavaScript expression and stays live when the signals it reads change. | Met |
 | SFC-FR-31 | `attr={expr}` sets an attribute from an expression and keeps it live. `class={…}` can be combined with a static class. | Met |
-| SFC-FR-32 | `null`, `undefined` and `false` in text render nothing. | Gap: they render as words, [#38](https://github.com/iam-mrkeyboard/pulse-js/issues/38) |
+| SFC-FR-32 | `null`, `undefined` and `false` in text render nothing. | Met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). As a constant, `{false}` is still literal text, [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) |
 | SFC-FR-33 | Constant expressions (`{1 + 1}`, `{'hi'}`) render their value. | Gap: emitted as literal text, [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37) |
-| SFC-FR-34 | A boolean attribute (`disabled={x}`, `checked={x}`) is present when truthy and absent when false, `null` or `undefined`, both in server output and in the browser. | Gap: [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14), [#40](https://github.com/iam-mrkeyboard/pulse-js/issues/40) |
+| SFC-FR-34 | A boolean attribute (`disabled={x}`, `checked={x}`) is present when truthy and absent when false, `null` or `undefined`, both in server output and in the browser. | Partly met: `checked` and `disabled` (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Others still get `"false"` or `"undefined"`, [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14) |
 | SFC-FR-35 | `class` and `style` accept objects (`class={{ active: on }}`). | Gap: [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) |
 | SFC-FR-36 | An expression that is not valid JavaScript fails the build with `Sokudo Error: cannot compile template expression {…}`. | Met (v0.18) |
 | SFC-FR-37 | Expressions compile to closures. No expression is ever evaluated from a string in the browser. | Met (v0.18), see [decision 0009](../decisions/0009-compiled-closures-instead-of-eval.md) |
@@ -93,7 +93,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-53 | Lists nest, and inner rows can read outer row items by name. | Met (v0.18) |
 | SFC-FR-54 | `<Show when={expr}>` renders its children while the expression is truthy. `fallback="text"` or `fallback={expr}` renders otherwise. | Met |
 | SFC-FR-55 | A fallback can be markup (`<Show>…<Fallback>…</Fallback></Show>` or similar). | Gap: [#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73) |
-| SFC-FR-56 | `<List>` works where HTML allows only certain children, such as `<tbody>`, `<ul>` and `<select>`. | Gap: [#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82) |
+| SFC-FR-56 | `<List>` works where HTML allows only certain children, such as `<tbody>`, `<ul>` and `<select>`. | Met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)), also in `<svg>`. A `<Show>` or `<List>` that is a row's only content fails the build in a table or select |
 
 ## Components and props
 
@@ -102,7 +102,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-60 | `<Name attr="text" other={expr} />` renders an imported component. `{expr}` props are live values: a signal passed in stays reactive. | Met (v0.18) |
 | SFC-FR-61 | A component reads props as `props.name`, or as `{name}` in a component without a script. | Met |
 | SFC-FR-62 | `class` and `style` given to a component apply to its root element. | Gap: `style` dropped, [#12](https://github.com/iam-mrkeyboard/pulse-js/issues/12) |
-| SFC-FR-63 | Children passed between a component's tags render where the component puts `<slot />`. Named slots are supported. | Gap: [#63](https://github.com/iam-mrkeyboard/pulse-js/issues/63) |
+| SFC-FR-63 | Children passed between a component's tags render where the component puts `<slot />`. Named slots are supported. | Partly met: one `<slot />`, or `{props.children}`, works (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Named slots are missing |
 | SFC-FR-64 | Destructured props (`const { title } = props`) stay reactive. | Gap: [#69](https://github.com/iam-mrkeyboard/pulse-js/issues/69) |
 | SFC-FR-65 | A component works inside `<table>`, `<ul>`, `<select>` and other elements with restricted content. | Gap: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
 | SFC-FR-66 | Props are declared once, with types in TypeScript components (`defineProps<Props>()`, proposal). The object form (`const props = { label: { type: String } }`) keeps working until a decision record retires it. | Proposed for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
@@ -113,12 +113,12 @@ The script runs once per component instance. The template reads its top-level na
 | --- | --- | --- |
 | A signal initialized from an earlier constant, followed by a function and a second signal | Both initial values render on the server | `tests/ssr-build.test.ts` |
 | Counter component with a signal and a button | The display shows 0, then 1 and 2 after two clicks | `tests/counter.test.ts` |
-| Template with `{1 + 1}`, `{null}`, `{false}` | Renders `2` and nothing, nothing | None yet ([#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37), [#38](https://github.com/iam-mrkeyboard/pulse-js/issues/38)) |
+| Template with `{1 + 1}`, `{null}`, `{false}` | Renders `2` and nothing, nothing | `null`: `direct-code.test.ts`. The others: none yet ([#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37)) |
 | `{a +}` in a template | Build fails, naming the file and expression | `tests/no-eval.test.ts` |
 | A script with `createEffect(() => …)` at top level | The effect runs on mount and reruns on change | None yet ([#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51)) |
 | State named `settings` | Template renders the value, not the function source | None yet ([#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16)) |
 | `<List each={rows} key="id">` reordered | Row DOM nodes are moved, not recreated; `{index}` shows the new position | `tests/list.test.ts` (move); index: none yet ([#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33)) |
-| `<Card><p>Hi</p></Card>` with `<slot />` in Card | `<p>Hi</p>` renders inside Card, on the server and after hydration | None yet ([#63](https://github.com/iam-mrkeyboard/pulse-js/issues/63)) |
+| `<Card><p>Hi</p></Card>` with `<slot />` in Card | `<p>Hi</p>` renders inside Card, on the server and after hydration | `direct-code.test.ts` |
 | `<pre>{code}</pre>` and `<code is:raw>{x}</code>` | First interpolates; second shows `{x}` literally | `tests/compiler-v017.test.ts` |
 
 ## Known gaps

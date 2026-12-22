@@ -198,6 +198,35 @@ const {
       </div>
     </section>
 
+    <section id="children">
+      <h2>Children</h2>
+      <p>
+        Put <code>&lt;slot&gt;</code> where a component should show the markup between its tags.
+        That markup can use the signals and handlers of the page that wrote it.
+        Content inside <code>&lt;slot&gt;</code> shows when nothing is passed.
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">components/Panel.pulse</span>
+        </div>
+        <pre><code is:raw>&lt;div class="panel"&gt;
+  &lt;h3&gt;{title}&lt;/h3&gt;
+  &lt;slot&gt;Nothing here yet.&lt;/slot&gt;
+&lt;/div&gt;</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Using it</span>
+        </div>
+        <pre><code is:raw>&lt;Panel title="Cart"&gt;
+  &lt;p&gt;{count} items&lt;/p&gt;
+  &lt;button onClick={() =&gt; setCount(0)}&gt;Empty&lt;/button&gt;
+&lt;/Panel&gt;</code></pre>
+      </div>
+    </section>
+
     <section id="braces">
       <h2>Expressions &amp; Literal Braces</h2>
       <p>
