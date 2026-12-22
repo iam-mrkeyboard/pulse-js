@@ -125,6 +125,10 @@ export interface PageManifest {
   preloads: string[];
   css: string[];
   size: number;
+  /** CSP source of the inlined CSS (optimization.inlineCSS). */
+  styleHash?: string;
+  /** Content-Security-Policy this page works under (optimization.inlineCSS). */
+  csp?: string;
 }
 
 export interface AssetManifest {
@@ -179,8 +183,21 @@ export interface SokudoConfig {
     ssr: boolean;
   };
   optimization: {
+    /** Not implemented: has no effect. */
     inlineStyles: boolean;
+    /** Not implemented: has no effect. See `inlineCSS`. */
     criticalCSS: boolean;
+    /**
+     * Put each page's CSS in its HTML instead of a linked file. Saves a round trip
+     * before first paint. Off by default: a site that sends its own
+     * Content-Security-Policy must also send the generated style hash, or the page
+     * shows without styles.
+     *
+     * - `maxSize`: larger stylesheets stay linked (bytes, default 20480).
+     * - `csp`: base policy for the generated `_headers` file (default
+     *   `default-src 'self'`), or `false` to write no header.
+     */
+    inlineCSS: boolean | { maxSize?: number; csp?: string | false };
     prefetch: boolean;
     compress: 'gzip' | 'brotli' | 'both';
   };
@@ -285,6 +302,7 @@ export function createDefaultConfig(
     optimization: {
       inlineStyles: partial.optimization?.inlineStyles ?? true,
       criticalCSS: partial.optimization?.criticalCSS ?? true,
+      inlineCSS: partial.optimization?.inlineCSS ?? false,
       prefetch: partial.optimization?.prefetch ?? true,
       compress: partial.optimization?.compress || 'both',
     },

@@ -191,6 +191,37 @@
       </div>
     </section>
 
+    <section id="inline-css">
+      <h2>Faster First Paint</h2>
+      <p>
+        By default each page links its own CSS file, so the browser makes one more request before it shows anything.
+        With <code>inlineCSS</code> the build puts the CSS in the page instead. On a slow phone connection this can nearly halve
+        the time to first paint.
+      </p>
+      <div class="code-block">
+        <pre><code is:raw>// sokudo.config.ts
+export default createDefaultConfig({
+  optimization: {
+    inlineCSS: true,
+    // or: inlineCSS: { maxSize: 10000, csp: "default-src 'self'; img-src *" }
+  },
+});</code></pre>
+      </div>
+      <p>
+        The build also writes a <code>_headers</code> file for Netlify and Cloudflare Pages. It sends a Content Security Policy
+        that allows exactly the inlined CSS. The policy starts from <code>default-src 'self'</code>, which blocks images, fonts
+        and scripts from other sites. If you use any, set <code>csp</code> to your own policy, and the build adds the hashes to it.
+      </p>
+      <p>
+        <strong>If your site already sends its own policy,</strong> the pages show without styles until that policy has the hashes too.
+        Set <code>csp: false</code> to write no file, and copy the hashes from <code>styleHash</code> in <code>manifest.json</code>.
+        Run <code>sokudo preview</code> to check the result. Also turn off any host feature that rewrites HTML.
+      </p>
+      <p>
+        CSS over <code>maxSize</code> (20 KB by default) stays in a file, because inlined CSS is sent again on every visit.
+      </p>
+    </section>
+
     <section id="best-practices">
       <h2>Best Practices</h2>
       <table>
