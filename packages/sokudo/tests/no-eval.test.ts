@@ -1,12 +1,12 @@
 /**
  * CSP safety: Pulse must never turn strings into code in the browser (no eval,
  * no new Function), so pages run under `script-src 'self'` without 'unsafe-eval'.
- * Template expressions are compiled to closures (see compileClosure).
+ * Template expressions are compiled to code (see template-codegen.ts).
  */
 import { describe, test, expect } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { compileClosure, TemplateTransformer } from '../src/server/template-transformer';
+import { checkExpression, compileHandler, TemplateTransformer, type Block } from '../src/server/template-transformer';
 import { ComponentCompiler } from '../src/server/component-compiler';
 import { ScriptParser } from '../src/server/script-parser';
 import { createDefaultConfig } from '../src/bundler/types';
@@ -30,34 +30,44 @@ function filesUnder(dir: string, ext: RegExp): string[] {
   return out;
 }
 
-describe('compileClosure', () => {
-  test('top-level value and handler closures', () => {
-    expect(compileClosure('count() > 0', [], false)).toBe('() => (count() > 0)');
-    expect(compileClosure('increment', [], true)).toBe('() => (increment)');
-    expect(compileClosure('() => setOpen(!open())', [], true)).toBe('() => (() => setOpen(!open()))');
-    expect(compileClosure('setValue(e.target.value)', [], true)).toBe('(e) => (setValue(e.target.value))');
-    expect(compileClosure('save(event)', [], true)).toBe('(e) => { const event = e; return (save(event)); }');
+describe('compileHandler', () => {
+  const code = (src: string, rows: string[] = []) => compileHandler(src, rows).code;
+
+  test('top-level handlers', () => {
+    expect(code('increment')).toBe('() => (increment)');
+    expect(code('() => setOpen(!open())')).toBe('() => (() => setOpen(!open()))');
+    expect(code('setValue(e.target.value)')).toBe('(e) => (setValue(e.target.value))');
+    expect(code('save(event)')).toBe('(e) => { const event = e; return (save(event)); }');
   });
 
-  test('row closures get item/index and enclosing rows', () => {
-    expect(compileClosure('row.id', ['row'], false)).toBe('(row) => (row.id)');
-    expect(compileClosure('index + 1', ['row'], false)).toBe('(row, index) => (index + 1)');
-    expect(compileClosure('group.name + tag', ['group', 'tag'], false))
-      .toBe('(tag, index, $p) => { const group = $p[0]; return (group.name + tag); }');
-    expect(compileClosure('() => remove(row.id)', ['row'], true)).toBe('(e, row) => (() => remove(row.id))');
+  test('row handlers get item/index and enclosing rows', () => {
+    expect(compileHandler('() => remove(row.id)', ['row']))
+      .toEqual({ code: '(e, row) => (() => remove(row.id))', usesRow: true, usesOuterRows: false });
+    expect(compileHandler('() => pick(group, tag)', ['group', 'tag']))
+      .toEqual({ code: '(e, tag, index, $p) => { const group = $p[0]; return (() => pick(group, tag)); }', usesRow: true, usesOuterRows: true });
+    expect(compileHandler('reset', ['row'])).toEqual({ code: '() => (reset)', usesRow: false, usesOuterRows: false });
+    expect(code('() => move(index + 1)', ['row'])).toBe('(e, row, index) => (() => move(index + 1))');
+    // A row used only through a spread counts, a property with its name does not.
+    expect(code('() => save({ ...row, done: true })', ['row'])).toBe('(e, row) => (() => save({ ...row, done: true }))');
+    expect(code('() => save(form.row)', ['row'])).toBe('() => (() => save(form.row))');
     // `row` aliases the row item in handlers (as before), whatever `as` is.
-    expect(compileClosure('pick(row)', ['todo'], true)).toBe('(e, todo) => { const row = todo; return (pick(row)); }');
+    expect(code('pick(row)', ['todo'])).toBe('(e, todo) => { const row = todo; return (pick(row)); }');
+    // An enclosing row really named `row` wins over the alias.
+    expect(code('pick(row, tag)', ['row', 'tag'])).toBe('(e, tag, index, $p) => { const row = $p[0]; return (pick(row, tag)); }');
     // Inner as-name shadows an outer one with the same name.
-    expect(compileClosure('item.x', ['item', 'item'], false)).toBe('(item) => (item.x)');
-    expect(compileClosure('{ a: 1 }', [], false)).toBe('() => ({ a: 1 })');
+    expect(code('pick(item.x)', ['item', 'item'])).toBe('(e, item) => (pick(item.x))');
   });
 
   test('invalid expressions fail the build instead of the page', () => {
-    expect(() => compileClosure('a +', [], false)).toThrow(/cannot compile template expression/);
-    expect(() => compileClosure('a b', [], false)).toThrow(/cannot compile template expression/);
+    for (const bad of ['a +', 'a b']) {
+      expect(() => compileHandler(bad, [])).toThrow(/cannot compile template expression/);
+      expect(() => checkExpression(bad)).toThrow(/cannot compile template expression/);
+    }
+    const compiler = new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer());
+    expect(compiler.compile('Bad.pulse', '<script>const [n, setN] = createSignal(1);</script><p>{n +}</p>')).rejects.toThrow(/cannot compile/);
   });
 
-  test('transformer references closures from markup, never code', () => {
+  test('markup never carries code', () => {
     const t = new TemplateTransformer();
     const { HTMLParser } = require('../src/bundler/compiler/html-parser');
     const root = new HTMLParser().parse(`<List each={todos} as="todo" key="id">
@@ -66,11 +76,19 @@ describe('compileClosure', () => {
   </li>
 </List>`);
     const r = t.transform(root, [{ name: 'todos', value: '[]' }, { name: 'draft', value: "''" }], [], [], 'c1');
-    const markup = r.html + JSON.stringify(Object.fromEntries(r.templates));
-    expect(markup).not.toMatch(/=>|todo\.|remove\(|pick\(/);
-    expect(r.exprs).toContain('(todo) => (todo.id)'); // key="id" shorthand
-    expect(r.exprs).toContain('(e, tag, index, $p) => { const todo = $p[0]; return (() => pick(todo, tag)); }');
-    for (const src of r.exprs) expect(() => new Function(`return [${src}]`)).not.toThrow(); // valid JS (test-side check only)
+    const markup: string[] = [];
+    const collect = (block: Block) => {
+      markup.push(block.html);
+      for (const op of block.ops) {
+        if (op.type === 'list') collect(op.row);
+        if (op.type === 'show') collect(op.branch);
+      }
+    };
+    collect(r);
+    expect(markup).toHaveLength(4);
+    expect(markup.join('')).not.toMatch(/=>|todo|remove|pick/);
+    expect(r.ops[0]).toMatchObject({ key: 'todo.id' }); // key="id" shorthand
+    expect(r.handlers).toContain('(e, tag, index, $p) => { const todo = $p[0]; return (() => pick(todo, tag)); }');
   });
 });
 
@@ -108,13 +126,10 @@ describe('no string-to-code in the browser', () => {
     for (const f of files) {
       const code = await compiler.compile(f, fs.readFileSync(f, 'utf8'));
       // Module code outside the markup template literals (the page text may talk about eval).
-      const moduleOnly = code.replace(/(innerHTML = )`(?:\\[\s\S]|[^`\\])*`/g, '$1``');
+      const moduleOnly = code.replace(/(_\$tmpl\()`(?:\\[\s\S]|[^`\\])*`/g, '$1``');
       if (/new Function|safeEvalExpr|__accessors/.test(moduleOnly)) offenders.push(path.relative(repo, f));
-      // Markup references compiled closures ("<tag>:<n>"); it never carries code.
-      const refs = [
-        ...code.matchAll(/<pulse-(?:list|show)[^>]*?\s(?:each|when)=\\?"([^"\\]*)/g),
-        ...code.matchAll(/\sdata-on-[a-z]+=\\?"([^"\\]*)/g),
-      ].map((m) => m[1]);
+      // Markup references compiled handlers ("<tag>:<n>"); it never carries code.
+      const refs = [...code.matchAll(/\sdata-on-[a-z]+=\\?"([^"\\]*)/g)].map((m) => m[1]);
       for (const r of refs) if (!/^[\w$]+:\d+$/.test(r)) offenders.push(`${path.relative(repo, f)}: ${r}`);
     }
     expect(offenders).toEqual([]);

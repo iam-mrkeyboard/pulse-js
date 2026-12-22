@@ -22,8 +22,7 @@ describe('Counter compile + click', () => {
     expect(code).toContain('createSignal');
     expect(code).toMatch(/set count\(/);
     expect(code).toMatch(/get count\(/);
-    expect(code).toContain('_tpl');
-    expect(code).toContain('cloneNode');
+    expect(code).toContain('_$tmpl(`<div class="');
   });
 
   test('Counter2.pulse (<script>) emits working state façade', async () => {
@@ -54,13 +53,14 @@ describe('Counter compile + click', () => {
       document.body.appendChild(el);
       const display = el.querySelector('.display');
       expect(display?.textContent?.trim()).toBe('0');
-      const handlers = (el as any).__pulseHandlers;
-      expect(handlers?.increment).toBeTypeOf('function');
-      handlers.increment();
+      const buttons = Array.from(el.querySelectorAll('button')) as HTMLElement[];
+      const minus = buttons.find((b) => /^\s*[-−]/.test(b.textContent!))!;
+      const plus = buttons.find((b) => /^\s*\+/.test(b.textContent!))!;
+      plus.click();
       expect(display?.textContent?.trim()).toBe('1');
-      handlers.increment();
+      plus.click();
       expect(display?.textContent?.trim()).toBe('2');
-      handlers.decrement();
+      minus.click();
       expect(display?.textContent?.trim()).toBe('1');
       el.remove();
     } finally {
