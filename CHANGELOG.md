@@ -16,6 +16,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Added
 
+- **Inline page CSS, off by default** (`optimization.inlineCSS`). Each page's stylesheet goes in its HTML, which saves a round trip before first paint (docs site on emulated slow 4G: 1,360 to 760 ms). The build writes a `_headers` file whose Content Security Policy allows exactly that CSS by hash, and `sokudo preview` sends the same policy. Stylesheets over 20 KB, or with relative URLs, stay linked. **If your site already sends its own policy, add the generated hashes to it, or pages show without styles.**
 - **`sokudo build` preloads the full static import chain of each interactive page** ([#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95), [#98](https://github.com/iam-mrkeyboard/pulse-js/pull/98)). Each page's HTML and manifest list the entry followed by every chunk it imports statically, so the browser fetches shared chunks in parallel instead of after the entry. Lazy (dynamic) chunks stay lazy. `sokudo dev` preloads the page module and `/runtime/hydration.js`.
 
 ### Fixed

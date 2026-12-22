@@ -7,11 +7,21 @@ import path from 'path';
 import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
 
+/** Policy the build recorded for a page URL (optimization.inlineCSS), so preview behaves like the host. */
+export function pageCsp(manifest: { pages?: { path: string; csp?: string }[] }, pathname: string): Record<string, string> {
+  let route = pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '') || '/';
+  try { route = decodeURI(route); } catch { /* malformed URL: no page matches */ }
+  const csp = manifest.pages?.find((p) => p.path === route)?.csp;
+  return csp ? { 'Content-Security-Policy': csp } : {};
+}
+
 export async function previewCommand(config: SokudoConfig): Promise<void> {
   console.log(pc.bold(pc.magenta('\n📦 Sokudo Production Preview\n')));
 
   const outDir = path.resolve(config.outDir);
   const port = config.devServer.port || 3000;
+
+  let manifest: Parameters<typeof pageCsp>[0] = {};
 
   // Check if build exists
   try {
@@ -22,6 +32,7 @@ export async function previewCommand(config: SokudoConfig): Promise<void> {
       console.error(pc.red('❌ No build found. Run "sokudo build" first.'));
       process.exit(1);
     }
+    manifest = await manifestFile.json();
   } catch (error) {
     console.error(pc.red('❌ Error reading build directory'));
     process.exit(1);
@@ -33,6 +44,7 @@ export async function previewCommand(config: SokudoConfig): Promise<void> {
     async fetch(req) {
       const url = new URL(req.url);
       let filePath = url.pathname;
+      const csp = pageCsp(manifest, url.pathname);
 
       // Default to index.html for root
       if (filePath === '/') {
@@ -53,6 +65,7 @@ export async function previewCommand(config: SokudoConfig): Promise<void> {
                 headers: {
                   'Content-Encoding': 'br',
                   'Content-Type': getContentType(filePath),
+                  ...csp,
                 },
               });
             }
@@ -65,6 +78,7 @@ export async function previewCommand(config: SokudoConfig): Promise<void> {
                 headers: {
                   'Content-Encoding': 'gzip',
                   'Content-Type': getContentType(filePath),
+                  ...csp,
                 },
               });
             }
@@ -74,6 +88,7 @@ export async function previewCommand(config: SokudoConfig): Promise<void> {
             headers: {
               'Content-Type': getContentType(filePath),
               'Cache-Control': 'public, max-age=31536000, immutable',
+              ...csp,
             },
           });
         }
@@ -83,7 +98,7 @@ export async function previewCommand(config: SokudoConfig): Promise<void> {
           const indexFile = Bun.file(path.join(outDir, filePath, 'index.html'));
           if (await indexFile.exists()) {
             return new Response(indexFile, {
-              headers: { 'Content-Type': 'text/html' },
+              headers: { 'Content-Type': 'text/html', ...csp },
             });
           }
         }
