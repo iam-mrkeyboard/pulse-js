@@ -2,14 +2,14 @@
 // FILE: src/runtime/dom.ts
 // Efficient DOM Runtime using Template Cloning and Path Traversal.
 //
-// Template expressions (List each/key, row bindings, Show when, event handlers)
-// are compiled to closures by the SFC compiler; markup refers to them by
-// "<tag>:<index>". This runtime never turns strings into code (no eval /
-// new Function), so pages run under a CSP without 'unsafe-eval'.
+// Compiled components call the helpers in "Helpers for compiled components".
+// Markup refers to event handlers by "<tag>:<index>"; this runtime never turns
+// strings into code (no eval / new Function), so pages run under a CSP without
+// 'unsafe-eval'.
 // ============================================================================
 
 import { createEffect, type Accessor } from './core.js';
-import { P_LIST, P_SHOW, P_KEY, P_COMPONENT, P_PROPS, markKey, markRoot } from './ssr-markers.js';
+import { P_COMPONENT, P_PROPS, markKey } from './ssr-markers.js';
 
 // ----------------------------------------------------------------------------
 // Template Management
@@ -143,7 +143,111 @@ export function on(node: Node, eventName: string, handler: (e: Event) => void) {
 }
 
 // ----------------------------------------------------------------------------
-// Binding helpers used by compiled components
+// Helpers for compiled components (see server/template-codegen.ts)
+// ----------------------------------------------------------------------------
+
+/**
+ * Markup as a function returning a fresh copy: its element, or all its nodes. Parsed when first
+ * used. `inner` drops the outer element, an <svg> or <math> that is there for the parser.
+ */
+export function tmpl(html: string, all?: boolean, inner?: boolean): () => Node {
+  let node: Node | undefined;
+  return () => {
+    if (!node) {
+      const t = document.createElement('template');
+      t.innerHTML = html;
+      if (inner) t.content.replaceChildren(...t.content.firstChild!.childNodes);
+      node = all ? t.content : t.content.firstChild!;
+    }
+    return node.cloneNode(true);
+  };
+}
+
+/** `node` if it is the text node a binding expects. The server's HTML has none where the text was empty. */
+export function textNode(parent: Node, node: Node | null): Text {
+  return node && node.nodeType === 3 ? node as Text : parent.insertBefore(document.createTextNode(''), node);
+}
+
+/** What `{value}` shows: nothing for null, undefined and false, so `{open() && 'Yes'}` works. */
+export const str = (value: any) => value == null || value === false ? '' : value;
+
+/** The comment that ends the range `start` opens. The server's nodes, and other ranges, can lie between them. */
+export function rangeEnd(start: Node): Node {
+  let node = start;
+  for (let open = 1; open;) {
+    node = node.nextSibling!;
+    if (node.nodeType === 8) {
+      const mark = (node as Comment).data[0];
+      if (mark === '[') open++;
+      else if (mark === ']') open--;
+    }
+  }
+  return node;
+}
+
+/** A binding in a row or branch. When it fails, the error is logged and the rest keeps working. */
+export function bind(fn: () => void, text?: Text) {
+  createEffect(() => {
+    try {
+      fn();
+    } catch (error) {
+      if (text) text.data = '';
+      console.error('[Sokudo] Error in a template expression:', error);
+    }
+  });
+}
+
+/** Put a component in place of `node`, or hydrate the element the server rendered there. */
+export function component(node: Node, Component: (props: any) => Node, props: any, server?: unknown): Node {
+  if (!node) throw new Error('The page does not match the component');
+  try {
+    if (server && node.nodeType === 1) props._hydrationNode = node;
+    const root = Component(props);
+    if (root && root !== node) {
+      if (props._hydrationNode) console.warn(`[Sokudo] Hydration mismatch in <${Component.name}>: component returned a new tree.`);
+      (node as ChildNode).replaceWith(root);
+      return root;
+    }
+  } catch (error) {
+    console.error(`[Sokudo] Failed to mount <${Component?.name}>:`, error);
+    // The server's HTML may differ from what the component expects: build it again.
+    if (props._hydrationNode) {
+      props._hydrationNode = undefined;
+      return component(node, Component, props);
+    }
+  }
+  return node;
+}
+
+/** Fill a component's `<slot>` with the children its parent passed: a compiled block, or nodes. */
+export function slot(host: Element, children: any, server?: unknown) {
+  const first = server ? host.firstChild : null;
+  if (typeof children === 'function') children = children(first);
+  if (!first && children) host.append(...[].concat(children));
+}
+
+/**
+ * Attribute binding write. `style` goes through CSSOM (`style.cssText`), which a
+ * Content-Security-Policy without 'unsafe-inline' allows; a style attribute set
+ * with setAttribute would be blocked.
+ */
+export function setAttr(el: Element, name: string, value: any) {
+  if (name === 'style') {
+    (el as HTMLElement).style.cssText = value == null ? '' : String(value);
+    // A production server render moves inline styles into generated "pd-" classes
+    // (strict style-src CSP); once the binding owns the style, drop them.
+    if (!(el as any).__pd) {
+      (el as any).__pd = 1;
+      const cl = el.classList;
+      for (let i = cl.length - 1; i >= 0; i--) if (cl[i].startsWith('pd-')) cl.remove(cl[i]);
+    }
+  } else el.setAttribute(name, String(value));
+}
+
+// ----------------------------------------------------------------------------
+// mountPrimitives: List and Show in hand-written markup.
+// Deprecated: compiled components no longer use any of this, so it is only in
+// bundles that import it. To be removed in the next minor release.
 // ----------------------------------------------------------------------------
 
 /** walk() that returns null instead of throwing. */
@@ -171,28 +275,6 @@ export function textAt(root: Node, path: number[]): Text | null {
   parent.insertBefore(t, node);
   return t;
 }
-
-/**
- * Attribute binding write. `style` goes through CSSOM (`style.cssText`), which a
- * Content-Security-Policy without 'unsafe-inline' allows; a style attribute set
- * with setAttribute would be blocked.
- */
-export function setAttr(el: Element, name: string, value: any) {
-  if (name === 'style') {
-    (el as HTMLElement).style.cssText = value == null ? '' : String(value);
-    // A production server render moves inline styles into generated "pd-" classes
-    // (strict style-src CSP); once the binding owns the style, drop them.
-    if (!(el as any).__pd) {
-      (el as any).__pd = 1;
-      const cl = el.classList;
-      for (let i = cl.length - 1; i >= 0; i--) if (cl[i].startsWith('pd-')) cl.remove(cl[i]);
-    }
-  } else el.setAttribute(name, String(value));
-}
-
-// ----------------------------------------------------------------------------
-// Primitives Mounting (List, Show)
-// ----------------------------------------------------------------------------
 
 type Binding = { type: string; path: number[]; name?: string; x: number };
 
@@ -336,6 +418,7 @@ function mountFreshComponents(root: ParentNode, components: Record<string, any> 
 /** Attribute on an SSR component root naming the parent's compiled props closure. */
 const P_PROPS_REF = 'data-p-pr';
 
+/** @deprecated Write a `.pulse` component, or call `List` and `Show` directly. */
 export function mountPrimitives(
   container: HTMLElement | DocumentFragment,
   exprs: ExprTable | null | undefined,

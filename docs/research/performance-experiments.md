@@ -22,7 +22,7 @@ These are script-only numbers. [On a real page](#a-real-page-on-a-slow-phone) th
 **Limits of these numbers:**
 
 - They are script CPU time only. Layout and paint are excluded and cost the same for every variant. In an early run with layout on, creating 1,000 rows took about 55–65 ms in total, so a user sees a much smaller gain on that step than 2.6×. Update, select, hydration and memory gain more in practice.
-- The prototype rows and counter are hand-written in the form the compiler would emit. The compiler does not emit this yet.
+- The prototype rows and counter are hand-written in the form the compiler would emit. The compiler emits direct code since [0016](../decisions/0016-templates-as-dom-code.md), but not one effect per row.
 - The prototype has no error fallback or mismatch recovery, and the counter page has no nested parts. Those will add bytes. A finished counter page will be larger than 1,111 B.
 - One laptop (Intel i5-5300U, Chrome 159, Bun 1.5.0) under other load. CPU, memory and hydration were repeated and agreed closely. CPU figures are the lowest of 8 samples; hydration is the median of 8 page loads.
 - Solid uses one signal per label, its usual style. The other columns replace the row object.
@@ -47,6 +47,29 @@ const n = tpl.cloneNode(true), a = n.firstChild, x = a.firstChild, y = a.nextSib
 ```
 
 This is the largest single gain on create, and it also removes the interpreter from the bundle.
+
+**In the framework (2026-12-22).** [Decision 0016](../decisions/0016-templates-as-dom-code.md), with the new core already in both versions. `bun run core` builds the same apps with each version's compiler and runtime.
+
+| What | Before | Direct code |
+| --- | --- | --- |
+| Create and clear 1,000 rows | 14.7 ms | 9.3 ms |
+| Update every 10th row | 1.72 ms | 1.50 ms |
+| Replace 1,000 rows | 13.1 ms | 8.2 ms |
+| Select, swap | 0.003, 0.28 ms | 0.003, 0.28 ms |
+| Create and clear 1,000 nested rows | 86.8 ms | 32.5 ms |
+| Nested: edit every 10th label | 10.3 ms | 5.0 ms |
+| Nested: toggle `Show` in every 10th row | 7.4 ms | 3.1 ms |
+| Nested: edit a tag in every 10th row | 9.6 ms | 3.7 ms |
+| Memory per row, flat | 674 B | 683 B |
+| Memory per row, nested | 2,286 B | 1,927 B |
+| Hydrate 1,000 rows, first run (lowest / median) | 14.9 / 19.7 ms | 10.1 / 11.2 ms |
+| Counter page, gzip | 5,522 B | 3,372 B |
+| Flat / nested rows app, gzip | 9,234 / 9,547 B | 7,206 / 7,781 B |
+| Docs site, all JS, minified | 59,321 B | 48,217 B |
+
+CPU figures are the lowest sample, and the medians agree. Creating and clearing 80,000 nested rows leaves the heap where it started. Edits are still far from the prototype because a changed row is rebuilt: that needs the new list (step 3).
+
+Two versions of 700 random programs were compared step by step. They agreed except in 12, where the version before was wrong after hydration. 1,700 more random pages were hydrated in Chrome, and each matched what the browser renders itself.
 
 ### 2. New reactive core
 
@@ -217,13 +240,13 @@ So this can't simply be switched on for everyone: sites that already send the st
 1. **`List` shows stale rows** ([#106](https://github.com/iam-mrkeyboard/pulse-js/issues/106)). If one update edits a row and also adds or removes another, the edit is not shown. `[a, b]` → `[EDITED, b, c]` renders `a, b, c`. Rows matched at the start or end of the list skip the check for a changed item (`primitives/list.ts`).
 2. **Passing a signal to a function passes its value** ([#107](https://github.com/iam-mrkeyboard/pulse-js/issues/107)). `createSelector(selected)` fails: the compiler rewrites it to `createSelector(get_selected())`, which passes the value, and the page throws `fn is not a function`. `createSelector(() => selected())` works.
 
-Known issues also got in the way: #17 (shorthand properties), #51 (dropped statements) and #82 (`List` in `<tbody>`). #82 means the js-framework-benchmark table cannot be written in a `.pulse` file today.
+Known issues also got in the way: #17 (shorthand properties), #51 (dropped statements) and #82 (`List` in `<tbody>`). #82 is fixed since, so the js-framework-benchmark table can be a `.pulse` file.
 
 ## What this changes in the research
 
 | Topic | Before | Now |
 | --- | --- | --- |
-| Counter size target | Under 2.5 KB gzip | Looks cautious. Under 2 KB may be possible once fallbacks are added back. |
+| Counter size target | Under 2.5 KB gzip | Built: 3,372 B, from 5,522 B. The core is 1,629 B of that, so 2.5 KB needs a smaller core or fewer warnings. |
 | Reactive core | Spike, expected to cut memory | Built: half the memory per row, but 1,629 B misses the "under 1 KB" goal |
 | Order of work | Core first, then size | Direct row code gives the largest gain on create and helps size too |
 | First paint | Idea 7, planned for v0.22 | Inlining critical CSS is the largest user-visible gain measured so far, and needs no runtime work |

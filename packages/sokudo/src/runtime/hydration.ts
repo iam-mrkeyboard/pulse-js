@@ -3,6 +3,7 @@
 // Adopt-and-bind hydration — NEVER rebuild SSR DOM when it matches.
 // ============================================================================
 
+import { createRoot } from './core.js';
 import { markRoot, P_HYDRATED } from './ssr-markers.js';
 
 export type HydrateOptions = {
@@ -35,12 +36,16 @@ export function hydrate(
 
   const props = { ...(options.props || {}) };
   const ssrRoot = findSSRRoot(el);
+  let dispose = () => {};
 
   try {
     if (ssrRoot) {
       // Adopt path
       props._hydrationNode = ssrRoot;
-      const result = Component(props);
+      const result = createRoot((d) => {
+        dispose = d;
+        return Component(props);
+      });
       // Component returns the same node when adopting
       if (result && result !== ssrRoot && result instanceof Node) {
         // Soft mismatch: component created a new tree despite _hydrationNode
@@ -67,6 +72,7 @@ export function hydrate(
     return node;
   } catch (err: any) {
     console.error('[Sokudo] Hydration error:', err);
+    dispose(); // Stop what was bound before the error.
     options.onMismatch?.(`error:${err?.message || err}`);
     // Last-resort fallback
     try {
@@ -105,6 +111,9 @@ export function renderToString(
 ): string {
   const holder = document.createElement('div');
   document.body.appendChild(holder);
+  const g = globalThis as any;
+  const wasServer = g.__SOKUDO_SSR__;
+  g.__SOKUDO_SSR__ = true;
   try {
     const node = Component(props);
     holder.appendChild(node);
@@ -112,6 +121,7 @@ export function renderToString(
     // Ensure list rows have keys if List marked them; already handled in List.
     return holder.innerHTML;
   } finally {
+    g.__SOKUDO_SSR__ = wasServer;
     holder.remove();
   }
 }

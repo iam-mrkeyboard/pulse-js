@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { TemplateTransformer } from '../src/server/template-transformer';
+import { TemplateTransformer, type Op } from '../src/server/template-transformer';
 import { HTMLParser } from '../src/bundler/compiler/html-parser';
 import { ComponentCompiler } from '../src/server/component-compiler';
 import { ScriptParser } from '../src/server/script-parser';
@@ -24,14 +24,11 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
 
     const result = transformer.transform(root, stateVars);
 
-    // Expect transformation to <pulse-show> with template data
-    // when={isOpen} compiles to a closure; the markup only references it.
-    expect(result.html).toContain('<pulse-show when="p:0"');
-    expect(result.exprs[0]).toBe('() => (isOpen())');
-    expect(result.html).toContain('<template data-pulse-template>');
-    expect(result.html).toContain('<div>Content</div>');
-    expect(result.html).toContain('</template>');
-    expect(result.html).toContain('</pulse-show>');
+    // The markup keeps only an empty host. The condition and the branch are data for the code generator.
+    expect(result.html).toBe('<pulse-show style="display:contents"></pulse-show>');
+    expect(result.ops).toEqual([
+      { type: 'show', path: [0], range: false, when: 'isOpen()', fallback: undefined, branch: { html: '<div>Content</div>', ops: [], ns: '' } },
+    ]);
   });
 
   test('should transform List primitive correctly', () => {
@@ -47,22 +44,24 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
 
     const result = transformer.transform(root, stateVars);
 
-    expect(result.html).toContain('<pulse-list each="p:0"');
-    expect(result.exprs[0]).toBe('() => (items())');
-    // row text binding {item.name} -> (item) => (item.name)
-    expect(result.exprs).toContain('(item) => (item.name)');
-    expect(result.html).not.toContain('item.name');
-    expect(result.html).toContain('data-bindings=');
-    expect(result.html).toContain('data-template-id=');
+    expect(result.html).toBe('<pulse-list style="display:contents"></pulse-list>');
+    expect(result.ops).toHaveLength(1);
+    // The row's paths start at its element, so the text is its first child.
+    expect(result.ops[0]).toMatchObject({
+      type: 'list', path: [0], each: 'items()', key: undefined,
+      row: { as: 'item', html: '<span> </span>', ops: [{ type: 'text', path: [0], code: 'item.name' }] },
+    });
   });
 
   test('keeps list item class bindings on the item, not the page root', () => {
     const template = `
-      <List each={data} as="row" key={row.id}>
-        <tr class={selected === row.id ? "danger" : ""}>
-          <td>{row.id}</td>
-        </tr>
-      </List>
+      <table>
+        <List each={data} as="row" key={row.id}>
+          <tr class={selected === row.id ? "danger" : ""}>
+            <td>{row.id}</td>
+          </tr>
+        </List>
+      </table>
     `;
     const root = parser.parse(template);
     const stateVars = [
@@ -70,10 +69,11 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
       { name: 'selected', value: 'null' },
     ];
     const result = transformer.transform(root, stateVars);
-    expect(result.bindings.find((b) => b.name === 'class')).toBeUndefined();
-    expect(result.html).toContain('data-bindings=');
-    expect(result.exprs.some((e: string) => e.includes('danger'))).toBe(true);
-    expect(result.html).toMatch(/data-bindings="[^"]*class/);
+    expect(result.ops.map((op) => op.type)).toEqual(['list']);
+    // The browser would add the <tbody>, and a host element cannot be in it.
+    expect(result.html).toBe('<table><tbody><!--[--><!--]--></tbody></table>');
+    const { row } = result.ops[0] as Extract<Op, { type: 'list' }>;
+    expect(row.ops[0]).toMatchObject({ type: 'attribute', path: [], name: 'class', code: 'selected() === row.id ? "danger" : ""' });
   });
 
   test('should transform bindings correctly', () => {
@@ -93,12 +93,9 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
     expect(result.html).toContain('data-on-click=');
 
     // Check for Text Binding ({count})
-    const textBinding = result.bindings.find(b => b.type === 'text');
-    expect(textBinding).toBeDefined();
-    expect(Array.isArray(textBinding.path)).toBe(true);
-    // Path should be [0, 1] (root button -> 2nd child) because "Count: " is first child text
-    // Depending on whitespace, it might be different, but let's check it's defined.
-    // console.log('Text Binding Path:', textBinding.path);
+    // "Count: " is the button's first child, and a comment keeps the two texts apart.
+    expect(result.ops).toEqual([{ type: 'text', path: [0, 2], code: 'count()' }]);
+    expect(result.html).toBe('<button data-on-click="p:0">Count: <!----> </button>');
 
     // Initial check: HTML should NOT contain legacy data-ids
     expect(result.html).not.toContain('data-bind=');
@@ -123,12 +120,12 @@ function buildData(count) {
 }
 function select(id) { state.selected = id; }
 </script>
-<List each={state.data} as="row" key={row.id}>
+<table><List each={state.data} as="row" key={row.id}>
   <tr class={state.selected === row.id ? "danger" : ""}>
     <td>{row.id}</td>
-    <a onClick={() => select(row.id)}>{row.label}</a>
+    <td><a onClick={() => select(row.id)}>{row.label}</a></td>
   </tr>
-</List>
+</List></table>
 `;
     const code = await compiler.compile('App.pulse', source);
     expect(code).toContain("from 'sokudo/runtime'");

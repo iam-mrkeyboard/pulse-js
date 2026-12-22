@@ -55,7 +55,7 @@ describe('strict style-src', () => {
 
   test('stylesheet: base rule, component CSS before page CSS, generated classes', () => {
     const css = cssOf('index');
-    expect(css).toContain('pulse-list,pulse-show,[data-pulse-component]{display:contents}');
+    expect(css).toContain('pulse-list,pulse-show{display:contents}');
     expect(css.indexOf('font-family: serif')).toBeGreaterThan(-1);
     expect(css.indexOf('font-family: serif')).toBeLessThan(css.indexOf('font-family: sans-serif'));
     expect(css).toMatch(/\.ps-[a-z0-9]+\{border: 1px solid red !important\}/);
@@ -103,7 +103,7 @@ describe('scoped CSS without extraction (dev)', () => {
   test('a stateful component keeps its <style> inside the element it returns', async () => {
     const cc = new ComponentCompiler({ root: '/p' } as any, new ScriptParser(), new TemplateTransformer());
     const code = await cc.compile('/p/src/C.pulse', `<script>\n  const [n, setN] = createSignal(1);\n</script>\n<p>{n}</p>\n<style>p { color: red; }</style>\n`);
-    const m = code.match(/_tpl\.innerHTML = `([\s\S]*?)`;/)!;
+    const m = code.match(/_\$tmpl\(`([\s\S]*?)`\);/)!;
     const t = document.createElement('template');
     t.innerHTML = m[1];
     expect(t.content.children.length).toBe(1);

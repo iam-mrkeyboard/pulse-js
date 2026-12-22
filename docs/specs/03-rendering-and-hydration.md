@@ -4,13 +4,13 @@
 
 **User story.** My page arrives as complete HTML, so it shows instantly and search engines read it. Then it becomes interactive without flashing, rebuilding or losing what the user already typed.
 
-Requirements are numbered `RN-FR-n`. The attributes and tables the compiler passes to the runtime are specified in the [compiler–runtime contract](../architecture/compiler-runtime-contract.md).
+Requirements are numbered `RN-FR-n`. The code the compiler prints and the markers in the page are specified in the [compiler–runtime contract](../architecture/compiler-runtime-contract.md).
 
 ## How a page renders today
 
-1. **Build time.** `sokudo build` imports each page's compiled component inside a simulated DOM (happy-dom) and serializes the result into `<div id="app">`. Lists, Shows and components carry `data-p-*` markers ([decision 0006](../decisions/0006-adopt-and-bind-hydration.md)).
+1. **Build time.** `sokudo build` imports each page's compiled component inside a simulated DOM (happy-dom) and serializes the result into `<div id="app">`. Rows and rendered Show branches carry `data-p-*` markers ([decision 0006](../decisions/0006-adopt-and-bind-hydration.md)).
 2. **Static page.** No component on the page has signals, effects, handlers or `bind:`. The page ships no JS ([decision 0007](../decisions/0007-zero-js-static-pages-page-level-hydration.md)).
-3. **Interactive page.** One entry script per page runs `hydrate(Page, document.getElementById('app'))`. The page component walks the server DOM by child paths, attaches its bindings, mounts its Lists and Shows in adopt mode, and hydrates child components it finds by marker.
+3. **Interactive page.** One entry script per page runs `hydrate(Page, document.getElementById('app'))`. The page component walks the server's DOM and attaches its bindings, Lists, Shows and child components to the nodes it finds, with the same code that renders in the browser ([decision 0016](../decisions/0016-templates-as-dom-code.md)).
 4. **Updates.** Each binding is an effect that writes one DOM node: `textContent`, an attribute, a property, or `style.cssText`. Nothing is diffed.
 
 ## Client rendering
@@ -19,7 +19,7 @@ Requirements are numbered `RN-FR-n`. The attributes and tables the compiler pass
 | --- | --- | --- |
 | RN-FR-1 | A component builds its DOM by cloning a template parsed once per component, then finds bound nodes by child path. | Met ([decision 0004](../decisions/0004-template-cloning-with-path-walk.md)) |
 | RN-FR-2 | A text binding writes the node's text, never HTML. | Met |
-| RN-FR-3 | An attribute binding removes the attribute for `false`, `null` and `undefined`, sets it empty for `true`, and sets DOM properties (`value`, `checked`, `selected`) as properties. | Gap: [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14), [#40](https://github.com/iam-mrkeyboard/pulse-js/issues/40) |
+| RN-FR-3 | An attribute binding removes the attribute for `false`, `null` and `undefined`, sets it empty for `true`, and sets DOM properties (`value`, `checked`, `selected`) as properties. | Partly met: `value`, `checked` and `disabled` (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Gap for other attributes: [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14) |
 | RN-FR-4 | A `style` binding writes through `style.cssText`, so it needs no `'unsafe-inline'`. | Met (v0.18) |
 | RN-FR-5 | Bound URL attributes (`href`, `src`, `action`, `formaction`) never carry a `javascript:` URL, on the server or in the browser. | Gap: written as-is, [#94](https://github.com/iam-mrkeyboard/pulse-js/issues/94) |
 
@@ -31,9 +31,9 @@ Requirements are numbered `RN-FR-n`. The attributes and tables the compiler pass
 | RN-FR-11 | A row whose key is unchanged but whose item object was replaced is re-rendered, so immutable updates show. | Met (v0.16) |
 | RN-FR-12 | `index` inside a row is live and updates when the row moves. | Gap: [#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33) |
 | RN-FR-13 | Duplicate keys warn in development only. Production code contains no development checks. | Gap: the check ships to production, [#36](https://github.com/iam-mrkeyboard/pulse-js/issues/36) |
-| RN-FR-14 | `<Show>` re-renders only when the condition changes between truthy and falsy, not when it changes from one truthy value to another. | Gap: [#35](https://github.com/iam-mrkeyboard/pulse-js/issues/35) |
+| RN-FR-14 | `<Show>` re-renders only when the condition changes between truthy and falsy, not when it changes from one truthy value to another. | Met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)) |
 | RN-FR-15 | List and Show host elements (`pulse-list`, `pulse-show`) do not affect layout (`display: contents`). They are renamed to Sokudo names with one release of compatibility. | Met. Rename planned, [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) |
-| RN-FR-16 | Lists and components work inside elements with restricted content models (`<table>`, `<tbody>`, `<ul>`, `<select>`), on the server and after hydration. | Gap: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81), [#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82) |
+| RN-FR-16 | Lists, Shows and components work inside elements with restricted content models (`<table>`, `<tbody>`, `<ul>`, `<select>`, `<svg>`), on the server and after hydration. | Met for Lists (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Gap for components: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
 
 ## Events
 
@@ -53,7 +53,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | --- | --- | --- |
 | RN-FR-30 | Every page is rendered to HTML at build time. Interpolated values are escaped. | Met |
 | RN-FR-31 | Server rendering does not pretend to be a browser. `typeof window === 'undefined'` is true, and no simulated user agent, viewport size or `localStorage` leaks into the HTML. | Gap: [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) |
-| RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | Gap: [#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39), [#40](https://github.com/iam-mrkeyboard/pulse-js/issues/40) |
+| RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | `checked={false}` is met (unreleased, [0016](../decisions/0016-templates-as-dom-code.md)). Gap: [#39](https://github.com/iam-mrkeyboard/pulse-js/issues/39), and other boolean attributes, [#14](https://github.com/iam-mrkeyboard/pulse-js/issues/14) |
 | RN-FR-33 | A render error fails the build with the page and the error ([XCUT-6](00-overview.md#requirements-for-every-feature)). | Gap: [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
 | RN-FR-34 | Pages can set their `<head>` (title, meta, canonical, JSON-LD). | Planned for 1.0: [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41), [#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67) |
 
