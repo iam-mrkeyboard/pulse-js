@@ -41,6 +41,6 @@ const props = {
   }
 </style>
 
-<button class="btn btn-{variant}" onClick={onClick}>
+<button class={`btn btn-${variant}`} onClick={onClick}>
   {label}
 </button>

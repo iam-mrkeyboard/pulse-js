@@ -1,14 +1,12 @@
 <script>
-const state = {
-  count: 0
-};
+const [count, setCount] = createSignal(0);
 
 function increment() {
-  state.count = state.count + 1;
+  setCount(count() + 1);
 }
 
 function decrement() {
-  state.count = state.count - 1;
+  setCount(count() - 1);
 }
 </script>
 
@@ -104,7 +102,7 @@ function decrement() {
 <div class="counter">
   <h1>⚡ Interactive Counter</h1>
   
-  <div class="display">{state.count}</div>
+  <div class="display">{count}</div>
   
   <div class="buttons">
     <button class="decrement" onClick={decrement}>−</button>

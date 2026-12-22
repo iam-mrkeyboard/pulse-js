@@ -8,64 +8,62 @@ const adjectives = ["pretty", "large", "big", "small", "tall", "short", "long", 
 const colors = ["red", "yellow", "blue", "green", "pink", "brown", "purple", "brown", "white", "black", "orange"];
 const nouns = ["table", "chair", "house", "bbq", "desk", "car", "pony", "cookie", "sandwich", "burger", "pizza", "mouse", "keyboard"];
 
-const state = {
-  data: [],
-  selected: null,
-};
+const [data, setData] = createSignal([]);
+const [selected, setSelected] = createSignal(null);
 
 let nextId = 1;
 function random(max) {
   return Math.round(Math.random() * 1000) % max;
 }
 function buildData(count) {
-  const data = new Array(count);
+  const rows = new Array(count);
   for (let i = 0; i < count; i++) {
-    data[i] = {
+    rows[i] = {
       id: nextId++,
       label: `${adjectives[random(adjectives.length)]} ${colors[random(colors.length)]} ${nouns[random(nouns.length)]}`,
     };
   }
-  return data;
+  return rows;
 }
 
 function run() {
-  state.data = buildData(1000);
-  state.selected = null;
+  setData(buildData(1000));
+  setSelected(null);
 }
 function runLots() {
-  state.data = buildData(10000);
-  state.selected = null;
+  setData(buildData(10000));
+  setSelected(null);
 }
 function add() {
-  state.data = state.data.concat(buildData(1000));
+  setData(data().concat(buildData(1000)));
 }
 function update() {
   // Plain-object label mutation does NOT notify List item bindings today —
   // the runtime entry uses per-row label signals instead.
-  const d = state.data.slice();
+  const d = data().slice();
   for (let i = 0; i < d.length; i += 10) {
     d[i] = { ...d[i], label: d[i].label + " !!!" };
   }
-  state.data = d;
+  setData(d);
 }
 function clear() {
-  state.data = [];
-  state.selected = null;
+  setData([]);
+  setSelected(null);
 }
 function swapRows() {
-  const list = state.data.slice();
+  const list = data().slice();
   if (list.length > 998) {
     const tmp = list[1];
     list[1] = list[998];
     list[998] = tmp;
-    state.data = list;
+    setData(list);
   }
 }
 function remove(id) {
-  state.data = state.data.filter((r) => r.id !== id);
+  setData(data().filter((r) => r.id !== id));
 }
 function select(id) {
-  state.selected = id;
+  setSelected(id);
 }
 </script>
 
@@ -101,8 +99,8 @@ function select(id) {
   </div>
   <table class="table table-hover table-striped test-data">
     <tbody>
-      <List each={state.data} as="row" key={row.id}>
-        <tr class={state.selected === row.id ? "danger" : ""}>
+      <List each={data} as="row" key={row.id}>
+        <tr class={selected === row.id ? "danger" : ""}>
           <td class="col-md-1">{row.id}</td>
           <td class="col-md-4">
             <a onClick={() => select(row.id)}>{row.label}</a>

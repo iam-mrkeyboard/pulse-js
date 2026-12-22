@@ -1,6 +1,6 @@
 const D=import.meta.dir, R=Bun.fileURLToPath(new URL('./../../../packages/sokudo/src/',import.meta.url)), RT=R+'runtime/';
-const { ComponentCompiler } = await import(R+'server/component-compiler'); const { ScriptParser } = await import(R+'server/script-parser'); const { TemplateTransformer } = await import(R+'server/template-transformer'); const { createDefaultConfig } = await import(R+'bundler/types');
-await Bun.write(D+'/hcur.js', await new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer()).compile(D+'/hcur.pulse', await Bun.file(D+'/hcur.pulse').text()));
+const { ComponentCompiler } = await import(R+'server/component-compiler'); const { TemplateTransformer } = await import(R+'server/template-transformer'); const { createDefaultConfig } = await import(R+'bundler/types');
+await Bun.write(D+'/hcur.js', await new ComponentCompiler(createDefaultConfig({}), new TemplateTransformer()).compile(D+'/hcur.pulse', await Bun.file(D+'/hcur.pulse').text()));
 await Bun.write(D+'/e-cur.js',`import C from './hcur.js'; import {build} from '../src/data.js'; window.__init=build(1000);
 const html=(()=>{const h=document.createElement('div');document.body.append(h);h.append(C());const s=h.innerHTML;h.remove();return s})();
 window.setup=()=>{document.body.innerHTML=html;}; window.go=()=>{C({_hydrationNode:document.body.firstElementChild})}; window.check=()=>{app.select(window.__init[7].id);app.setRows(window.__init.slice(1));return [document.querySelectorAll('.row').length,document.querySelectorAll('.danger').length]};`);
