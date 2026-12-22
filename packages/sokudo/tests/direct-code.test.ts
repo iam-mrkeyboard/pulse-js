@@ -9,7 +9,7 @@ import { ComponentCompiler } from '../src/server/component-compiler';
 import { ScriptParser } from '../src/server/script-parser';
 import { TemplateTransformer } from '../src/server/template-transformer';
 import { createDefaultConfig } from '../src/bundler/types';
-import { createSignal } from '../src/runtime/core';
+import { createEffect, createSignal } from '../src/runtime/core';
 import { Show } from '../src/runtime/primitives/show';
 
 const all = (sel: string) => Array.from(document.querySelectorAll(sel)) as HTMLElement[];
@@ -82,13 +82,14 @@ beforeAll(async () => {
     'src/pages/values.pulse': `<script>
   const [v, setV] = createSignal(null);
   const [off, setOff] = createSignal(false);
+  const [n, setN] = createSignal(5);
   const [rows] = createSignal([{ id: 1, user: null }, { id: 2, user: { name: 'Ada' } }]);
   const [opts, setOpts] = createSignal(['x']);
   const [pick, setPick] = createSignal('x');
   function grow() { batch(() => { setOpts(['x', 'y']); setPick('y'); }); }
 </script>
 <main>
-  <p class={v}>[{v}]</p>
+  <p class={v}>[{v}]{off() && 'on'}<Show when={!off()}>{off() && 'on'}{0}{n() * 0}</Show></p>
   <input class="check" type="checkbox" checked={off} />
   <List each={rows} as="r" key={r.id}><button class="b" disabled={off()}>{r.id}<em>{r.user.name}</em></button></List>
   <select value={pick}><List each={opts} as="o"><option value={o}>{o}</option></List></select>
@@ -220,9 +221,9 @@ describe('List rows', () => {
 });
 
 describe('values', () => {
-  test('null and undefined render nothing, properties are set as properties, one bad binding stays alone', async () => {
+  test('null, undefined and false render nothing, properties are set as properties, one bad binding stays alone', async () => {
     const app = fx.app('values').replace(/<!---->/g, '');
-    expect(app).toContain('<p class="">[]</p>');
+    expect(app).toMatch(/<p class="">\[\]<pulse-show[^>]*>00</);
     expect(app).not.toMatch(/<input[^>]*\schecked/);
 
     const hyd = await fx.hydrate('values');
@@ -232,10 +233,11 @@ describe('values', () => {
     expect(texts('.b')).toEqual(['1', '2Ada']);
 
     $('.undef')!.click();
-    expect(document.querySelector('main p')!.textContent).toBe('[]');
+    expect(document.querySelector('main p')!.textContent).toBe('[]00');
     expect((all('.b')[0] as HTMLButtonElement).disabled).toBe(false);
     $('.off')!.click();
     expect((all('.b')[1] as HTMLButtonElement).disabled).toBe(true);
+    expect(document.querySelector('main p')!.textContent).toBe('[]on');
     $('.opts')!.click();
     expect((document.querySelector('select') as HTMLSelectElement).value).toBe('y');
   });
@@ -379,4 +381,11 @@ test('Show leaves its nodes alone while the condition stays true', () => {
   setValue(3);
   expect(moved).toEqual([]);
   expect(calls).toBe(1);
+});
+
+test('false shows nothing in a component without a script, but stays in attributes', async () => {
+  const compiler = new ComponentCompiler(createDefaultConfig({}), new ScriptParser(), new TemplateTransformer());
+  const code = await compiler.compile('Flag.pulse', '<b aria-pressed={on}>[{on}]</b>');
+  const Flag = new Function('createEffect', code.replace(/^import .*$/gm, '').replace('export default', 'return'))(createEffect);
+  expect(Flag({ on: false }).innerHTML).toContain('<b aria-pressed="false">[]</b>');
 });

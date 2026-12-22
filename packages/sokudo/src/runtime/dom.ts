@@ -168,6 +168,9 @@ export function textNode(parent: Node, node: Node | null): Text {
   return node && node.nodeType === 3 ? node as Text : parent.insertBefore(document.createTextNode(''), node);
 }
 
+/** What `{value}` shows: nothing for null, undefined and false, so `{open() && 'Yes'}` works. */
+export const str = (value: any) => value == null || value === false ? '' : value;
+
 /** The comment that ends the range `start` opens. The server's nodes, and other ranges, can lie between them. */
 export function rangeEnd(start: Node): Node {
   let node = start;
