@@ -1,0 +1,6 @@
+import puppeteer from 'puppeteer-core'; import { readFileSync } from 'node:fs';
+const b=await puppeteer.launch({headless:true,executablePath:process.env.CHROME||'/usr/bin/google-chrome-stable',args:['--no-sandbox']}); const bc=await b.target().createCDPSession(); const res={cur:{cold:[],warm:[]},new:{cold:[],warm:[]}};
+for(let r=0;r<8;r++)for(const v of r%2?['new','cur']:['cur','new']){const p=await b.newPage();p.on('pageerror',e=>console.log(v,e.message));await p.goto('file://'+import.meta.dirname+'/'+v+'.html');const ids=(await bc.send('SystemInfo.getProcessInfo')).processInfo.filter(x=>x.type==='renderer').map(x=>x.id);const rd=()=>ids.map(i=>+readFileSync(`/proc/${i}/task/${i}/schedstat`,'utf8').split(' ')[0]/1e6);
+for(let i=0;i<8;i++){await p.evaluate(()=>setup());const a=rd();await p.evaluate(()=>go());const z=rd();const d=Math.max(...z.map((x,k)=>x-a[k]));if(i===0)res[v].cold.push(d);else if(i>2)res[v].warm.push(d)}
+if(r===0)console.log(v,'rows,danger',await p.evaluate(()=>check()));await p.close()}
+await b.close();const q=a=>a.sort((x,y)=>x-y);for(const v in res)for(const k in res[v]){const a=q(res[v][k]);console.log(v,k,'min',a[0].toFixed(1),'median',a[a.length>>1].toFixed(1))}

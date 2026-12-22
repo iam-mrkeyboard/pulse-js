@@ -1,6 +1,6 @@
 # Big ideas: how Sokudo gets ahead
 
-**Updated** 2026-12-19. **Status** Proposals for the owner. None is accepted yet. Each idea that is accepted becomes a decision record and roadmap issues.
+**Updated** 2026-12-22. **Status** Research input, not final decisions. Ideas can change, merge or be dropped as experiments come in. Ideas 1 and 8 now have prototype results in [performance experiments](performance-experiments.md).
 
 These come from the research in this folder: [benchmarks](benchmarks.md), [performance techniques](performance-techniques.md), [SEO and loading](seo-and-loading.md), [routing](routing.md), [competitive analysis](competitive-analysis.md) and [feature gaps](feature-gaps.md). Each idea gives the evidence, the expected gain, the cost, and how to prove it before committing.
 
@@ -101,7 +101,7 @@ Warnings by default, errors with `--strict`, and JSON output for CI and agents.
 
 ## 7. Security headers generated for the host
 
-**Evidence.** Strict CSP costs one render-blocking stylesheet: 190–320 ms of cold first paint ([0010](../decisions/0010-strict-style-csp.md)). Users still have to write their own CSP header to benefit.
+**Evidence.** Strict CSP costs one render-blocking stylesheet: 190–320 ms of cold first paint ([0010](../decisions/0010-strict-style-csp.md)). On an emulated slow 4G phone, inlining the CSS halved first paint, from about 1.4 s to 0.7 s ([performance experiments](performance-experiments.md#two-page-level-changes-gain-more)). Users still have to write their own CSP header to benefit.
 
 **Idea.** The build hashes any inlined critical CSS and writes the full header set for the target host: `_headers` for Netlify and Cloudflare, `vercel.json`, or a plain list. The set includes the CSP with exact hashes, `X-Content-Type-Options`, a referrer policy and the speculation rules header. Strict security plus inline critical CSS, with zero configuration.
 
@@ -177,8 +177,10 @@ Warnings by default, errors with `--strict`, and JSON output for CI and agents.
 - **1.0:** 4 step 1 (islands)
 - **After 1.0:** 4 step 2 (wake on interaction), the Vite plugin, request-time rendering with streaming
 
-## Decisions needed from the owner
+## Open questions
 
-1. Which of the thirteen ideas to accept. Accepted ideas get decision records and issues on the matching milestone.
-2. The size targets: is a counter page under 2.5 KB gzip and a runtime under 6 KB the right bar?
-3. Whether 1.0 ships without a client router, relying on idea 3 for navigation ([routing open questions](routing.md#open-questions-for-the-owner)).
+These stay open while the research continues.
+
+1. Which ideas hold up when tested.
+2. The size targets. The first proposal was a counter page under 2.5 KB gzip and a runtime under 6 KB. The [prototype](performance-experiments.md) suggests the counter can go lower.
+3. Whether 1.0 needs a client router, or idea 3 is enough for navigation ([routing open questions](routing.md#open-questions-for-the-owner)).

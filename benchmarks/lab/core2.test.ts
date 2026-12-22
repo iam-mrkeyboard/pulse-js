@@ -1,0 +1,15 @@
+import { test, expect } from 'bun:test';
+import * as C from './src/core2.js';
+const { createSignal: S, createEffect: E, createMemo: M, batch, createRoot, onCleanup, createSelector, untrack } = C as any;
+test('batch + memo once', () => { const [a,s]=S(1); const d=M(()=>a()*2); const seen:any[]=[]; E(()=>{seen.push([a(),d()])}); batch(()=>{s(2);s(3)}); expect(seen).toEqual([[1,2],[3,6]]); });
+test('diamond no glitch', () => { const [a,s]=S(1); const b=M(()=>a()+1), c=M(()=>a()*2); const seen:any[]=[]; E(()=>{seen.push(b()+c())}); s(2); expect(seen).toEqual([4,7]); });
+test('memo cutoff + lazy', () => { const [a,s]=S(1); let runs=0, m=0; const p=M(()=>{m++;return a()%2}); expect(m).toBe(0); E(()=>{p();runs++}); s(3); expect(runs).toBe(1); s(4); expect(runs).toBe(2); });
+test('nested disposed', () => { const [a,s]=S(1),[b,t]=S(1); let inner=0; E(()=>{a(); E(()=>{b();inner++})}); s(2); s(3); inner=0; t(2); expect(inner).toBe(1); });
+test('both cleanups', () => { const r:string[]=[]; createRoot((d:any)=>{E(()=>{onCleanup(()=>r.push('a'));return()=>r.push('b')});d();d()}); expect(r.sort()).toEqual(['a','b']); });
+test('root cleanup', () => { let x=0; createRoot((d:any)=>{onCleanup(()=>x++);d()}); expect(x).toBe(1); });
+test('throw does not stop others', () => { const [a,s]=S(0); let z=-1; E(()=>{if(a()===1)throw Error('boom')}); E(()=>{z=a()}); expect(()=>s(1)).toThrow('boom'); expect(z).toBe(1); s(2); expect(z).toBe(2); });
+test('self write settles', () => { const [a,s]=S(0); E(()=>{ if(a()<50) s(a()+1) }); expect(a()).toBe(50); });
+test('dynamic deps', () => { const [c,sc]=S(true),[a,sa]=S(1),[b,sb]=S(2); let r=0; E(()=>{r++; c()?a():b()}); sb(3); expect(r).toBe(1); sc(false); sa(9); expect(r).toBe(2); sb(5); expect(r).toBe(3); });
+test('selector', () => { const [a,s]=S(1); const is=createSelector(()=>a()); const runs:any={}; for(const k of [1,2,3]) E(()=>{is(k);runs[k]=(runs[k]||0)+1}); s(2); expect(runs).toEqual({1:2,2:2,3:1}); });
+test('parent disposes queued child', () => { const [a,s]=S<any>({x:1}); let bad=0; E(()=>{ if(a()) E(()=>{ if(!a()) bad++; }) }); s(null); expect(bad).toBe(0); });
+test('random graph matches recompute', () => { for(let t=0;t<3000;t++){ const sig=Array.from({length:5},()=>S(1)); const nodes:any[]=sig.map((x:any)=>x[0]); const pure:any[]=sig.map((x:any)=>()=>untrack(x[0])); for(let i=0;i<20;i++){const a=Math.random()*nodes.length|0,b=Math.random()*nodes.length|0,c=Math.random()*nodes.length|0; const na=nodes[a],nb=nodes[b],nc=nodes[c],pa=pure[a],pb=pure[b],pc=pure[c]; nodes.push(M(()=>na()%2?nb()+1:nc()*2%1001)); pure.push(()=>pa()%2?pb()+1:pc()*2%1001);} let last:any; const L=nodes.length-1; E(()=>{last=nodes[L]()+nodes[L-1]()}); for(let k=0;k<10;k++){ const i=Math.random()*5|0; if(Math.random()<.5) batch(()=>{sig[i][1](Math.random()*100|0);sig[(i+1)%5][1](k)}); else sig[i][1](Math.random()*100|0); expect(last).toBe(pure[L]()+pure[L-1]()); } } });

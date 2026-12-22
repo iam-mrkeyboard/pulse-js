@@ -1,0 +1,4 @@
+<script>
+  const [n, setN] = createSignal(0);
+</script>
+<b class="badge"><i>{props.text}</i><button onClick={() => setN(n() + 1)}>{n}</button></b>
