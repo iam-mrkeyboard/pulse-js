@@ -15,7 +15,7 @@
 | Server-rendered HTML for every page | Met | — |
 | Pages without interactivity ship no JS | Met (17 of 30 docs pages) | — |
 | Per-page `<title>`, meta, canonical, Open Graph | Gap: a `<head>` in a page lands inside `<body>` | [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) |
-| JSON-LD structured data | Gap: `<script type="application/ld+json">` breaks the build | [#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67) |
+| JSON-LD structured data | Works in the markup of a page (unreleased) | [#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67) |
 | `sitemap.xml`, `robots.txt` | Gap | None yet |
 | 404 page, dynamic routes, base path | Gap | [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
 | `public/` copied to the site root (favicons, `robots.txt`) | Gap | [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) |
@@ -51,7 +51,7 @@ Meta-tag CSP cannot set `frame-ancestors` or reporting, so the headers file is t
 
 ### Preload what the page will import
 
-Add `<link rel="modulepreload">` for every chunk an interactive page imports, not just the entry. Vite does this by default. **Verdict: Done** ([#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95), merged in [#98](https://github.com/iam-mrkeyboard/pulse-js/pull/98) on 2026-12-19). `sokudo build` reads Bun's metafile, follows static imports from each page entry, and writes the same ordered list to the HTML and the page manifest. Dynamic imports are not preloaded.
+Add `<link rel="modulepreload">` for every chunk an interactive page imports, not just the entry. Vite does this by default. **Verdict: Done** ([#95](https://github.com/iam-mrkeyboard/pulse-js/issues/95) on 2026-12-19). `sokudo build` reads Bun's metafile, follows static imports from each page entry, and writes the same ordered list to the HTML and the page manifest. Dynamic imports are not preloaded.
 
 ### Head and metadata API
 

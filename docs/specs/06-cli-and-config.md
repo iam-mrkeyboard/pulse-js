@@ -30,7 +30,7 @@ Requirements are numbered `CLI-FR-n`.
 | CLI-FR-1 | Exit code 0 on success, 1 on any failure, including a failed build and an unknown command. | Met for build failures and unknown commands. Server-rendering failures exit 0, [#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54) |
 | CLI-FR-2 | An unknown flag is rejected with the closest valid flag suggested. | Gap: silently ignored, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-3 | A busy port gives one clear line, or moves to the next free port and says so. | Gap: stack trace, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
-| CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Gap: "Ready in 0ms", [#91](https://github.com/iam-mrkeyboard/pulse-js/issues/91); "Cache Hit Rate: NaN%", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
+| CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Gap: "Cache Hit Rate: NaN%", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-5 | The help text makes no claim the benchmarks don't support. | Gap: "The Fastest Web Framework", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-6 | `sokudo check` type-checks `.pulse` files and exits non-zero on errors. | Planned for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 | CLI-FR-7 | Output contains no leftover Pulse names (`.pulse/` cache folder, banners). | Gap: [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) |

@@ -24,7 +24,7 @@ A `.pulse` file has up to three parts, in any order:
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| SFC-FR-1 | A file has at most one `<script>`, at most one `<style>`, and any number of top-level template nodes. Everything outside `<script>` and `<style>` is the template. | Met |
+| SFC-FR-1 | Setup code is the first inline JavaScript or TypeScript `<script>` that is not inside another element. Component CSS is the first such `<style>`. Everything else is the template, including other scripts and styles, which stay as written. Setup code can also stand before the first tag, without a `<script>`. | Met |
 | SFC-FR-2 | Comments before the first markup (`// …`, `/* … */`, `<!-- … -->`) are file headers and never render. HTML comments inside the template never render. | Met (v0.17) |
 | SFC-FR-3 | A file under `src/pages/` is a page. Any other `.pulse` file is a component, used by importing it. | Met |
 | SFC-FR-4 | Whitespace collapses the way HTML does, keeping one space next to inline content. `<pre>` and `<textarea>` keep it verbatim. | Met (v0.17) |
@@ -41,10 +41,10 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-12 | `const [value, setValue] = createSignal(initial)` declares state. The template reads it as `{value}` or `{value()}`. | Met |
 | SFC-FR-13 | `const name = createMemo(() => …)` declares derived state that the template can read. | Met |
 | SFC-FR-14 | Functions (`function f() {}` and `const f = () => …`) and plain constants are available to the template and to handlers. | Partial: template calls to script functions fail, [#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52) |
-| SFC-FR-15 | Every top-level statement runs in source order, including bare calls (`createEffect(…)`, `console.log(…)`, `if` blocks). | Gap: statements other than declarations are dropped, [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51) |
+| SFC-FR-15 | Every top-level statement runs in source order, including bare calls (`createEffect(…)`, `console.log(…)`, `if` blocks). | Partial: declarations run in order. Other statements are dropped, [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51) |
 | SFC-FR-16 | Any valid name works for state, including names that start with `set` (`settings`). | Gap: [#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16) |
 | SFC-FR-17 | A local name that shadows state (a parameter, an inner `const`) is never rewritten as state. | Gap: [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17) |
-| SFC-FR-18 | The script is parsed as JavaScript, with a real parser, so any valid syntax works. | Gap: regex-based extraction, [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80) (root cause of FR-14 to FR-17, and of [#76](https://github.com/iam-mrkeyboard/pulse-js/issues/76)) |
+| SFC-FR-18 | The script is parsed as JavaScript, with a real parser, so any valid syntax works. | Gap: regex-based extraction, [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80) (root cause of FR-14 to FR-17) |
 | SFC-FR-19 | `<script lang="ts">` accepts TypeScript, and `sokudo check` reports type errors with file and line, including in templates. | Planned for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 | SFC-FR-20 | `<script server>` runs only at build time, never ships to the browser, and can export `load()` and `paths()` for data and dynamic routes. | Proposed for 1.0: [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71), [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44). Design sketch in the developer-flow mockups. |
 
@@ -114,6 +114,8 @@ The script runs once per component instance. The template reads its top-level na
 | Counter component with a signal and a button | The display shows 0, then 1 and 2 after two clicks | `tests/counter.test.ts` |
 | Template with `{1 + 1}`, `{null}`, `{false}` | Renders `2` and nothing, nothing | `null`: `direct-code.test.ts`. The others: none yet ([#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37)) |
 | `{a +}` in a template | Build fails, naming the file and expression | `tests/no-eval.test.ts` |
+| `const base = 5; const [n, setN] = createSignal(base)`, and signals that start from a memo or a function | The server renders the right values, and the page hydrates | `tests/script-order.test.ts` |
+| JSON-LD in the markup, with and without setup code | It is in the page unchanged | `tests/sections.test.ts` |
 | A script with `createEffect(() => …)` at top level | The effect runs on mount and reruns on change | None yet ([#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51)) |
 | State named `settings` | Template renders the value, not the function source | None yet ([#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16)) |
 | `<List each={rows} key="id">` reordered | Row DOM nodes are moved, not recreated; `{index}` shows the new position | `tests/list.test.ts` (move); index: none yet ([#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33)) |
@@ -122,4 +124,4 @@ The script runs once per component instance. The template reads its top-level na
 
 ## Known gaps
 
-All gaps are listed in the tables above with their issues. The root cause of most script gaps is [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80): replacing the regex extraction with an AST-based script compiler fixes [#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16), [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17), [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51), [#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52) and [#76](https://github.com/iam-mrkeyboard/pulse-js/issues/76) together. The [roadmap](../roadmap.md) places it first in v0.19.
+All gaps are listed in the tables above with their issues. The root cause of most script gaps is [#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80): replacing the regex extraction with an AST-based script compiler fixes [#16](https://github.com/iam-mrkeyboard/pulse-js/issues/16), [#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17), [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51) and [#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52) together. The [roadmap](../roadmap.md) places it first in v0.19.
