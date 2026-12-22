@@ -11,7 +11,7 @@ import { sokudoPlugin } from './sokudo-plugin';
 import { styleClass } from './template-transformer';
 
 /** Layout of Sokudo's wrapper elements (instead of style="display:contents" in extract mode). */
-export const SOKUDO_BASE_CSS = 'pulse-list,pulse-show,[data-pulse-component]{display:contents}';
+export const SOKUDO_BASE_CSS = 'pulse-list,pulse-show{display:contents}';
 
 /**
  * Register happy-dom DOM globals once for SSR, but keep Bun's own networking /

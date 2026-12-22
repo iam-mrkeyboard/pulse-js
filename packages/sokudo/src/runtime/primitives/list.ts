@@ -9,12 +9,18 @@ interface VirtualConfig {
 export type ListProps = {
   each: () => any[];
   key?: (item: any, index: number) => any;
-  children: (item: any, index: number) => Node;
-  /** Hydration: bind an adopted SSR row (events, bindings) without re-rendering it. */
-  adopt?: (node: Node, item: any, index: number) => void;
+  children: (item: any, index: number, node?: Node) => Node;
+  /**
+   * Hydration: bind an adopted SSR row (events, bindings) without re-rendering it.
+   * `true` means `children` does it when given the row's node.
+   */
+  adopt?: true | ((node: Node, item: any, index: number) => void);
   initialNodes?: Node[];
   /** When set, reconcile inside this host (no replaceWith). Preferred for SSR/hydration. */
   host?: Element;
+  /** Instead of a host: two comments in the page, with the rows between them. */
+  start?: Node;
+  end?: Node;
   virtual?: VirtualConfig;
   flip?: boolean;
 };
@@ -22,11 +28,28 @@ export type ListProps = {
 type Entry = { key: any; node: Node; item: any; dispose?: () => void };
 
 /**
+ * The server's row for each key, or undefined when it rendered none. A row that carries a
+ * key only ever goes to the item with that key. A row without one goes by position.
+ */
+function pairServerRows(rows: Node[], keys: any[]): (Node | undefined)[] {
+  const rowKeys = rows.map((row) => (row instanceof Element ? row.getAttribute(P_KEY) : null));
+  const unclaimed = new Map<string, Node>();
+  rowKeys.forEach((key, i) => { if (key !== null) unclaimed.set(key, rows[i]); });
+  return keys.map((key, i) => {
+    // An object key is not in the markup: every row would say "[object Object]".
+    const name = typeof key === 'string' || typeof key === 'number' ? String(key) : null;
+    const row = name === null ? undefined : unclaimed.get(name);
+    if (row) unclaimed.delete(name!);
+    return row ?? (rowKeys[i] === null ? rows[i] : undefined);
+  });
+}
+
+/**
  * Keyed List — prefix/suffix + Map, then LIS only on the changed middle.
  * Host mode keeps SSR rows in place and adopts them by data-p-key.
  */
 export function List(props: ListProps) {
-  const anchor = document.createComment('List Anchor');
+  const anchor = props.end || document.createComment('List Anchor');
   const frag = document.createDocumentFragment();
 
   const cache = new Map<any, Entry>();
@@ -42,7 +65,10 @@ export function List(props: ListProps) {
   let scrollContainer: HTMLElement | null = null;
 
   // Place anchor
-  if (props.host) {
+  if (props.end) {
+    for (let n = props.start!.nextSibling; n && n !== anchor; n = n.nextSibling) renderedNodes.push(n);
+    hydrating = renderedNodes.length > 0;
+  } else if (props.host) {
     // Adopt existing keyed rows already in the host
     const existing = collectKeyedRows(props.host);
     if (existing.length > 0 || (props.initialNodes && props.initialNodes.length > 0)) {
@@ -78,7 +104,6 @@ export function List(props: ListProps) {
 
   const tagNode = (node: Node, k: any) => {
     if (node instanceof Element && isPrimitiveKey(k)) markKey(node, k);
-    (node as any).__pulse_item = k;
     return node;
   };
 
@@ -95,7 +120,8 @@ export function List(props: ListProps) {
 
     let items: any[] = [];
     try {
-      const r = props.each();
+      let r: any = props.each();
+      if (typeof r === 'function') r = r(); // each={getItems}
       if (Array.isArray(r)) items = r;
     } catch (e) {
       console.error('Sokudo List each error:', e);
@@ -133,42 +159,53 @@ export function List(props: ListProps) {
     }
 
     if (hydrating) {
-      // Adopt by key from host children / initialNodes
-      const byKey = new Map<any, Node>();
-      if (props.host) {
-        for (const { key, node } of collectKeyedRows(props.host)) {
-          byKey.set(key, node);
-          // also allow numeric/string coercion
-          byKey.set(String(key), node);
-        }
-      }
-      const fallbackNodes = props.initialNodes || renderedNodes;
+      hydrating = false;
+      const server: Node[] = props.initialNodes?.length ? props.initialNodes
+        : props.host ? collectKeyedRows(props.host).map((row) => row.node)
+        : renderedNodes;
+      const pairs = pairServerRows(server, newKeys);
       for (let i = 0; i < workItems.length; i++) {
         const k = newKeys[i];
-        let node = (isPrimitiveKey(k) ? byKey.get(k) ?? byKey.get(String(k)) : undefined) ?? fallbackNodes[i];
-        if (node) {
-          tagNode(node, k);
+        const node = pairs[i];
+        if (node && !cache.has(k)) {
           let dispose: (() => void) | undefined;
+          let failed = false;
           if (props.adopt) {
-            const adoptedNode = node;
+            const { adopt, children } = props;
             const item = workItems[i];
             const index = startIndex + i;
             createRoot((d) => {
               dispose = d;
               try {
-                props.adopt!(adoptedNode, item, index);
+                if (adopt === true) children(item, index, node);
+                else adopt(node, item, index);
               } catch (e) {
                 console.error('Sokudo List adopt error:', e);
+                // Direct code stops at the first missing node, so build this row again.
+                failed = adopt === true;
               }
             });
           }
+          if (failed) {
+            dispose!();
+            continue;
+          }
+          tagNode(node, k);
           cache.set(k, { key: k, node, item: workItems[i], dispose });
         }
       }
-      prevKeys = newKeys;
-      renderedNodes = newKeys.map((k) => cache.get(k)!.node).filter(Boolean);
-      hydrating = false;
-      return;
+      // Bound rows become the previous state, as they are in the page. The update below
+      // then moves them and adds what the server did not render.
+      const keyOfNode = new Map<Node, any>();
+      for (const entry of cache.values()) keyOfNode.set(entry.node, entry.key);
+      renderedNodes = server.filter((node) => keyOfNode.has(node));
+      prevKeys = renderedNodes.map((node) => keyOfNode.get(node));
+      for (const node of server) if (!keyOfNode.has(node)) node.parentNode?.removeChild(node);
+
+      if (typeof process === 'undefined' || process.env?.NODE_ENV !== 'production') {
+        const same = server.length === newKeys.length && newKeys.every((k, i) => k === prevKeys[i]);
+        if (!same) console.warn("[Sokudo List] The server's rows do not match the items in the browser. The list was updated to match the items.");
+      }
     }
 
     const prevRects = props.flip && !props.virtual ? getRects(renderedNodes) : null;
@@ -185,7 +222,6 @@ export function List(props: ListProps) {
         }
       });
       tagNode(node, k);
-      (node as any).__pulse_data = item;
       const entry: Entry = { key: k, node, item, dispose };
       cache.set(k, entry);
       return entry;
@@ -213,6 +249,8 @@ export function List(props: ListProps) {
         }
         parent.replaceChildren(...keep);
         if (anchor.parentNode !== parent) parent.appendChild(anchor);
+      } else if (props.end) {
+        for (const node of renderedNodes) if (node.parentNode === parent) parent.removeChild(node);
       } else {
         parent.replaceChildren(anchor);
       }
@@ -316,8 +354,6 @@ export function List(props: ListProps) {
             // Key survived but item identity changed — remount so bindings refresh.
             dropEntry(k);
             // Will remount in the placement loop below.
-          } else if (entry) {
-            (entry.node as any).__pulse_data = workItems[newIndex];
           }
           newIndexToOldIndexMap[newIndex - start] = i + 1;
           if (newIndex >= maxNewIndexSoFar) {

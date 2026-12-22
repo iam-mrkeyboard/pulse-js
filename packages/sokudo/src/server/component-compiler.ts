@@ -7,7 +7,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { SokudoConfig } from '../bundler/types';
 import { ScriptParser } from './script-parser';
-import { TemplateTransformer, styleClass } from './template-transformer';
+import { TemplateTransformer, isChildrenSlot, styleClass } from './template-transformer';
+import { TemplateCodegen, escapeTemplate } from './template-codegen';
 import { CSSScoper } from '../bundler/compiler/css-scoper';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
 import { type ParsedNode } from '../bundler/compiler/html-parser';
@@ -38,14 +39,6 @@ export class ComponentCompiler {
     const rel = path.relative(root || process.cwd(), path.resolve(filePath)).split(path.sep).join('/');
     const hex = createHash('sha256').update(rel).update('\0').update(content).digest('hex');
     return parseInt(hex.slice(0, 10), 16).toString(36);
-  }
-
-  /** Escape a string so it is safe inside a JS template literal. */
-  private escapeForTemplateLiteral(s: string): string {
-    return s
-      .replace(/\\/g, '\\\\')
-      .replace(/`/g, '\\`')
-      .replace(/\$\{/g, '\\${');
   }
 
   public async compile(filePath: string, content: string): Promise<string> {
@@ -83,10 +76,6 @@ export class ComponentCompiler {
       console.log(`[ComponentCompiler] ${componentName} - StateVars found:`, stateVars.map(v => v.name));
     }
 
-    // Check for primitives
-    const hasListPrimitive = template.includes('<List') || template.includes('data-pulse-list'); // check raw code
-    const hasShowPrimitive = template.includes('<Show') || template.includes('data-pulse-show');
-
     // Build module code
     // Extra core APIs the user script calls directly (createMemo, batch, …) unless imported.
     const importedNames = new Set(imports.flatMap((i) => i.names));
@@ -96,9 +85,6 @@ export class ComponentCompiler {
 
     let moduleCode = `
 import { ${coreImports} } from 'sokudo/runtime';
-import { mountPrimitives as dom_mountPrimitives, walk, nodeAt, textAt, setAttr__DELEGATE_IMPORT__ } from 'sokudo/runtime/dom';
-${hasListPrimitive ? "import { List } from 'sokudo/runtime/list';" : ''}
-${hasShowPrimitive ? "import { Show } from 'sokudo/runtime/show';" : ''}
 ${imports.map(i => {
       // reconstruct import statement
       if (i.isDefault) {
@@ -225,7 +211,6 @@ ${imports.map(i => {
     };
 
     const hasState = stateVars.length > 0 || computedVars.length > 0;
-    let delegateImport = '';
 
     // Scope id (CSS scope class + expression tag): hash of the file's path relative
     // to the project root plus its content. Unique for same-named components in
@@ -241,66 +226,44 @@ ${imports.map(i => {
       // Remove caching issues by NOT re-scoping every render
     }
 
-    // The static (innerHTML + ${props.x}) path cannot render child components or
-    // script declarations, so anything using them goes through the binding path.
-    const importsComponents = imports.some(i => i.names.some(n => /^[A-Z]/.test(n)));
-    if (hasState || functions.length > 0 || declarations.length > 0 || importsComponents) {
+    // The static (innerHTML + ${props.x}) path cannot render child components, script
+    // declarations or passed children, so anything using them is compiled to blocks.
+    const components = imports.flatMap((i) => i.names).filter((n) => /^[A-Z]/.test(n));
+    const isStatic = !hasState && !functions.length && !declarations.length && !components.length;
+    const takesChildren = usesChildren(templateNode);
+    if (!isStatic || takesChildren) {
+      // {title} means {props.title} in a component without a script.
+      if (isStatic) templateNode = expandProps(templateNode);
       // ---------------------------------------------------------
       // STATEFUL COMPONENT
       // ---------------------------------------------------------
 
       // 1. Top Level Template (Use AST Node!)
       const exprTag = scopeId.slice('data-v-'.length);
-      const { html, bindings, templates, exprs, styleRules } = this.templateTransformer.transform(templateNode, [...stateVars, ...computedVars], imports.flatMap(i => i.names).filter(n => /^[A-Z]/.test(n)), declarations, exprTag);
-      // We wrap the HTML in a container with the scope ID
-      // This template is created ONCE at module level
+      const compiled = this.templateTransformer.transform(templateNode, [...stateVars, ...computedVars], components, declarations, exprTag);
+      const { handlers, events, styleRules } = compiled;
       const extract = this.templateTransformer.extractStyles;
       if (extract) this.cssByFile.set(path.resolve(filePath), [scopedStyles, ...styleRules].filter(Boolean).join('\n'));
       // Without extraction the scoped CSS goes inside the root element, after the
-      // content (binding paths index from the start). It used to be a sibling of
-      // the root, which the component never returned: the CSS was silently dropped.
-      const fullTemplateHTML = `<div class="${scopeId} pulse-component-${componentName.toLowerCase()}">${html}${scopedStyles && !extract ? `<style>${scopedStyles}</style>` : ''}</div>`;
+      // content (paths index from the start). It used to be a sibling of the root,
+      // which the component never returned: the CSS was silently dropped.
+      const css = scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '';
+      const html = `<div class="${scopeId} pulse-component-${componentName.toLowerCase()}">${compiled.html}${css}</div>`;
+
+      // The template as code. Its server argument is the element to hydrate.
+      const codegen = new TemplateCodegen(exprTag);
+      const root = codegen.root({ ...compiled, html }, '_$h');
 
       // Event types beyond the runtime's default delegated set.
       const DEFAULT_EVENTS = new Set(['click', 'input', 'change', 'submit', 'keydown', 'keyup', 'focus', 'blur']);
-      const usedEvents = new Set<string>();
-      for (const src of [html, ...templates.values()]) {
-        for (const m of src.matchAll(/data-on-([a-z][\w-]*)=/g)) if (!DEFAULT_EVENTS.has(m[1])) usedEvents.add(m[1]);
-      }
-      if (usedEvents.size) {
-        delegateImport = ', delegate';
-        moduleCode += `\ndelegate(${JSON.stringify([...usedEvents])});\n`;
-      }
+      const extraEvents = [...events].filter((event) => !DEFAULT_EVENTS.has(event));
+      const delegate = extraEvents.length ? `${codegen.use('_$delegate')}(${JSON.stringify(extraEvents)});\n` : '';
 
-      moduleCode += `
-// Static Template
-const _tpl = document.createElement('template');
-_tpl.innerHTML = \`${this.escapeForTemplateLiteral(fullTemplateHTML)}\`;
-
+      moduleCode += `${codegen.imports()}
+${codegen.templates.join('')}${delegate}
 export default function ${componentName}(props) {
   props = props || {};
-  
-  // Hydration Adoption
-  let container;
-  if (props._hydrationNode) {
-    container = props._hydrationNode;
-  } else {
-    // Clone Node (Fast Instantiation)
-    const root = _tpl.content.cloneNode(true);
-    container = root.querySelector('div'); // The wrapper div
-  }
-  
-  // We need to return 'container' but make sure we keep the style tag if it's there (it's in the Fragment)
-  // Actually, 'root' is a DocumentFragment.
-  // If we return 'container', we lose the style tag if it's a sibling.
-  // But wait, <style> inside <template> is fine.
-  // If we return 'container' (the div), and the style is *inside* it? No, style is sibling usually in my string.
-  // Let's put style INSIDE the wrapper div to be safe and portable?
-  // Current logic: innerHTML = style + html. 
-  // If html is many nodes, container wraps them.
-  // So style + html are children of container.
-  // YES. My fullTemplateHTML above wraps style AND html in the div. Correct.
-
+  const _$h = props._hydrationNode;
 `;
 
       // Reactive state - Use user's setter name if available
@@ -338,102 +301,21 @@ export default function ${componentName}(props) {
         moduleCode += `  ${transformedCode}\n`;
       });
 
-      moduleCode += `  const state = {\n`;
-      stateVars.forEach(({ name, setterName }) => {
-        const setter = setterName || `set_${name}`;
-        moduleCode += `    get ${name}() { return get_${name}(); },\n`;
-        moduleCode += `    set ${name}(v) { ${setter}(v); },\n`;
-      });
-      // Add computed to state (read-only)
-      computedVars.forEach(({ name }) => {
-        moduleCode += `    get ${name}() { return ${name}(); },\n`;
-      });
-      moduleCode += `  };\n\n`;
-
-
-
-      // Compiled template expressions (List each/key/row bindings, Show when, event
-      // handlers) as closures over the component's locals. The markup refers to them
-      // as "<tag>:<index>"; nothing is evaluated from strings at runtime.
-      moduleCode += `  const __px = { t: '${exprTag}', x: [${exprs.map((e) => `\n    ${e}`).join(',')}${exprs.length ? '\n  ' : ''}] };\n`;
-      moduleCode += `  container.__px = __px;\n\n`;
-
-      // Mount primitives helper using Runtime
-      moduleCode += `  const mountPrimitives = (cont) => {
-\n`;
-
-      // Serialize templates for runtime
-      const serializedTemplates = JSON.stringify(Object.fromEntries(templates));
-
-      moduleCode += `    dom_mountPrimitives(cont, __px, { \n`;
-      moduleCode += `       List: ${hasListPrimitive ? 'List' : 'undefined'}, \n`;
-      moduleCode += `       Show: ${hasShowPrimitive ? 'Show' : 'undefined'}, \n`;
-      moduleCode += `       createEffect: createEffect, \n`;
-      // Pass components safely. components object is not defined yet??
-      // Imports are top level.
-      // We need to pass the component functions.
-      // The runtime expects { name: CompFn }
-      const componentImports = imports.filter(i => /^[A-Z]/.test(i.names[0]));
-      if (componentImports.length > 0) {
-        moduleCode += `       components: { \n`;
-        componentImports.forEach(i => {
-          moduleCode += `         ${i.names[0]}: ${i.names[0]}, \n`;
-        });
-        moduleCode += `       }\n`;
+      // `state.x` reads and writes signals, for components written with a state object.
+      if (/\bstate\b/.test(scriptContent + template)) {
+        const accessors = [
+          ...stateVars.map(({ name, setterName }) =>
+            `    get ${name}() { return get_${name}(); },\n    set ${name}(v) { ${setterName || `set_${name}`}(v); },\n`),
+          ...computedVars.map(({ name }) => `    get ${name}() { return ${name}(); },\n`),
+        ];
+        moduleCode += `  const state = {\n${accessors.join('')}  };\n\n`;
       }
-      moduleCode += `    }, ${serializedTemplates}); \n`;
-      moduleCode += `  }; \n\n`;
 
-
-      // NO innerHTML here! We already cloned.
-
-      // Reactive bindings. Nodes are resolved once, in document order, before any
-      // effect runs: textAt() re-creates a text node SSR dropped (an empty string
-      // serializes to nothing), which keeps later paths in the same parent right.
-      bindings.forEach((binding, i) => {
-        const pathStr = JSON.stringify(binding.path);
-        moduleCode += binding.type === 'text'
-          ? `  const _b${i} = textAt(container, ${pathStr});\n`
-          : `  const _b${i} = nodeAt(container, ${pathStr});\n`;
-      });
-      bindings.forEach((binding, i) => {
-        const el = `_b${i}`;
-        if (binding.type === 'text') {
-          moduleCode += `  if (${el}) createEffect(() => { ${el}.data = String(${binding.expression}); });\n`;
-        } else if (binding.name === 'value' || binding.name === 'checked' || binding.name === 'disabled') {
-          // Property assignment so the UI reflects the value.
-          moduleCode += `  if (${el}) createEffect(() => { ${el}.${binding.name} = ${binding.expression}; });\n`;
-        } else {
-          moduleCode += `  if (${el}) createEffect(() => { setAttr(${el}, '${binding.name}', ${binding.expression}); });\n`;
-        }
-      });
-      moduleCode += '\n';
-
-      // Event handlers - DELEGATION OPTIMIZATION
-      moduleCode += `  const handlers = { ${functions.map((f) => `${f.name}: ${f.name}`).join(', ')} };\n`;
-      moduleCode += `  container.__pulseHandlers = handlers;\n\n`;
-
-
-      // Handle children/slots
-      moduleCode += `  if (!props._hydrationNode && props.children && props.children.length > 0) {\n`;
-      moduleCode += `    const slotEl = container.querySelector('slot');\n`;
-      moduleCode += `    if (slotEl) {\n`;
-      moduleCode += `      const fragment = document.createDocumentFragment();\n`;
-      moduleCode += `      props.children.forEach(child => {\n`;
-      moduleCode += `        if (child instanceof Node) fragment.appendChild(child.cloneNode(true));\n`;
-      moduleCode += `      });\n`;
-      moduleCode += `      slotEl.replaceWith(fragment);\n`;
-      moduleCode += `    } else {\n`;
-      moduleCode += `      props.children.forEach(child => {\n`;
-      moduleCode += `        if (child instanceof Node) container.appendChild(child.cloneNode(true));\n`;
-      moduleCode += `      });\n`;
-      moduleCode += `    }\n`;
-      moduleCode += `  }\n\n`;
-
-      moduleCode += `  mountPrimitives(container);\n`;
-      moduleCode += `  if (container && container.setAttribute) container.setAttribute('data-p-h', '1');\n`;
-      moduleCode += `  return container;\n`;
-      moduleCode += `}\n`;
+      moduleCode += root.code;
+      // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
+      if (handlers.length) moduleCode += `${root.node}.__px = { t: '${exprTag}', x: [${handlers.join(', ')}] };\n`;
+      if (compiled.namedHandlers) moduleCode += `${root.node}.__pulseHandlers = { ${functions.map((f) => f.name).join(', ')} };\n`;
+      moduleCode += `  return ${root.node};\n}\n`;
     } else {
       // ---------------------------------------------------------
       // STATIC COMPONENT
@@ -441,20 +323,18 @@ export default function ${componentName}(props) {
 
       // Static components render props with ${props.x} inside an innerHTML template.
       // Props can be live getters (a parent's {expr}), so the render runs in an
-      // effect and re-renders when they change. With slotted children the markup
-      // is rendered once (re-rendering would drop them).
+      // effect and re-renders when they change.
       const extract = this.templateTransformer.extractStyles;
       const staticRules: string[] = [];
       const processedTemplate = (templateNode.children || []).map((c) => this.serializeStatic(c, extract ? staticRules : null)).join('');
       if (extract) this.cssByFile.set(path.resolve(filePath), [scopedStyles, ...staticRules].filter(Boolean).join('\n'));
       const usesProps = /\u0000PULSEPROP:/.test(processedTemplate);
-      const reactive = usesProps && !/<slot\b/.test(processedTemplate);
       const hasClick = template.includes('onClick={');
 
       // Escape the markup first, then splice in the ${props.x} interpolations (escaping
       // afterwards would turn them into literal "${props.x}" text). Prop values are
       // HTML-escaped: they are data, not markup.
-      const staticHTML = this.escapeForTemplateLiteral((scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '') + processedTemplate)
+      const staticHTML = escapeTemplate((scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '') + processedTemplate)
         .replace(/\u0000PULSEPROP:(\w+)\u0000/g, (_m, name) => '${__esc(props.' + name + ')}');
 
       if (usesProps) {
@@ -469,7 +349,7 @@ export default function ${componentName}(props) {
       // Hydration: static markup is already correct; adopt the SSR node as-is.
       moduleCode += `  if (props._hydrationNode) {\n`;
       moduleCode += `    const container = props._hydrationNode;\n`;
-      if (reactive) {
+      if (usesProps) {
         moduleCode += `    let first = true;\n`;
         moduleCode += `    createEffect(() => { const html = render(); if (first) { first = false; return; } container.innerHTML = html; wire(container); });\n`;
       }
@@ -478,33 +358,17 @@ export default function ${componentName}(props) {
 
       moduleCode += `  const container = document.createElement('div');\n`;
       moduleCode += `  container.className = '${scopeId} pulse-component-${componentName.toLowerCase()}';\n`;
-      if (reactive) {
+      if (usesProps) {
         moduleCode += `  createEffect(() => { container.innerHTML = render(); wire(container); });\n\n`;
       } else {
         moduleCode += `  container.innerHTML = render();\n  wire(container);\n\n`;
       }
 
-      // Slot handling
-      moduleCode += `  if (!props._hydrationNode && props.children && props.children.length > 0) {\n`;
-      moduleCode += `    const slotEl = container.querySelector('slot');\n`;
-      moduleCode += `    if (slotEl) {\n`;
-      moduleCode += `      const fragment = document.createDocumentFragment();\n`;
-      moduleCode += `      props.children.forEach(child => {\n`;
-      moduleCode += `        if (child instanceof Node) fragment.appendChild(child.cloneNode(true));\n`;
-      moduleCode += `      });\n`;
-      moduleCode += `      slotEl.replaceWith(fragment);\n`;
-      moduleCode += `    } else {\n`;
-      moduleCode += `      props.children.forEach(child => {\n`;
-      moduleCode += `        if (child instanceof Node) container.appendChild(child.cloneNode(true));\n`;
-      moduleCode += `      });\n`;
-      moduleCode += `    }\n`;
-      moduleCode += `  }\n\n`;
-
       moduleCode += `  return container;\n`;
       moduleCode += `}\n`;
     }
 
-    return moduleCode.replace('__DELEGATE_IMPORT__', delegateImport);
+    return moduleCode;
   }
 
   /**
@@ -557,4 +421,22 @@ export default function ${componentName}(props) {
     }
     return '';
   }
+}
+
+/** Whether a component renders the children its parent passes: <slot> or {props.children}. */
+function usesChildren(node: ParsedNode): boolean {
+  return isChildrenSlot(node) || (node.tag === 'slot' && !node.attributes?.has('name')) || !!node.children?.some(usesChildren);
+}
+
+/** Rewrite {name} to {props.name} in text and attributes. */
+function expandProps(node: ParsedNode): ParsedNode {
+  const expand = (code: string) => (/^[A-Za-z_$][\w$]*$/.test(code.trim()) ? `props.${code.trim()}` : code);
+  const attributes = node.attributes && new Map([...node.attributes].map(([key, value]) =>
+    [key, typeof value === 'string' ? value : { ...value, code: expand(value.code) }]));
+  return {
+    ...node,
+    ...(node.type === 'expression' && { content: expand(node.content || '') }),
+    ...(attributes && { attributes }),
+    ...(node.children && { children: node.children.map(expandProps) }),
+  };
 }
