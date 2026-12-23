@@ -18,7 +18,7 @@
   
   <article class="content">
     <h1>Styling</h1>
-    <p class="lead">Style your components with scoped CSS. Styles are automatically isolated to prevent conflicts and enable tree-shaking.</p>
+    <p class="lead">Style your components with scoped CSS. A component's CSS never reaches another component.</p>
 
     <section id="scoped">
       <h2>Scoped Styles</h2>
@@ -67,13 +67,35 @@
 
       <div class="info-box">
         <h4>🔒 How Scoping Works</h4>
-        <p>Sokudo adds a unique hash to each component's selectors (e.g., <code>.btn[data-p-abc123]</code>), preventing style conflicts between components.</p>
+        <p>Each component has a class of its own, such as <code>s-1a2b3c</code>. Sokudo puts it on the component's elements and in its selectors: <code>.btn</code> becomes <code>.btn.s-1a2b3c</code>. Animation names from <code>@keyframes</code> are scoped too.</p>
+      </div>
+
+      <h3>Styling a Child Component</h3>
+      <p>
+        Your CSS does not reach the elements of a child component. Give the child a class, and let it put the class
+        on one of its elements. Then your rules for that class apply there.
+      </p>
+      <div class="code-block">
+        <pre><code is:raw>&lt;!-- Card.pulse --&gt;
+&lt;div class={`card ${props.class ?? ''}`}&gt;&lt;slot /&gt;&lt;/div&gt;
+
+&lt;!-- index.pulse --&gt;
+&lt;Card class="wide"&gt;Hello&lt;/Card&gt;
+
+&lt;style&gt;
+  .wide { width: 100%; }
+&lt;/style&gt;</code></pre>
       </div>
     </section>
 
     <section id="global">
       <h2>Global Styles</h2>
-      <p>Use <code>:global()</code> to apply styles globally.</p>
+      <p>
+        Use <code>:global()</code> to apply styles globally. Around a part of a selector, it frees that part only:
+        <code>.article :global(p)</code> styles every paragraph in your <code>.article</code>, also those of other components
+        and of HTML that a script adds. Rules for <code>html</code>, <code>body</code> and <code>:root</code> are always global.
+        For an animation that other components can use, write <code>@keyframes -global-fade</code>.
+      </p>
 
       <div class="code-block">
         <div class="code-header">

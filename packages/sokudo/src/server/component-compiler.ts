@@ -9,7 +9,7 @@ import type { SokudoConfig } from '../bundler/types';
 import { compileScript, type CompiledScript } from './script-compiler';
 import { TemplateTransformer, type TransformedTemplate } from './template-transformer';
 import { TemplateCodegen } from './template-codegen';
-import { CSSScoper } from '../bundler/compiler/css-scoper';
+import { scopeCss, scopeDeclarations, type ScopedCss } from '../bundler/compiler/scope-css';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
 import { SourceError } from '../bundler/compiler/errors';
 import type { ComponentAST } from '../bundler/types/ast';
@@ -19,10 +19,7 @@ export class ComponentCompiler {
   private config: SokudoConfig;
   private templateTransformer: TemplateTransformer;
   private unifiedParser: UnifiedParser;
-  /**
-   * Extract mode (strict style-src CSP): each file's scoped CSS and generated
-   * style classes, by absolute file path, instead of <style> in the markup.
-   */
+  /** The CSS of each compiled file, by its absolute path. It is not in the component's code. */
   public readonly cssByFile = new Map<string, string>();
   /** Warnings already shown. A file is compiled for the server and for the browser. */
   private readonly warned = new Set<string>();
@@ -55,31 +52,25 @@ export class ComponentCompiler {
     const script: CompiledScript = ast.script.type === 'valid' ? compileScript(ast.script.code, ast.script.ast)
       : { imports: [], components: [], bindings: new Map(), body: '', runtime: new Set(), functions: new Map() };
     const { bindings } = script;
-    const template = ast.template.type === 'valid' ? ast.template.code : '';
-    const styles = ast.styles.type === 'valid' ? ast.styles.code.trim() : '';
+    // Names the component in handlers and CSS: unique for same-named files in different
+    // folders, and the same in every build of the same source.
+    const tag = ComponentCompiler.scopeHash(filePath, content, this.config?.root);
+    const scope = `s-${tag}`;
+    const styles: ScopedCss = ast.styles.type === 'valid' ? scopeCss(ast.styles.code, scope) : { css: '', usesScope: false, keyframes: new Set(), warnings: [] };
+    for (const warning of styles.warnings) this.warn(ast.metadata.locate(warning) as Error);
 
-    // Scope id (CSS scope class + expression tag): hash of the file's path relative
-    // to the project root plus its content. Unique for same-named components in
-    // different folders, stable across builds of the same source.
-    const scopeId = `data-v-${ComponentCompiler.scopeHash(filePath, content, this.config?.root)}`;
-    const scopedStyles = styles ? new CSSScoper().scope(styles, scopeId, template) : '';
-
-    const tag = scopeId.slice('data-v-'.length);
     const compiled = this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
       bindings, tag, components: script.components,
+      scope: styles.usesScope ? scope : '',
+      declarations: (css) => scopeDeclarations(css, styles.keyframes, scope),
       // {title} means {props.title} in a component whose script declares nothing. Nothing passes props to a page.
       namesAreProps: !this.isPage(filePath) && [...bindings.values()].every(({ kind }) => kind === 'import' || kind === 'runtime'),
     });
     const { handlers, events, styleRules } = compiled;
     this.warnAboutStaleNames(ast, script, compiled);
 
-    const extract = this.templateTransformer.extractStyles;
-    if (extract) this.cssByFile.set(path.resolve(filePath), [scopedStyles, ...styleRules].filter(Boolean).join('\n'));
-    // Without extraction the scoped CSS goes inside the root element, after the
-    // content (paths index from the start). It used to be a sibling of the root,
-    // which the component never returned: the CSS was silently dropped.
-    const css = scopedStyles && !extract ? `<style>${scopedStyles}</style>` : '';
-    const html = `<div class="${scopeId} pulse-component-${baseName.toLowerCase()}">${compiled.html}${css}</div>`;
+    this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
+    const html = `<div class="pulse-component-${baseName.toLowerCase()}">${compiled.html}</div>`;
 
     // The template as code. Its server argument is the element to hydrate.
     const named = (...kinds: string[]) => [...bindings].filter(([, { kind }]) => kinds.includes(kind)).map(([name]) => name);
@@ -132,11 +123,14 @@ ${script.body.trim() ? `${script.body}\n;` : ''}${root.code}${table}  return ${r
     for (const [name, at, section] of stale) {
       if (!template.shown.has(name)) continue;
       const message = `${name} changes here, but it is not a signal, so the page keeps showing the first value. Use const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…)`;
-      const error = ast.metadata.locate(new SourceError(message, at, section)) as Error;
-      if (this.warned.has(error.message)) continue;
-      this.warned.add(error.message);
-      console.warn(`⚠ ${error.message.replace('Sokudo Error: ', '')}`);
+      this.warn(ast.metadata.locate(new SourceError(message, at, section)) as Error);
     }
+  }
+
+  private warn({ message }: Error) {
+    if (this.warned.has(message)) return;
+    this.warned.add(message);
+    console.warn(`⚠ ${message.replace('Sokudo Error: ', '')}`);
   }
 }
 

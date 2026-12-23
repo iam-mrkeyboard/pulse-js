@@ -21,7 +21,6 @@ import { serveHMRClient, getHMRScript } from './hmr-client';
 import { serve404, generateSuggestion } from './html-wrapper';
 import { fileFor, isFile, isHidden } from './public-files';
 import { addresses, refusal, refused } from './hosts';
-import { TemplateTransformer } from './template-transformer';
 import { ComponentCompiler } from './component-compiler';
 import { runtimeFile } from './sokudo-plugin';
 import { VERSION } from '../version';
@@ -37,14 +36,14 @@ export class DevServer {
   private lastError?: DevError;
   /** Files that code this server sent imports. */
   private imported = new Set<string>();
-  private templateTransformer: TemplateTransformer;
+  /** The stylesheet of each page sent, by the page's path. */
+  private styles = new Map<string, string>();
 
   constructor(config: SokudoConfig) {
     this.config = config;
     this.hmr = new HMRManager();
     this.watcher = new FileWatcher();
-    this.templateTransformer = new TemplateTransformer();
-    this.compiler = new ComponentCompiler(config, this.templateTransformer);
+    this.compiler = new ComponentCompiler(config);
     // SSR needs compiler
     this.ssr = new SSRRenderer(config, this.compiler);
     this.safeCompiler = new SafeCompiler(this.compiler);
@@ -83,6 +82,12 @@ export class DevServer {
         // Hydration entry of a page (external module; no inline script)
         if (url.pathname === '/__sokudo/hydrate.js') {
           return this.serveHydrateEntry(url.searchParams.get('page'));
+        }
+
+        // Stylesheet of a page, as in a build: the page works under a strict style-src CSP too
+        if (url.pathname === '/__sokudo/page.css') {
+          const css = this.styles.get(url.searchParams.get('page') ?? '');
+          return new Response(css, { status: css === undefined ? 404 : 200, headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' } });
         }
 
         // Serve runtime files
@@ -162,7 +167,7 @@ export class DevServer {
 
       // SSR Render
       console.log(`🔨 SSR Compiling: ${path.basename(pagePath)}`);
-      const ssrHtml = await this.ssr.renderPage(pagePath);
+      const { html: ssrHtml, css } = await this.ssr.renderPage(pagePath);
 
       // Client Hydration Script
       // We request the page as a module using ?type=module query
@@ -186,7 +191,9 @@ export class DevServer {
       const clientScript = `<script type="module" src="${DevServer.hydrateEntryUrl(relativePath)}"></script>`;
       // Both are imported by the entry above. Named here, they load at the same time as it.
       const imported = [DevServer.moduleUrl(relativePath), '/runtime/hydration.js'];
-      const head = imported.map((url) => `<link rel="modulepreload" href="${url}">\n`).join('') + getHMRScript(this.config);
+      this.styles.set(relativePath, css);
+      const head = `<link rel="stylesheet" href="/__sokudo/page.css?page=${encodeURIComponent(relativePath)}">\n`
+        + imported.map((url) => `<link rel="modulepreload" href="${url}">\n`).join('') + getHMRScript(this.config);
 
       const fullHtml = this.ssr.wrapHTML(`
         <div id="app">${ssrHtml}</div>

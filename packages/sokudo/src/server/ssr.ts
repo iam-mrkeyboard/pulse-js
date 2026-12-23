@@ -10,7 +10,7 @@ import { markRoot } from '../runtime/ssr-markers';
 import { sokudoPlugin } from './sokudo-plugin';
 import { styleClass } from './template-transformer';
 
-/** Layout of Sokudo's wrapper elements (instead of style="display:contents" in extract mode). */
+/** Layout of Sokudo's wrapper elements. */
 export const SOKUDO_BASE_CSS = 'pulse-list,pulse-show{display:contents}';
 
 /**
@@ -92,13 +92,32 @@ export class PageBuildError extends Error {
   }
 }
 
-export class SSRRenderer {
-  /** .pulse files compiled for the last rendered page (its component tree). */
-  public lastFiles: string[] = [];
-  /** Rules for inline styles the last render produced (extract mode). */
-  public lastStyleRules: string[] = [];
+/** The files a bundle was made of, each after the files it imports. */
+function importOrder(meta: { inputs: Record<string, { imports: { path: string }[] }> }, entry: string): string[] {
+  const inputs = new Map(Object.entries(meta.inputs).map(([file, { imports }]) => [path.resolve(file), imports]));
+  const order = new Set<string>(), seen = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const { path: imported } of inputs.get(file) ?? []) visit(path.resolve(imported));
+    order.add(file);
+  };
+  visit(path.resolve(entry));
+  return [...order];
+}
 
-  constructor(private config: SokudoConfig, private compiler: ComponentCompiler, private options: { extractStyles?: boolean } = {}) { }
+export interface RenderedPage {
+  /** The page's markup, with hydration markers. */
+  html: string;
+  /**
+   * Its stylesheet. A page's own CSS comes after that of its components, so it wins when
+   * both say something about an element.
+   */
+  css: string;
+}
+
+export class SSRRenderer {
+  constructor(private config: SokudoConfig, private compiler: ComponentCompiler) { }
 
   /**
    * Strict style-src CSP: move style attributes the render produced (style
@@ -106,10 +125,8 @@ export class SSRRenderer {
    */
   private extractInlineStyles(root: Element): string[] {
     const rules: string[] = [];
-    const els = [root, ...Array.from(root.querySelectorAll('[style]'))];
-    for (const el of els) {
-      const css = el.getAttribute('style');
-      if (css === null) continue;
+    for (const el of root.querySelectorAll('[style]')) {
+      const css = el.getAttribute('style')!;
       el.removeAttribute('style');
       const sc = styleClass(css, 'pd');
       if (!sc) continue;
@@ -119,11 +136,8 @@ export class SSRRenderer {
     return rules;
   }
 
-  /** Render a page to HTML (root element with hydration markers). Throws on failure. */
-  async renderPageStrict(pagePath: string, props: Record<string, any> = {}): Promise<string> {
-    const files: string[] = [];
-    this.lastFiles = files;
-    this.lastStyleRules = [];
+  /** Render a page. Throws on failure. A `page` passed in then still gets the CSS, if the page compiles. */
+  async renderPageStrict(pagePath: string, props: Record<string, any> = {}, page: RenderedPage = { html: '', css: '' }): Promise<RenderedPage> {
     // 1. Bundle the page for the server (compile .pulse, resolve sokudo/runtime)
     let buildResult;
     try {
@@ -133,7 +147,8 @@ export class SSRRenderer {
         format: 'esm',
         external: ['bun:test', 'lightningcss', 'acorn', 'estree-walker'],
         sourcemap: 'none',
-        plugins: [sokudoPlugin(this.compiler, (file) => files.push(file))],
+        metafile: true,
+        plugins: [sokudoPlugin(this.compiler)],
       });
     } catch (error) {
       // "Bundle failed", with the reasons inside.
@@ -145,50 +160,50 @@ export class SSRRenderer {
       throw new PageBuildError(buildResult.logs.map((l) => l.message));
     }
 
+    const files = importOrder(buildResult.metafile!, pagePath).filter((file) => file.endsWith('.pulse'));
+    const rules = [SOKUDO_BASE_CSS, ...files.map((file) => this.compiler.cssByFile.get(file))];
+    const stylesheet = () => [...new Set(rules)].filter(Boolean).join('\n') + '\n';
+    page.css = stylesheet();
+
     // 2. Write to a per-page cache file (hash of the path avoids basename collisions)
     const cacheDir = path.join(this.config.root, '.sokudo/cache/ssr');
     const key = Bun.hash(pagePath).toString(36);
     const outFile = path.join(cacheDir, `${path.basename(pagePath)}.${key}.mjs`);
     await Bun.write(outFile, buildResult.outputs[0]);
 
-    // 3. Import (cache-busted) and execute. __SOKUDO_SSR__ tells the runtime it is
-    // rendering on the server (e.g. skip document-level event delegation).
+    // 3. Import, past the module cache.
+    const module = await import(`${outFile}?t=${Date.now()}`);
+    const Component = module.default;
+    if (typeof Component !== 'function') {
+      throw new Error(`Page ${pagePath} has no default component export`);
+    }
+
+    // 4. Render. __SOKUDO_SSR__ tells the runtime it is on the server. Nothing here waits:
+    // the dev server can render several pages at a time, and they share this flag.
     const g = globalThis as any;
     const prevFlag = g.__SOKUDO_SSR__;
     g.__SOKUDO_SSR__ = true;
     try {
-      const module = await import(`${outFile}?t=${Date.now()}`);
-      const Component = module.default;
-      if (typeof Component !== 'function') {
-        throw new Error(`Page ${pagePath} has no default component export`);
-      }
-
-      // 4. Render: component returns a (happy-dom) Node
       const rootNode = withoutLater(() => Component(props));
-      if (rootNode instanceof Element) {
-        markRoot(rootNode);
-        writeFields(rootNode);
-        if (this.options.extractStyles) this.lastStyleRules = this.extractInlineStyles(rootNode);
-        return rootNode.outerHTML;
-      }
+      if (rootNode instanceof Element) markRoot(rootNode);
       const holder = document.createElement('div');
       holder.appendChild(rootNode);
       writeFields(holder);
-      if (this.options.extractStyles) {
-        this.lastStyleRules = Array.from(holder.children).flatMap((c) => this.extractInlineStyles(c));
-      }
-      return holder.innerHTML;
+      rules.push(...this.extractInlineStyles(holder));
+      page.css = stylesheet();
+      page.html = holder.innerHTML;
+      return page;
     } finally {
       g.__SOKUDO_SSR__ = prevFlag;
     }
   }
 
-  async renderPage(pagePath: string, props: Record<string, any> = {}): Promise<string> {
+  async renderPage(pagePath: string, props: Record<string, any> = {}): Promise<RenderedPage> {
     try {
       return await this.renderPageStrict(pagePath, props);
     } catch (error: any) {
       console.error('SSR Error:', error);
-      return `<div style="color:red">SSR Error: ${String(error?.message || error).replace(/</g, '&lt;')}</div>`;
+      return { html: `<div style="color:red">SSR Error: ${String(error?.message || error).replace(/</g, '&lt;')}</div>`, css: '' };
     }
   }
 

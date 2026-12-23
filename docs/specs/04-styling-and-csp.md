@@ -1,6 +1,6 @@
 # Specs 04: Styling and Content Security Policy
 
-**Status** Describes v0.18.0 (`bundler/compiler/css-scoper.ts`, `server/template-transformer.ts`, `bundler/index.ts`). **Updated** 2026-12-22.
+**Status** Describes the next release, v0.20 (`bundler/compiler/scope-css.ts`, `server/template-transformer.ts`, `server/ssr.ts`, `bundler/index.ts`). **Updated** 2026-12-23.
 
 **User story.** The CSS I write in a component styles that component only. My site passes the strictest Content Security Policy without me adding nonces or hashes.
 
@@ -8,15 +8,21 @@ Requirements are numbered `ST-FR-n`. "Strict CSP" in this spec means the policy 
 
 ## Scoping
 
-Each component gets a scope id: a hash of its path relative to the project root plus its content ([decision 0010](../decisions/0010-strict-style-csp.md), v0.18). The id is a class on the component's root element. Every selector in the component's `<style>` is prefixed with it.
+Each component gets a scope class, `s-<hash>`: a hash of its path relative to the project root plus its content. When the component's `<style>` needs it, every element in its template has the class, also in rows, branches and what it passes to a child. Each selector ends in it: `.card > p:hover` becomes `.card > p.s-1a2b3c:hover`. This is what Vue and Svelte do. The specificity is that of the selector plus one class, as before v0.20.
+
+Lightning CSS reads the CSS, so all of CSS works, including nesting. Rules to know:
+
+- `.card :global(p)` styles every `<p>` in the component's `.card`, also those of a child component.
+- A script that inserts HTML itself (`innerHTML`) makes elements without the class. Style them with `:global()`.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | ST-FR-1 | Two components never share a scope id, even with the same file name in different folders. | Met (v0.18) |
-| ST-FR-2 | A component's rules match only elements that component renders. They never reach into child components. | Gap: rules are prefixed as descendant selectors (`.scope p`), so they style children too, [#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60) |
-| ST-FR-3 | `:global(…)` marks a selector, or part of one, as unscoped. `html`, `body` and `:root` rules stay global. | Partial: only a leading `:global` is handled; selector lists and `:global` in the middle are mis-parsed, [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61) |
-| ST-FR-4 | `@keyframes` names are scoped like class names, and `animation` references in the same component are rewritten to match. | Gap: names are global and can collide, [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62) |
-| ST-FR-5 | `@media`, `@supports` and `@container` blocks are scoped inside. | Met for `@media` and `@supports`. `@container` not verified. |
+| ST-FR-2 | A component's rules match only elements that component renders. They never reach into child components. | Met (v0.20) |
+| ST-FR-3 | `:global(…)` marks a selector, or part of one, as unscoped. `html`, `body` and `:root` rules stay global. | Met (v0.20). The parentheses are required. |
+| ST-FR-4 | `@keyframes` names are scoped like class names, and `animation` references in the same component are rewritten to match, also in a static `style`. `@keyframes -global-fade` defines `fade` for the whole page. | Met (v0.20). A name in a bound `style={…}` or a custom property is not rewritten: use `-global-` there. |
+| ST-FR-5 | `@media`, `@supports`, `@container` and `@layer` blocks are scoped inside. | Met (v0.20) |
+| ST-FR-6 | CSS is written for browsers that are Baseline Widely Available: versions from mid-2024 on for v0.20. Prefixes they need are added, and others removed. | Met (v0.20). A setting for older browsers does not exist. |
 
 ## Where CSS goes
 
@@ -25,16 +31,16 @@ Each component gets a scope id: a hash of its path relative to the project root 
 | ST-FR-10 | In production, each page links one hashed stylesheet, `assets/page-<route>-<hash>.css`. It holds the base rule for wrapper elements, the CSS of each component the page renders (imports first, then the page), and the generated style classes. | Met (v0.18) |
 | ST-FR-11 | Production HTML has no `<style>` elements and no `style` attributes, unless `optimization.inlineCSS` is on. | Met (v0.18) |
 | ST-FR-13 | With `optimization.inlineCSS` (off by default), page CSS up to `maxSize` (20,480 bytes) goes in one `<style>` in the `<head>` instead of a file. CSS with a relative URL, `@import`, `image-set()` or `</style` stays linked. | Met (v0.19) |
-| ST-FR-12 | In development, component CSS is a `<style>` inside the component root, so edits apply without a rebuild. | Met. Note: this differs from production; see ST-FR-21. |
+| ST-FR-12 | In development a page has the same stylesheet as in production, not minified, at `/__sokudo/page.css`. | Met (v0.20) |
 
 ## Static and bound inline styles
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | ST-FR-20 | A static `style="…"` attribute compiles to a generated class (`ps-<hash>`) in the page stylesheet, merged with the element's own classes. | Met (v0.18) |
-| ST-FR-21 | A static inline style has the same priority in development and production. | Gap: production adds `!important` to every declaration, so it beats component rules that inline styles would not beat, and development behaves differently, [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) |
+| ST-FR-21 | A static inline style has the same priority in development and production, and that of an inline style: it wins from other rules, and gives way to `!important`, animations and styles set by a script. | Met (v0.20). The rule counts as three ids (`:not(#_#_#_)`). Selectors such as `[style]` do not see it. |
 | ST-FR-22 | A bound `style={…}` is applied through `style.cssText`, which CSP allows. A style rendered on the server becomes a `pd-<hash>` class that the binding removes when it first runs. | Met (v0.18) |
-| ST-FR-23 | `style` and `class` passed to a component reach its root element. | Partial: both reach the component as props (`props.class`, `props.style`), and it has to put them on an element itself. To decide together with the wrapper element, [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
+| ST-FR-23 | `style` and `class` given to a component reach it as props, and it puts them where it wants (`class={props.class}`). The rules of the component that gave the class apply there. | Met (v0.20) |
 | ST-FR-24 | `class={…}` and `style={…}` accept objects. | Gap: [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) |
 
 ## CSP guarantees
@@ -42,10 +48,10 @@ Each component gets a scope id: a hash of its path relative to the project root 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | ST-FR-30 | Every production page works under `default-src 'self'`: no inline scripts, styles, style attributes or event handler attributes, and no `eval`. | Met (v0.18): 30 of 30 docs pages, 0 violations |
-| ST-FR-31 | Every page served by `sokudo dev` works under `script-src 'self'`. | Met (v0.18) |
-| ST-FR-32 | `sokudo dev` pages also work under a strict style policy, so a CSP problem is caught before production. | Gap: development keeps inline styles (ST-FR-12, ST-FR-21). To decide: a strict-CSP dev mode, or matching production output. |
+| ST-FR-31 | Every page served by `sokudo dev` works under `default-src 'self'`, plus a `connect-src` for the reload connection. | Met (v0.20) |
+| ST-FR-32 | A CSP problem in a page shows in development, before production. | Partial: pages are the same (ST-FR-12, ST-FR-31), but `sokudo dev` sends no policy itself |
 | ST-FR-33 | The build can emit a recommended CSP for the site that matches its output. | Partial (v0.19): with `optimization.inlineCSS` it writes `_headers` (Netlify, Cloudflare Pages) and records each page's policy in `manifest.json`. It never changes a `_headers` file the user owns. Other hosts, and sites without the option, are not covered. |
-| ST-FR-34 | A CI check loads every docs page with a strict CSP header and fails on any violation. | Gap: checked by hand for v0.18; to automate under [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) |
+| ST-FR-34 | A CI check loads every docs page with a strict CSP header and fails on any violation. | Met (v0.20): `bun run check:pages`, for the built site and `sokudo dev` |
 
 ## Acceptance checks
 
@@ -54,12 +60,13 @@ Each component gets a scope id: a hash of its path relative to the project root 
 | Production build of a page with components, static and bound styles | No `<style>` element or `style` attribute in the HTML; one linked stylesheet | `tests/strict-style-csp.test.ts` |
 | Build with `inlineCSS` | The hash in `manifest.json` and `_headers` matches the bytes in the page; large or relative-URL CSS stays linked | `tests/inline-css.test.ts`; by hand in Chrome 159 on 2026-12-22: 26 of 26 docs pages, 0 violations, same pixels as linked |
 | A bound `style` after hydration | The server's `pd-` class is gone; the style applies through CSSOM | `tests/strict-style-csp.test.ts` |
-| Dev page HTML | Only external scripts, no import map | `tests/dev-csp.test.ts` |
-| Parent styles `p { color: red }`; a child component renders a `<p>` | The child's `p` is not red | None yet ([#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60)) |
-| Two components each define `@keyframes spin` differently | Each component animates with its own keyframes | None yet ([#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62)) |
-| `style="color: blue"` on an element whose component CSS sets `color: red` with higher specificity | Same color in dev and production | None yet ([#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10)) |
+| Dev page HTML | Only external scripts, no import map, no inline styles | `tests/dev-csp.test.ts` |
+| Parent styles `p { color: red }`; a child component renders a `<p>` | The child's `p` is not red | `tests/scope-css.test.ts` |
+| Two components each define `@keyframes spin` differently | Each component animates with its own keyframes | `tests/scope-css.test.ts` |
+| A mistake in a component's CSS | The build stops and names the file, line and column. For a selector no browser knows, it warns. | `tests/scope-css.test.ts` |
+| `style="color: blue"` on an element whose component CSS sets `color: red` with higher specificity | Blue, in dev and production | `tests/dev-csp.test.ts` (same stylesheet); every docs page has the same pixels in both, checked in CI |
 | Two components named `Card.pulse` in different folders | Different scope ids; no style leaks between them | `tests/scope-id.test.ts` |
 
 ## Known gaps
 
-All listed above. Scoping ([#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60), [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61), [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62)) should move from the hand-written CSS parser (`bundler/compiler/css-parser.ts`) to lightningcss, which the build already depends on. The fix for scoping into children is to add the scope class to every element the component renders and to emit compound selectors (`p.scope`) instead of descendant selectors, as Svelte and Vue do.
+All listed above.

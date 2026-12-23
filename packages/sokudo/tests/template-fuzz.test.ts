@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ComponentCompiler } from '../src/server/component-compiler';
-import { TemplateTransformer } from '../src/server/template-transformer';
 import { sokudoPlugin } from '../src/server/sokudo-plugin';
 import { createDefaultConfig } from '../src/bundler/types';
 
@@ -97,7 +96,7 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
     for (let seed = 1; seed <= PROGRAMS; seed++) {
       const next = random(seed), source = component(next);
       fs.writeFileSync(`${dir}/Page.pulse`, source);
-      const compiler = new ComponentCompiler(createDefaultConfig({ root: dir }), new TemplateTransformer({ extractStyles: true }));
+      const compiler = new ComponentCompiler(createDefaultConfig({ root: dir }));
       const built = await Bun.build({ entrypoints: [`${dir}/Page.pulse`], target: 'bun', plugins: [sokudoPlugin(compiler)] });
       fs.writeFileSync(`${dir}/${seed}.mjs`, await built.outputs[0].text());
       const Page = (await import(`${dir}/${seed}.mjs`)).default;

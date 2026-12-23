@@ -4,8 +4,6 @@
 // ============================================================================
 
 import * as acorn from 'acorn';
-// @ts-ignore
-import { transform } from 'lightningcss';
 import { HTMLParser } from './html-parser';
 import { splitSections } from './sections';
 import { declaredIn } from '../../server/scope';
@@ -21,7 +19,7 @@ import {
   type ComponentUsage,
   type Binding
 } from '../types/ast';
-import { ParseError, SourceError, locateError } from './errors';
+import { SourceError, locateError } from './errors';
 
 // ----------------------------------------------------------------------------
 // UNIFIED PARSER
@@ -45,7 +43,7 @@ export class UnifiedParser {
     } catch (error) {
       throw locate(error);
     }
-    const styles = this.parseStyles(sections.styles, filePath);
+    const styles = this.parseStyles(sections.styles);
 
     // Metadata
     const metadata: ComponentMetadata = {
@@ -135,28 +133,10 @@ export class UnifiedParser {
     };
   }
 
-  private parseStyles(code: string, filePath: string): StylesAST {
+  private parseStyles(code: string): StylesAST {
     if (!code || !code.trim()) return { type: 'empty' };
 
-    try {
-      transform({
-        filename: filePath,
-        code: Buffer.from(code),
-        minify: false,
-        sourceMap: false
-      });
-
-      return {
-        type: 'valid',
-        code,
-        scoped: false,
-        classes: []
-      };
-    } catch (error: any) {
-      throw new ParseError({
-        original: error,
-        source: { file: filePath }
-      });
-    }
+    // Checked when it is compiled, which reads it anyway.
+    return { type: 'valid', code, scoped: false, classes: [] };
   }
 }

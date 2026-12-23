@@ -53,18 +53,14 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 Every issue is fixed ([review](reviews/0.19.0.md)).
 
 
-### v0.20 Published as Sokudo (19)
+### v0.20 Published as Sokudo (15)
 
-- [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
 - [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) Leftover Pulse names in runtime/markup after Sokudo rename
 - [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
 - [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
 - [#26](https://github.com/iam-mrkeyboard/pulse-js/issues/26) Project docs: ARCHITECTURE.md, versioning/release policy, browser support matrix, RFC process, governance, 1.0 criteria
 - [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
 - [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) sokudo / create-sokudo are not published to npm — documented 'bun create sokudo' fails; names unclaimed
-- [#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60) Scoped CSS leaks into child components (descendant-selector scoping: parent 'p {}' styles child <p>)
-- [#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61) CSS scoper: :global() mid-selector left in output (invalid CSS); commas inside :is()/:where()/:not() split the selector
-- [#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62) @keyframes names are not scoped — same-named animations in different components collide
 - [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) CLI polish: NaN% cache rate, unknown flags silently ignored, stack trace on busy port, 'Fastest Web Framework' claim
 - [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) Components inside <table>/<tbody>/<ul> corrupt the page: <tr>/<td> stripped, rows hoisted out, sibling elements vanish (wrapper <div>)
 - [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) Emitted output still Pulse-branded: pulse-component-<name> class on every component, <pulse-list>/<pulse-show>, data-pulse-*, __pulse_* globals

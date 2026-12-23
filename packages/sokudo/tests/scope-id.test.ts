@@ -29,7 +29,7 @@ beforeAll(async () => {
 afterAll(() => fx?.cleanup());
 
 describe('scope ids', () => {
-  const scopes = (html: string) => [...html.matchAll(/class="(data-v-[a-z0-9]+) pulse-component-card"/g)].map((m) => m[1]);
+  const scopes = (html: string) => [...html.matchAll(/class="card (s-[a-z0-9]+)"/g)].map((m) => m[1]);
 
   test('same file name in different folders -> different scope ids', () => {
     const ids = scopes(fx.app());

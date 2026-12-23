@@ -1,15 +1,13 @@
 /**
  * Regressions: production pages work under a strict style-src CSP (no inline
- * <style>, no style="" attributes); component CSS is linked from a hashed file;
- * the stateful-component CSS that used to be dropped is applied.
+ * <style>, no style="" attributes); component CSS is linked from a hashed file.
+ * A static style is as strong as an inline one, and no stronger.
  */
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildFixture, $, type Fixture } from './helpers/fixture';
 import { splitDeclarations, styleClass } from '../src/server/template-transformer';
-import { ComponentCompiler } from '../src/server/component-compiler';
-import { TemplateTransformer } from '../src/server/template-transformer';
 
 let fx: Fixture;
 
@@ -57,20 +55,21 @@ describe('strict style-src', () => {
     expect(css).toContain('pulse-list,pulse-show{display:contents}');
     expect(css.indexOf('font-family: serif')).toBeGreaterThan(-1);
     expect(css.indexOf('font-family: serif')).toBeLessThan(css.indexOf('font-family: sans-serif'));
-    expect(css).toMatch(/\.ps-[a-z0-9]+\{border: 1px solid red !important\}/);
-    expect(css).toContain("background: url('data:image/png;base64,AA==') !important");
-    expect(css).toMatch(/\.ps-[a-z0-9]+\{color: blue !important\}/); // List row template
-    expect(css).toMatch(/\.ps-[a-z0-9]+\{font-weight: bold !important\}/); // Show branch
-    expect(css).toMatch(/\.pd-[a-z0-9]+\{width: 10px !important\}/); // SSR value of a style binding
-    expect(cssOf('static')).toMatch(/\.ps-[a-z0-9]+\{color: red !important\}/);
+    expect(css).toMatch(/\.ps-[a-z0-9]+:not\(#_#_#_\)\{border: 1px solid red\}/);
+    expect(css).toContain("background: url('data:image/png;base64,AA==')");
+    expect(css).toMatch(/\.ps-[a-z0-9]+:not\(#_#_#_\)\{color: blue\}/); // List row template
+    expect(css).toMatch(/\.ps-[a-z0-9]+:not\(#_#_#_\)\{font-weight: bold\}/); // Show branch
+    expect(css).toMatch(/\.pd-[a-z0-9]+:not\(#_#_#_\)\{width: 10px\}/); // SSR value of a style binding
+    expect(css).not.toContain('!important');
+    expect(cssOf('static')).toMatch(/\.ps-[a-z0-9]+:not\(#_#_#_\)\{color: red\}/);
     expect(fx.html('static')).not.toContain('<script');
   });
 
   test('generated classes merge with static and bound classes', () => {
     const app = fx.app();
-    expect(app).toMatch(/<p class="plain ps-[a-z0-9]+">/);
-    expect(app).toMatch(/<p class="off ps-[a-z0-9]+">/);
-    expect(app).toMatch(/<div class="bar pd-[a-z0-9]+">/);
+    expect(app).toMatch(/<p class="plain ps-[a-z0-9]+ s-[a-z0-9]+">/);
+    expect(app).toMatch(/<p class="off ps-[a-z0-9]+ s-[a-z0-9]+">/);
+    expect(app).toMatch(/<div class="bar s-[a-z0-9]+ pd-[a-z0-9]+">/);
   });
 
   test('hydration: bindings keep working, style binding replaces the SSR class via CSSOM', async () => {
@@ -79,11 +78,11 @@ describe('strict style-src', () => {
     expect(hyd.replaceWith).toBe(0);
     $('.go')!.click();
     const merged = document.querySelector('main > p:nth-of-type(2)')!;
-    expect(merged.className).toMatch(/^on ps-[a-z0-9]+$/);
+    expect(merged.className).toMatch(/^on ps-[a-z0-9]+ s-[a-z0-9]+$/);
     const bar = $('.bar')!;
     expect(bar.style.width).toBe('20px');
-    expect(bar.className).toBe('bar');
-    expect($('.shown')!.className).toMatch(/^shown ps-[a-z0-9]+$/);
+    expect(bar.className).toMatch(/^bar s-[a-z0-9]+$/);
+    expect($('.shown')!.className).toMatch(/^shown ps-[a-z0-9]+ s-[a-z0-9]+$/);
     expect(document.querySelectorAll('li.row').length).toBe(2);
     for (const li of Array.from(document.querySelectorAll('li.row'))) expect(li.className).toMatch(/^row ps-/);
   });
@@ -92,22 +91,8 @@ describe('strict style-src', () => {
 describe('style helpers', () => {
   test('splitDeclarations respects quotes and parentheses', () => {
     expect(splitDeclarations(`a: b; c: url("x;y"); d: e('f;g');`)).toEqual(['a: b', 'c: url("x;y")', "d: e('f;g')"]);
-    expect(styleClass('color: red !important; margin: 0')!.rule).toMatch(/\{color: red !important;margin: 0 !important\}$/);
+    expect(styleClass('color: red !important; margin: 0')!.rule).toMatch(/\{color: red !important;margin: 0\}$/);
     expect(styleClass('  ')).toBeNull();
     expect(styleClass('color: red')!.cls).toBe(styleClass('color: red')!.cls);
-  });
-});
-
-describe('scoped CSS without extraction (dev)', () => {
-  test('a stateful component keeps its <style> inside the element it returns', async () => {
-    const cc = new ComponentCompiler({ root: '/p' } as any, new TemplateTransformer());
-    const code = await cc.compile('/p/src/C.pulse', `<script>\n  const [n, setN] = createSignal(1);\n</script>\n<p>{n}</p>\n<style>p { color: red; }</style>\n`);
-    const m = code.match(/_\$tmpl\(`([\s\S]*?)`\);/)!;
-    const t = document.createElement('template');
-    t.innerHTML = m[1];
-    expect(t.content.children.length).toBe(1);
-    const root = t.content.firstElementChild!;
-    expect(root.lastElementChild!.tagName).toBe('STYLE');
-    expect(root.firstElementChild!.tagName).toBe('P');
   });
 });

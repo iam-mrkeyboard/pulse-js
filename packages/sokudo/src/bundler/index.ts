@@ -8,8 +8,8 @@ import { $, Glob } from 'bun';
 import fs from 'node:fs';
 import { DependencyAnalyzer } from './dependency-analyzer';
 import { ComponentCompiler as ServerComponentCompiler } from '../server/component-compiler';
-import { TemplateTransformer } from '../server/template-transformer';
-import { PageBuildError, SSRRenderer, SOKUDO_BASE_CSS } from '../server/ssr';
+import { PageBuildError, SSRRenderer } from '../server/ssr';
+import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
 import { sokudoPlugin } from '../server/sokudo-plugin';
 import { Compressor } from './compressor';
@@ -113,12 +113,7 @@ export class SokudoBundler {
       );
 
       // Shared compiler for SSR and client bundles (same output as the dev server)
-      // Production pages run under a strict style-src CSP: component CSS goes to
-      // linked .css files and the markup carries no inline style attributes.
-      const compiler = new ServerComponentCompiler(
-        this.ctx.config,
-        new TemplateTransformer({ extractStyles: true }),
-      );
+      const compiler = new ServerComponentCompiler(this.ctx.config);
 
       // Phase 3: Client hydration bundles (one entry per interactive page, shared chunks)
       console.log('\n⚙️  Phase 3: Bundling client hydration code...');
@@ -129,19 +124,15 @@ export class SokudoBundler {
 
       // Phase 4: Server-render every page
       console.log('\n🔧 Phase 4: Server-rendering pages...');
-      const ssr = new SSRRenderer(this.ctx.config, compiler, { extractStyles: true });
+      const ssr = new SSRRenderer(this.ctx.config, compiler);
 
       // Every page, before any is written: a build that fails leaves the old pages alone.
-      const rendered: { page: (typeof pages)[number]; body: string; cssFiles: string[]; ssrRules: string[] }[] = [];
+      const rendered: { page: (typeof pages)[number]; body: string; css: string }[] = [];
       for (const page of pages) {
+        const result = { html: '', css: '' };
         try {
-          const body = await ssr.renderPageStrict(page.file);
-          // Deterministic CSS order (imports depth-first, then the page), limited
-          // to the files the page's render actually compiled.
-          const compiled = new Set(ssr.lastFiles);
-          const order = this.dependencyFiles(page.file);
-          const cssFiles = [...order.filter((f) => compiled.has(f)), ...[...compiled].filter((f) => !order.includes(f)).sort()];
-          rendered.push({ page, body, cssFiles, ssrRules: ssr.lastStyleRules });
+          await ssr.renderPageStrict(page.file, {}, result);
+          rendered.push({ page, body: result.html, css: result.css });
         } catch (error: any) {
           const file = path.relative(this.ctx.config.root, page.file);
           if (error instanceof PageBuildError) {
@@ -152,7 +143,7 @@ export class SokudoBundler {
           // Without a script, nothing would ever fill the page.
           if (page.interactive && this.ctx.config.build.ssrErrors === 'warn') {
             warnings.push({ file, message: `${message}. The page is empty until its script runs.` });
-            rendered.push({ page, body: '', cssFiles: this.dependencyFiles(page.file), ssrRules: [] });
+            rendered.push({ page, body: '', css: result.css });
           } else {
             const hint = page.interactive ? ". If the page can only run in a browser, set build.ssrErrors to 'warn'." : '';
             errors.push({ file, message: message + hint, stack: error?.stack });
@@ -164,8 +155,8 @@ export class SokudoBundler {
       // Phase 5: Generate pages
       console.log('\n📄 Phase 5: Generating pages...');
 
-      for (const { page, body, cssFiles, ssrRules } of rendered) {
-        const css = await this.writePageCss(page.route, compiler, cssFiles, ssrRules);
+      for (const { page, body, css: source } of rendered) {
+        const css = await this.writePageCss(page.route, source);
         const pageManifest = await this.generatePage(
           page.node,
           page.route,
@@ -444,45 +435,12 @@ export class SokudoBundler {
     fs.writeFileSync(recordPath, JSON.stringify({ files, public: this.copied }, null, 2) + '\n');
   }
 
-  /** A page file and every file it imports, transitively (dependency graph), imports first. */
-  private dependencyFiles(file: string, seen = new Set<string>()): string[] {
-    if (seen.has(file)) return [];
-    seen.add(file);
-    const node = this.ctx.graph.nodes.get(file);
-    // Post-order (imports first, then the file): a page's CSS comes after its
-    // components' CSS and wins ties, as with bundlers that follow import order.
-    const out: string[] = [];
-    for (const dep of node?.dependencies || []) out.push(...this.dependencyFiles(dep, seen));
-    out.push(path.resolve(file));
-    return out;
-  }
-
-  /**
-   * Write the page's stylesheet: Pulse's base rule, the scoped CSS and generated
-   * style classes of every component file the page renders, and the classes for
-   * inline styles the server render produced. Returns its URL, or the CSS itself
-   * when optimization.inlineCSS puts it in the page.
-   */
-  private async writePageCss(
-    route: string,
-    compiler: ServerComponentCompiler,
-    files: string[],
-    ssrRules: string[],
-  ): Promise<PageCss> {
-    const parts: string[] = [SOKUDO_BASE_CSS];
-    const seen = new Set<string>();
-    for (const f of files) {
-      if (seen.has(f)) continue;
-      seen.add(f);
-      const css = compiler.cssByFile.get(f);
-      if (css) parts.push(css);
-    }
-    for (const rule of ssrRules) if (!parts.includes(rule)) parts.push(rule);
-    let css = parts.join('\n') + '\n';
+  /** Write a page's stylesheet. Returns its URL, or the CSS itself when optimization.inlineCSS puts it in the page. */
+  private async writePageCss(route: string, css: string): Promise<PageCss> {
     if (this.ctx.config.build.minify) {
       try {
         const { transform } = await import('lightningcss');
-        css = transform({ filename: 'page.css', code: Buffer.from(css), minify: true }).code.toString();
+        css = transform({ filename: 'page.css', code: Buffer.from(css), minify: true, targets: BROWSERS }).code.toString();
       } catch {
         // lightningcss unavailable: ship unminified
       }

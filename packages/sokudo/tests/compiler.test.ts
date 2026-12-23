@@ -25,7 +25,7 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
     const result = transformer.transform(root, { bindings: names });
 
     // The markup keeps only an empty host. The condition and the branch are data for the code generator.
-    expect(result.html).toBe('<pulse-show style="display:contents"></pulse-show>');
+    expect(result.html).toBe('<pulse-show></pulse-show>');
     expect(result.ops).toEqual([
       { type: 'show', path: [0], range: false, when: 'isOpen()', fallback: undefined, branch: { html: '<div>Content</div>', ops: [], ns: '' } },
     ]);
@@ -44,7 +44,7 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
 
     const result = transformer.transform(root, { bindings: names });
 
-    expect(result.html).toBe('<pulse-list style="display:contents"></pulse-list>');
+    expect(result.html).toBe('<pulse-list></pulse-list>');
     expect(result.ops).toHaveLength(1);
     // The row's paths start at its element, so the text is its first child.
     expect(result.ops[0]).toMatchObject({

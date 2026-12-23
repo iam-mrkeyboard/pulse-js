@@ -13,7 +13,7 @@ export interface Sections {
   script: string;
   template: string;
   styles: string;
-  /** Where in the file a character of the script or template is. */
+  /** Where in the file a character of a section is. */
   offsetIn(section: Section, at: number): number;
 }
 
@@ -194,6 +194,6 @@ export function splitSections(file: string): Sections {
   }
   return {
     script: script.text, template: markup, styles: style?.content ?? '',
-    offsetIn: (section, at) => (section === 'script' ? script.offset(at) : template.offset(skipped + at)),
+    offsetIn: (section, at) => (section === 'script' ? script.offset(at) : section === 'style' ? start + (style?.from ?? 0) + at : template.offset(skipped + at)),
   };
 }

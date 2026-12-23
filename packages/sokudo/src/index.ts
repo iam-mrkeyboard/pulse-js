@@ -7,7 +7,6 @@
 export { SokudoBundler, build } from './bundler/index';
 export { DependencyAnalyzer } from './bundler/dependency-analyzer';
 export { Compressor } from './bundler/compressor';
-export { CSSScoper } from './bundler/compiler/css-scoper';
 
 // Compiler (.pulse single-file components -> ES modules; used by dev + build)
 export { ComponentCompiler, TemplateTransformer } from './compiler/index';
