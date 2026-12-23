@@ -4,6 +4,7 @@
   "private": true,
   "description": "Sokudo: a compile-to-DOM signals UI framework (monorepo).",
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -25,6 +26,8 @@
     "test": "bun test",
     "typecheck": "bun run --cwd packages/sokudo typecheck && tsc -p tsconfig.apps.json",
     "bench": "bun run --cwd benchmarks/micro bench",
+    "check:pages": "bun benchmarks/micro/check-pages.ts",
+    "check:package": "bun benchmarks/micro/check-package.ts",
     "clean": "rm -rf packages/sokudo/dist apps/docs/dist apps/docs/.sokudo examples/*/dist examples/*/.sokudo"
   },
   "devDependencies": {

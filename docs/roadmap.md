@@ -53,7 +53,7 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 Every issue is fixed ([review](reviews/0.19.0.md)).
 
 
-### v0.20 Published as Sokudo (20)
+### v0.20 Published as Sokudo (19)
 
 - [#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10) Production static styles use !important: runtime style writes and CSS animations break (dev/prod mismatch)
 - [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) Leftover Pulse names in runtime/markup after Sokudo rename
@@ -70,7 +70,6 @@ Every issue is fixed ([review](reviews/0.19.0.md)).
 - [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) Emitted output still Pulse-branded: pulse-component-<name> class on every component, <pulse-list>/<pulse-show>, data-pulse-*, __pulse_* globals
 - [#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84) Docs site still says Pulse (logo, 'Getting Started with Pulse', landing page); landing page claims 0.8KB runtime (actual ~7 KB gzip)
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
-- [#89](https://github.com/iam-mrkeyboard/pulse-js/issues/89) CI hardening: no permissions block, bun-version latest, actions not SHA-pinned, no concurrency/timeout/cache
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
 - [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96) Runtime: every interactive page ships unused code (dead islands loader, List/Show)
 - [#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124) List: swapping two rows looks at every row between them
@@ -147,7 +146,7 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 | Specs first | A change to behavior updates its spec in the same pull request. A gap becomes Met only with a test. |
 | Decisions | A change to the `.pulse` format, a public API, the compiler–runtime contract, security guarantees or the toolchain adds a [decision record](decisions/README.md). |
 | Measurement | A change to the runtime, compiler output or scheduler runs the benchmark before merge. Numbers follow [principle 4](specs/00-overview.md#product-principles). |
-| Security | CSP checks run on every pull request once the browser test exists ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)). Vulnerabilities are reported privately ([SECURITY.md](../SECURITY.md)). |
+| Security | CSP checks run on every pull request, on every page of the docs site and the example, in Chrome. Vulnerabilities are reported privately ([SECURITY.md](../SECURITY.md)). |
 | Docs site | A user-visible feature gets a guide page on the docs site in the same release. |
 
 ## Risk register
@@ -158,7 +157,7 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 | Rewriting the script compiler (#80) breaks existing components | Regressions across the docs site | Compile every docs page and example before and after and compare the output; add conformance tests from spec 01 | v0.19 |
 | Building SSR on happy-dom hides bugs (fake globals, foster parenting) | Server and client disagree | Decide string SSR vs DOM SSR before v0.22 ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75)) | v0.22 |
 | Bun-only toolchain limits adoption | Node teams cannot try Sokudo | Keep compiler and runtime Bun-free; Vite plugin after 1.0 ([decision 0014](decisions/0014-bun-now-vite-plugin-later.md)) | After 1.0 |
-| A breaking Bun release | Builds fail for users | Pin a minimum; CI on minimum and latest | v0.20 |
+| A breaking Bun release | Builds fail for users | CI runs on the minimum and on one pinned version. Moving to a new Bun is a pull request of its own | In place |
 | npm names `sokudo` and `create-sokudo` taken before publishing | Rename again | Claim both names early in v0.20 ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)) | v0.20 |
 | Islands add JS and complexity per page | Larger pages, harder hydration | Islands only where interactive; measure page JS before and after on the docs site | 1.0 |
 | One maintainer | Slow reviews, single point of failure | Specs, decisions and tests make the work transferable; CONTRIBUTING points to them | Ongoing |
