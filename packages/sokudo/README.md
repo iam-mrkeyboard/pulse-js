@@ -4,18 +4,22 @@ The Sokudo framework package: fine-grained signals, a `.pulse` single-file-compo
 compiler, server rendering with in-place hydration, a Bun dev server that reloads on change, and a
 production build that ships **zero JavaScript for pages without reactive code**.
 
-> Pre-1.0: a minor release may break APIs, with a migration note in the repository
-> [CHANGELOG](../../CHANGELOG.md). Not published to npm yet.
-> Engineering docs: [docs/](../../docs/README.md).
+> Pre-1.0: a minor release may break APIs, with a migration note in the
+> [CHANGELOG](https://github.com/iam-mrkeyboard/pulse-js/blob/master/CHANGELOG.md).
+> [Engineering docs](https://github.com/iam-mrkeyboard/pulse-js/blob/master/docs/README.md).
 
 ## Install
 
-Inside this monorepo apps depend on it with `"sokudo": "workspace:*"`. The CLI and the
-library entry are built into `dist/`:
+You need [Bun](https://bun.sh) 1.4 or newer.
 
 ```bash
-bun run build          # dist/index.js, dist/compiler, dist/cli, dist/runtime/*, .d.ts
+bun create sokudo my-app
+cd my-app
+bun install
+bun run dev
 ```
+
+To add it to a project you have: `bun add sokudo`.
 
 ## CLI
 
@@ -103,5 +107,5 @@ and lets its script fill it.
 
 ## Layout
 
-See [docs/development/setup.md](../../docs/development/setup.md#repository-layout) and
-[docs/architecture/system.md](../../docs/architecture/system.md).
+See [docs/development/setup.md](https://github.com/iam-mrkeyboard/pulse-js/blob/master/docs/development/setup.md#repository-layout) and
+[docs/architecture/system.md](https://github.com/iam-mrkeyboard/pulse-js/blob/master/docs/architecture/system.md).

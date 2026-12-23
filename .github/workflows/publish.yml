@@ -1,0 +1,58 @@
+name: Publish to npm
+
+# Started by hand, for a tag that exists: gh workflow run publish.yml -f tag=v0.20.0
+# See docs/development/releasing.md#publishing-to-npm
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag, such as v0.20.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusts this workflow, so no token is stored
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # npm 11.5.1 or newer, for trusted publishing
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run check:pages
+      - run: bun run check:package
+      - name: Publish sokudo, then create-sokudo
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=$(jq -r .version packages/sokudo/package.json)
+          if [ "$TAG" != "v$version" ]; then echo "The tag is $TAG, but the package is version $version"; exit 1; fi
+          # A version such as 0.20.0-beta.1 must not be what "bun create sokudo" installs.
+          case "$version" in *-*) channel=beta ;; *) channel=latest ;; esac
+          for name in sokudo create-sokudo; do
+            # After a failure halfway, run the workflow again.
+            if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is on npm already"; continue; fi
+            (cd "packages/$name" && npm publish --access public --tag "$channel")
+          done
