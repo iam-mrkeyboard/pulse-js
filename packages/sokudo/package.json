@@ -4,7 +4,7 @@
   "description": "Compile-to-DOM signals UI framework: .pulse single-file components, SSR + hydration, Bun-powered dev server and build.",
   "type": "module",
   "license": "MIT",
-  "author": "Sokudo",
+  "author": "Ibrahim Keyboard",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/iam-mrkeyboard/pulse-js.git",
@@ -65,44 +65,44 @@
       "types": "./dist/cli/index.d.ts",
       "import": "./dist/cli/index.js"
     },
+    "./pulse": {
+      "types": "./pulse.d.ts"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "bin",
     "dist",
-    "src",
+    "src/runtime",
+    "pulse.d.ts",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "bun run clean && bun run build:lib && bun run build:runtime && bun run build:dts",
-    "build:lib": "bun build ./src/index.ts --outdir ./dist --target bun --format esm --sourcemap=none --external lightningcss && bun build ./src/compiler/index.ts --outdir ./dist/compiler --target bun --format esm --sourcemap=none --external lightningcss && bun build ./src/cli/index.ts --outdir ./dist/cli --target bun --format esm --sourcemap=none --external lightningcss",
+    "build": "bun run clean && bun run build:lib && bun run build:runtime && bun run build:dts && bun run build:licenses",
+    "build:lib": "bun build ./src/index.ts ./src/compiler/index.ts ./src/cli/index.ts --root ./src --outdir ./dist --target bun --format esm --splitting --sourcemap=none --external lightningcss",
     "build:runtime": "bun ./scripts/build-runtime.ts",
     "build:dts": "tsc -p tsconfig.dts.json",
+    "build:licenses": "bun ./scripts/licenses.ts",
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.json",
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@types/acorn": "^6.0.4",
-    "acorn": "^8.15.0",
-    "estree-walker": "^3.0.3",
-    "lightningcss": "^1.31.1",
-    "picocolors": "^1.0.0"
+    "lightningcss": "^1.31.1"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
     "@types/bun": "^1.5.0",
     "@types/node": "^20.11.5",
+    "acorn": "^8.15.0",
+    "estree-walker": "^3.0.3",
     "happy-dom": "^21.0.4",
+    "picocolors": "^1.0.0",
     "terser": "^5.51.4",
     "typescript": "^7.1.2"
   },
-  "peerDependencies": {
-    "bun": ">=1.0.0"
-  },
   "engines": {
-    "node": ">=18.0.0",
-    "bun": ">=1.0.0"
+    "bun": ">=1.4.0"
   }
 }

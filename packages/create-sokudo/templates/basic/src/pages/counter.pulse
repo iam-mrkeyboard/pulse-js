@@ -1,8 +1,9 @@
 <script>
-  const [count, setCount] = createSignal(0);
+  import Counter from '../components/Counter.pulse';
 </script>
 
 <main>
-  <h1>Count: {count}</h1>
-  <button onClick={() => setCount(count() + 1)}>+1</button>
+  <h1>Counter</h1>
+  <Counter start={5} />
+  <p><a href="/">← Home</a></p>
 </main>

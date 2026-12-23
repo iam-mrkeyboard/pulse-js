@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.sokudo/
+.env
+.env.*
+*.log
+.DS_Store

@@ -1,51 +1,69 @@
 #!/usr/bin/env bun
 /**
- * Minimal scaffolder for Sokudo apps.
+ * Makes a new Sokudo app from templates/basic.
  * Usage: bun create sokudo my-app
- *    or: bunx create-sokudo my-app
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const name = process.argv[2];
-if (!name || name.startsWith('-')) {
-  console.error('Usage: bun create sokudo <name>');
+const root = path.resolve(import.meta.dirname, '..');
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const usage = `Usage: bun create sokudo <folder>
+
+  bun create sokudo my-app    Make an app in my-app/
+  bun create sokudo .         Make an app in this folder, which must be empty
+
+  -h, --help       Show this help
+  -v, --version    Show the version`;
+
+function fail(message) {
+  console.error(message);
   process.exit(1);
 }
-if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
-  console.error('App name must be letters, numbers, _ or -');
-  process.exit(1);
+
+const args = process.argv.slice(2);
+if (args.includes('-h') || args.includes('--help')) {
+  console.log(usage);
+  process.exit();
+}
+if (args.includes('-v') || args.includes('--version')) {
+  console.log(version);
+  process.exit();
+}
+const unknown = args.find((arg) => arg.startsWith('-'));
+if (unknown) fail(`Unknown option: ${unknown}\n\n${usage}`);
+if (args.length > 1) fail(`One folder at a time, please. A name with spaces needs quotes.\n\n${usage}`);
+
+const folder = args[0] ?? (process.stdin.isTTY ? prompt('Folder for the new app:', 'my-app') : null);
+if (!folder) fail(usage);
+
+const dest = path.resolve(folder);
+const isNew = !fs.existsSync(dest);
+// A new repository can already be there.
+if (!isNew && (!fs.statSync(dest).isDirectory() || fs.readdirSync(dest).some((name) => name !== '.git'))) {
+  fail(`${dest} already exists and is not empty. Nothing was changed.`);
+}
+// npm allows these characters in a name.
+const name = path.basename(dest).toLowerCase().replace(/[^a-z0-9_.-]+/g, '-').replace(/^[._-]+|-+$/g, '') || 'sokudo-app';
+
+try {
+  fs.cpSync(path.join(root, 'templates/basic'), dest, { recursive: true });
+  // npm leaves a file named .gitignore out of packages.
+  fs.renameSync(path.join(dest, '_gitignore'), path.join(dest, '.gitignore'));
+  const file = path.join(dest, 'package.json');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"sokudo-app"', JSON.stringify(name)));
+} catch (error) {
+  // No half-made app. A folder that was there before stays.
+  if (isNew) fs.rmSync(dest, { recursive: true, force: true });
+  fail(`Could not make the app: ${error.message}`);
 }
 
-const dest = path.resolve(process.cwd(), name);
-if (fs.existsSync(dest)) {
-  console.error(`Refusing to overwrite existing directory: ${dest}`);
-  process.exit(1);
-}
+const shown = path.relative(process.cwd(), dest);
+console.log(`
+  Made ${name}${shown ? ` in ${shown}/` : ''}
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const template = path.join(root, 'templates', 'basic');
-
-function copyDir(src, out) {
-  fs.mkdirSync(out, { recursive: true });
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    const from = path.join(src, entry.name);
-    const to = path.join(out, entry.name);
-    if (entry.isDirectory()) copyDir(from, to);
-    else fs.copyFileSync(from, to);
-  }
-}
-
-copyDir(template, dest);
-// Fill package.json name
-const pkgPath = path.join(dest, 'package.json');
-const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-pkg.name = name;
-fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
-
-console.log(`\n  Created ${name}/\n`);
-console.log('  Next:\n');
-console.log(`    cd ${name}`);
-console.log('    bun install');
-console.log('    bun run dev\n');
+  Next:
+${shown ? `\n    cd ${/\s/.test(shown) ? `"${shown}"` : shown}` : ''}
+    bun install
+    bun run dev
+`);

@@ -27,7 +27,7 @@ beforeAll(async () => {
     'src/pages/index.pulse': `<script>\n  const [n, setN] = createSignal(1);\n</script>\n<button onClick={() => setN(n() + 1)}>{n}</button>\n`,
   });
   const port = 40000 + Math.floor(Math.random() * 20000);
-  const config = createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port, hmr: true, open: false } } as any);
+  const config = createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port, hmr: true } });
   console.log = (...args) => { printed.push(args.join(' ')); };
   const { ensureSSRDom } = await import('../src/server/ssr');
   ensureSSRDom();

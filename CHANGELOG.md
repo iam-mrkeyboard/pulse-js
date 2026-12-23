@@ -10,8 +10,25 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Added
+
+- **New apps are complete** ([#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50)): a `.gitignore`, a `tsconfig.json`, an example component and a README that explains the folders. `bun create sokudo .` makes the app in the current folder, and `--help` and `--version` work. A folder with files in it is never touched.
+- **`sokudo/pulse`**: types for importing `.pulse` files from TypeScript. Add it to `types` in `tsconfig.json`.
+- **`optimization.compress: false`** writes no `.gz` and `.br` files.
+
+### Changed
+
+- **Sokudo needs Bun 1.4.0 or newer** ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)), and says so when it starts. The package claimed Bun 1.0 and Node.js 18. The tests fail on Bun 1.3 and older, and Node.js never worked.
+- **The config is checked** ([#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)). An option that does not exist, or has the wrong type, gives a warning that names it. A config file that fails to load stops the command: a mistyped import in it used to print "No sokudo.config.ts found" and build with the defaults.
+- **Half the size, and a faster start.** The package is 2.4 MB instead of 5.4 MB, and has one dependency instead of five. `sokudo --version` takes 30 ms instead of 102 ms, and building an app of two pages 216 ms instead of 344 ms.
+
+### Fixed
+
+- **`import { build } from 'sokudo'` works in an installed package.** It could not find the runtime.
+
 ### Removed
 
+- **Config options that never did anything** ([#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)): `pages.defaultLayout`, `build.target`, `build.splitting`, `build.treeshake`, `build.islands`, `build.ssr`, `optimization.inlineStyles`, `optimization.criticalCSS`, `optimization.prefetch` and `devServer.open`. Delete them from `sokudo.config.ts`. Your site does not change.
 - **Code that nothing used** ([#21](https://github.com/iam-mrkeyboard/pulse-js/issues/21)): a second error overlay, an "auto-fixer" and a code analyzer were in the package, but no command ran them. With them go `docsUrl`, `quickFixes` and `preview` on `CompilationError`. The link pointed to a domain that is not ours ([#85](https://github.com/iam-mrkeyboard/pulse-js/issues/85)).
 
 ## [0.19.0] - 2026-12-23

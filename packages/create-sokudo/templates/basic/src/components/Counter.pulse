@@ -1,0 +1,10 @@
+<script>
+  const { start = 0 } = props;
+  const [count, setCount] = createSignal(start);
+</script>
+
+<p>
+  <button onClick={() => setCount(count() - 1)} aria-label="One less">−</button>
+  <output>{count}</output>
+  <button onClick={() => setCount(count() + 1)} aria-label="One more">+</button>
+</p>

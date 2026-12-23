@@ -171,17 +171,11 @@ export interface SokudoConfig {
   publicDir: string;
   pages: {
     dir: string;
-    defaultLayout?: string;
   };
   build: {
     minify: boolean;
     /** Write a .map file next to every JavaScript file. Anyone can read your source in them. Default false. */
     sourcemap: boolean;
-    target: 'es2020' | 'es2022' | 'esnext';
-    splitting: boolean;
-    treeshake: boolean;
-    islands: boolean;
-    ssr: boolean;
     /**
      * What an error in a page's server render does. 'error' (default) fails the build.
      * 'warn' leaves an interactive page empty until its script runs, for pages that can
@@ -190,10 +184,6 @@ export interface SokudoConfig {
     ssrErrors?: 'error' | 'warn';
   };
   optimization: {
-    /** Not implemented: has no effect. */
-    inlineStyles: boolean;
-    /** Not implemented: has no effect. See `inlineCSS`. */
-    criticalCSS: boolean;
     /**
      * Put each page's CSS in its HTML instead of a linked file. Saves a round trip
      * before first paint. Off by default: a site that sends its own
@@ -205,8 +195,8 @@ export interface SokudoConfig {
      *   `default-src 'self'`), or `false` to write no header.
      */
     inlineCSS: boolean | { maxSize?: number; csp?: string | false };
-    prefetch: boolean;
-    compress: 'gzip' | 'brotli' | 'both';
+    /** Write compressed copies (.gz, .br) of files larger than 1 KB. */
+    compress: 'gzip' | 'brotli' | 'both' | false;
   };
   devServer: {
     port: number;
@@ -215,7 +205,6 @@ export interface SokudoConfig {
     /** Other names the server answers to, such as a tunnel's: 'demo.example.com', or '.example.com' with subdomains. */
     allowedHosts?: string[];
     hmr: boolean;
-    open: boolean;
   };
   debug: boolean;
 }
@@ -288,43 +277,44 @@ export interface ComponentNode {
   children?: ComponentNode[]; // NEW
 }
 
-// Helper function to create default config
-export function createDefaultConfig(
-  partial: Partial<SokudoConfig> = {},
-): SokudoConfig {
-  return {
-    root: partial.root || process.cwd(),
-    srcDir: partial.srcDir || './src',
-    outDir: partial.outDir || './dist',
-    publicDir: partial.publicDir || './public',
-    pages: {
-      dir: partial.pages?.dir || './src/pages',
-      defaultLayout: partial.pages?.defaultLayout,
-    },
-    build: {
-      minify: partial.build?.minify ?? true,
-      sourcemap: partial.build?.sourcemap ?? false,
-      target: partial.build?.target || 'es2022',
-      splitting: partial.build?.splitting ?? true,
-      treeshake: partial.build?.treeshake ?? true,
-      islands: partial.build?.islands ?? true,
-      ssr: partial.build?.ssr ?? true,
-      ssrErrors: partial.build?.ssrErrors ?? 'error',
-    },
-    optimization: {
-      inlineStyles: partial.optimization?.inlineStyles ?? true,
-      criticalCSS: partial.optimization?.criticalCSS ?? true,
-      inlineCSS: partial.optimization?.inlineCSS ?? false,
-      prefetch: partial.optimization?.prefetch ?? true,
-      compress: partial.optimization?.compress || 'both',
-    },
-    devServer: {
-      port: partial.devServer?.port || 3000,
-      host: partial.devServer?.host || 'localhost',
-      allowedHosts: partial.devServer?.allowedHosts ?? [],
-      hmr: partial.devServer?.hmr ?? true,
-      open: partial.devServer?.open ?? false,
-    },
-    debug: partial.debug ?? false,
+/** What sokudo.config.ts can set. Everything else keeps its default. */
+export type UserConfig = {
+  [Key in keyof SokudoConfig]?: SokudoConfig[Key] extends object ? Partial<SokudoConfig[Key]> : SokudoConfig[Key];
+};
+
+/** The defaults with the options of `user`. Warns about an option that does not exist or has the wrong type. */
+export function createDefaultConfig(user: UserConfig = {}): SokudoConfig {
+  const config: SokudoConfig = {
+    root: process.cwd(),
+    srcDir: './src',
+    outDir: './dist',
+    publicDir: './public',
+    pages: { dir: './src/pages' },
+    build: { minify: true, sourcemap: false, ssrErrors: 'error' },
+    optimization: { inlineCSS: false, compress: 'both' },
+    devServer: { port: 3000, host: 'localhost', allowedHosts: [], hmr: true },
+    debug: false,
   };
+  setOptions(config, user, '');
+  return config;
+}
+
+/** Options that also take a value of another type than their default. */
+const ALSO: Record<string, (value: unknown) => boolean> = {
+  'optimization.inlineCSS': (value) => typeof value === 'object',
+  'optimization.compress': (value) => value === false,
+};
+const typeName = (value: unknown) => (Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value);
+
+function setOptions(config: Record<string, any>, user: Record<string, any>, section: string) {
+  for (const [key, value] of Object.entries(user)) {
+    if (value === undefined) continue;
+    const name = section + key, expected = typeName(config[key]);
+    if (!Object.hasOwn(config, key)) {
+      console.warn(`⚠ Config: ${name} is not an option, so it does nothing. ${section ? `The options in ${section.slice(0, -1)}` : 'The options'} are ${Object.keys(config).join(', ')}.`);
+    } else if (typeName(value) !== expected && !ALSO[name]?.(value)) {
+      console.warn(`⚠ Config: ${name} must be of type ${expected}, not ${typeName(value)}. The default is used.`);
+    } else if (expected === 'object') setOptions(config[key], value, `${name}.`);
+    else config[key] = value;
+  }
 }

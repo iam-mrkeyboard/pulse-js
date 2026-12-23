@@ -45,7 +45,7 @@ import pkg from '../../package.json';
     '.env.ts': 'export default "SECRET";',
     'public/ok.txt': 'ok',
   });
-  dev = new DevServer(createDefaultConfig({ root, devServer: { port, allowedHosts: ['demo.example.com', '.tunnel.dev'] } } as any));
+  dev = new DevServer(createDefaultConfig({ root, devServer: { port, allowedHosts: ['demo.example.com', '.tunnel.dev'] } }));
   await dev.start();
   base = `http://localhost:${port}`;
 });

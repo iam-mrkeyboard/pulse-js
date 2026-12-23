@@ -23,6 +23,7 @@ import { fileFor, isFile, isHidden } from './public-files';
 import { addresses, refusal, refused } from './hosts';
 import { TemplateTransformer } from './template-transformer';
 import { ComponentCompiler } from './component-compiler';
+import { runtimeFile } from './sokudo-plugin';
 import { VERSION } from '../version';
 
 export class DevServer {
@@ -257,73 +258,14 @@ export class DevServer {
     });
   }
 
+  /** /runtime/dom.js: a file of the runtime, compiled from TypeScript. */
   private async serveRuntime(pathname: string): Promise<Response> {
-    const runtimePath = pathname.replace('/runtime/', '');
-
-    // Implement robust path finding for runtime
-    let frameworkRuntimeDir = path.resolve(import.meta.dir, '../runtime');
-
-    // Check if core.ts exists here (Source mode)
-    const coreCheck = Bun.file(path.join(frameworkRuntimeDir, 'core.ts'));
-    if (!(await coreCheck.exists())) {
-      // If not, we might be in dist/cli, try ../../src/runtime
-      frameworkRuntimeDir = path.resolve(import.meta.dir, '../../src/runtime');
-    }
-
-
-    // Common helper to serve TS files from src/runtime
-    const serveTsFile = async (fileName: string) => {
-      const filePath = path.join(frameworkRuntimeDir, fileName);
-      const file = Bun.file(filePath);
-
-      if (await file.exists()) {
-        const content = await file.text();
-        const transpiler = new Bun.Transpiler({ loader: 'ts', define: { 'process.env.NODE_ENV': '"development"' } });
-        const js = await transpiler.transform(content);
-        return new Response(js, {
-          headers: {
-            'Content-Type': 'application/javascript',
-            'Cache-Control': 'no-cache, no-store, must-revalidate'
-          },
-        });
-      }
-      return new Response(`console.error("Runtime file ${fileName} not found")`, { status: 404 });
-    };
-
-    // Core runtime
-    if (runtimePath === 'core.js') {
-      return await serveTsFile('core.ts');
-    }
-
-    // Primitives
-    if (runtimePath === 'primitives/list.js') {
-      return await serveTsFile('primitives/list.ts');
-    }
-    if (runtimePath === 'primitives/show.js') {
-      return await serveTsFile('primitives/show.ts');
-    }
-
-    // DOM Runtime
-    if (runtimePath === 'dom.js') {
-      return await serveTsFile('dom.ts');
-    }
-
-    // Hydration + SSR markers (browser resolves relative imports from these modules)
-    if (runtimePath === 'hydration.js') {
-      return await serveTsFile('hydration.ts');
-    }
-    if (runtimePath === 'ssr-markers.js') {
-      return await serveTsFile('ssr-markers.ts');
-    }
-
-    // Generic fallback: /runtime/foo/bar.js → foo/bar.ts under the runtime dir
-    if (runtimePath.endsWith('.js')) {
-      const tsName = runtimePath.replace(/\.js$/, '.ts');
-      const candidate = await serveTsFile(tsName);
-      if (candidate.status !== 404) return candidate;
-    }
-
-    return new Response('console.error("Runtime file not found")', { status: 404 });
+    const file = runtimeFile(pathname);
+    if (!file || !(await Bun.file(file).exists())) return new Response('console.error("Runtime file not found")', { status: 404 });
+    const transpiler = new Bun.Transpiler({ loader: 'ts', define: { 'process.env.NODE_ENV': '"development"' } });
+    return new Response(await transpiler.transform(await Bun.file(file).text()), {
+      headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-cache, no-store, must-revalidate' },
+    });
   }
 
   /** A source file as JavaScript. Other files of the project are not for the browser. */

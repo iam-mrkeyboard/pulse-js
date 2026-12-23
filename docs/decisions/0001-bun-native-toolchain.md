@@ -19,4 +19,4 @@ The compiler (acorn, estree-walker, lightningcss) and the browser runtime use no
 - Users need Bun to develop and build. The built site is plain static files that any host serves.
 - Sokudo is the only framework in its comparison set that needs no Vite. It is also the only one that Node-only teams cannot try.
 - Bun-specific calls are limited to the build, dev server and CLI. All of them are listed in the [research](../research/bun-vs-vite.md#what-depends-on-bun-today), which keeps a future Vite plugin a refactor rather than a rewrite.
-- A minimum Bun version must be pinned and tested ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)).
+- The minimum is Bun 1.4.0. `sokudo` checks it when it starts, and CI runs the tests on it.

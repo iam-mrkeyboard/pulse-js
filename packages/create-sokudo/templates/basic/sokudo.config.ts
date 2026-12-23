@@ -1,19 +1,6 @@
 import { createDefaultConfig } from 'sokudo';
 
+// Every option: https://github.com/iam-mrkeyboard/pulse-js/blob/master/docs/specs/06-cli-and-config.md#configuration
 export default createDefaultConfig({
-  root: process.cwd(),
-  srcDir: './src',
-  outDir: './dist',
-  publicDir: './public',
-  pages: { dir: './src/pages' },
-  build: {
-    minify: true,
-    sourcemap: false,
-    target: 'es2022',
-    splitting: true,
-    treeshake: true,
-    islands: true,
-    ssr: true,
-  },
-  devServer: { port: 3000, hmr: true, open: false },
+  devServer: { port: 3000 },
 });

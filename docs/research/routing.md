@@ -38,6 +38,6 @@
 
 ## Open questions for the owner
 
-- Should layouts be `_layout.pulse` files (Sokudo today has a `defaultLayout` config that is ignored, [#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)), or a `<Layout>` component that pages wrap themselves in?
+- Should layouts be `_layout.pulse` files, or a `<Layout>` component that pages wrap themselves in?
 - Is a client router needed for 1.0 at all, or can it follow after islands, with 1.0 shipping multi-page navigation only?
 - Should the trailing-slash policy be "always slash" (matches the output folders) or configurable?

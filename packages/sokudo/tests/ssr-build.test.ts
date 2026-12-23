@@ -164,8 +164,8 @@ beforeAll(async () => {
     outDir: './dist',
     publicDir: './public',
     pages: { dir: './src/pages' },
-    build: { minify: true, sourcemap: false, target: 'es2022', splitting: true, treeshake: true, islands: true, ssr: true },
-  } as any);
+    build: { minify: true, sourcemap: false },
+  });
   dist = path.join(root, 'dist');
   await new SokudoBundler(config).build();
 }, 60_000);
@@ -261,8 +261,8 @@ describe('production build: sourcemap: true', () => {
       outDir: './dist-map',
       publicDir: './public',
       pages: { dir: './src/pages' },
-      build: { minify: true, sourcemap: true, target: 'es2022', splitting: true, treeshake: true, islands: true, ssr: true },
-    } as any);
+      build: { minify: true, sourcemap: true },
+    });
     await new SokudoBundler(config).build();
     const dir = path.join(root, 'dist-map', 'assets');
     const js = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));
