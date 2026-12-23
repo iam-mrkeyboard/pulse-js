@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
 import { createDefaultConfig, type SokudoConfig } from '../bundler/types';
+import { title } from '../terminal';
 import { VERSION } from '../version';
 import { UsageError, readArgs, type Options } from './args';
 
@@ -35,7 +36,7 @@ async function loadConfig(configPath?: string): Promise<SokudoConfig> {
   const file = path.resolve(configPath ?? 'sokudo.config.ts');
   if (!fs.existsSync(file)) {
     if (configPath) throw new UsageError(`The config file ${configPath} does not exist`);
-    console.log(pc.yellow('⚠️  No sokudo.config.ts found, using defaults'));
+    console.log(pc.yellow('  ⚠ There is no sokudo.config.ts, so the defaults are used'));
     return createDefaultConfig();
   }
   // Errors in the file are shown. Using the defaults instead would build another site.
@@ -48,14 +49,12 @@ function cleanCommand(config: SokudoConfig) {
   const outDir = path.resolve(config.root, config.outDir);
   if (!path.relative(outDir, config.root).startsWith('..')) throw new UsageError(`outDir is ${outDir}, which holds the whole project, so it was not deleted.`);
   for (const folder of [config.outDir, '.sokudo']) fs.rmSync(path.resolve(config.root, folder), { recursive: true, force: true });
-  console.log(pc.green(`✓ Deleted ${config.outDir} and .sokudo`));
+  console.log(`  ${pc.green('✓')} Deleted ${config.outDir} and .sokudo`);
 }
 
 function printHelp() {
   const row = (name: string, text: string) => `  ${pc.cyan(name.padEnd(22))} ${text}`;
-  console.log(`
-${pc.bold(pc.magenta(`⚡ Sokudo v${VERSION}`))} - A web framework that compiles components to HTML and small scripts
-
+  console.log(`${title('A web framework that compiles components to HTML and small scripts')}
 ${pc.bold('USAGE:')}
   sokudo <command> [options]
 

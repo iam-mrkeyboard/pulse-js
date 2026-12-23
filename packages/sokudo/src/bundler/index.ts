@@ -13,7 +13,7 @@ import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
 import { sokudoPlugin } from '../server/sokudo-plugin';
 import { Compressor } from './compressor';
-import { formatBytes, summary } from './summary';
+import type { Progress } from '../terminal';
 import { HEADERS_MARKER, MAX_HEADER_RULES, allowStyles, headersFile, inlineCssOptions, keepLinkedReason, styleHash } from './inline-css';
 import type {
   SokudoConfig,
@@ -29,11 +29,16 @@ type PageCss = { url: string; inline?: undefined; hash?: undefined } | { url?: u
   /** The page has no CSS. */
   | { url?: undefined; inline?: undefined; hash?: undefined };
 
+const SILENT: Progress = { start() {}, update() {}, done() {} };
+const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
+
 export class SokudoBundler {
   private ctx: CompilationContext;
   private compressor: Compressor;
+  /** What a user may want to know, and does not have to act on. */
+  private notes: string[] = [];
 
-  constructor(config: SokudoConfig) {
+  constructor(config: SokudoConfig, private readonly progress: Progress = SILENT) {
     this.ctx = {
       config,
       graph: {
@@ -63,10 +68,7 @@ export class SokudoBundler {
     const warnings: any[] = [];
 
     try {
-      console.log(`⚡ Sokudo v${VERSION} Build Started\n`);
-
-      // Phase 1: Analyze dependency graph
-      console.log('📊 Phase 1: Analyzing dependencies...');
+      this.progress.start('Reading components');
       const analyzer = new DependencyAnalyzer(this.ctx.config);
 
       const pagesDir = path.resolve(
@@ -92,27 +94,24 @@ export class SokudoBundler {
       for (const page of pages) {
         if (!page.interactive) this.ctx.graph.staticPages.add(page.file);
       }
-      console.log(
-        `\n✂️  Phase 2: ${pages.length} pages (${pages.filter((p) => p.interactive).length} interactive, ${pages.filter((p) => !p.interactive).length} static)`,
-      );
+      this.progress.done(`Read ${count(pages.length, 'page')} and ${count(this.ctx.graph.nodes.size - pages.length, 'component')}`);
 
       // Shared compiler for SSR and client bundles (same output as the dev server)
       const compiler = new ServerComponentCompiler(this.ctx.config);
 
-      // Phase 3: Client hydration bundles (one entry per interactive page, shared chunks)
-      console.log('\n⚙️  Phase 3: Bundling client hydration code...');
-      const clientEntries = await this.buildClientBundles(
-        pages.filter((p) => p.interactive),
-        compiler,
-      );
+      // One script per interactive page, and shared chunks.
+      const interactive = pages.filter((p) => p.interactive);
+      this.progress.start('Bundling scripts');
+      const clientEntries = await this.buildClientBundles(interactive, compiler);
+      this.progress.done(interactive.length ? `Bundled the scripts of ${count(interactive.length, 'page')}` : 'No page needs a script');
 
-      // Phase 4: Server-render every page
-      console.log('\n🔧 Phase 4: Server-rendering pages...');
+      this.progress.start('Rendering pages');
       const ssr = new SSRRenderer(this.ctx.config, compiler);
 
       // Every page, before any is written: a build that fails leaves the old pages alone.
       const rendered: { page: (typeof pages)[number]; body: string; css: string }[] = [];
-      for (const page of pages) {
+      for (const [i, page] of pages.entries()) {
+        this.progress.update(i, pages.length);
         const result: RenderedPage = { html: '', css: '' };
         try {
           await ssr.renderPageStrict(page.file, {}, result);
@@ -140,11 +139,10 @@ export class SokudoBundler {
           }
         }
       }
-      if (errors.length) return { success: false, manifest: this.ctx.output, errors, warnings, duration: Date.now() - startTime };
+      if (errors.length) return { success: false, manifest: this.ctx.output, errors, warnings, notes: this.notes, duration: Date.now() - startTime };
+      this.progress.done(`Rendered ${count(pages.length, 'page')}`);
 
-      // Phase 5: Generate pages
-      console.log('\n📄 Phase 5: Generating pages...');
-
+      this.progress.start('Writing files');
       for (const { page, body, css: source } of rendered) {
         const css = await this.writePageCss(page.route, source);
         const pageManifest = await this.generatePage(
@@ -156,14 +154,8 @@ export class SokudoBundler {
           css,
         );
         this.ctx.output.pages.set(page.node.id, pageManifest);
-
-        const type = page.interactive ? '🔵 Interactive' : '📄 Static';
-        console.log(
-          `  ✓ ${type} /${page.route}: ${formatBytes(pageManifest.size)}${body ? '' : ' (no SSR)'}`,
-        );
       }
 
-      // Phase 6: Calculate stats
       this.calculateStats();
 
       for (const message of this.copyPublicFiles()) {
@@ -173,7 +165,6 @@ export class SokudoBundler {
       const headerWarning = await this.writeHeaders();
       if (headerWarning) warnings.push({ file: '_headers', message: headerWarning });
 
-      // Phase 7: Generate manifest file
       await this.writeManifest();
 
       // Remove outputs of earlier builds this build did not produce again
@@ -181,8 +172,7 @@ export class SokudoBundler {
       // build wrote are ever deleted.
       await this.removeStaleOutputs();
 
-      // Print summary
-      this.printSummary();
+      this.progress.done(`Wrote ${count(this.written.size, 'file')} to ${path.relative(this.ctx.config.root, this.outDir()) || '.'}`);
 
       const duration = Date.now() - startTime;
 
@@ -191,6 +181,7 @@ export class SokudoBundler {
         manifest: this.ctx.output,
         errors,
         warnings,
+        notes: this.notes,
         duration,
       };
     } catch (error: any) {
@@ -203,6 +194,7 @@ export class SokudoBundler {
         manifest: this.ctx.output,
         errors,
         warnings,
+        notes: this.notes,
         duration: Date.now() - startTime,
       };
     }
@@ -312,7 +304,6 @@ export class SokudoBundler {
       const pageFile = entryNameToPage.get(entryName);
       if (!pageFile) continue;
       entries.set(pageFile, [base]);
-      console.log(`  ✓ ${entryName}: ${formatBytes(size)}`);
     }
 
     for (const [pageFile, files] of entries) {
@@ -339,7 +330,7 @@ export class SokudoBundler {
       this.track(to);
       this.copied.push(name);
     }
-    if (this.copied.length) console.log(`  ✓ ${this.copied.length} file${this.copied.length === 1 ? '' : 's'} from ${this.ctx.config.publicDir}`);
+    if (this.copied.length) this.notes.push(`${count(this.copied.length, 'file')} copied from ${this.ctx.config.publicDir}`);
     return warnings;
   }
 
@@ -403,7 +394,7 @@ export class SokudoBundler {
         dir = path.dirname(dir);
       }
     }
-    if (removed) console.log(`🧹 Removed ${removed} stale output file${removed === 1 ? '' : 's'}`);
+    if (removed) this.notes.push(`${count(removed, 'file')} of the last build removed`);
     const files = [...this.written].map((f) => path.relative(out, f).split(path.sep).join('/')).sort();
     fs.writeFileSync(recordPath, JSON.stringify({ files, public: this.copied }, null, 2) + '\n');
   }
@@ -425,7 +416,7 @@ export class SokudoBundler {
       const text = css.replace(/\r\n?/g, '\n');
       const reason = keepLinkedReason(text, inline.maxSize);
       if (!reason) return { inline: text, hash: styleHash(text) };
-      console.log(`  ℹ /${route}: CSS stays in a linked file: ${reason}`);
+      this.notes.push(`/${route}: CSS stays in a linked file: ${reason}`);
     }
     const hash = new Bun.CryptoHasher('sha256').update(css).digest('hex').slice(0, 8);
     const name = 'page-' + (route || 'index').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -459,7 +450,7 @@ export class SokudoBundler {
     const { text, rules } = headersFile(base, pages.map((p) => ({ path: p.path, hash: p.styleHash })));
     await Bun.write(file, text);
     this.track(file);
-    console.log(`  ✓ _headers: Content-Security-Policy based on "${base}"`);
+    this.notes.push(`_headers has a Content-Security-Policy based on "${base}"`);
     return rules > MAX_HEADER_RULES
       ? `_headers has ${rules} rules; Cloudflare Pages reads only ${MAX_HEADER_RULES}. Pages past the limit are sent without a Content-Security-Policy there.`
       : null;
@@ -574,12 +565,9 @@ export class SokudoBundler {
     await Bun.write(manifestPath, JSON.stringify(manifest, null, 2));
     this.track(manifestPath);
   }
-  private printSummary(): void {
-    console.log(`\n${summary(this.ctx.output.stats)}\n  Folder       ${this.outDir()}\n`);
-  }
 }
 
-export async function build(config: SokudoConfig): Promise<BuildResult> {
-  const bundler = new SokudoBundler(config);
-  return bundler.build();
+/** Build the site. Prints nothing: the result has the errors and warnings, and `progress` hears each step. */
+export function build(config: SokudoConfig, progress?: Progress): Promise<BuildResult> {
+  return new SokudoBundler(config, progress).build();
 }

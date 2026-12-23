@@ -133,6 +133,8 @@ export interface RenderedPage {
   css: string;
   /** Elements that a browser would put elsewhere, so the page's script would not find them. */
   misplaced?: string[];
+  /** Why there is only a message instead of the page (`renderPage`). */
+  error?: Error;
 }
 
 export class SSRRenderer {
@@ -220,8 +222,7 @@ export class SSRRenderer {
     try {
       return await this.renderPageStrict(pagePath, props);
     } catch (error: any) {
-      console.error('SSR Error:', error);
-      return { html: `<div style="color:red">SSR Error: ${String(error?.message || error).replace(/</g, '&lt;')}</div>`, css: '' };
+      return { html: `<div style="color:red">SSR Error: ${String(error?.message || error).replace(/</g, '&lt;')}</div>`, css: '', error: error instanceof Error ? error : new Error(String(error)) };
     }
   }
 

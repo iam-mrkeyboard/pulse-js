@@ -68,7 +68,6 @@ export class FileWatcher {
       );
 
       this.watchers.push(watcher);
-      console.log(`👀 Watching: ${dir}`);
     } catch (error: any) {
       console.warn(`⚠️  Could not watch ${dir}:`, error.message);
     }

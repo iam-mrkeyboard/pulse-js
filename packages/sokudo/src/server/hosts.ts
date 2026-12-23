@@ -1,6 +1,7 @@
 /** Where the dev and preview servers listen, and which requests they answer. */
 import { lookup } from 'node:dns/promises';
 import os from 'node:os';
+import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
 
 type HostOptions = Pick<SokudoConfig['devServer'], 'host' | 'allowedHosts'>;
@@ -48,7 +49,7 @@ export async function listen(options: Bun.Serve.Options<any>, hostname: string, 
   for (let next = port; next <= last; next++) {
     if (next && (await isTaken(hostname, next))) continue;
     const server = Bun.serve({ ...options, hostname, port: next } as Bun.Serve.Options<any>);
-    if (next !== port) console.log(`\n  Port ${port} is in use, so this is port ${next}.`);
+    if (next !== port) console.log(pc.yellow(`\n  Port ${port} is in use, so this is port ${next}.`));
     return server;
   }
   throw Object.assign(new Error(`Port ${port} is in use. Choose another one with --port, or stop the program that uses it.`), { code: 'EADDRINUSE' });
@@ -56,7 +57,9 @@ export async function listen(options: Bun.Serve.Options<any>, hostname: string, 
 
 /** The lines that say where to open the site. */
 export function addresses(host = 'localhost', port: number): string {
-  if (!EVERY_ADDRESS.includes(host)) return `  Local:    http://${host}:${port}\n  Network:  use --host to open it to your network`;
+  const line = (name: string, value: string) => `  ${pc.cyan('➜')} ${name.padEnd(8)} ${value}`;
+  const url = (name: string) => pc.bold(`http://${name}:${port}`);
+  if (!EVERY_ADDRESS.includes(host)) return `${line('Local', url(host))}\n${line('Network', pc.dim('use --host to open it to your network'))}`;
   const found = Object.values(os.networkInterfaces()).flat().filter((a) => a?.family === 'IPv4' && !a.internal);
-  return [`  Local:    http://localhost:${port}`, ...found.map((a) => `  Network:  http://${a!.address}:${port}`)].join('\n');
+  return [line('Local', url('localhost')), ...found.map((a) => line('Network', url(a!.address)))].join('\n');
 }

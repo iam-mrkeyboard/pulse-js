@@ -35,6 +35,7 @@ Requirements are numbered `CLI-FR-n`.
 | CLI-FR-5 | The help text makes no claim the benchmarks don't support. | Met (v0.20) |
 | CLI-FR-6 | `sokudo check` type-checks `.pulse` files and exits non-zero on errors. | Planned for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 | CLI-FR-7 | Nothing the commands print, write or serve says Pulse, except the names of `.pulse` files. | Met (v0.20) |
+| CLI-FR-8 | In a terminal, the step that runs is shown with a spinner, and pages that are rendered with a count. What a page prints stays readable. In a pipe, a file or CI, or with `TERM=dumb`, there are only plain lines. `NO_COLOR` turns colors off. | Met (v0.20) |
 
 ## Configuration
 
@@ -66,12 +67,12 @@ Requirements are numbered `CLI-FR-n`.
 
 ## Scaffolding
 
-`bun create sokudo <folder>` copies `templates/basic`: `package.json`, `tsconfig.json`, `.gitignore`, `sokudo.config.ts`, `README.md`, a static home page, and a page with a counter component. `.` means the current folder. It never writes into a folder that has files in it, except a `.git` folder.
+`bun create sokudo <folder>` copies `templates/basic`: `package.json`, `tsconfig.json`, `.gitignore`, `sokudo.config.ts`, `README.md`, a static home page, and a page with a counter component. Then it runs `bun install`, unless you add `--no-install`. `.` means the current folder. It never writes into a folder that has files in it, except a `.git` folder.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | CLI-FR-20 | `bun create sokudo my-app` works for anyone, from npm. | Gap: not published, [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) |
-| CLI-FR-21 | The scaffolder prints the next steps, `--help` and `--version`, and leaves nothing behind when it fails. | Met (v0.20). One template. More come with TypeScript ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) and routing ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)). |
+| CLI-FR-21 | The scaffolder prints the next steps, `--help` and `--version`, and leaves nothing behind when it fails. If only the packages could not be installed, the app stays, and `bun install` is one of the next steps. | Met (v0.20). One template. More come with TypeScript ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) and routing ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)). |
 | CLI-FR-22 | A newly scaffolded app builds and runs with the published packages. | Met for the packed packages, checked by hand. `tests/create-sokudo.test.ts` builds a new app with the code of this repository. |
 
 ## Acceptance checks
@@ -80,6 +81,7 @@ Requirements are numbered `CLI-FR-n`.
 | --- | --- | --- |
 | `sokudo frobnicate` | Error naming the command, exit 1 | `tests/cli.test.ts` |
 | `sokudo build --outDir foo` | Error naming the unknown flag, and where to set `outDir` | `tests/cli.test.ts` |
+| `sokudo build` in a terminal, and in a pipe | A spinner that leaves no trace, and plain lines | `tests/cli.test.ts` |
 | Config sets `build.treeshake: true` | A warning says it is not an option, and lists the ones in `build` | `tests/config.test.ts` |
 | `sokudo dev -p <busy port>` | One line naming the port. Without `-p`, the next free port | `tests/cli.test.ts` |
 | `sokudo --version` | `Sokudo v<version>`; the version constant equals `package.json` | `tests/version.test.ts` (constant only) |

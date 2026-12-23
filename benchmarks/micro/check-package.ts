@@ -45,7 +45,7 @@ try {
 
   fs.mkdirSync(path.join(work, 'create'));
   run(work, 'tar', 'xzf', packed['create-sokudo'], '-C', 'create');
-  run(work, 'bun', 'create/package/bin/create-sokudo.js', 'my-app');
+  run(work, 'bun', 'create/package/bin/create-sokudo.js', 'my-app', '--no-install');
   // The version that is not on npm yet.
   const file = path.join(app, 'package.json'), json = await Bun.file(file).json();
   json.dependencies.sokudo = `file:${packed.sokudo}`;

@@ -19,7 +19,6 @@ export class HMRManager {
 
   addClient(ws: ServerWebSocket<any>) {
     this.clients.add(ws);
-    console.log(`🔌 HMR client connected (${this.clients.size} total)`);
 
     // Send connection success message
     this.sendToClient(ws, {
@@ -30,7 +29,6 @@ export class HMRManager {
 
   removeClient(ws: ServerWebSocket<any>) {
     this.clients.delete(ws);
-    console.log(`🔌 HMR client disconnected (${this.clients.size} remaining)`);
   }
 
   broadcast(message: any) {
@@ -57,7 +55,6 @@ export class HMRManager {
   }
 
   fullReload() {
-    console.log('🔄 Full page reload triggered');
     this.broadcast({
       type: 'full-reload',
       timestamp: Date.now(),
@@ -65,7 +62,6 @@ export class HMRManager {
   }
 
   cssUpdate(path: string) {
-    console.log(`🎨 CSS update: ${path}`);
     this.broadcast({
       type: 'css-update',
       path,
@@ -74,7 +70,6 @@ export class HMRManager {
   }
 
   jsUpdate(path: string, hash: string) {
-    console.log(`⚡ JS update: ${path}`);
     this.broadcast({
       type: 'js-update',
       path,
@@ -84,7 +79,6 @@ export class HMRManager {
   }
 
   error(error: any) {
-    console.log('❌ Error broadcast to clients');
     this.broadcast({
       type: 'error',
       error: {

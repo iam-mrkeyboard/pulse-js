@@ -5,10 +5,9 @@ Makes a new [Sokudo](https://github.com/iam-mrkeyboard/pulse-js) app. You need [
 ```bash
 bun create sokudo my-app
 cd my-app
-bun install
 bun run dev
 ```
 
-`bun create sokudo .` makes the app in the current folder, which must be empty (a `.git` folder is fine).
+`bun create sokudo .` makes the app in the current folder, which must be empty (a `.git` folder is fine). `--no-install` leaves out installing the packages.
 
 The app has a home page without JavaScript, a page with a counter component, a `tsconfig.json` and a `.gitignore`.

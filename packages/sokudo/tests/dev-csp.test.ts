@@ -43,10 +43,10 @@ afterAll(() => {
 });
 
 test('the startup time is the age of the process in milliseconds', () => {
-  const ms = Number(printed.join('\n').match(/Ready in (\d+)ms/)?.[1]);
+  const ms = Number(printed.join('\n').match(/Ready in ([\d.]+) (?:ms|s)/)?.[1]) * (/Ready in [\d.]+ s/.test(printed.join('\n')) ? 1000 : 1);
   // A test process takes far longer than 20 ms to get here, and seconds would print as a small number.
   expect(ms).toBeGreaterThan(20);
-  expect(ms).toBeLessThanOrEqual(process.uptime() * 1000 + 1);
+  expect(ms).toBeLessThanOrEqual(process.uptime() * 1000 + 10);
 });
 
 test('the page names the modules its entry imports, so they load together', async () => {

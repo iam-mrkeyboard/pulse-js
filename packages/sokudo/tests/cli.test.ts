@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readArgs } from '../src/cli/args';
+import { VERSION } from '../src/version';
 import { writeFiles } from './helpers/fixture';
 
 const cli = path.join(import.meta.dir, '../src/cli/index.ts');
@@ -74,12 +75,12 @@ describe('sokudo', () => {
   test('build and analyze print sizes that are true', async () => {
     const built = await run('build');
     expect(built).toMatchObject({ err: '', code: 0 });
-    expect(built.out.match(/Size {2,}/g)).toHaveLength(1);
+    expect(built.out.match(/before compression/g)).toHaveLength(1);
     const assets = fs.readdirSync(path.join(root, 'dist/assets')).filter((name) => name.endsWith('.js'));
     const js = assets.reduce((sum, name) => sum + fs.statSync(path.join(root, 'dist/assets', name)).size, 0);
     const html = (page: string) => `${fs.statSync(path.join(root, 'dist', page, 'index.html')).size} B`;
     expect(built.out).toContain(`JavaScript ${(js / 1024).toFixed(1)} KB\n`);
-    expect(built.out).toContain('2: 1 static, without JavaScript, and 1 interactive');
+    expect(built.out).toContain('2 pages: 1 static, without JavaScript, and 1 interactive');
 
     const { out, code } = await run('analyze');
     expect(code).toBe(0);
@@ -87,6 +88,82 @@ describe('sokudo', () => {
     expect(rows).toContainEqual(['/count', html('count'), `${(js / 1024).toFixed(1)} KB`]);
     expect(rows).toContainEqual(['/', html(''), 'none']);
     expect(built.out + out).not.toMatch(/NaN|undefined|island|cache/i);
+  });
+
+  test('a build says each step once, in plain text when it is not in a terminal', async () => {
+    const { out } = await run('build');
+    expect(out.replace(/ +\d[\d.]* m?s$/gm, '')).toStartWith(`
+  ⚡ Sokudo v${VERSION}  build
+
+  ✓ Read 2 pages and 0 components
+  ✓ Bundled the scripts of 1 page
+  ✓ Rendered 2 pages
+  ✓ Wrote ${JSON.parse(fs.readFileSync(path.join(root, 'dist/.sokudo-files.json'), 'utf8')).files.length} files to dist
+`);
+    expect(out).toMatch(/\n  ✓ Built in [\d.]+ m?s to dist\. Look at it with sokudo preview\n\n$/);
+    expect(out).not.toMatch(/[\x1b\r⠋]/);
+  });
+
+  test('a build that fails names the step, the file and the reason', async () => {
+    writeFiles(root, { 'broken/pages/index.pulse': '<p>{nothing.here}</p>', 'broken.config.ts': `export default { srcDir: 'broken', pages: { dir: 'broken/pages' }, outDir: 'broken/dist' };` });
+    const { out, err, code } = await run('build', '-c', 'broken.config.ts');
+    for (const name of ['broken', 'broken.config.ts']) fs.rmSync(path.join(root, name), { recursive: true });
+    expect(code).toBe(1);
+    expect(out).toEndWith('  ✗ Rendering pages\n');
+    expect(err).toStartWith('✗ The build failed with 1 error:\n\n  broken/pages/index.pulse: ');
+    expect(err).toContain('uses nothing, which the script does not declare');
+  });
+
+  test('a terminal gets a spinner, and what a page prints does not break it', async () => {
+    writeFiles(root, {
+      'slow/pages/index.pulse': '<script>\nconst end = Date.now() + 300;\nconsole.log("from the page");\nwhile (Date.now() < end);\n</script>\n<h1>Slow</h1>',
+      'slow/pages/next.pulse': '<h1>Next</h1>',
+      'slow.config.ts': `export default { srcDir: 'slow', pages: { dir: 'slow/pages' }, outDir: 'slow/dist' };`,
+    });
+    let shown = '';
+    const text = new TextDecoder();
+    const { CI, NO_COLOR, ...env } = process.env;
+    const child = Bun.spawn([process.execPath, cli, 'build', '-c', 'slow.config.ts'], {
+      cwd: root, env: { ...env, TERM: 'xterm-256color' },
+      terminal: { cols: 80, rows: 24, data: (_, bytes) => { shown += text.decode(bytes, { stream: true }); } },
+    });
+    const code = await child.exited;
+    child.terminal?.close();
+    for (const name of ['slow', 'slow.config.ts']) fs.rmSync(path.join(root, name), { recursive: true });
+    expect(code).toBe(0);
+    expect(Bun.stripANSI(shown)).toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Rendering pages ▰*▱+ [01]\/2/);
+    // What is left when every line that was erased is gone.
+    const left = Bun.stripANSI(shown.replace(/[^\n]*\r\x1b\[2K/g, '')).replace(/\r/g, '');
+    expect(left).not.toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏▰]/);
+    expect(left.split('\n')).toContain('from the page');
+    expect(left).toMatch(/✓ Rendered 2 pages +\d+ ms/);
+  });
+
+  test('dev says in one line what it rendered, what changed and what is wrong', async () => {
+    const page = path.join(root, 'src/pages/index.pulse'), before = fs.readFileSync(page, 'utf8');
+    const child = start('dev', '--port', '0');
+    let out = '', err = '';
+    const read = async (from: ReadableStream<Uint8Array>, add: (text: string) => void) => { for await (const text of from.pipeThrough(new TextDecoderStream())) add(text); };
+    const ends = Promise.all([read(child.stdout, (text) => { out += text; }), read(child.stderr, (text) => { err += text; })]);
+    const until = async (find: () => unknown) => { for (const end = Date.now() + 5000; !find() && Date.now() < end;) await Bun.sleep(10); };
+    try {
+      await until(() => out.includes('Ctrl+C'));
+      // Not the global fetch: in tests it is happy-dom's, which only opens pages of its own origin.
+      const url = out.match(/http:\/\/\S+/)![0], open = async () => (await Bun.fetch(url)).text();
+      await open();
+      fs.writeFileSync(page, '<h1>{missing}</h1>');
+      await until(() => out.includes('changed'));
+      await Bun.sleep(150);
+      await open();
+      await until(() => err);
+    } finally {
+      child.kill();
+      fs.writeFileSync(page, before);
+      await ends;
+    }
+    const events = out.slice(out.indexOf('Ctrl+C to stop') + 14).trim().split('\n').map((line) => line.trim().replace(/^\d\d:\d\d:\d\d +/, '').replace(/ {2,}/g, ' '));
+    expect(events).toEqual([expect.stringMatching(/^✓ \/ rendered in \d+ ms$/), '↻ src/pages/index.pulse changed, the page reloads']);
+    expect(err.trim().split('\n')).toEqual([expect.stringMatching(/✗ \/ +\{missing\} uses missing, which the script does not declare.*\(src\/pages\/index\.pulse:1:6\)$/)]);
   });
 
   test('clean deletes the build, and never the project', async () => {

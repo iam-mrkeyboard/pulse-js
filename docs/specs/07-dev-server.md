@@ -29,7 +29,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | DEV-FR-3 | Saving a `.css` file updates styles without a reload. | Met |
 | DEV-FR-4 | Saving a `.pulse` file replaces only the changed component, and signals keep their values. A change the runtime cannot apply in place falls back to a full reload, with a console message saying why. | Gap: every save is a full reload, [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78). Planned for 1.0. Design input: [Bun's `import.meta.hot`](../research/bun-vs-vite.md#option-c-recommended-bun-now-plus-a-vite-plugin-after-10). |
 | DEV-FR-5 | A compile or render error shows an overlay in the browser with the file, line, a code frame and a suggestion. Fixing the file clears it. | Partial: an overlay exists, but most errors show a bare page, [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) |
-| DEV-FR-6 | The terminal shows one line per change and a correct startup time. | Partial: the startup time is correct. One line per change has no test yet. |
+| DEV-FR-6 | The terminal shows a correct startup time, and one line for each page rendered, each change and each error. | Met (v0.20) |
 | DEV-FR-7 | The legacy import specifiers `pulse/runtime*` and `pulse-framework/runtime*` do not resolve. | Met (v0.20). They worked in v0.19, the release of the rename |
 | DEV-FR-8 | A busy port is reported in one line, or the next free port is used. | Met (v0.20): [CLI-FR-3](06-cli-and-config.md#commands) |
 | DEV-FR-10 | Files a component imports by path (`.js`, `.ts`, `.json`, or without an extension) work in the browser as they do in a build. | Met (v0.19) |
