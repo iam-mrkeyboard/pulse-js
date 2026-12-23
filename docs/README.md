@@ -18,6 +18,7 @@ These documents describe what Sokudo is, how it works, why it is built this way,
 | Research | [research/feature-gaps.md](research/feature-gaps.md), [research/benchmarks.md](research/benchmarks.md), [research/bun-vs-vite.md](research/bun-vs-vite.md) | What rivals have that Sokudo lacks, how speed and size are measured, and why Bun is the toolchain |
 | Development | [development/setup.md](development/setup.md) | How to install, test, build, benchmark and release |
 | Reviews | [reviews/2026-12-audit.md](reviews/2026-12-audit.md) | What the December 2026 audit checked, and what it found |
+| | [reviews/0.20.0.md](reviews/0.20.0.md) | Release review of v0.20.0: results and known issues |
 | | [reviews/0.19.0.md](reviews/0.19.0.md) | Release review of v0.19.0: results, exceptions and known issues |
 
 ## Keeping these docs true

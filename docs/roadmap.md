@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2026-12-23.** v0.19.0 is ready to release: scripts are plain JavaScript, lists keep their rows, events and forms work as in HTML, and Pulse is called Sokudo ([review](reviews/0.19.0.md)). It is level with Solid 2 in js-framework-benchmark ([progress](#progress)). The package is not on npm yet.
+**2026-12-23.** v0.20.0 is ready to release: components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)). It is the first version for npm.
 
 - **What works today:**
   - `.pulse` components with signals, List and Show
@@ -15,7 +15,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
   - a dev server with live reload
 - **What blocks real use:**
   - not being on npm ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49))
-- **Next:** v0.20, Published as Sokudo. Components without a wrapper element come first, because components in tables ([#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81)) and CSS that stays inside its component ([#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60)) need them, and it is a breaking change.
+- **Next:** publish v0.20 to npm, then v0.21, Developer experience. `sokudo check` and TypeScript in `.pulse` files ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) come first.
 
 ## Milestones
 
@@ -39,7 +39,7 @@ Where we come from and where we are going, on the same benchmark. Every release 
 | v0.16 (2026-09-24) | 1.16× | 1.13× (1.9.3) | not recorded | not recorded | By hand, runtime API |
 | v0.18 (2026-12-23) | 1.17× | 1.10× (2.0.0-rc.18) | 7,041 B | 4,657 B | By hand: its compiler could not put rows in a table |
 | **v0.19** (2026-12-23) | **1.08×** | 1.10× (2.0.0-rc.18) | 8,660 B | 3,432 B | **A normal `.pulse` component**. The code written by hand for v0.18: 1.12× |
-| **v0.20** (not released) | **1.05×**, v0.19 in the same run 1.07× | 1.08× (2.0.6) | 5,580 B | 2,913 B | **A normal `.pulse` component** |
+| **v0.20** (2026-12-23) | **1.05×**, v0.19 in the same run 1.07× | 1.08× (2.0.6) | 5,580 B | 2,913 B | **A normal `.pulse` component** |
 | v0.21 and v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.pulse` component |
 | **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.pulse` component |
 
@@ -49,23 +49,17 @@ Compare the speed of two rows only when they were measured in the same run: Chro
 
 The milestone of every open issue. GitHub milestones mirror this list; when they differ, GitHub is updated to match this file.
 
-### v0.19 Correctness (0)
+### v0.20 Published as Sokudo (1)
 
-Every issue is fixed ([review](reviews/0.19.0.md)).
+22 issues are fixed ([review](reviews/0.20.0.md)). What is left is publishing.
 
-
-### v0.20 Published as Sokudo (7)
-
-- [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
-- [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
-- [#26](https://github.com/iam-mrkeyboard/pulse-js/issues/26) Project docs: ARCHITECTURE.md, versioning/release policy, browser support matrix, RFC process, governance, 1.0 criteria
-- [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
 - [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) sokudo / create-sokudo are not published to npm — documented 'bun create sokudo' fails; names unclaimed
+
+### v0.21 Developer experience (17)
+
+- [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
-
-### v0.21 Developer experience (14)
-
 - [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) Dev: page compile errors return HTTP 200 with "SSR Error: Bundle failed" instead of the error overlay
 - [#55](https://github.com/iam-mrkeyboard/pulse-js/issues/55) VS Code extension: tree-sitter-html.wasm is not copied to server/out — language server fails to start (ENOENT)
 - [#56](https://github.com/iam-mrkeyboard/pulse-js/issues/56) VS Code extension: all contributed settings (diagnostics.enabled, autocomplete.*, …) are ignored
@@ -88,8 +82,11 @@ Every issue is fixed ([review](reviews/0.19.0.md)).
 - [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71) No async data loading: top-level await in a page script fails SSR silently; no build-time loader API
 - [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) SSR runs page code with fake browser globals (window, localStorage, navigator) — typeof window guards fail; HappyDOM UA / 1024px baked into HTML
 
-### 1.0 (1)
+### 1.0 (4)
 
+- [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
+- [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
+- [#26](https://github.com/iam-mrkeyboard/pulse-js/issues/26) Project docs: ARCHITECTURE.md, versioning/release policy, browser support matrix, RFC process, governance, 1.0 criteria
 - [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) "Islands architecture" claim: a page with one interactive component ships & hydrates the entire page (static markup duplicated in JS)
 
 ## Release review gate
