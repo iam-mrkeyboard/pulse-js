@@ -1,6 +1,6 @@
 # Specs 04: Styling and Content Security Policy
 
-**Status** Describes the next release, v0.20 (`bundler/compiler/scope-css.ts`, `server/template-transformer.ts`, `server/ssr.ts`, `bundler/index.ts`). **Updated** 2026-12-23.
+**Status** Describes v0.20 (`bundler/compiler/scope-css.ts`, `server/template-transformer.ts`, `server/ssr.ts`, `bundler/index.ts`). **Updated** 2026-12-23.
 
 **User story.** The CSS I write in a component styles that component only. My site passes the strictest Content Security Policy without me adding nonces or hashes.
 

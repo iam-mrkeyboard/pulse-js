@@ -1,6 +1,6 @@
 # Security model
 
-**Updated** 2026-12-23 for v0.19.0. Security by default is one of the three areas where Sokudo must lead ([product overview](../specs/00-overview.md#where-sokudo-must-lead)), so every feature is checked against this document. To report a vulnerability, follow [SECURITY.md](../../SECURITY.md). Never describe an unfixed vulnerability in this repository's docs or issues.
+**Updated** 2026-12-23 for v0.20.0. Security by default is one of the three areas where Sokudo must lead ([product overview](../specs/00-overview.md#where-sokudo-must-lead)), so every feature is checked against this document. To report a vulnerability, follow [SECURITY.md](../../SECURITY.md). Never describe an unfixed vulnerability in this repository's docs or issues.
 
 ## Scope
 
@@ -32,7 +32,7 @@ It is not responsible for what an app does with its own data, its server, or how
 
 ## Controls
 
-| Control | Status (v0.19.0) |
+| Control | Status (v0.20.0) |
 | --- | --- |
 | **Escaping.** Text bindings write `textContent`. Attribute bindings use `setAttribute`. Server rendering serializes through the DOM. Static component props are HTML-escaped. No API inserts raw HTML. | In place |
 | **No code from strings.** No `eval`, `new Function` or string evaluator in browser code. Every template expression is a compiled closure ([0009](../decisions/0009-compiled-closures-instead-of-eval.md)). Checked by `tests/no-eval.test.ts` and a scan of built assets in `tests/ssr-build.test.ts`. | In place |
