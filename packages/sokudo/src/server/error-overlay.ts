@@ -129,7 +129,7 @@ export class ErrorOverlay {
       border: 1px solid rgba(244, 63, 94, 0.2);
     }
 
-    .badge-pulse {
+    .badge-version {
       background: var(--accent-dim);
       color: var(--accent);
       border: 1px solid rgba(139, 92, 246, 0.2);
@@ -325,7 +325,7 @@ export class ErrorOverlay {
     </div>
 
     <div class="footer">
-      <div class="badge badge-pulse">Sokudo v${VERSION}</div>
+      <div class="badge badge-version">Sokudo v${VERSION}</div>
       <div class="reload-hint">
         Edit file to reload automatically
       </div>

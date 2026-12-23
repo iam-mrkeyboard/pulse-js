@@ -107,8 +107,6 @@ Handlers cost nothing until an event fires, so they are not attached. The markup
 - **Order.** Handlers run from the target outwards, each with its own element as `currentTarget`, until one calls `stopPropagation()`. They are all found before the first one runs, because a handler can remove its element. An event that does not bubble runs only the handler on its target.
 - **Signature.** `(e)` outside rows, `(e, item, index, $p)` inside. If the result is a function, it is called with the event, so `onClick={save}` and `onClick={() => save()}` both work.
 
-A bare name (`data-on-click="save"`) is for hand-written roots that set `__pulseHandlers` (legacy).
-
 ## Elements and comments in the page
 
 | Node | Purpose |

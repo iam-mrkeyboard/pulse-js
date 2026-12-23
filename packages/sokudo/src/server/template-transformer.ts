@@ -40,7 +40,6 @@ export class TemplateTransformer {
     const events = new Set<string>();
     /** Rules for the classes that static `style` attributes become. A strict style-src CSP allows no attributes. */
     const styleRules: string[] = [];
-    let namedHandlers = false;
     let misplaced = '';
 
     /** Runtime functions the template calls. */
@@ -336,7 +335,6 @@ export class TemplateTransformer {
           scope.ops.push({ type: 'attribute', path, name: key, code, svg: ns !== '', as: writtenAs(tagName, key) });
           return;
         }
-        if (key.startsWith('data-on-')) namedHandlers = true;
         plain(key, val as string, node, scope);
         if (key === 'class' && added) val = val ? `${val} ${added}` : added;
         attrs += ` ${key}="${(val as string).replaceAll('"', '&quot;')}"`;
@@ -356,7 +354,7 @@ export class TemplateTransformer {
     if (misplaced && root.ops.length) {
       throw new Error(`Sokudo Error: ${misplaced}. Browsers move or drop it, so the page would not match this component.`);
     }
-    return { ...root, handlers, events, styleRules, namedHandlers, runtime, shown, handlerNames, changed };
+    return { ...root, handlers, events, styleRules, runtime, shown, handlerNames, changed };
   }
 }
 
@@ -402,8 +400,6 @@ export interface TransformedTemplate extends Unit {
   /** Event types the template listens to. */
   events: Set<string>;
   styleRules: string[];
-  /** The markup names handlers itself (data-on-click="save"). */
-  namedHandlers: boolean;
   /** Runtime functions it uses. */
   runtime: Set<string>;
   /** Names of the script whose value the page shows. */

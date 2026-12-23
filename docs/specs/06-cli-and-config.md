@@ -14,7 +14,7 @@ Requirements are numbered `CLI-FR-n`.
 | `sokudo build` | Builds the site into `dist/` ([specs 05](05-build-output.md)) |
 | `sokudo preview` | Serves `dist/` as a static site, with compressed files, on the dev port |
 | `sokudo analyze` | Prints page and bundle sizes from `dist/manifest.json` |
-| `sokudo clean` | Deletes `dist/` and the cache folders `.sokudo/` and `.pulse/` |
+| `sokudo clean` | Deletes `dist/` and the cache folder `.sokudo/` |
 | `sokudo help` | Prints usage. `sokudo` with no command does the same. |
 
 | Flag | Meaning |
@@ -34,7 +34,7 @@ Requirements are numbered `CLI-FR-n`.
 | CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Gap: "Cache Hit Rate: NaN%", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-5 | The help text makes no claim the benchmarks don't support. | Gap: "The Fastest Web Framework", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
 | CLI-FR-6 | `sokudo check` type-checks `.pulse` files and exits non-zero on errors. | Planned for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
-| CLI-FR-7 | Output contains no leftover Pulse names (`.pulse/` cache folder, banners). | Gap: [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) |
+| CLI-FR-7 | Nothing the commands print, write or serve says Pulse, except the names of `.pulse` files. | Met (v0.20) |
 
 ## Configuration
 

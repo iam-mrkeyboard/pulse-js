@@ -90,8 +90,7 @@ export class ComponentCompiler {
 
     // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
     const table = handlers.length ? `const _$x = { t: '${tag}', x: [${handlers.join(', ')}] };\n` : '';
-    const onRoot = (table && `${root.node}.__px = _$x;\n`)
-      + (compiled.namedHandlers ? `${root.node}.__pulseHandlers = { ${named('function').join(', ')} };\n` : '');
+    const onRoot = table && `${root.node}.__px = _$x;\n`;
     return `${imports.join('\n')}
 ${codegen.imports()}
 ${codegen.templates.join('')}${delegate}

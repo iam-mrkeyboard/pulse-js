@@ -199,7 +199,7 @@ export class SokudoBundler {
       await this.writeManifest();
 
       // Remove outputs of earlier builds this build did not produce again
-      // (old hashed assets, pages that no longer exist). Only files a Pulse
+      // (old hashed assets, pages that no longer exist). Only files a
       // build wrote are ever deleted.
       await this.removeStaleOutputs();
 
@@ -390,7 +390,7 @@ export class SokudoBundler {
 
   /** Files earlier builds wrote, recorded relative to outDir. */
   private static readonly OUTPUT_RECORD = '.sokudo-files.json';
-  /** Hashed build assets (fallback when no record exists yet, e.g. dist from an older Pulse). */
+  /** Hashed build assets (fallback when no record exists yet, e.g. dist from an older version). */
   private static readonly HASHED_ASSET = /^(page-[\w-]+|chunk)-[a-z0-9]{8}\.(js|css)(\.map)?(\.gz|\.br)?$/;
 
   private async removeStaleOutputs(): Promise<void> {

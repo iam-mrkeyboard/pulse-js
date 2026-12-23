@@ -46,6 +46,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Removed
 
+- **The last Pulse names** ([#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83), [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15)). Only the `.pulse` extension stays.
+  - Imports from `pulse/runtime` and `pulse-framework/runtime` worked in v0.19 and no longer do. Write `sokudo/runtime`.
+  - A handler by its name in quotes, `data-on-click="save"`, does nothing any more. Write `onClick={save}`.
+  - `sokudo clean` leaves the `.pulse/` folder of v0.18 and earlier. Delete it.
 - **`mountPrimitives`**, as announced in v0.19.0, and with it `P_HYDRATED`, `P_LIST` and `markRoot`. They read and wrote the `<pulse-list>` and `<pulse-show>` elements in hand-written markup. Write a `.pulse` component, or call `List` and `Show`.
 - **`CSSScoper` and the option `extractStyles`** of `TemplateTransformer` and `SSRRenderer`. CSS is always in `ComponentCompiler.cssByFile`, never in a component's code.
 - **Config options that never did anything** ([#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)): `pages.defaultLayout`, `build.target`, `build.splitting`, `build.treeshake`, `build.islands`, `build.ssr`, `optimization.inlineStyles`, `optimization.criticalCSS`, `optimization.prefetch` and `devServer.open`. Delete them from `sokudo.config.ts`. Your site does not change.

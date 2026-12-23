@@ -72,7 +72,7 @@ The framework, npm packages, CLI and config file are **Sokudo** ([decision 0012]
 
 - The component file extension stays **`.pulse`**.
 - The repository is renamed to `sokudo` ([#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86)).
-- The DOM wrapper tags `pulse-list` and `pulse-show` and the `pulse-component-*` classes are gone, because nothing is added around a component any more ([0019](../decisions/0019-no-wrapper-elements.md)). Other emitted `pulse` names get Sokudo names ([#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83)).
+- The DOM wrapper tags `pulse-list` and `pulse-show` and the `pulse-component-*` classes are gone, because nothing is added around a component any more ([0019](../decisions/0019-no-wrapper-elements.md)). No other emitted name says `pulse` either.
 
 ## Versioning before 1.0
 

@@ -14,7 +14,7 @@
 | `import … from 'pulse/runtime'` | `'sokudo/runtime'` (and the other subpaths) |
 | scaffolder | `bun create sokudo` (`create-sokudo`) |
 
-The legacy specifiers `pulse/runtime*` and `pulse-framework/runtime*` still resolve for one release.
+The legacy specifiers `pulse/runtime*` and `pulse-framework/runtime*` still resolve for one release, v0.19.
 
 **Amendment (owner, 2026-12-18):**
 
@@ -25,6 +25,8 @@ The legacy specifiers `pulse/runtime*` and `pulse-framework/runtime*` still reso
   - the `pulse-component-*` classes (also gone)
   - the `data-pulse-*` attributes
   - the `__pulse*` globals
+
+  Done in v0.20. Most of them had no users left and are removed instead of renamed.
 - **Remaining branding.** The docs site, the VS Code extension and the error links are rebranded ([#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84), [#85](https://github.com/iam-mrkeyboard/pulse-js/issues/85), [#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87)).
 - **License.** The copyright holder in LICENSE is "Ibrahim Keyboard".
 
