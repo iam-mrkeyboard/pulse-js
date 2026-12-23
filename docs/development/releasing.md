@@ -1,6 +1,6 @@
 # Releasing
 
-**Updated** 2026-12-22. Only the maintainer cuts releases. Contributors never create tags or GitHub releases.
+**Updated** 2026-12-23. Only the maintainer cuts releases. Contributors never create tags or GitHub releases.
 
 ## Versioning policy
 
@@ -39,13 +39,13 @@ All of these change together, in one commit:
 
 | File | Field |
 | --- | --- |
-| `package.json` (root) | `version` |
+| `package.json` in the root, `apps/docs` and `examples/counter` | `version` |
 | `packages/sokudo/package.json` | `version` |
 | `packages/create-sokudo/package.json` | `version`, and the `sokudo` dependency range in `templates/basic/package.json` |
 | `packages/sokudo/src/version.ts` | `VERSION` (printed by `sokudo --version`) |
 | `CHANGELOG.md` | A dated `## [x.y.z] - YYYY-MM-DD` section |
 
-`tests/version.test.ts` checks that `VERSION` matches `packages/sokudo/package.json`.
+`tests/version.test.ts` checks that they agree.
 
 ## Release checklist
 
@@ -65,25 +65,37 @@ All of these change together, in one commit:
    bun run build && bun run typecheck && bun test
    ```
 
-7. **Pack and smoke-test.** `bun pm pack` in `packages/sokudo` and `packages/create-sokudo`. In an empty folder:
-   - install the tarballs
-   - scaffold an app with the packed `create-sokudo`
-   - run `sokudo build`
-   - open the result
-
-   This catches files missing from `files` in `package.json`.
+7. **Check the packages.** `bun run check:package` makes a new app with the packed packages, builds it, and clicks its counter in Chrome ([testing](testing.md#the-packages)).
 8. **Tag and release.** Tag the release commit `vX.Y.Z`, push the tag, and create a GitHub release from it with the CHANGELOG section as notes.
 9. **Publish to npm** (below).
 10. **After release.** Add an empty `## [Unreleased]` section to the CHANGELOG, update the README and docs site if they quote versions or sizes, and close the milestone.
 
 ## Publishing to npm
 
-Not done yet: `sokudo` and `create-sokudo` have never been published ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)). The first publish is part of v0.20. Before it:
+`sokudo` and `create-sokudo` have never been published ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)). Both names were free on 2026-12-23. npm does not allow publishing a package [only to reserve its name](https://docs.npmjs.com/policies/disputes), so the first version must work. A beta of v0.20 is enough.
 
-- Claim both names on npm under an account with two-factor authentication.
-- Publish from CI with npm provenance (`npm publish --provenance`) using a granular token scoped to the two packages ([#89](https://github.com/iam-mrkeyboard/pulse-js/issues/89)).
+**The first time, by hand.** npm sets up trusted publishing in the settings of a package, so the package has to exist first.
 
-Order: publish `sokudo` first, then `create-sokudo`, whose template depends on it. Check the published package with `npm view sokudo@X.Y.Z` and a fresh `bun create sokudo` run.
+1. Make an npm account and turn on two-factor authentication.
+2. Set the version to `0.20.0-beta.1` (every file [above](#where-the-version-lives)), then run steps 6 and 7 of the checklist.
+3. Publish `sokudo` first, because a new app depends on it:
+
+   ```bash
+   npm login
+   cd packages/sokudo && npm publish --access public --tag beta
+   cd ../create-sokudo && npm publish --access public --tag beta
+   ```
+
+4. Check it as a user, in an empty folder: `bun create sokudo@beta my-app`.
+5. For both packages, open Settings on npmjs.com, add a trusted publisher (GitHub Actions, this repository, workflow `publish.yml`, environment `npm`), and disallow tokens. npm deletes a trusted publisher that has not published within two days, so do this just before the next release.
+
+**After that, from GitHub.** Tag the release, then start [`publish.yml`](../../.github/workflows/publish.yml):
+
+```bash
+gh workflow run publish.yml -f tag=v0.20.0
+```
+
+It runs every check again on the tag, and publishes both packages. A version with a `-` in it goes to the `beta` channel, so `bun create sokudo` keeps installing the last finished version. No npm token is stored anywhere. npm shows which commit and workflow built a package (provenance), but only [when the repository is public](https://docs.npmjs.com/trusted-publishers).
 
 ## Security releases
 

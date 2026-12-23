@@ -21,7 +21,6 @@ const read = (file: string) => fs.readFileSync(path.join(cwd, file), 'utf8');
 test('the new app has what it needs, and builds', async () => {
   expect(create(['my-app'])).toMatchObject({ exitCode: 0, output: expect.stringContaining('cd my-app') });
   expect(JSON.parse(read('my-app/package.json'))).toMatchObject({ name: 'my-app', dependencies: { sokudo: `^${frameworkVersion}` } });
-  expect(version).toBe(frameworkVersion);
   expect(read('my-app/.gitignore')).toContain('node_modules/');
   expect(fs.existsSync(path.join(cwd, 'my-app/_gitignore'))).toBe(false);
   JSON.parse(read('my-app/tsconfig.json'));

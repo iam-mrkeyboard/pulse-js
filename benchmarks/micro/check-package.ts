@@ -34,6 +34,11 @@ try {
     check(!files.some((file) => /\/(tests?|node_modules)\/|\.(map|log)$|\.env/.test(file)), `${name}: ${files.length} files, ${(fs.statSync(packed[name]).size / 1e6).toFixed(2)} MB packed, no tests or source maps`);
     for (const file of ['LICENSE', 'README.md']) check(files.includes(`package/${file}`), `${name}: has ${file}`);
   }
+  // npm changes a package.json it does not like, with only a warning. It once removed our commands that way.
+  for (const name of ['sokudo', 'create-sokudo']) {
+    const { stderr } = Bun.spawnSync(['npm', 'publish', '--dry-run', '--tag', 'beta'], { cwd: path.join(root, 'packages', name) });
+    check(!/auto-corrected|errors corrected/.test(stderr.toString()) && /dry-run/.test(stderr.toString()), `${name}: npm publishes it as it is`);
+  }
   // Nobody else should be able to read the path of this computer in the package.
   run(work, 'tar', 'xzf', packed.sokudo);
   check(!run(work, 'grep', '-rlF', '--', 'sokudo', 'package/dist').split('\n').some((file) => file && fs.readFileSync(path.join(work, file), 'utf8').includes(os.homedir())), 'sokudo: no private paths');
