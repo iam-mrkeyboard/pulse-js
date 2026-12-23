@@ -34,7 +34,7 @@ function Counter(props: any = {}) {
     if (display) display.textContent = String(state.count);
   });
 
-  (container as any).__pulseHandlers = { increment };
+  (container as any).increment = increment;
   return container;
 }
 
@@ -98,12 +98,9 @@ describe('Adopt-and-bind hydration', () => {
     expect(root.querySelector('.increment')).toBe(ssrBtn);
     expect(ssrDisplay.textContent).toBe('0');
 
-    // Click via delegation handlers
-    const handlers = (ssrRoot as any).__pulseHandlers;
-    expect(handlers.increment).toBeTypeOf('function');
-    handlers.increment();
+    (ssrRoot as any).increment();
     expect(ssrDisplay.textContent).toBe('1');
-    handlers.increment();
+    (ssrRoot as any).increment();
     expect(ssrDisplay.textContent).toBe('2');
   });
 

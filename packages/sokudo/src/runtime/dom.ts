@@ -289,28 +289,21 @@ type HandlerRow = { handlers: Handlers; item: any; index: number; outer: { item:
 
 /** The function that `data-on-<event>` on `el` refers to. */
 function handlerOf(el: Element, ref: string): ((event: Event) => any) | undefined {
-  let root: any = el;
-  const colon = ref.indexOf(':');
-  if (colon > 0) {
-    // "<tag>:<index>": a closure of the component that wrote it, the nearest one around `el`
-    // with that tag, also when `el` was passed to a child. In a List row that it reads, the row
-    // knows the closures, and gives its item, index and the rows around it.
-    // "<tag>:<index>[" when that component or row can be a range, which takes longer to find.
-    const tag = ref.slice(0, colon), inRange = ref.endsWith('[');
-    let handlers: Handlers | undefined, row: HandlerRow | undefined;
-    for (; root && !handlers; root = inRange ? around(root) : root.parentNode) {
-      if (root.__px?.t === tag) handlers = root.__px;
-      else if (root.__pctx?.handlers.t === tag) handlers = (row = root.__pctx as HandlerRow).handlers;
-    }
-    const fn = handlers?.x[parseInt(ref.slice(colon + 1))];
-    return fn && ((event) => {
-      const result = row ? fn(event, row.item, row.index, row.outer?.map((r) => r.item)) : fn(event);
-      return typeof result === 'function' ? result(event) : result;
-    });
+  // "<tag>:<index>": a closure of the component that wrote it, the nearest one around `el`
+  // with that tag, also when `el` was passed to a child. In a List row that it reads, the row
+  // knows the closures, and gives its item, index and the rows around it.
+  // "<tag>:<index>[" when that component or row can be a range, which takes longer to find.
+  const [tag, index] = ref.split(':'), inRange = ref.endsWith('[');
+  let handlers: Handlers | undefined, row: HandlerRow | undefined;
+  for (let node: any = el; node && !handlers; node = inRange ? around(node) : node.parentNode) {
+    if (node.__px?.t === tag) handlers = node.__px;
+    else if (node.__pctx?.handlers.t === tag) handlers = (row = node.__pctx as HandlerRow).handlers;
   }
-  // Named handler on a hand-written root: data-on-click="increment" / "{increment}".
-  while (root && !root.__pulseHandlers) root = root.parentNode;
-  return root?.__pulseHandlers[ref.replace(/^\{\s*([\w$]+)\s*\}$/, '$1')];
+  const fn = handlers?.x[parseInt(index)];
+  return fn && ((event) => {
+    const result = row ? fn(event, row.item, row.index, row.outer?.map((r) => r.item)) : fn(event);
+    return typeof result === 'function' ? result(event) : result;
+  });
 }
 
 /** Runs handlers as if each was a listener on its own element. */
@@ -353,7 +346,7 @@ function handleEvent(event: Event) {
 export function delegate(names: string[]) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const doc = document as any;
-  const seen: Set<string> = doc.__pulseEvents || (doc.__pulseEvents = new Set());
+  const seen: Set<string> = doc.__sokudoEvents || (doc.__sokudoEvents = new Set());
   for (const evt of names) {
     if (seen.has(evt)) continue;
     seen.add(evt);

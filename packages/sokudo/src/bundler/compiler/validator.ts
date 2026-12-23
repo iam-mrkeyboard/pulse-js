@@ -79,7 +79,7 @@ export class ComponentValidator {
       // Add declarations
       ast.script.declarations.forEach(d => defined.add(d));
 
-      // TODO: Add standard JS globals and Pulse intrinsics?
+      // TODO: Add standard JS globals and what Sokudo provides?
       ['console', 'window', 'document', 'Math', 'Date', 'Array', 'Object', 'Boolean', 'String', 'Number'].forEach(g => defined.add(g));
     }
 

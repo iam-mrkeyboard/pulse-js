@@ -111,7 +111,6 @@ async function cleanCommand(config: SokudoConfig) {
   console.log(pc.cyan('Cleaning build artifacts...'));
   await Bun.$`rm -rf ${config.outDir}`;
   await Bun.$`rm -rf ${path.join(config.root, '.sokudo')}`;
-  await Bun.$`rm -rf ${path.join(config.root, '.pulse')}`;
   console.log(pc.green('✓ Clean complete'));
 }
 

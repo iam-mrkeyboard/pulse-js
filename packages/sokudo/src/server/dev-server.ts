@@ -376,12 +376,11 @@ const RUNTIME_URLS: Record<string, string> = {
 };
 
 /**
- * Point `sokudo/runtime*` (and legacy `pulse/runtime*` / `pulse-framework/runtime*`)
- * imports of a compiled module at the dev server's /runtime/ URLs.
+ * Point `sokudo/runtime*` imports of a compiled module at the dev server's /runtime/ URLs.
  */
 export function rewriteRuntimeImports(code: string): string {
   return code.replace(
-    /(\bfrom\s*|\bimport\s*\(?\s*)(['"])(?:sokudo|pulse|pulse-framework)\/runtime(\/(?:dom|list|show|hydration))?\2/g,
+    /(\bfrom\s*|\bimport\s*\(?\s*)(['"])sokudo\/runtime(\/(?:dom|list|show|hydration))?\2/g,
     (m, lead: string, q: string, sub: string | undefined) => {
       const url = RUNTIME_URLS[sub || ''];
       return url ? `${lead}${q}${url}${q}` : m;

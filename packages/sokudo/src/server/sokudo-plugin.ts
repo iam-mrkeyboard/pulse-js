@@ -1,6 +1,6 @@
 // ============================================================================
 // FILE: src/server/sokudo-plugin.ts
-// Shared Bun.build plugin: compiles .pulse files and resolves sokudo/runtime (and legacy pulse/runtime).
+// Shared Bun.build plugin: compiles .pulse files and resolves sokudo/runtime.
 // Used by SSR (dev + production build) and by the production client bundles.
 // ============================================================================
 
@@ -24,18 +24,6 @@ const SPECIFIER_TO_FILE: Record<string, string> = {
   'sokudo/runtime/list': 'primitives/list',
   'sokudo/runtime/show': 'primitives/show',
   'sokudo/runtime/hydration': 'hydration',
-  // Legacy aliases (pre-rename package names)
-  'pulse/runtime': 'core',
-  'pulse/runtime/core': 'core',
-  'pulse/runtime/dom': 'dom',
-  'pulse/runtime/list': 'primitives/list',
-  'pulse/runtime/show': 'primitives/show',
-  'pulse/runtime/hydration': 'hydration',
-  'pulse-framework/runtime': 'core',
-  'pulse-framework/runtime/dom': 'dom',
-  'pulse-framework/runtime/list': 'primitives/list',
-  'pulse-framework/runtime/show': 'primitives/show',
-  'pulse-framework/runtime/hydration': 'hydration',
 };
 
 export function runtimeFile(specifier: string): string | null {
@@ -47,7 +35,7 @@ export function sokudoPlugin(compiler: ComponentCompiler): BunPlugin {
   return {
     name: 'sokudo',
     setup(build) {
-      build.onResolve({ filter: /^(sokudo|pulse|pulse-framework)\/runtime(\/[a-z]+)?$/ }, (args) => {
+      build.onResolve({ filter: /^sokudo\/runtime(\/[a-z]+)?$/ }, (args) => {
         const file = runtimeFile(args.path);
         return file ? { path: file } : undefined;
       });

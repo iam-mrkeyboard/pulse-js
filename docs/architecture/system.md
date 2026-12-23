@@ -95,4 +95,4 @@ All modules together: 18,458 B minified, 7,233 B gzip (2026-12-18). Each page bu
 
 ## Dev server
 
-`server/dev-server.ts` serves pages compiled on request and an external hydration entry per page. It also serves the runtime by URL (`/runtime/*.js`, rewritten from `sokudo/runtime*` and legacy `pulse*` specifiers), compiled modules, and `public/`. A file watcher sends `css-update` for `.css` files and `full-reload` for everything else over `/__sokudo_hmr`. A `hot-update` path exists in the client but is never sent ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)). Routes and behavior are in [specs 07](../specs/07-dev-server.md).
+`server/dev-server.ts` serves pages compiled on request and an external hydration entry per page. It also serves the runtime by URL (`/runtime/*.js`, rewritten from `sokudo/runtime*`), compiled modules, and `public/`. A file watcher sends `css-update` for `.css` files and `full-reload` for everything else over `/__sokudo_hmr`. Routes and behavior are in [specs 07](../specs/07-dev-server.md).

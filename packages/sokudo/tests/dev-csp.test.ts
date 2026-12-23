@@ -100,7 +100,17 @@ describe('dev server without inline scripts', () => {
     const js = await (await fetch(base + '/__modules/src/pages/index.pulse')).text();
     expect(js).toContain("from '/runtime/core.js'");
     expect(js).toContain("from '/runtime/dom.js'");
-    expect(js).not.toMatch(/from\s*['"]pulse(-framework)?\/runtime/);
+    expect(js).not.toMatch(/from\s*['"]sokudo\//);
+  });
+
+  test('only file names say pulse', async () => {
+    const page = await (await fetch(base + '/')).text();
+    const urls = [...page.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1].replaceAll('&amp;', '&'));
+    const served = [page, ...await Promise.all([...urls, '/__modules/src/pages/index.pulse', '/runtime/core.js', '/runtime/dom.js', '/runtime/hydration.js', '/runtime/primitives/list.js', '/runtime/primitives/show.js']
+      .map(async (url) => (await fetch(base + url)).text()))];
+    served.push(ErrorOverlay.generateHTML({ type: 'compile', file: 'x.pulse', message: 'boom' } as any));
+    expect(served.length).toBeGreaterThan(9);
+    for (const text of served) expect(text.match(/.{0,40}(?<!\.)pulse.{0,20}/i)).toBeNull();
   });
 
   test('error overlay page has no inline script', async () => {
@@ -137,7 +147,6 @@ test('rewriteRuntimeImports maps every runtime entry', () => {
     "import { Show } from 'sokudo/runtime/show';",
     "const h = import('sokudo/runtime/hydration');",
     "import x from 'sokudo/runtime/other';",
-    "import { z } from 'pulse/runtime';",
     "const s = 'sokudo/runtime';",
   ].join('\n');
   expect(rewriteRuntimeImports(src)).toBe([
@@ -147,7 +156,6 @@ test('rewriteRuntimeImports maps every runtime entry', () => {
     "import { Show } from '/runtime/primitives/show.js';",
     "const h = import('/runtime/hydration.js');",
     "import x from 'sokudo/runtime/other';",
-    "import { z } from '/runtime/core.js';",
     "const s = 'sokudo/runtime';",
   ].join('\n'));
 });

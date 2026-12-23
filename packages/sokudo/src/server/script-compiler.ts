@@ -30,7 +30,7 @@ export interface ScriptFunction {
   changes: Map<string, number>;
 }
 
-const RUNTIME_SOURCE = /^(sokudo|pulse|pulse-framework)\/runtime(\/core)?$/;
+const RUNTIME_SOURCE = /^sokudo\/runtime(\/core)?$/;
 const isFunctionNode = (node: any) => node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
 /** Known from other frameworks. */
 const MISSING = new Set(['onMount', 'createStore', 'createResource', 'createDerived']);

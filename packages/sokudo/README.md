@@ -46,8 +46,6 @@ example to test on a phone. Behind a tunnel or a proxy with its own name, add th
 | `sokudo/compiler` | `ComponentCompiler`, `TemplateTransformer` |
 | `sokudo/cli` | CLI entry |
 
-The build and dev server also resolve the legacy `pulse/runtime*` and `pulse-framework/runtime*` specifiers for one release.
-
 ## Template syntax notes
 
 - `{expression}` is evaluated everywhere in markup, including `<pre>`, `<code>`,

@@ -1,6 +1,6 @@
 // ============================================================================
-// FILE: src/server/runtime/hmr-client.ts
-// Extracted from dev-server.ts - HMR client code generation
+// FILE: src/server/hmr-client.ts
+// The script that `sokudo dev` adds to pages: reloads them, and shows errors.
 // ============================================================================
 
 import type { SokudoConfig } from '../bundler/types';
@@ -16,7 +16,6 @@ export function generateHMRClientScript(): string {
     '  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";',
     '  const ws = new WebSocket(protocol + "//" + window.location.host + "/__sokudo_hmr");',
     '  let overlay = null;',
-    '  const hotModules = new Map();',
     '',
     '  ws.onopen = () => {',
     '    console.log("%c⚡ Sokudo HMR Connected", "color: #6b46c1; font-weight: bold;");',
@@ -37,10 +36,6 @@ export function generateHMRClientScript(): string {
     '        case "css-update":',
     '          console.log("%c🎨 CSS updated: " + data.path, "color: #8b5cf6;");',
     '          updateCSS(data.path);',
-    '          break;',
-    '        case "hot-update":',
-    '          console.log("%c🔥 Hot updating components...", "color: #f59e0b;");',
-    '          await hotUpdateComponents(data.modules);',
     '          break;',
     '        case "js-update":',
     '          console.log("%c⚡ JS updated: " + data.path, "color: #f59e0b;");',
@@ -71,29 +66,6 @@ export function generateHMRClientScript(): string {
     '    }, 1000);',
     '  };',
     '',
-    '  async function hotUpdateComponents(modules) {',
-    '    if (!modules || !Array.isArray(modules)) return;',
-    '    for (const module of modules) {',
-    '      try {',
-    '        const updated = await import("/__modules/" + module.file + "?t=" + Date.now());',
-    '        const elements = document.querySelectorAll("[data-component=\\"" + module.id + "\\"]");',
-    '        elements.forEach(el => {',
-    '          const props = el.__pulseProps || {};',
-    '          const newElement = updated.default(props);',
-    '          if (newElement instanceof HTMLElement) {',
-    '            el.replaceWith(newElement);',
-    '            newElement.__pulseProps = props;',
-    '            newElement.setAttribute("data-component", module.id);',
-    '          }',
-    '        });',
-    '        console.log("%c✓ Hot updated: " + module.file, "color: #10b981;");',
-    '      } catch (err) {',
-    '        console.error("%c✗ Hot update failed: " + module.file, "color: #ef4444;", err);',
-    '        window.location.reload();',
-    '      }',
-    '    }',
-    '  }',
-    '',
     '  function updateCSS(path) {',
     '    const links = document.querySelectorAll("link[rel=\\"stylesheet\\"]");',
     '    links.forEach(link => {',
@@ -110,7 +82,7 @@ export function generateHMRClientScript(): string {
     '    removeOverlay();',
     '    const errorData = err || { message: "Unknown error", file: "" };',
     '    overlay = document.createElement("div");',
-    '    overlay.id = "__pulse_error_overlay";',
+    '    overlay.id = "__sokudo_error_overlay";',
     '    overlay.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:999999;overflow:auto;font-family:monospace;color:white;padding:40px;box-sizing:border-box;";',
     '    const content = document.createElement("div");',
     '    content.style.cssText = "max-width:900px;margin:0 auto;";',
@@ -164,9 +136,6 @@ export function generateHMRClientScript(): string {
     '    };',
     '    showOverlay(error);',
     '  });',
-    '',
-    '  // Global helper for runtime to report errors',
-    '  window.__pulse_report_error = showOverlay;',
     '})();',
   ].join('\n');
 }

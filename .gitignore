@@ -30,9 +30,8 @@ yarn-debug.log*
 yarn-error.log*
 *.log
 
-# Sokudo build cache (any app); keep .pulse/ for legacy caches
+# Sokudo build cache (any app)
 .sokudo/
-.pulse/
 
 # VS Code extension compiled output (tsc -b client server)
 packages/vscode-extension/out/

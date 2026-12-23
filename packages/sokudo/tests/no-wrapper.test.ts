@@ -3,6 +3,7 @@
  * not exactly one element is marked by two comments (runtime/ranges.ts).
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import fs from 'node:fs';
 import { SokudoBundler } from '../src/bundler/index';
 import { createRoot, createSignal } from '../src/runtime/core';
 import { List } from '../src/runtime/primitives/list';
@@ -67,12 +68,18 @@ describe('markup', () => {
   test('no elements, classes or attributes are added', () => {
     for (const page of ['parents', 'events']) {
       const app = fx.app(page);
-      expect(app).not.toMatch(/pulse|sokudo|<slot|display/i);
+      expect(app).not.toMatch(/sokudo|<slot|display/i);
       expect(app.match(/<!--(\[1?|\]|)-->/g)!.length).toBe(app.match(/<!--/g)!.length);
     }
     // A comment that a template has itself could look like a marker.
     expect(fx.app('events')).not.toContain('[if');
     expect(fx.html('events')).not.toContain('stylesheet');
+  });
+
+  test('nothing the build writes says pulse', () => {
+    const files = [...new Bun.Glob('**/*.{html,js,css,json}').scanSync(fx.dist)];
+    expect(files.length).toBeGreaterThan(4);
+    for (const file of files) expect(fs.readFileSync(`${fx.dist}/${file}`, 'utf8').match(/.{0,40}(?<!\.)pulse.{0,20}/i)).toBeNull();
   });
 
   test('only handlers that can be in a range look for one', () => {

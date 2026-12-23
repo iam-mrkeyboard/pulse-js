@@ -1,6 +1,6 @@
 // ============================================================================
 // FILE: src/bundler/compiler/unified-parser.ts
-// Single, robust parser for all Pulse syntax
+// Splits a .pulse file into its sections
 // ============================================================================
 
 import * as acorn from 'acorn';
