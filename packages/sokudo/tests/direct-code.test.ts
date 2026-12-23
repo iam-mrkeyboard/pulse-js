@@ -275,11 +275,15 @@ describe('component children', () => {
   });
 });
 
+/** The names of the elements in the first <tag>, itself included. */
+const tagsIn = (html: string, tag: string) => [...new Set(new RegExp(`<${tag}\\b.*?</${tag}>`, 's').exec(html)![0].match(/(?<=<)\w[\w-]*/g))].sort();
+
 describe('tables and selects', () => {
   test('List and Show are marked with comments, between other rows, cells and options', async () => {
     const app = fx.app('table');
     // A browser moves an element that is not a row out of the table.
-    expect(app).not.toContain('<pulse-');
+    expect(tagsIn(app, 'table')).toEqual(['table', 'tbody', 'td', 'th', 'tr']);
+    expect(tagsIn(app, 'select')).toEqual(['option', 'select']);
     expect(app).toMatch(/<table class="data"><tbody><tr class="head">/);
     const hyd = await fx.hydrate('table');
     expect(hyd.errors).toEqual([]);
@@ -303,7 +307,7 @@ describe('tables and selects', () => {
 
   test('shapes are SVG elements, on the server and when added later', async () => {
     // A browser does not draw what is inside an unknown element in <svg>.
-    expect(fx.app('svg').replace(/<foreignobject>.*?<\/foreignobject>/is, '')).not.toContain('<pulse-');
+    expect(tagsIn(fx.app('svg').replace(/<foreignObject>.*?<\/foreignObject>/s, ''), 'svg')).toEqual(['circle', 'line', 'rect', 'svg']);
     const hyd = await fx.hydrate('svg');
     expect(hyd.errors).toEqual([]);
     const shapes = () => all('circle, rect, line').map((e) => `${e.localName} ${e.namespaceURI!.split('/').pop()} ${e.getAttribute('cx') || e.getAttribute('width') || e.getAttribute('x1')}`);

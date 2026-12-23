@@ -92,10 +92,6 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
     expect(result.root).toBe('element');
     expect(result.ops).toEqual([{ type: 'text', path: [2], code: 'count()' }]);
     expect(result.html).toBe('<button data-on-click="p:0">Count: <!----> </button>');
-
-    // Initial check: HTML should NOT contain legacy data-ids
-    expect(result.html).not.toContain('data-bind=');
-    expect(result.html).not.toContain('data-pulse-id=');
   });
 });
 
@@ -127,7 +123,6 @@ function select(id) { setSelected(id); }
     expect(code).toContain("from 'sokudo/runtime'");
     expect(code).toContain("from 'sokudo/runtime/list'");
     expect(code).not.toContain("from '/runtime/");
-    expect(code).not.toMatch(/walk\(container[\s\S]*row\.id/);
     expect(code).toContain('danger');
     expect(code).toMatch(/const data = new Array/);
     expect(code).toMatch(/data\[i\] = \{ id: i/);

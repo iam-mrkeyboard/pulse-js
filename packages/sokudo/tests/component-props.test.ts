@@ -44,7 +44,8 @@ describe('component props', () => {
     expect(app).toMatch(/<span class="live">1<!---->\/<!---->0<\/span>/);
     expect(app).toContain('<b class="item">a1</b>');
     expect(app).not.toContain('msg()');
-    expect(app).not.toContain('data-p-props');
+    // The page says nothing about props: they are in its code.
+    expect(new Set(app.match(/ data-[\w-]+/g))).toEqual(new Set([' data-p-key', ' data-on-click']));
   });
 
   test('props stay reactive after hydration (no replaceWith)', async () => {
