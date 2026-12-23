@@ -47,7 +47,9 @@ async function loadConfig(configPath?: string): Promise<SokudoConfig> {
 
 function cleanCommand(config: SokudoConfig) {
   const outDir = path.resolve(config.root, config.outDir);
-  if (!path.relative(outDir, config.root).startsWith('..')) throw new UsageError(`outDir is ${outDir}, which holds the whole project, so it was not deleted.`);
+  for (const [folder, what] of [[config.root, 'the whole project'], [config.srcDir, 'srcDir'], [config.pages.dir, 'the pages'], [config.publicDir, 'publicDir']]) {
+    if (!path.relative(outDir, path.resolve(config.root, folder)).startsWith('..')) throw new UsageError(`outDir is ${outDir}, which holds ${what}, so it was not deleted.`);
+  }
   for (const folder of [config.outDir, '.sokudo']) fs.rmSync(path.resolve(config.root, folder), { recursive: true, force: true });
   console.log(`  ${pc.green('✓')} Deleted ${config.outDir} and .sokudo`);
 }

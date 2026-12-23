@@ -120,9 +120,9 @@ export function logEvent(what: string, text: string, kind: 'done' | 'change' | '
 
 const OWN_CODE = path.dirname(import.meta.dir);
 
-/** An error, and where in the user's code it comes from. */
+/** An error, and the functions it comes from. A page runs as one generated file, whose lines say nothing. */
 export function logError(what: string, error: Error): void {
   logEvent(what, error.message.replace(/^Sokudo Error: /, ''), 'error');
   const calls = (error.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line) && !line.includes(OWN_CODE)).slice(0, 4);
-  if (calls.length) console.error(calls.map((line) => pc.dim(`      ${line.trim()}`)).join('\n'));
+  if (calls.length) console.error(calls.map((line) => pc.dim(`      ${line.trim().replace(/ \(\S*[\\/]\.sokudo[\\/].*\)$/, '')}`)).join('\n'));
 }

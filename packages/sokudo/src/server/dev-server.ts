@@ -336,11 +336,14 @@ export class DevServer {
   }
 
   private startFileWatcher(): void {
+    // What is installed, and what a build writes, is not the user's code.
+    const outDir = path.relative(this.config.root, path.resolve(this.config.root, this.config.outDir)) + path.sep;
+    const ignored = (file: string) => file.startsWith(outDir) || file.split(path.sep).some((name) => ['node_modules', '.git', '.sokudo'].includes(name));
     this.watcher.watch(
       this.config.root,
       {
         recursive: true,
-        ignored: ['**/node_modules/**', '**/.git/**', '**/dist/**'],
+        ignored,
         extensions: ['.pulse', '.ts', '.css', '.js']
       },
       (event) => {

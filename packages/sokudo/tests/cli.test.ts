@@ -151,6 +151,9 @@ describe('sokudo', () => {
       // Not the global fetch: in tests it is happy-dom's, which only opens pages of its own origin.
       const url = out.match(/http:\/\/\S+/)![0], open = async () => (await Bun.fetch(url)).text();
       await open();
+      // Files that Sokudo writes itself.
+      writeFiles(root, { '.sokudo/cache/entries/page.js': '1', 'dist/assets/page.js': '1' });
+      await Bun.sleep(150);
       fs.writeFileSync(page, '<h1>{missing}</h1>');
       await until(() => out.includes('changed'));
       await Bun.sleep(150);
@@ -171,6 +174,9 @@ describe('sokudo', () => {
     writeFiles(root, { 'all.config.ts': `export default { outDir: '.' };` });
     const { err, code } = await run('clean', '-c', 'all.config.ts');
     expect([code, err]).toEqual([1, `outDir is ${root}, which holds the whole project, so it was not deleted.`]);
+    // The same for a folder with the user's own files in it.
+    writeFiles(root, { 'all.config.ts': `export default { outDir: './src' };` });
+    expect((await run('clean', '-c', 'all.config.ts')).err).toBe(`outDir is ${root}/src, which holds srcDir, so it was not deleted.`);
     expect((await run('clean')).code).toBe(0);
     expect(fs.readdirSync(root).sort()).toEqual(['all.config.ts', 'sokudo.config.ts', 'src']);
   });

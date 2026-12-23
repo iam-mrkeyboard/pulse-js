@@ -44,6 +44,8 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Fixed
 
+- **`sokudo dev` reloads only for your files.** A `sokudo build` in another terminal reloaded the page, and so did a build with another `outDir` than `dist`. A project inside a folder named `dist` never reloaded.
+- **`sokudo clean` never deletes your own files.** With an `outDir` that holds the project, `srcDir`, the pages or `publicDir`, it stops and says so.
 - **The docs site and examples work with a screen reader and a keyboard** ([#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90)). Fields have labels, buttons have names, headings are in order, and all text has enough contrast. The page check in CI now looks for these with axe.
 - **The docs site says Sokudo, and says what is true** ([#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84)). It promised islands, TypeScript in `.pulse` files and hot updates in 100 ms, which do not exist yet. The start page now explains how to install Sokudo and write a first component. Posts from before v0.19 say that Sokudo was called Pulse.
 - **A static `style="…"` behaves like an inline style in production** ([#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10)). It used `!important`, so animations and `el.style` could not change it there, while in development they could.

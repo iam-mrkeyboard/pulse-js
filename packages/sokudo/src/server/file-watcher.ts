@@ -21,7 +21,8 @@ export class FileWatcher {
     dir: string,
     options: {
       extensions?: string[];
-      ignored?: string[];
+      /** Whether to leave out a file. Its path is relative to `dir`. */
+      ignored?: (file: string) => boolean;
       recursive?: boolean;
     },
     callback: (event: FileChangeEvent) => void,
@@ -35,16 +36,7 @@ export class FileWatcher {
 
           const fullPath = path.join(dir, filename);
 
-          // Check if file should be ignored (Manual path segment check)
-          if (options.ignored && options.ignored.length > 0) {
-            const parts = fullPath.split(path.sep);
-            const shouldIgnore = options.ignored.some(pattern => {
-              // Handle basic globs like **/node_modules/** by checking path usage
-              const cleanPattern = pattern.replaceAll('*', '').replaceAll('/', '');
-              return parts.includes(cleanPattern);
-            });
-            if (shouldIgnore) return;
-          }
+          if (options.ignored?.(filename)) return;
 
           // Check extension
           if (options.extensions?.length) {
@@ -69,7 +61,7 @@ export class FileWatcher {
 
       this.watchers.push(watcher);
     } catch (error: any) {
-      console.warn(`⚠️  Could not watch ${dir}:`, error.message);
+      console.warn(`  ⚠ Pages do not reload by themselves: could not watch ${dir}: ${error.message}`);
     }
   }
 
