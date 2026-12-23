@@ -58,13 +58,13 @@ describe('compileHandler', () => {
     expect(code('pick(item.x)', ['item', 'item'])).toBe('(e, item) => (pick(item.x))');
   });
 
-  test('invalid expressions fail the build instead of the page', () => {
+  test('invalid expressions fail the build instead of the page', async () => {
     const compiler = new ComponentCompiler(createDefaultConfig({}));
     for (const bad of ['a +', 'a b']) {
-      expect(compiler.compile('Bad.pulse', `<p>{${bad}}</p>`)).rejects.toThrow(/cannot compile template expression/);
-      expect(compiler.compile('Bad.pulse', `<p onClick={${bad}}></p>`)).rejects.toThrow(/cannot compile template expression/);
+      await expect(compiler.compile('Bad.pulse', `<p>{${bad}}</p>`)).rejects.toThrow(/cannot compile template expression/);
+      await expect(compiler.compile('Bad.pulse', `<p onClick={${bad}}></p>`)).rejects.toThrow(/cannot compile template expression/);
     }
-    expect(compiler.compile('Bad.pulse', '<script>const [n, setN] = createSignal(1);</script><p>{n +}</p>')).rejects.toThrow(/cannot compile/);
+    await expect(compiler.compile('Bad.pulse', '<script>const [n, setN] = createSignal(1);</script><p>{n +}</p>')).rejects.toThrow(/cannot compile/);
   });
 
   test('markup never carries code', () => {
