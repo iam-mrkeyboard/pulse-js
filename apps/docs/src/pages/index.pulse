@@ -28,7 +28,7 @@
           <span class="stat-label">JS on Static Pages</span>
         </div>
         <div class="stat">
-          <span class="stat-value">3.4KB</span>
+          <span class="stat-value">2.9KB</span>
           <span class="stat-label">JS on a Counter Page</span>
         </div>
         <div class="stat">
@@ -76,7 +76,7 @@ bun run dev</code></pre>
       <div class="feature-card">
         <div class="feature-icon">📦</div>
         <h3>Small Pages</h3>
-        <p>A page with a counter loads 3.4KB of JavaScript (gzipped), and a page without interactivity loads none.</p>
+        <p>A page with a counter loads 2.9KB of JavaScript (gzipped), and a page without interactivity loads none.</p>
       </div>
 
       <div class="feature-card">

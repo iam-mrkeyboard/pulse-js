@@ -35,6 +35,7 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$component: ['component', 'sokudo/runtime/dom'],
   _$slot: ['slot', 'sokudo/runtime/dom'],
   _$delegate: ['delegate', 'sokudo/runtime/dom'],
+  _$around: ['around', 'sokudo/runtime/dom'],
   _$List: ['List', 'sokudo/runtime/list'],
   _$Show: ['Show', 'sokudo/runtime/show'],
 };
@@ -203,11 +204,11 @@ export class TemplateCodegen {
           const each = this.following(op.each);
           const inner = this.row(op.row);
           const key = op.key ? `\n  key: (${op.row.as}${op.row.as === 'index' ? '' : ', index'}) => (${op.key}),` : '';
-          mounts += `${this.use('_$List')}({\n  ${this.place(target)},\n  each: () => ${each},${key}${inner.usesIndex ? '\n  index: true,' : ''}\n  adopt: true,\n  children: ${inner.code},\n});\n`;
+          mounts += `${this.use('_$List')}({\n  ${this.place(target)},\n  each: () => ${each},${key}${inner.usesIndex ? '\n  index: true,' : ''}\n  children: ${inner.code},\n});\n`;
           break;
         }
         case 'show':
-          mounts += `${this.use('_$Show')}({\n  ${this.place(target)},\n  when: () => ${this.following(op.when)},\n  adopt: true,\n  children: ${this.fragment(op.branch)},\n${
+          mounts += `${this.use('_$Show')}({\n  ${this.place(target)},\n  when: () => ${this.following(op.when)},\n  children: ${this.fragment(op.branch)},\n${
             op.fallback ? `  fallback: ${this.fallback(op.fallback)},\n` : ''}});\n`;
           break;
         case 'component': {

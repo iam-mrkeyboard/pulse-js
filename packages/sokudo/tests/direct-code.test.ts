@@ -351,13 +351,13 @@ describe('when the server page differs', () => {
     try {
       fx.app = (page) => app(page).replace('<i>b</i>1', '');
       const row = await fx.hydrate('damaged');
-      expect(row.errors.join()).toContain('List adopt error');
+      expect(row.errors.join()).toContain('Error in a <List> row');
       $('.inc')!.click();
       expect(texts('.r')).toEqual(['a2', 'b2']);
 
       fx.app = (page) => app(page).replace('<i>1</i>', '');
       const page = await fx.hydrate('broken');
-      expect(page.errors.join()).toContain('Hydration error');
+      expect(page.errors.join()).toContain('Error in <broken>');
       $('.inc')!.click();
       expect(texts('h1')).toEqual(['2']);
     } finally {
@@ -370,7 +370,7 @@ test('Show leaves its nodes alone while the condition stays true', () => {
   const [value, setValue] = createSignal(1);
   const host = document.createElement('div');
   let calls = 0;
-  Show({ host, when: () => value(), children: () => { calls++; return document.createElement('input'); } });
+  host.append(Show({ when: () => value(), children: () => { calls++; return document.createElement('input'); } }));
   const moved: number[] = [];
   const { insertBefore } = host;
   host.insertBefore = ((node: Node, ref: Node) => { moved.push(1); return insertBefore.call(host, node, ref); }) as any;

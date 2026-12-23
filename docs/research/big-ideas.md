@@ -30,7 +30,7 @@ These come from the research in this folder: [benchmarks](benchmarks.md), [perfo
 
 **Idea.** The compiler already knows which features each component uses. Split the runtime into small feature modules (`text`, `attr`, `events`, `list`, `show`, `component`, `adopt`) and import only those. Make it a rule that every future feature (stores, async, transitions, client router) is a module that costs nothing when unused. Add production-only stripping of development warnings and mangling of internal property names (Preact's method).
 
-Tracked in [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96).
+**Done in v0.20** ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)): the counter page is 2,938 B gzip and the whole runtime 5,580 B. What is left on that page is code it uses. The next step down is to ship only the interactive part of a page (islands, [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)).
 
 **Prove it.** Counter page under 2.5 KB gzip, docs site total JS down at least 30%, all tests green.
 
@@ -41,7 +41,7 @@ Tracked in [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96).
 **Idea.**
 
 - Add `benchmarks/size/` to measure the runtime, the counter page and the rivals.
-- In CI, fail any pull request that grows the counter page or runtime past the budget.
+- In CI, fail any pull request that grows the counter page or runtime past the budget. **Done in v0.20**: `packages/sokudo/tests/page-size.test.ts`.
 - `sokudo build` prints each page's JS and CSS size, gzip and brotli, and warns over a user-set budget.
 
 **Prove it.** CI fails on a deliberate 200-byte regression.

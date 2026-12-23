@@ -33,6 +33,8 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **CSS is written for browsers from mid-2024 on.** The build adds and keeps the prefixes they need.
 - **`sokudo dev` pages use the same stylesheet as a build**, and work under `default-src 'self'` too.
 - **Half the size, and a faster start.** The package is 2.4 MB instead of 5.4 MB, and has one dependency instead of five. `sokudo --version` takes 30 ms instead of 102 ms, and building an app of two pages 216 ms instead of 344 ms.
+- **Smaller pages** ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)). The whole runtime is 5.6 KB instead of 8.7 KB (compressed), and `examples/counter`'s page 2.9 KB instead of 3.4 KB. A page listens only for the events in its markup, and warnings for developers are only in development.
+- **A component that fails in the browser leaves the server's HTML on the page.** The page used to go blank. What the component had started, such as effects and timers with an `onCleanup`, is stopped.
 
 ### Fixed
 
@@ -49,6 +51,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Removed
 
+- **From the runtime**, code that no component used: `walk`, `template`, `insert`, `text`, `setAttribute`, `on`, `hydrateDOM`, `hydrateAll`, `P_KEY`, `P_SHOW` and `markKey`. Also `onMismatch` and selector strings in `hydrate(Component, element)`, and `host`, `initialNodes` and `adopt` in `List` and `Show`. Code that calls `List` or `Show` itself adds the nodes they return: `ul.append(List({ … }))`.
 - **The last Pulse names** ([#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83), [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15)). Only the `.pulse` extension stays.
   - Imports from `pulse/runtime` and `pulse-framework/runtime` worked in v0.19 and no longer do. Write `sokudo/runtime`.
   - A handler by its name in quotes, `data-on-click="save"`, does nothing any more. Write `onClick={save}`.

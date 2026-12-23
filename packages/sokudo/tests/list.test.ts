@@ -152,7 +152,7 @@ describe('List duplicate keys', () => {
       const host = document.createElement('tbody');
       document.body.appendChild(host);
       const [items, setItems] = createSignal([{ id: 1 }, { id: 1 }]);
-      List({
+      host.append(List({
         each: () => items(),
         key: (r: any) => r.id,
         children: (r: any) => {
@@ -160,8 +160,7 @@ describe('List duplicate keys', () => {
           tr.dataset.id = String(r.id);
           return tr;
         },
-        host,
-      } as any);
+      }));
       expect(warnings.some(w => w.includes('Duplicate key'))).toBe(true);
       host.remove();
     } finally {
@@ -176,7 +175,7 @@ describe('List item identity remount', () => {
     document.body.appendChild(host);
     const [items, setItems] = createSignal([{ id: 1, label: 'a' }]);
     let mounts = 0;
-    List({
+    host.append(List({
       each: () => items(),
       key: (r: any) => r.id,
       children: (r: any) => {
@@ -186,8 +185,7 @@ describe('List item identity remount', () => {
         el.dataset.id = String(r.id);
         return el;
       },
-      host,
-    } as any);
+    }));
     expect(mounts).toBe(1);
     expect(host.firstElementChild?.textContent).toBe('a');
     setItems([{ id: 1, label: 'b' }]);
@@ -202,7 +200,7 @@ describe('List item identity remount', () => {
     const row = { id: 1, label: 'a' };
     const [items, setItems] = createSignal([row]);
     let mounts = 0;
-    List({
+    host.append(List({
       each: () => items(),
       key: (r: any) => r.id,
       children: (r: any) => {
@@ -211,8 +209,7 @@ describe('List item identity remount', () => {
         el.textContent = r.label;
         return el;
       },
-      host,
-    } as any);
+    }));
     expect(mounts).toBe(1);
     setItems([row]); // same ref
     expect(mounts).toBe(1);

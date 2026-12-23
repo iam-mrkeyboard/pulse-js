@@ -1,0 +1,70 @@
+/** What the JavaScript of a page contains, and how much of it there may be. */
+import { expect, test } from 'bun:test';
+import path from 'node:path';
+import { createDefaultConfig } from '../src/bundler/types';
+import { ComponentCompiler } from '../src/server/component-compiler';
+import { runtimeDir, sokudoPlugin } from '../src/server/sokudo-plugin';
+
+/** Bundle this code as the build does for a page. */
+async function bundle(code: string, page = '') {
+  const entry = path.join(import.meta.dir, 'page-size-entry.js');
+  const result = await Bun.build({
+    entrypoints: [entry],
+    files: { [entry]: code, ...(page && { [path.join(import.meta.dir, 'Page.pulse')]: page }) },
+    target: 'browser',
+    format: 'esm',
+    minify: true,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    plugins: [{
+      name: 'pages in memory',
+      setup(build) {
+        if (page) build.onLoad({ filter: /Page\.pulse$/ }, async (args) => ({ contents: await new ComponentCompiler(createDefaultConfig()).compile(args.path, page), loader: 'js' }));
+      },
+    }, sokudoPlugin(new ComponentCompiler(createDefaultConfig()))],
+  });
+  const js = await result.outputs[0].text();
+  return { js, gzip: Bun.gzipSync(js, { level: 9 }).length };
+}
+
+const hydrate = (page: string) => `import { hydrate } from 'sokudo/runtime/hydration';\nimport Page from ${JSON.stringify(page)};\nhydrate(Page, document.getElementById('app'));`;
+const inPage = (page: string) => bundle(hydrate('./Page.pulse'), page);
+
+// When one of these fails, find out what was added and to which pages. Raise a limit only when that is worth it.
+test('size: the counter page and the whole runtime stay small', async () => {
+  const counter = await bundle(hydrate(path.resolve(import.meta.dir, '../../../examples/counter/src/pages/counter.pulse')));
+  expect(counter.gzip).toBeLessThan(2_950);
+  const files = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show'];
+  const runtime = await bundle(files.map((file) => `export * from ${JSON.stringify(path.join(runtimeDir(), `${file}.ts`))};`).join('\n'));
+  expect(runtime.gzip).toBeLessThan(5_750);
+});
+
+/** Text that only this part of the runtime has. */
+const LIST = 'list-error', SHOW = '<Show when>', RANGES = 'previousSibling;', EVENTS = 'data-on-', FIELDS = 'MutationObserver';
+
+test('a page gets only the parts it uses', async () => {
+  const parts = async (page: string) => { const { js } = await inPage(page); return [LIST, SHOW, EVENTS, FIELDS].filter((part) => js.includes(part)); };
+  const signal = '<script>const [n, setN] = createSignal([1]); setTimeout(() => setN([2]), 9);</script>';
+  expect(await parts(`${signal}<p>{n}</p>`)).toEqual([]);
+  expect(await parts(`${signal}<p onClick={() => setN([3])}>{n}</p>`)).toEqual([EVENTS]);
+  expect(await parts(`${signal}<List each={n} as="x"><p>{x}</p></List>`)).toEqual([LIST]);
+  expect(await parts(`${signal}<div><Show when={n}>yes</Show></div>`)).toEqual([SHOW]);
+  expect(await parts(`<script>const [s, setS] = createSignal('');</script><input bind:value={s}>`)).toEqual([FIELDS]);
+});
+
+test('a page listens only for the events in its markup', async () => {
+  const { js } = await inPage('<script>const [n, setN] = createSignal(0);</script><div><a onClick={() => setN(1)}>{n}</a><input onFocus={() => setN(2)} onInput={() => setN(3)}></div>');
+  expect(js).toMatch(/\(\["click","input"\],\["focus"\]\)/);
+  for (const other of ['submit', 'keydown', 'mouseenter', 'blur']) expect(js).not.toContain(other);
+});
+
+test('the search through ranges comes with the first handler that may need it', async () => {
+  const one = await inPage('<script>const [n, setN] = createSignal(0);</script><p onClick={() => setN(1)}>{n}</p>');
+  const several = await inPage('<script>const [n, setN] = createSignal(0);</script><p onClick={() => setN(1)}>{n}</p><p>two</p>');
+  expect([one, several].map(({ js }) => js.includes(RANGES))).toEqual([false, true]);
+});
+
+test('messages for developers are not in production, errors are', async () => {
+  const { js } = await inPage('<script>const [n, setN] = createSignal([1]);</script><List each={n} key="id"><Show when={1}><p onClick={() => setN([])}>x</p></Show></List>');
+  expect(js).toContain('[Sokudo] Error in');
+  expect(js.match(/console\.\w+/g)).toEqual(['console.error']);
+});

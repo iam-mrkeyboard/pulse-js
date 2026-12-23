@@ -32,7 +32,6 @@ export default function Todos(props) {
     end: _$e2,
     each: () => (todos()),
     key: (todo, index) => (todo.id),
-    adopt: true,
     children: (todo, index, _$s3, _$r4) => { // _$s3: the server's row, when hydrating
       const _$n5 = _$s3 || _$t6();
       const _$n7 = _$text(_$n5, _$n5.firstChild.nextSibling);
@@ -89,9 +88,10 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `safeUrl(value)` | Around the value of `href`, `src`, `action`, `formaction` and `data`. A `javascript:` URL becomes `about:blank#blocked`. |
 | `setField(el, name, value, server?)` | Writes `value`, `checked`, `selected` or `muted` as a property. When hydrating, it leaves a field the server already filled in, because the visitor can have changed it. |
 | `bindField(el, name, get, set, server?)` | `bind:value` and `bind:checked`. It listens on the field itself, so the signal is up to date when `on*` handlers run. |
-| `component(node, C, props, server?, row?)` | Renders `C` in place of `node`, or hydrates what starts at `node`. If that fails, it renders the component again. Returns its first node, and sets `row.end` if it is a range. |
+| `component(node, C, props, server?, row?)` | Renders `C` in place of `node`, or hydrates what starts at `node`. If that fails, it stops what the component started and renders it again. If that fails too, the nodes in the page stay. Returns its first node, and sets `row.end` if it is a range. |
 | `slot(start, end, children, server?)` | Puts the children a component received, a block or nodes, between two comments |
-| `List({ …, adopt: true })`, `Show({ …, adopt: true })` | `children` (and `fallback`) receive the server's node when there is one. A List row also receives its `row`. `index: true` says that a row shows its index. |
+| `List({ start, end, … })`, `Show({ start, end, … })` | The rows or the content are between these two comments. `children` (and `fallback`) receive the server's node when there is one. A List row also receives its `row`. `index: true` says that a row shows its index. |
+| `delegate(names, capture?, around?)` | Listens for the events in the component's markup, once per page. `capture` are those that do not bubble. `around` finds ranges, and only components with a reference that ends in `[` bring it. |
 | `createEffect` | Bindings of the component's root. An error in the first run fails the component. |
 
 `value`, `checked` and `disabled` are written as DOM properties, and `class` as `className` (as an attribute inside SVG).

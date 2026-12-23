@@ -18,10 +18,10 @@ Preact 11 (stable 2026-09-29, [InfoQ](https://infoq.com/news/2026/12/preact-11-s
 | Technique | Measured or estimated effect on the counter page (4,642 B gzip) | Verdict |
 | --- | --- | --- |
 | Split `mountPrimitives` in `dom.ts` into List, Show, child-component and adoption parts, and have the compiler import only the parts a component uses | `dom` is 4,267 B gzip alone; a counter needs template cloning, text bindings, delegation and root adoption. Estimate: page under 2.5 KB gzip | **Done**, 3,372 B with the larger new core ([0016](../decisions/0016-templates-as-dom-code.md), [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)) |
-| Remove the dead islands loader in `hydration.ts`, which also runs a DOM query on every page | Removes `hydrateAll` and its strings | **Adopt** (v0.19, [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)) |
-| Development warnings only in development (`if (__DEV__)` replaced at build time) | −12% measured, with terser | **Adopt** (v0.20) |
-| terser with several compress passes for the final build, or Bun's minifier once it matches | −6% measured | **Spike**: compare build time cost |
-| Mangle internal properties (`_hydrationNode`, `__pulseHandlers`, `__pulseAdopted`), Preact style | Not measured. These names appear 3–8 times each in the counter bundle. | **Adopt** for internal names. Contract names in [the contract](../architecture/compiler-runtime-contract.md) stay readable. |
+| Remove the dead islands loader in `hydration.ts`, which also runs a DOM query on every page | Removes `hydrateAll` and its strings | **Done** in v0.20 ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)) |
+| Development warnings only in development (`if (__DEV__)` replaced at build time) | −12% measured, with terser | **Done** in v0.20 |
+| terser with several compress passes for the final build, or Bun's minifier once it matches | −6% measured | **Rejected** for now: 2% on the v0.20 page |
+| Mangle internal properties (`prevReader`, `lastSource`, …), Preact style | −2.5% measured on the v0.20 page | **Rejected** for now: it needs an extra build step |
 | Shorter emitted attribute names (`data-on-click` → `data-c`) | Saves bytes in HTML and JS | **Skip** until the contract rename ([#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83)), then decide once |
 
 ### How Svelte and Solid grew

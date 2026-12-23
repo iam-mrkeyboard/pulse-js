@@ -24,7 +24,7 @@ The owner chose three areas where Sokudo must be clearly ahead of the frameworks
 | Area | Target for 1.0 | Today (v0.18.0) |
 | --- | --- | --- |
 | **Speed** | js-framework-benchmark keyed geometric mean at or below Solid's, measured in the same run on the same machine | 1.16× vanilla. Solid 1.9.3 scored 1.13× in the same run (2026-09-24, Chrome 151, 10 iterations, [results](../../benchmarks/js-framework-benchmark/RESULTS.md)). Not yet measured against Solid 2. |
-| **Size** | All client runtime modules together ≤ 6 KB gzip. Pages load only the modules they import. | 18,458 B minified / 7,233 B gzip (`gzip -9`, all modules in one bundle, measured 2026-12-18) |
+| **Size** | All client runtime modules together ≤ 6 KB gzip. Pages load only the modules they import. | 13,447 B minified / 5,580 B gzip (`bun benchmarks/runtime-size.ts`, measured 2026-12-23) |
 | **Zero JS by default** | Static pages ship 0 bytes of JS. Interactive pages hydrate only their interactive components (islands, [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)). | Static pages ship 0 JS (17 of the 30 docs pages). An interactive page hydrates the whole page. |
 | **Security by default** | Development and production output pass `default-src 'self'` with no configuration, and no nonce, hash, `unsafe-inline` or `unsafe-eval` | Production passes since v0.18.0 (30 of 30 docs pages, 0 violations). The dev server runs scripts under `script-src 'self'`. |
 
@@ -90,7 +90,7 @@ A minor release (`0.x.0`) may break public APIs. Every break is listed in the CH
 - **Expression table.** The list of closures the compiler emits for a component's template expressions. Markup refers to them by `tag:index`, so the browser never evaluates code from strings.
 - **Primitive.** A built-in template element with runtime behavior: `<List>` (keyed list rendering) and `<Show>` (conditional rendering).
 - **SSR.** Server-side rendering. The build runs each page's components once to produce its HTML.
-- **SSR markers.** `data-p-*` attributes in server-rendered HTML that tell hydration which nodes to adopt.
+- **SSR markers.** What the server adds to the HTML for hydration: comments around ranges, and `data-p-key` on List rows.
 - **Hydration.** Attaching bindings and event handlers to server-rendered DOM, instead of building it again.
 
 ## Requirements for every feature

@@ -180,7 +180,7 @@ test('development checks are not in production files (#36)', async () => {
 test('a random mix of changes keeps the rows of keys that stay', () => {
   const host = document.createElement('div');
   const [items, setItems] = createSignal<number[]>([]);
-  List({ host, each: items, key: (i) => i, children: (i) => Object.assign(document.createElement('p'), { textContent: String(i) }) });
+  host.append(List({ each: items, key: (i) => i, children: (i) => Object.assign(document.createElement('p'), { textContent: String(i) }) }));
   let seed = 7;
   const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
   const nodes = new Map<string, Element>();

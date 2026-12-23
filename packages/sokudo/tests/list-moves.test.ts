@@ -25,13 +25,15 @@ const kept = (from: string, to: string) => [...new Set(from)].reduce((sum, lette
 /** A list of letters. `ranges` makes each row two nodes between comments. */
 function list(from: string, keyed: boolean, ranges: boolean) {
   const host = document.createElement('div');
+  host.innerHTML = '<!--[--><!--]-->';
   const [items, setItems] = createSignal([...from]);
   let moves = 0, live = 0;
   const stop = createRoot((dispose) => {
-    host.append(List({
+    List({
+      start: host.firstChild!,
+      end: host.lastChild!,
       each: items,
       key: keyed ? (item) => item : undefined,
-      adopt: true,
       children: (item, _index, _server, row?: Row) => {
         live++;
         onCleanup(() => live--);
@@ -43,7 +45,7 @@ function list(from: string, keyed: boolean, ranges: boolean) {
         part.append(start, element, 'x', (row!.end = document.createComment(']')));
         return start;
       },
-    }));
+    });
     return dispose;
   });
   const insert = host.insertBefore.bind(host);
@@ -75,7 +77,7 @@ describe('every change between small lists', () => {
         const rows = list(from, true, ranges), before = rows.elements(), change = `${from} → ${to}`;
         rows.set([...to]);
         same(change, 'order', rows.text(), to);
-        if (ranges) same(change, 'nodes', rows.nodes(), '[ix]'.repeat(to.length) + 'List');
+        if (ranges) same(change, 'nodes', rows.nodes(), `[${'[ix]'.repeat(to.length)}]`);
         rows.elements().forEach((el, i) => { if (from.includes(to[i])) same(change, `row ${to[i]} kept`, before.indexOf(el), from.indexOf(to[i])); });
         same(change, 'rows alive', rows.live, to.length);
         // Only the needed moves. When rows trade places and those between them are new or gone, one more is fine.

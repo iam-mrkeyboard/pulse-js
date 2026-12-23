@@ -1,122 +1,16 @@
 // ============================================================================
 // FILE: src/runtime/dom.ts
-// Efficient DOM Runtime using Template Cloning and Path Traversal.
+// What compiled components call to make, bind and update DOM nodes, and to handle events.
 //
-// Compiled components call the helpers in "Helpers for compiled components".
 // Markup refers to event handlers by "<tag>:<index>"; this runtime never turns
 // strings into code (no eval / new Function), so pages run under a CSP without
 // 'unsafe-eval'.
 // ============================================================================
 
-import { createEffect, report, untrack, type Accessor } from './core.js';
+import { attempt, createEffect, logError, report, untrack } from './core.js';
 import { around, isRendered, moveRange, rangeEnd } from './ranges.js';
 
-export { rangeEnd };
-
-// ----------------------------------------------------------------------------
-// Template Management
-// ----------------------------------------------------------------------------
-
-const templateCache = new Map<string, HTMLTemplateElement>();
-
-export function template(html: string): () => Node {
-  return () => {
-    let t = templateCache.get(html);
-    if (!t) {
-      t = document.createElement('template');
-      t.innerHTML = html;
-      templateCache.set(html, t);
-    }
-    return t.content.cloneNode(true);
-  };
-}
-
-// ----------------------------------------------------------------------------
-// Path Traversal
-// ----------------------------------------------------------------------------
-
-export function walk(root: Node, path: number[]): Node {
-  let el = root;
-  for (const index of path) {
-    // For template clones, looking at content vs just node
-    // Usually root is a DocumentFragment from cloneNode(true).
-    // So we treat root as the fragment.
-
-    // Safety check
-    if (!el) throw new Error(`Sokudo Runtime: Invalid path traversal at index ${index}`);
-
-    // We assume compiled paths use childNodes access
-    el = el.childNodes[index];
-  }
-  return el;
-}
-
-// ----------------------------------------------------------------------------
-// DOM Operations
-// ----------------------------------------------------------------------------
-
-// Robust Insert
-export function insert(parent: Node, accessor: Accessor<any>, marker: Node | null = null) {
-  let current: Node | Array<Node> | string = '';
-  let currentNode: Node | null = null; // Track the DOM node we created
-
-  createEffect(() => {
-    const value = accessor();
-
-    // Case 1: Simple Text/Number
-    if (typeof value === 'string' || typeof value === 'number') {
-      const str = String(value);
-      if (current === str && currentNode) return;
-
-      // If we already have a text node, update it
-      if (currentNode && currentNode.nodeType === 3) {
-        currentNode.nodeValue = str;
-      } else {
-        // Replace whatever we had with a new text node
-        const newNode = document.createTextNode(str);
-        if (currentNode) {
-          parent.replaceChild(newNode, currentNode);
-        } else {
-          parent.insertBefore(newNode, marker);
-        }
-        currentNode = newNode;
-      }
-      current = str;
-    }
-    // Case 2: Null/Undefined (Clear)
-    else if (value === null || value === undefined) {
-      if (currentNode) {
-        parent.removeChild(currentNode);
-        currentNode = null;
-      }
-      current = '';
-    }
-  });
-}
-
-// Simplified 'insert' for Phase 2 starter.
-// This version handles Text updates efficiently, which is 90% of use cases.
-export function text(node: Node, accessor: Accessor<any>) {
-  createEffect(() => {
-    const value = accessor();
-    node.textContent = String(value);
-  });
-}
-
-export function setAttribute(node: Element, name: string, accessor: Accessor<any>) {
-  createEffect(() => {
-    const value = accessor();
-    if (value === null || value === undefined) {
-      node.removeAttribute(name);
-    } else {
-      node.setAttribute(name, String(value));
-    }
-  });
-}
-
-export function on(node: Node, eventName: string, handler: (e: Event) => void) {
-  node.addEventListener(eventName, handler);
-}
+export { around, rangeEnd };
 
 // ----------------------------------------------------------------------------
 // Helpers for compiled components (see server/template-codegen.ts)
@@ -156,7 +50,7 @@ export const str = (value: any) => value == null || value === false ? '' : value
 /** Report an error in a template expression. Returns it, so the next value counts as new. */
 export function fail(error: unknown, text?: Text) {
   if (text) text.data = '';
-  console.error('[Sokudo] Error in a template expression:', error);
+  logError('a template expression', error);
   return error;
 }
 
@@ -180,16 +74,16 @@ export function component(node: Node, Component: (props: any) => Node, props: an
   if (!node) throw new Error('The page does not match the component');
   try {
     if (server && isRendered(node)) props._hydrationNode = node;
-    const root = Component(props);
+    const root = attempt(() => Component(props));
     if (root && root !== node) {
-      if (props._hydrationNode) console.warn(`[Sokudo] Hydration mismatch in <${Component.name}>: component returned a new tree.`);
+      if (process.env.NODE_ENV !== 'production' && props._hydrationNode) console.warn(`[Sokudo] <${Component.name}> did not use the nodes the server rendered.`);
       const first = root.nodeType === 11 ? root.firstChild! : root, last = rangeEnd(node);
       if (last !== node) moveRange(node.nextSibling!, last);
       (node as ChildNode).replaceWith(root);
       node = first;
     }
   } catch (error) {
-    console.error(`[Sokudo] Failed to mount <${Component?.name}>:`, error);
+    logError(`<${Component?.name}>`, error);
     // The server's HTML may differ from what the component expects: build it again.
     if (props._hydrationNode) {
       props._hydrationNode = undefined;
@@ -278,9 +172,9 @@ export function bindField(el: any, name: 'value' | 'checked', get: () => any, se
 // ----------------------------------------------------------------------------
 // Global Event Delegation
 // ----------------------------------------------------------------------------
-const DELEGATED_EVENTS = ['click', 'input', 'change', 'submit', 'keydown', 'keyup', 'focus', 'blur'];
-/** Events that do not bubble: delegated in the capture phase. */
-const NON_BUBBLING = new Set(['focus', 'blur', 'mouseenter', 'mouseleave', 'pointerenter', 'pointerleave', 'load', 'error', 'scroll', 'toggle', 'invalid']);
+
+/** What the page listens for. It is on the document, for pages with more than one copy of this file. */
+type Listening = Set<string> & { around?: typeof around };
 
 /** A component's event handlers: `__px` on its root, and on every row of it that a handler reads. */
 type Handlers = { t: string; x: ((event: Event, ...row: any[]) => any)[] };
@@ -295,7 +189,7 @@ function handlerOf(el: Element, ref: string): ((event: Event) => any) | undefine
   // "<tag>:<index>[" when that component or row can be a range, which takes longer to find.
   const [tag, index] = ref.split(':'), inRange = ref.endsWith('[');
   let handlers: Handlers | undefined, row: HandlerRow | undefined;
-  for (let node: any = el; node && !handlers; node = inRange ? around(node) : node.parentNode) {
+  for (let node: any = el; node && !handlers; node = inRange ? (document as any).__sokudoEvents.around(node) : node.parentNode) {
     if (node.__px?.t === tag) handlers = node.__px;
     else if (node.__pctx?.handlers.t === tag) handlers = (row = node.__pctx as HandlerRow).handlers;
   }
@@ -319,7 +213,7 @@ function handleEvent(event: Event) {
     if (ref === null) continue;
     const handler = handlerOf(el, ref);
     if (typeof handler === 'function') found.push([el, handler]);
-    else console.warn(`Sokudo: Handler '${ref}' not found`, el);
+    else if (process.env.NODE_ENV !== 'production') console.warn(`[Sokudo] No handler ${ref} for`, el);
   }
   for (const [element, handler] of found) {
     Object.defineProperty(event, 'currentTarget', { configurable: true, value: element });
@@ -334,41 +228,20 @@ function handleEvent(event: Event) {
 }
 
 /**
- * Listen for `names` at the document (once per type per document). Compiled
- * components call this with the event types their markup uses, so any
- * `on<event>` works, not only the default set.
+ * Listen at the document for the events a component's markup uses. `capture` are those that do
+ * not bubble. Components with handlers that may belong to a range also give `around`, so that
+ * only they bring it along.
  *
- * Registration is allowed even while `__SOKUDO_SSR__` is set (happy-dom during
- * `renderPageStrict`): the first import of this module can happen during SSR in
- * tests/builds, and skipping then would leave the shared document with no
- * listeners after the flag clears. `handleEvent` no-ops under SSR instead.
+ * Under `__SOKUDO_SSR__` it listens too: tests and builds can import a component first while
+ * rendering, and use it later. `handleEvent` does nothing while that is set.
  */
-export function delegate(names: string[]) {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const doc = document as any;
-  const seen: Set<string> = doc.__sokudoEvents || (doc.__sokudoEvents = new Set());
-  for (const evt of names) {
-    if (seen.has(evt)) continue;
-    seen.add(evt);
-    document.addEventListener(evt, handleEvent, { capture: NON_BUBBLING.has(evt), passive: false });
+export function delegate(names: string[], capture: string[] = [], findAround?: typeof around) {
+  if (typeof document === 'undefined') return;
+  const listening: Listening = ((document as any).__sokudoEvents ||= new Set());
+  if (findAround) listening.around = findAround;
+  for (const name of [...names, ...capture]) {
+    if (listening.has(name)) continue;
+    listening.add(name);
+    document.addEventListener(name, handleEvent, { capture: capture.includes(name), passive: false });
   }
 }
-
-// Hydration Helper (prefer runtime/hydration.ts for full adopt-and-bind API)
-export function hydrateDOM(Component: any, container: HTMLElement) {
-  const hydrationRoot = container.firstElementChild as HTMLElement | null;
-  if (hydrationRoot) {
-    Component({ _hydrationNode: hydrationRoot });
-  } else {
-    console.warn('Sokudo Hydration: No SSR root found, falling back to mount.');
-    const node = Component();
-    container.appendChild(node);
-  }
-}
-
-// Initialize Delegation for the default event set (once per document, even if
-// several runtime copies load; never while server-rendering).
-delegate(DELEGATED_EVENTS);
-
-// Re-export adopt-and-bind API (dev-server historically imported hydrate from dom.js).
-export { hydrate, hydrateAll, renderToString } from './hydration.js';

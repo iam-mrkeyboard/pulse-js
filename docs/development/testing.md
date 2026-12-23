@@ -73,4 +73,3 @@ The token can only read. Actions are pinned by commit, with the version in a com
 **Missing, and tracked:**
 
 - **Tooling ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)):** lint and format, test coverage, Windows and macOS, and the VS Code extension build.
-- **Size budget ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96), [big ideas](../research/big-ideas.md#2-a-size-budget-that-fails-the-build)):** fail when the runtime or counter page grows.

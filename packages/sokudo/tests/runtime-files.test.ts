@@ -24,8 +24,8 @@ test('List, Show and bindings react to a signal of the core file', async () => {
   const text = document.createTextNode(''), list = document.createElement('div'), show = document.createElement('div');
   const el = (content: string) => Object.assign(document.createElement('p'), { textContent: content });
   bind(() => { text.data = String(n()); });
-  List({ host: list, each: () => Array.from({ length: n() }, (_, i) => i), children: (i: number) => el(String(i)) });
-  Show({ host: show, when: () => n() > 1, children: () => el('yes') });
+  list.append(List({ each: () => Array.from({ length: n() }, (_, i) => i), children: (i: number) => el(String(i)) }));
+  show.append(Show({ when: () => n() > 1, children: () => el('yes') }));
   expect([text.data, list.textContent, show.textContent]).toEqual(['1', '0', '']);
   setN(3);
   expect([text.data, list.textContent, show.textContent]).toEqual(['3', '012', 'yes']);
