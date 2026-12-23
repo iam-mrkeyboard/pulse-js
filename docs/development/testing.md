@@ -11,6 +11,8 @@
 | Framework build | `bun run build:sokudo` | The published `dist/`: library, compiler, CLI, browser runtime, declarations |
 | App builds | `bun run build:docs && bun run build:examples` | All 30 docs pages and the counter example, built with the workspace framework. This is the widest integration test. |
 
+What to run before a version is tagged, with the speed comparison, is in [testing before a release](release-testing.md).
+
 Run one file with `bun test packages/sokudo/tests/list.test.ts`, or one test by name with `bun test -t "swap reuses both nodes"`.
 
 ## What the test files cover
