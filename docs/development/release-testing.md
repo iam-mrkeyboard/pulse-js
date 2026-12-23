@@ -116,12 +116,27 @@ EOF
 bash $BENCH/run.sh 3 > $BENCH/progress.log 2>&1 &
 ```
 
-It takes about 20 minutes a round, so an hour for three. `ls $BENCH/runs/*/ | grep -c json` counts to 162, and `cat $BENCH/progress.log` shows what failed.
+It takes about 20 minutes a round, so an hour for three. `ls $BENCH/runs/*/ | grep -c json` counts to 162, and `cat $BENCH/progress.log` shows what failed. Chrome sometimes stops while it records 10,000 rows (`IO.read: Read failed`). Start `run.sh 3` again: it only repeats what is missing.
+
+On a laptop, plug in the charger. On battery the processor is slower.
+
+Then measure memory and size, about 20 minutes. Speed does not matter here, so you can use the machine again:
+
+```bash
+mkdir -p $BENCH/runs/memory
+cd $BENCH/jsfb/webdriver-ts
+for b in 21_ 22_ 25_ 40_; do for e in vanillajs sokudo-now sokudo-last now-solid now-svelte now-astro; do
+  LANG=en_US.UTF-8 node dist/benchmarkRunner.js --headless --chromeBinary $CHROME --count 3 --benchmark $b --framework keyed/$e >> $BENCH/runs.log 2>&1 || echo "FAILED: $b $e"
+done; done
+cp results/{vanillajs,sokudo-now,sokudo-last,now-solid,now-svelte,now-astro}-*_{21,22,25,41,42}_*.json $BENCH/runs/memory/
+cd -
+```
 
 ### Read the result
 
 ```bash
 bun benchmarks/js-framework-benchmark/summary.ts $BENCH/runs/1 $BENCH/runs/2 $BENCH/runs/3
+bun benchmarks/js-framework-benchmark/summary.ts $BENCH/runs/memory
 ```
 
 The first table counts: total time, where 1.00× is plain JavaScript and lower is better.
@@ -144,7 +159,7 @@ A [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) of Cla
 
 - **Pick the branch** when you start the session. It uses the default branch otherwise.
 - **Bun can fail to download packages** through the cloud's network proxy. Without the packages nothing here works, so stop and fix that first.
-- **The processor may be shared** with other machines, so look at the rounds even more carefully.
+- **The processor is shared** with other machines. When we tried it, two identical copies of v0.19 differed by up to 9%, so section 3 cannot show a difference of 5% there. Run section 2 in the cloud, and section 3 on your own machine.
 
 ## When is it good enough?
 
