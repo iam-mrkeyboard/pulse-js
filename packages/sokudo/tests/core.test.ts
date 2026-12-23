@@ -68,7 +68,7 @@ describe('Sokudo Core Reactivity', () => {
     // Actually, createEffect runs synchronously initially. 
     // Then setting 1, 2, 3 should trigger scheduler. 
     // Scheduler deduplicates/batches? 
-    // Pulse scheduler implemented in previous steps uses queueMicrotask and Set.
+    // The scheduler implemented in previous steps uses queueMicrotask and Set.
     // So it should run ONCE for the final value.
     expect(runs).toBe(2);
     expect(count()).toBe(3);

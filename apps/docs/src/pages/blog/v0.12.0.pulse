@@ -1,5 +1,6 @@
 <script>
   import Navbar from '../../components/Navbar.pulse';
+  import OldName from '../../components/OldName.pulse';
   import Footer from '../../components/Footer.pulse';
 </script>
 
@@ -7,6 +8,7 @@
 
 <main class="page">
   <div class="content">
+    <OldName />
     <div class="header">
       <span class="date">January 25, 2026</span>
       <h1>Pulse v0.12.0 Released</h1>

@@ -5,7 +5,7 @@
 <footer class="footer">
   <div class="container">
     <div class="content">
-      <div class="logo">⚡ Pulse</div>
+      <div class="logo">⚡ Sokudo</div>
       <p class="copyright">© {year} Sokudo Framework. Open Source.</p>
     </div>
     <div class="links">

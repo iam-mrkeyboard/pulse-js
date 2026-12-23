@@ -19,7 +19,7 @@
   
   <article class="content">
     <h1>Forms & Two-Way Binding</h1>
-    <p class="lead">Build interactive forms with Pulse's reactive two-way binding. Connect form inputs directly to signals for seamless data flow.</p>
+    <p class="lead">Build interactive forms with two-way binding. Connect form inputs directly to signals for seamless data flow.</p>
 
     <section id="text-inputs">
       <h2>Text Inputs</h2>

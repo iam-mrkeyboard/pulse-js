@@ -1,5 +1,5 @@
 /**
- * CSP safety: Pulse must never turn strings into code in the browser (no eval,
+ * CSP safety: Sokudo must never turn strings into code in the browser (no eval,
  * no new Function), so pages run under `script-src 'self'` without 'unsafe-eval'.
  * Template expressions are compiled to code (see template-codegen.ts).
  */

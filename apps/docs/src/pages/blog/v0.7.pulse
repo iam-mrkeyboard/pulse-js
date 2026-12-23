@@ -1,11 +1,13 @@
 <script>
   import Navbar from '../../components/Navbar.pulse';
+  import OldName from '../../components/OldName.pulse';
 </script>
 
 <Navbar />
 
 <main class="page">
   <div class="content">
+    <OldName />
     <a href="/blog" class="back">← Back to Blog</a>
     
     <h1>Pulse v0.7.0: The Islands Architecture</h1>

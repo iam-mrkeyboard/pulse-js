@@ -83,8 +83,8 @@ function App() {
 
   const jumbo = document.createElement("div");
   jumbo.className = "jumbotron";
-  jumbo.innerHTML = `<div class="row"><div class="col-md-6"><h1>Pulse ("keyed")</h1></div><div class="col-md-6"><div class="row" id="pulse-btns"></div></div></div>`;
-  const btnRow = jumbo.querySelector("#pulse-btns");
+  jumbo.innerHTML = `<div class="row"><div class="col-md-6"><h1>Sokudo, by hand ("keyed")</h1></div><div class="col-md-6"><div class="row" id="sokudo-btns"></div></div></div>`;
+  const btnRow = jumbo.querySelector("#sokudo-btns");
   btnRow.appendChild(Button("run", "Create 1,000 rows", run));
   btnRow.appendChild(Button("runlots", "Create 10,000 rows", runLots));
   btnRow.appendChild(Button("add", "Append 1,000 rows", add));

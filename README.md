@@ -14,7 +14,7 @@ Sokudo is **pre-1.0**. A minor release may break APIs, always with a migration n
 ## Features
 
 - **Fine-grained reactivity.** Signals update the DOM nodes that depend on them. There is no virtual DOM, and a component function runs once.
-- **Zero JS for static pages.** A page whose components use no signals, effects, handlers or `bind:` ships HTML and CSS only (18 of the 27 docs pages).
+- **Zero JS for static pages.** A page whose components use no signals, effects, handlers or `bind:` ships HTML and CSS only (19 of the 27 docs pages).
 - **Server-rendered, then adopted.** Every page is rendered at build time. Interactive pages hydrate the existing DOM instead of rebuilding it.
 - **Strict CSP by default.** Template expressions compile to closures, with no `eval` or `new Function`. Component CSS is a linked stylesheet. Production pages pass `default-src 'self'` with no nonce, hash or setting.
 - **Scoped styles.** `<style>` in a component applies to that component.

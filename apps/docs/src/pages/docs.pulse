@@ -1,7 +1,5 @@
 <script>
   import Navbar from '../components/Navbar.pulse';
-  
-  const [showCode, setShowCode] = createSignal(true);
 </script>
 
 <Navbar />
@@ -9,7 +7,7 @@
 <main class="docs-page">
   <aside class="sidebar">
     <div class="sidebar-header">
-      <span class="logo">⚡ Pulse</span>
+      <span class="logo">⚡ Sokudo</span>
       
     </div>
     
@@ -42,16 +40,66 @@
   <article class="content">
     <!-- Introduction -->
     <section id="introduction">
-      <h1>Getting Started with Pulse</h1>
-      <p class="lead">Welcome to Sokudo - the modern web framework designed for speed, simplicity, and developer experience. Built from the ground up for Bun, Sokudo delivers blazing-fast development and production builds.</p>
+      <h1>Getting Started with Sokudo</h1>
+      <p class="lead">Sokudo is a web framework for Bun. You write components in <code>.pulse</code> files, and it builds them into HTML pages with only the JavaScript they need.</p>
       
       <div class="info-box highlight">
         <div class="info-icon">🚀</div>
         <div>
           <h4>Why Sokudo?</h4>
-          <p>Sokudo combines the best ideas from React, Svelte, and Solid into a cohesive framework. A page without interactivity ships no JavaScript. Fine-grained reactivity means surgical DOM updates without virtual DOM overhead.</p>
+          <p>A page without interactivity ships no JavaScript. In the others, a change updates only the text and attributes that show it, without a virtual DOM.</p>
         </div>
       </div>
+    </section>
+
+    <section id="installation">
+      <h2>Installation</h2>
+      <p>You need <a href="https://bun.sh">Bun</a> 1.4 or newer. This makes a new app in the folder <code>my-app</code> and starts it on <code>http://localhost:3000</code>:</p>
+      <pre><code>bun create sokudo my-app
+cd my-app
+bun install
+bun run dev</code></pre>
+      <p>The page reloads when you save a file. <code>bun run build</code> writes the finished site to <code>dist/</code>, and <code>bun run preview</code> shows it.</p>
+    </section>
+
+    <section id="project-structure">
+      <h2>Project Structure</h2>
+      <pre><code>my-app/
+├── public/              files to copy as they are
+├── src/
+│   ├── components/
+│   │   └── Counter.pulse
+│   └── pages/
+│       ├── index.pulse    /
+│       └── counter.pulse  /counter
+├── sokudo.config.ts     settings
+└── tsconfig.json</code></pre>
+      <p>Each file in <code>src/pages/</code> is a page: <code>about.pulse</code> is <code>/about</code>, and <code>blog/first.pulse</code> is <code>/blog/first</code>.</p>
+    </section>
+
+    <section id="first-component">
+      <h2>Your First Component</h2>
+      <p>A component is a script, HTML and CSS in one file. Save this as <code>src/components/Likes.pulse</code>:</p>
+      <pre><code is:raw>&lt;script&gt;
+  const { start = 0 } = props;
+  const [likes, setLikes] = createSignal(start);
+&lt;/script&gt;
+
+&lt;button onClick={() =&gt; setLikes(likes() + 1)}&gt;♥ {likes}&lt;/button&gt;
+
+&lt;style&gt;
+  button { color: crimson; }
+&lt;/style&gt;</code></pre>
+      <p>Then use it in <code>src/pages/index.pulse</code>:</p>
+      <pre><code is:raw>&lt;script&gt;
+  import Likes from '../components/Likes.pulse';
+&lt;/script&gt;
+
+&lt;main&gt;
+  &lt;h1&gt;Hello&lt;/h1&gt;
+  &lt;Likes start={5} /&gt;
+&lt;/main&gt;</code></pre>
+      <p>In the script, <code>likes()</code> reads the signal and <code>setLikes</code> changes it. In the HTML, <code is:raw>{likes}</code> is enough. Next: <a href="/docs/reactivity">reactivity</a> and <a href="/docs/components">components</a>.</p>
     </section>
   </article>
 </main>
@@ -151,6 +199,31 @@
     margin: 0 0 15px;
     color: #0f172a;
     line-height: 1.2;
+  }
+
+  h2 {
+    font-size: 1.6rem;
+    margin: 0 0 15px;
+    color: #0f172a;
+  }
+
+  section > p {
+    color: #475569;
+    line-height: 1.7;
+  }
+
+  section a {
+    color: #7c3aed;
+  }
+
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    overflow-x: auto;
+    line-height: 1.6;
+    font-size: 0.9rem;
   }
 
   .lead {
