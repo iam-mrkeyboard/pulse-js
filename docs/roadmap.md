@@ -53,7 +53,7 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 Every issue is fixed ([review](reviews/0.19.0.md)).
 
 
-### v0.20 Published as Sokudo (11)
+### v0.20 Published as Sokudo (10)
 
 - [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
 - [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
@@ -65,7 +65,6 @@ Every issue is fixed ([review](reviews/0.19.0.md)).
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
 - [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96) Runtime: every interactive page ships unused code (dead islands loader, List/Show)
 - [#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124) List: swapping two rows looks at every row between them
-- [#125](https://github.com/iam-mrkeyboard/pulse-js/issues/125) Clearing rows is 17% slower than in v0.18 for code that calls the runtime directly
 
 ### v0.21 Developer experience (14)
 

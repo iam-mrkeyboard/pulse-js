@@ -121,15 +121,14 @@ function track(source: Source) {
   source.lastReader = link;
 }
 
-/** Unsubscribe `link` and every source after it. */
-function unlink(link: Link | null) {
-  for (; link; link = link.nextSource) {
+/** Unsubscribe `first` and every source after it. Only called with a link: see `execute`. */
+function unlink(first: Link) {
+  for (let link: Link | null = first; link; link = link.nextSource) {
     const { source, prevReader, nextReader } = link;
     if (nextReader) nextReader.prevReader = prevReader;
     else source.lastReader = prevReader;
     if (prevReader) prevReader.nextReader = nextReader;
-    else source.readers = nextReader;
-    if (!source.readers && source.unused) source.unused();
+    else if (!(source.readers = nextReader) && source.unused) source.unused();
   }
 }
 
@@ -191,9 +190,11 @@ function reset(node: Owner) {
 function dispose(node: Owner) {
   if (node.state === State.Failed) (node as Computation).value = undefined;
   node.state = State.Disposed;
-  reset(node);
-  unlink(node.sources);
-  node.sources = node.lastSource = null;
+  if (node.children || node.cleanups) reset(node);
+  if (node.sources) {
+    unlink(node.sources);
+    node.sources = node.lastSource = null;
+  }
 }
 
 function execute(node: Computation) {
@@ -218,10 +219,14 @@ function execute(node: Computation) {
     const state = node.state as State;
     if (state === State.Disposed) dispose(node);
     else {
-      const last = node.lastSource as Link | null;
-      unlink(last ? last.nextSource : node.sources);
-      if (last) last.nextSource = null;
-      else node.sources = null;
+      const last = node.lastSource as Link | null, unread = last ? last.nextSource : node.sources;
+      // Usually there are none. Calling `unlink` anyway made V8 compile it for that case alone, and
+      // drop the compiled code when a list was cleared (#125).
+      if (unread) {
+        unlink(unread);
+        if (last) last.nextSource = null;
+        else node.sources = null;
+      }
       if (state === State.Running) node.state = State.Clean;
     }
   }
