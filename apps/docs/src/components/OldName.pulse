@@ -1,0 +1,16 @@
+<!-- On blog posts from before the rename. -->
+<p class="old-name">Sokudo was called Pulse until v0.19. This post is from that time, and parts of it no longer apply.</p>
+
+<style>
+  .old-name {
+    margin: 0 0 24px;
+    padding: 10px 16px;
+    border: 1px solid #c4b5fd;
+    border-radius: 8px;
+    background: #f5f3ff;
+    color: #4c1d95;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    text-align: left;
+  }
+</style>

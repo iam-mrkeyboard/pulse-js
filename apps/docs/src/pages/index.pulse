@@ -16,7 +16,7 @@
     <div class="hero-bg"></div>
     <div class="hero-content">
       <div class="badge">
-        <span class="pulse-dot"></span>
+        <span class="live-dot"></span>
         v0.19.0 • Built with Bun
       </div>
       <h1>Build <span class="gradient">Blazing Fast</span> Web Apps</h1>
@@ -45,6 +45,7 @@
       <div class="hero-code">
         <pre><code>bun create sokudo my-app
 cd my-app
+bun install
 bun run dev</code></pre>
       </div>
     </div>
@@ -52,42 +53,42 @@ bun run dev</code></pre>
 
   <!-- Why Sokudo -->
   <section class="why-section">
-    <h2>Why Developers Love Pulse</h2>
+    <h2>Why Sokudo</h2>
     <div class="features-grid">
       <div class="feature-card">
         <div class="feature-icon">⚡</div>
-        <h3>Bun-Powered Speed</h3>
-        <p>Built from the ground up for Bun - the all-in-one JavaScript runtime that makes Node.js feel slow. Cold starts in milliseconds, HMR updates under 100ms, and native TypeScript support without configuration.</p>
+        <h3>Fast Updates</h3>
+        <p>In <a href="/blog/v0.19">js-framework-benchmark</a>, v0.19 takes 1.08 times as long as plain JavaScript. Solid 2.0.0-rc.18 takes 1.10 times as long in the same run.</p>
       </div>
-      
+
       <div class="feature-card">
         <div class="feature-icon">🎯</div>
         <h3>Fine-Grained Reactivity</h3>
-        <p>Signal-based state management means surgical DOM updates. When data changes, only the exact elements that depend on it update - no virtual DOM diffing, no wasted renders, just pure efficiency.</p>
+        <p>State lives in signals. When one changes, only the text and attributes that show it are updated. There is no virtual DOM, and a component function runs once.</p>
       </div>
-      
+
       <div class="feature-card">
-        <div class="feature-icon">🏝️</div>
-        <h3>Islands Architecture</h3>
-        <p>Ship zero JavaScript by default. Interactive components hydrate independently - perfect for content-heavy sites where every kilobyte matters. Your users will thank you.</p>
+        <div class="feature-icon">📄</div>
+        <h3>HTML First</h3>
+        <p>Every page is rendered when you build, so it shows before any JavaScript loads. An interactive page keeps that HTML and attaches to it.</p>
       </div>
-      
+
       <div class="feature-card">
         <div class="feature-icon">📦</div>
         <h3>Small Pages</h3>
-        <p>A page with a counter loads 3.4KB of JavaScript (gzipped), and a page without interactivity loads none. When you ship less code, your users wait less.</p>
+        <p>A page with a counter loads 3.4KB of JavaScript (gzipped), and a page without interactivity loads none.</p>
       </div>
-      
+
       <div class="feature-card">
         <div class="feature-icon">🔒</div>
         <h3>Secure by Default</h3>
-        <p>No eval(), no new Function(), no CSP violations. Sokudo uses AST-based compilation that produces clean, minifiable code that passes the strictest security audits.</p>
+        <p>No eval(), no inline scripts and no inline styles. A finished site works under <code>Content-Security-Policy: default-src 'self'</code> without any setting.</p>
       </div>
-      
+
       <div class="feature-card">
         <div class="feature-icon">🎨</div>
         <h3>Scoped Styling</h3>
-        <p>CSS is automatically scoped to components. No naming conflicts, no BEM conventions, no CSS-in-JS runtime overhead. Just write styles and they work.</p>
+        <p>The CSS in a component applies to that component. There are no names to keep apart, and no CSS is generated in the browser.</p>
       </div>
     </div>
   </section>
@@ -96,7 +97,7 @@ bun run dev</code></pre>
   <section class="demo-section">
     <div class="demo-content">
       <h2>Simple, Familiar Syntax</h2>
-      <p>If you know HTML, CSS, and JavaScript, you already know Pulse. No JSX compilation, no special syntax - just clean, readable components.</p>
+      <p>If you know HTML, CSS, and JavaScript, you already know most of Sokudo. A component is a script, HTML and CSS in one file.</p>
     </div>
 
     <!-- Live Preview -->
@@ -135,75 +136,70 @@ bun run dev</code></pre>
         <thead>
           <tr>
             <th>Feature</th>
-            <th class="pulse-col">Sokudo</th>
+            <th class="own-col">Sokudo</th>
             <th>React</th>
             <th>Vue</th>
             <th>Svelte</th>
             <th>Solid</th>
-            <th>Imba</th>
             <th>Astro</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>Reactivity</td>
-            <td class="pulse-col highlight">Signals</td>
-            <td>VDOM</td>
-            <td>Proxy</td>
-            <td>Compiler</td>
+            <td>How the page updates</td>
+            <td class="own-col highlight">Signals</td>
+            <td>Virtual DOM</td>
+            <td>Virtual DOM</td>
             <td>Signals</td>
-            <td>Memoized</td>
+            <td>Signals</td>
+            <td>The library you add</td>
+          </tr>
+          <tr>
+            <td>Scoped CSS in the component</td>
+            <td class="own-col highlight">✓ Yes</td>
+            <td>✗</td>
+            <td>✓ Yes</td>
+            <td>✓ Yes</td>
+            <td>✗</td>
+            <td>✓ Yes</td>
+          </tr>
+          <tr>
+            <td>TypeScript in the component</td>
+            <td class="own-col highlight">Planned</td>
+            <td>✓ Yes</td>
+            <td>✓ Yes</td>
+            <td>✓ Yes</td>
+            <td>✓ Yes</td>
+            <td>✓ Yes</td>
+          </tr>
+          <tr>
             <td>Islands</td>
-          </tr>
-          <tr>
-            <td>Bun Native</td>
-            <td class="pulse-col highlight">✓ Yes</td>
-            <td>✗</td>
-            <td>✗</td>
-            <td>✗</td>
-            <td>✗</td>
-            <td>✗</td>
-            <td>Adapter</td>
-          </tr>
-          <tr>
-            <td>Islands</td>
-            <td class="pulse-col highlight">Planned</td>
-            <td>✗</td>
-            <td>✗</td>
-            <td>✗</td>
-            <td>Reference</td>
-            <td>✗</td>
-            <td>✓ Core</td>
-          </tr>
-          <tr>
-            <td>Scoped CSS</td>
-            <td class="pulse-col highlight">✓ Built-in</td>
-            <td>Modules</td>
-            <td>✓ Built-in</td>
-            <td>✓ Built-in</td>
-            <td>Unscoped</td>
-            <td>✓ Built-in</td>
-            <td>✓ Built-in</td>
-          </tr>
-          <tr>
-            <td>No Config</td>
-            <td class="pulse-col highlight">✓ Yes</td>
+            <td class="own-col highlight">Planned</td>
             <td>✗</td>
             <td>✗</td>
             <td>✗</td>
             <td>✗</td>
             <td>✓ Yes</td>
-            <td>✓ Yes</td>
+          </tr>
+          <tr>
+            <td>Toolchain</td>
+            <td class="own-col highlight">Bun</td>
+            <td>Vite and others</td>
+            <td>Vite</td>
+            <td>Vite</td>
+            <td>Vite</td>
+            <td>Vite</td>
           </tr>
         </tbody>
       </table>
     </div>
+    <p class="table-note">The libraries themselves, without frameworks built on them, such as Next.js, Nuxt or SvelteKit.</p>
   </section>
 
   <!-- CTA -->
   <section class="cta-section">
     <h2>Ready to Build Something Amazing?</h2>
-    <p>Get started with Sokudo in seconds. No configuration required.</p>
+    <p>Get started with Sokudo. No configuration required.</p>
     <div class="cta-actions">
       <a href="/docs" class="btn-primary">Read the Docs →</a>
       <a href="/examples" class="btn-outline">See Examples</a>
@@ -214,8 +210,8 @@ bun run dev</code></pre>
   <footer class="footer">
     <div class="footer-content">
       <div class="footer-brand">
-        <span class="logo">⚡ Pulse</span>
-        <p>The blazing fast web framework</p>
+        <span class="logo">⚡ Sokudo</span>
+        <p>A web framework for Bun</p>
       </div>
       <div class="footer-links">
         <a href="/docs">Documentation</a>
@@ -224,7 +220,7 @@ bun run dev</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <p>Built with ❤️ and Bun • Zero JavaScript on this page!</p>
+      <p>Built with ❤️ and Bun</p>
     </div>
   </footer>
 </main>
@@ -274,15 +270,15 @@ bun run dev</code></pre>
     margin-bottom: 30px;
   }
 
-  .pulse-dot {
+  .live-dot {
     width: 8px;
     height: 8px;
     background: #10b981;
     border-radius: 50%;
-    animation: pulse 2s infinite;
+    animation: blink 2s infinite;
   }
 
-  @keyframes pulse {
+  @keyframes blink {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.5; transform: scale(1.2); }
   }
@@ -542,6 +538,16 @@ bun run dev</code></pre>
     color: white;
   }
 
+  .feature-card a {
+    color: #a78bfa;
+  }
+
+  .table-note {
+    color: #9ca3af;
+    font-size: 0.9rem;
+    text-align: center;
+  }
+
   .table-wrapper {
     max-width: 900px;
     margin: 0 auto;
@@ -571,7 +577,7 @@ bun run dev</code></pre>
     letter-spacing: 0.05em;
   }
 
-  th.pulse-col {
+  th.own-col {
     background: linear-gradient(135deg, #6b46c1 0%, #8b5cf6 100%);
     color: white;
   }
@@ -580,12 +586,12 @@ bun run dev</code></pre>
     color: #9ca3af;
   }
 
-  td.pulse-col {
+  td.own-col {
     color: white;
     font-weight: 600;
   }
 
-  td.pulse-col.highlight {
+  td.own-col.highlight {
     color: #10b981;
   }
 

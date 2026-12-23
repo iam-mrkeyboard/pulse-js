@@ -82,7 +82,7 @@
     <h2>Code</h2>
     <pre><code is:raw>&lt;script&gt;
   const [todos, setTodos] = createSignal([
-    { id: 1, text: 'Learn Pulse', done: false }
+    { id: 1, text: 'Learn Sokudo', done: false }
   ]);
   const [newTodo, setNewTodo] = createSignal('');
   

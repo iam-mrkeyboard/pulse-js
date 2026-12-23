@@ -19,7 +19,7 @@
   
   <article class="content">
     <h1>Components</h1>
-    <p class="lead">Build reusable UI components with Pulse's component system. Each component is a self-contained unit with its own logic, template, and styles.</p>
+    <p class="lead">Build reusable UI from components. Each component is a self-contained unit with its own logic, template, and styles.</p>
 
     <section id="creating">
       <h2>Creating Components</h2>

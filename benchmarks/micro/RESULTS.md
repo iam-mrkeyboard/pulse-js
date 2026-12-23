@@ -1,4 +1,6 @@
-# Pulse microbenchmark results
+# Sokudo microbenchmark results
+
+Measured for v0.16, when Sokudo was called Pulse.
 
 **Environment:** real headless Chromium via Puppeteer (`/usr/bin/google-chrome-stable`, HeadlessChrome/151), not happy-dom.
 **Method:** `benchmarks/micro/run.mjs` → `benchmarks/micro/bench.html`; each case warmed then repeated; **median ms** reported.
@@ -6,7 +8,6 @@
 
 Reproduce:
 ```bash
-cd pulse-js-work   # repo root
 bun install        # needs puppeteer + chrome
 bun run bench   # from the repository root
 ```
