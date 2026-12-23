@@ -3,9 +3,10 @@
 // ============================================================================
 
 import path from 'node:path';
+import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
 import { HMRManager } from './hmr';
-import { SSRRenderer } from './ssr';
+import { SSRRenderer, type RenderedPage } from './ssr';
 import { ErrorOverlay, OVERLAY_CLIENT_JS, type DevError } from './error-overlay';
 import { FileWatcher } from './file-watcher';
 
@@ -23,7 +24,7 @@ import { fileFor, isFile, isHidden } from './public-files';
 import { addresses, listen, refusal, refused } from './hosts';
 import { ComponentCompiler } from './component-compiler';
 import { runtimeFile } from './sokudo-plugin';
-import { VERSION } from '../version';
+import { Spinner, formatTime, logError, logEvent, title } from '../terminal';
 
 export class DevServer {
   private hmr: HMRManager;
@@ -38,6 +39,9 @@ export class DevServer {
   private imported = new Set<string>();
   /** The stylesheet of each page sent, by the page's path. */
   private styles = new Map<string, string>();
+  /** The pages that are being rendered, for the spinner. */
+  private rendering: string[] = [];
+  private spinner = new Spinner();
 
   constructor(config: SokudoConfig) {
     this.config = config;
@@ -118,10 +122,26 @@ export class DevServer {
     // Start file watching
     this.startFileWatcher();
 
-    console.log(`\n⚡ Sokudo v${VERSION} Dev Server running\n`);
-    console.log(addresses(this.config.devServer.host, this.server.port!));
-    if (!this.config.devServer.hmr) console.log('  Reload:   off (devServer.hmr)');
-    console.log(`\n  Ready in ${Math.round(process.uptime() * 1000)}ms\n`);
+    const { host, hmr } = this.config.devServer;
+    console.log(`${title(`dev      ${pc.dim('Ready in')} ${formatTime(process.uptime() * 1000)}`)}\n${addresses(host, this.server.port!)}`);
+    console.log(`\n  ${pc.dim(`${hmr ? '' : 'Pages do not reload by themselves (devServer.hmr). '}Press Ctrl+C to stop`)}\n`);
+  }
+
+  /** Render a page. The terminal shows which one while it takes long, and how long it took. */
+  private async render(url: string, file: string): Promise<RenderedPage> {
+    const since = performance.now();
+    this.rendering.push(url);
+    this.spinner.show(`Rendering ${url}`);
+    try {
+      const page = await this.ssr.renderPage(file);
+      if (page.error) logError(url, page.error);
+      else logEvent(url, `rendered in ${formatTime(performance.now() - since)}`);
+      return page;
+    } finally {
+      this.rendering.splice(this.rendering.indexOf(url), 1);
+      if (this.rendering.length) this.spinner.change(`Rendering ${this.rendering[0]}`);
+      else this.spinner.hide();
+    }
   }
 
   private async servePage(pathname: string): Promise<Response> {
@@ -159,10 +179,8 @@ export class DevServer {
         return asset ? new Response(Bun.file(asset), { headers: { 'Cache-Control': 'no-cache' } }) : serve404(pathname);
       }
 
-      // SSR Render
-      console.log(`🔨 SSR Compiling: ${path.basename(pagePath)}`);
-      const { html: ssrHtml, css, misplaced = [] } = await this.ssr.renderPage(pagePath);
-      for (const problem of misplaced) console.warn(`⚠ ${problem}. Browsers move or drop it, and a build of a page with a script fails. (${path.relative(this.config.root, pagePath)})`);
+      const { html: ssrHtml, css, misplaced = [] } = await this.render(pathname, pagePath);
+      for (const problem of misplaced) logEvent(pathname, `${problem}. Browsers move or drop it, and a build of a page with a script fails.`, 'error');
 
       // Client Hydration Script
       // We request the page as a module using ?type=module query
@@ -204,7 +222,7 @@ export class DevServer {
       });
 
     } catch (error: any) {
-      console.error('❌ Error serving page:', error.message);
+      logError(pathname, error);
 
       if (error instanceof ComponentPropsError || error instanceof ComponentImportError) {
         this.lastError = error.toDevError();
@@ -280,7 +298,7 @@ export class DevServer {
       const result = await this.safeCompiler!.compile(content, srcPath);
       if (result.isOk()) return this.javascript(result.value.code, srcPath);
       const err = result.error as CompilationError;
-      console.error('Module compilation error:', err);
+      logEvent(path.relative(this.config.root, srcPath), err.message, 'error');
       return new Response(`console.error(${JSON.stringify(`Module compilation error: ${err.message}`)})`, {
         status: 500,
         headers: { 'Content-Type': 'application/javascript' }
@@ -318,20 +336,24 @@ export class DevServer {
   }
 
   private startFileWatcher(): void {
+    // What is installed, and what a build writes, is not the user's code.
+    const outDir = path.relative(this.config.root, path.resolve(this.config.root, this.config.outDir)) + path.sep;
+    const ignored = (file: string) => file.startsWith(outDir) || file.split(path.sep).some((name) => ['node_modules', '.git', '.sokudo'].includes(name));
     this.watcher.watch(
       this.config.root,
       {
         recursive: true,
-        ignored: ['**/node_modules/**', '**/.git/**', '**/dist/**'],
+        ignored,
         extensions: ['.pulse', '.ts', '.css', '.js']
       },
       (event) => {
         const filePath = event.file;
-        console.log(`📝 File ${event.type}: ${path.basename(filePath)}`);
+        const { hmr } = this.config.devServer, isCss = filePath.endsWith('.css');
+        logEvent(path.relative(this.config.root, filePath), !hmr ? 'changed' : isCss ? 'changed, the styles update' : 'changed, the page reloads', 'change');
 
         // Handle HMR
-        if (this.config.devServer.hmr) {
-          if (filePath.endsWith('.css')) {
+        if (hmr) {
+          if (isCss) {
             this.hmr.broadcast({ type: 'css-update', path: '/' + path.relative(this.config.root, filePath) });
           } else {
             this.hmr.broadcast({ type: 'full-reload' });
@@ -351,7 +373,6 @@ export class DevServer {
   stop(): void {
     this.watcher.close();
     this.server?.stop();
-    console.log('\n👋 Dev server stopped\n');
   }
 }
 

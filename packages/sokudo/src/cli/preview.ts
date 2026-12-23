@@ -3,6 +3,7 @@ import path from 'node:path';
 import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
 import { addresses, listen, refusal, refused } from '../server/hosts';
+import { title } from '../terminal';
 import { UsageError } from './args';
 import { fileFor } from '../server/public-files';
 
@@ -55,10 +56,7 @@ export async function previewCommand(config: SokudoConfig, exactPort: boolean): 
     },
   }, host ?? 'localhost', config.devServer.port, exactPort);
 
-  console.log(pc.bold(pc.magenta('\n📦 Sokudo Preview\n')));
-  console.log(addresses(host, server.port!));
-  console.log(pc.gray('  Serving:  ') + pc.white(outDir));
-  console.log('\n' + pc.gray('Press Ctrl+C to stop\n'));
+  console.log(`${title('preview')}\n${addresses(host, server.port!)}\n\n  ${pc.dim(`Serves ${path.relative(config.root, outDir) || '.'}. Press Ctrl+C to stop`)}\n`);
 }
 
 function getContentType(filePath: string): string {

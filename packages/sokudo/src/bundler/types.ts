@@ -188,6 +188,8 @@ export interface BuildResult {
   manifest: OutputManifest;
   errors: CompilationError[];
   warnings: CompilationWarning[];
+  /** What the build did besides: files it copied or removed, CSS it could not inline. */
+  notes: string[];
   duration: number;
 }
 

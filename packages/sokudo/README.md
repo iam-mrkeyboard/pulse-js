@@ -15,7 +15,6 @@ You need [Bun](https://bun.sh) 1.4 or newer.
 ```bash
 bun create sokudo my-app
 cd my-app
-bun install
 bun run dev
 ```
 

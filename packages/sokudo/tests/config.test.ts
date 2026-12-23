@@ -69,12 +69,12 @@ test('a config file that fails to load stops the command', () => {
   const missing = run(`import './not-there';\nexport default {};`);
   expect(missing.exitCode).toBe(1);
   expect(missing.output).toContain('not-there');
-  expect(missing.output).not.toContain('using defaults');
+  expect(missing.output).not.toContain('the defaults are used');
   expect(run('export const config = {};')).toMatchObject({ exitCode: 1, output: expect.stringContaining('sokudo.config.ts has no config') });
   expect(run(null, '-c', 'other.config.ts')).toMatchObject({ exitCode: 1, output: expect.stringContaining('The config file other.config.ts does not exist') });
 });
 
 test('without a config file the defaults are used', () => {
-  expect(run(null)).toMatchObject({ exitCode: 0, output: expect.stringContaining('using defaults') });
+  expect(run(null)).toMatchObject({ exitCode: 0, output: expect.stringContaining('so the defaults are used') });
   expect(run('export default { devServer: { port: 4000 } };')).toMatchObject({ exitCode: 0 });
 });

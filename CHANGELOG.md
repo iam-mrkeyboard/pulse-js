@@ -13,6 +13,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 ### Added
 
 - **New apps are complete** ([#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50)): a `.gitignore`, a `tsconfig.json`, an example component and a README that explains the folders. `bun create sokudo .` makes the app in the current folder, and `--help` and `--version` work. A folder with files in it is never touched.
+- **`bun create sokudo` installs the packages** too, so `bun run dev` is the next step. `--no-install` leaves that out.
 - **`sokudo/pulse`**: types for importing `.pulse` files from TypeScript. Add it to `types` in `tsconfig.json`.
 - **`optimization.compress: false`** writes no `.gz` and `.br` files.
 
@@ -35,12 +36,16 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **Half the size, and a faster start.** The package is 2.4 MB instead of 5.4 MB, and has one dependency instead of five. `sokudo --version` takes 30 ms instead of 102 ms, and building an app of two pages 216 ms instead of 344 ms.
 - **The command line answers mistakes** ([#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74)). An unknown option or command gets one line with the closest one, or says that it belongs in `sokudo.config.ts`. `dev` and `preview` take the next free port when theirs is in use. A port you ask for with `--port` is never changed.
 - **`sokudo analyze` shows each page**, with the size of its HTML and JavaScript. The build prints one summary instead of two, without numbers that meant nothing ("Cache Hit Rate: NaN%", "Islands"). What each component contains is only printed with `--debug`.
+- **The output of the commands is new.** In a terminal, a spinner shows the step that runs, and how many pages are rendered. A build ends with a table of the pages with the most JavaScript. `sokudo dev` prints one line for each page it renders, each file you save and each error. In a pipe or CI there are only plain lines.
+- **`build()` from `sokudo` prints nothing.** Its result has the errors, the warnings and, new, `notes`.
 - **`dist/manifest.json`**: `scripts` lists every JavaScript file, and each page names the ones it loads. `islands`, `cache` and `stats.cacheableSize` are gone.
 - **Smaller pages** ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)). The whole runtime is 5.6 KB instead of 8.7 KB (compressed), and `examples/counter`'s page 2.9 KB instead of 3.4 KB. A page listens only for the events in its markup, and warnings for developers are only in development.
 - **A component that fails in the browser leaves the server's HTML on the page.** The page used to go blank. What the component had started, such as effects and timers with an `onCleanup`, is stopped.
 
 ### Fixed
 
+- **`sokudo dev` reloads only for your files.** A `sokudo build` in another terminal reloaded the page, and so did a build with another `outDir` than `dist`. A project inside a folder named `dist` never reloaded.
+- **`sokudo clean` never deletes your own files.** With an `outDir` that holds the project, `srcDir`, the pages or `publicDir`, it stops and says so.
 - **The docs site and examples work with a screen reader and a keyboard** ([#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90)). Fields have labels, buttons have names, headings are in order, and all text has enough contrast. The page check in CI now looks for these with axe.
 - **The docs site says Sokudo, and says what is true** ([#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84)). It promised islands, TypeScript in `.pulse` files and hot updates in 100 ms, which do not exist yet. The start page now explains how to install Sokudo and write a first component. Posts from before v0.19 say that Sokudo was called Pulse.
 - **A static `style="…"` behaves like an inline style in production** ([#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10)). It used `!important`, so animations and `el.style` could not change it there, while in development they could.
