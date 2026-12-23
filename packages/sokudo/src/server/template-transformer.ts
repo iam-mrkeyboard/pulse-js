@@ -38,6 +38,7 @@ export class TemplateTransformer {
     // 'unsafe-eval') and a handler costs nothing until its event fires.
     const handlers: string[] = [];
     const events = new Set<string>();
+    let eventsInRanges = false;
     /** Rules for the classes that static `style` attributes become. A strict style-src CSP allows no attributes. */
     const styleRules: string[] = [];
     let misplaced = '';
@@ -114,6 +115,7 @@ export class TemplateTransformer {
       events.add(event);
       // What it needs is on the elements around it, unless that component or row is not an element.
       const inRange = (row && closure.usesRow ? row : root).root !== 'element';
+      eventsInRanges ||= inRange;
       return ` data-on-${event}="${tag}:${index}${inRange ? '[' : ''}"`;
     };
 
@@ -354,7 +356,7 @@ export class TemplateTransformer {
     if (misplaced && root.ops.length) {
       throw new Error(`Sokudo Error: ${misplaced}. Browsers move or drop it, so the page would not match this component.`);
     }
-    return { ...root, handlers, events, styleRules, runtime, shown, handlerNames, changed };
+    return { ...root, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed };
   }
 }
 
@@ -399,6 +401,8 @@ export interface TransformedTemplate extends Unit {
   handlers: string[];
   /** Event types the template listens to. */
   events: Set<string>;
+  /** A handler may belong to a component or row that is not one element. */
+  eventsInRanges: boolean;
   styleRules: string[];
   /** Runtime functions it uses. */
   runtime: Set<string>;

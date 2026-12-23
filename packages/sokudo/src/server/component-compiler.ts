@@ -66,7 +66,7 @@ export class ComponentCompiler {
       // {title} means {props.title} in a component whose script declares nothing. Nothing passes props to a page.
       namesAreProps: !this.isPage(filePath) && [...bindings.values()].every(({ kind }) => kind === 'import' || kind === 'runtime'),
     });
-    const { handlers, events, styleRules } = compiled;
+    const { handlers, events, eventsInRanges, styleRules } = compiled;
     this.warnAboutStaleNames(ast, script, compiled);
 
     this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
@@ -78,10 +78,10 @@ export class ComponentCompiler {
     if (script.body.includes('_$prop(')) codegen.use('_$prop');
     if (script.body.includes('_$memo(')) codegen.use('_$memo');
 
-    // Event types beyond the runtime's default delegated set.
-    const DEFAULT_EVENTS = new Set(['click', 'input', 'change', 'submit', 'keydown', 'keyup', 'focus', 'blur']);
-    const extraEvents = [...events].filter((event) => !DEFAULT_EVENTS.has(event));
-    const delegate = extraEvents.length ? `${codegen.use('_$delegate')}(${JSON.stringify(extraEvents)});\n` : '';
+    // The page listens for these. Those that do not bubble are listed apart.
+    const [bubbling, others] = [false, true].map((other) => JSON.stringify([...events].filter((event) => NOT_BUBBLING.has(event) === other)));
+    const around = eventsInRanges ? `, ${codegen.use('_$around')}` : '';
+    const delegate = events.size ? `${codegen.use('_$delegate')}(${bubbling}${others !== '[]' || around ? `, ${others}` : ''}${around});\n` : '';
 
     const runtime = new Set([...script.runtime, ...compiled.runtime]);
     const imports = [...(runtime.size ? [`import { ${[...runtime].join(', ')} } from 'sokudo/runtime';`] : []), ...script.imports];
@@ -130,6 +130,9 @@ ${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  r
     console.warn(`⚠ ${message.replace('Sokudo Error: ', '')}`);
   }
 }
+
+/** Events that stay on their own element. */
+const NOT_BUBBLING = new Set(['focus', 'blur', 'mouseenter', 'mouseleave', 'pointerenter', 'pointerleave', 'load', 'error', 'scroll', 'toggle', 'invalid']);
 
 /** Whether a function can have this name: a page can be called new.pulse. */
 function isFunctionName(name: string): boolean {

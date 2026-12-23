@@ -28,8 +28,8 @@ Measured 2026-12-23 with Bun 1.5.0, gzip level 9 ([method](docs/research/benchma
 
 | What | gzip |
 | --- | ---: |
-| Whole client runtime, every module and export | 8.7 KB |
-| `examples/counter` interactive page, including hydration | 3.4 KB |
+| Whole client runtime, every module and export | 5.6 KB |
+| `examples/counter` interactive page, including hydration | 2.9 KB |
 | A static page | 0 KB |
 
 ## Quick start

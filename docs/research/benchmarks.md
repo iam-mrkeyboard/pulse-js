@@ -49,8 +49,11 @@ Every module and export in one bundle, measured on 2026-12-23 with Bun 1.5.0 (`b
 | --- | ---: | ---: |
 | v0.18.0 | 18,062 B | 7,041 B |
 | v0.19 | 22,121 B | 8,660 B |
+| v0.20 (not released) | 13,447 B | 5,580 B |
 
 The new reactive core and List are larger. Pages load less, because they no longer carry code that interprets the markup: `examples/counter`'s page went from 4,657 to 3,432 B gzip.
+
+In v0.20 the islands loader, helpers and options that nothing used are gone, `hydrate` uses the same code as a component inside a page, warnings for developers stay in development, and a page listens only for its own events ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)). `examples/counter`'s page is 2,938 B gzip. Shorter names for internal properties and terser were measured again: 2.5% and 2% less, not worth another build step.
 
 ## Size: runtime modules
 

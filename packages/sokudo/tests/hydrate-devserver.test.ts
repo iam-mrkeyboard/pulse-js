@@ -43,17 +43,11 @@ describe('hydrate (adopt-and-bind)', () => {
 });
 
 describe('dev-server runtime allowlist', () => {
-  test('hydration.ts and ssr-markers.ts are served as JS', async () => {
+  test('hydration.ts is served as JS', async () => {
     // Lightweight: transpile the same way serveRuntime does
     const hyd = await Bun.file(new URL('../src/runtime/hydration.ts', import.meta.url)).text();
-    const markers = await Bun.file(new URL('../src/runtime/ssr-markers.ts', import.meta.url)).text();
     const t = new Bun.Transpiler({ loader: 'ts' });
     const hydJs = await t.transform(hyd);
-    const markersJs = await t.transform(markers);
     expect(hydJs).toContain('hydrate');
-    expect(markersJs).toContain('data-p-key');
-    // dom re-exports hydrate
-    const dom = await Bun.file(new URL('../src/runtime/dom.ts', import.meta.url)).text();
-    expect(dom).toContain("from './hydration.js'");
   });
 });

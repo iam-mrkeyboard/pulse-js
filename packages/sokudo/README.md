@@ -40,9 +40,9 @@ example to test on a phone. Behind a tunnel or a proxy with its own name, add th
 |-----------|----------|
 | `sokudo` | `build`, `SokudoBundler`, `createDefaultConfig`, `DependencyAnalyzer`, `ComponentCompiler`, `TemplateTransformer`, `DevServer`, `SSRRenderer`, runtime re-exports, `VERSION` |
 | `sokudo/runtime` | `createSignal`, `createEffect`, `createMemo`, `createSelector`, `createRoot`, `batch`, `untrack`, `onCleanup` |
-| `sokudo/runtime/dom` | `walk`, `template`, `text`, `setAttribute`, `on`, …, and helpers for compiled components |
+| `sokudo/runtime/dom` | Helpers for compiled components |
 | `sokudo/runtime/list` / `sokudo/runtime/show` | `List`, `Show` primitives |
-| `sokudo/runtime/hydration` | `hydrate`, `renderToString` (`hydrateAll` is an unused leftover, to be removed: #96) |
+| `sokudo/runtime/hydration` | `hydrate`, `renderToString` |
 | `sokudo/compiler` | `ComponentCompiler`, `TemplateTransformer` |
 | `sokudo/cli` | CLI entry |
 

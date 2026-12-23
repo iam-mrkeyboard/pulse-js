@@ -52,7 +52,7 @@ Inside `packages/sokudo/src`:
 
 | Folder | Contents | Runs in |
 | --- | --- | --- |
-| `runtime/` | `core.ts`, `dom.ts`, `ranges.ts`, `hydration.ts`, `ssr-markers.ts`, `primitives/list.ts`, `primitives/show.ts` | Browser and SSR |
+| `runtime/` | `core.ts`, `dom.ts`, `ranges.ts`, `hydration.ts`, `primitives/list.ts`, `primitives/show.ts` | Browser and SSR |
 | `server/` | The compiler (`component-compiler.ts`, `template-transformer.ts`, `template-codegen.ts`, `html-nesting.ts`, `script-compiler.ts`, `scope.ts`), SSR (`ssr.ts`), the Bun plugin (`sokudo-plugin.ts`), the dev server, HMR and error overlay | Bun |
 | `bundler/` | `SokudoBundler` (`index.ts`), dependency analysis, compression, config types, and `compiler/` (HTML parser, CSS scoper, validator) | Bun |
 | `cli/` | `sokudo` commands | Bun |
@@ -89,9 +89,9 @@ The output format is specified in the [compiler–runtime contract](compiler-run
 | `dom` | Helpers the compiled code calls (`tmpl`, `textNode`, `bind`, `setAttr`, `component`, `slot`), event delegation. Only the ones a page uses are in its bundle. | Every interactive page |
 | `list` | Keyed reconcile (prefix and suffix skip, Map reuse, longest increasing subsequence for moves) | Pages that use `<List>` |
 | `show` | Conditional branches | Pages that use `<Show>` |
-| `hydration` | `hydrate()`, `renderToString()`, client-render fallback | Every interactive page (page entry) |
+| `hydration` | `hydrate()`, which starts a page with `component` from `dom`, and `renderToString()` | Every interactive page (page entry) |
 
-All modules together: 18,458 B minified, 7,233 B gzip (2026-12-18). Each page bundles only the modules its components import.
+All modules together: 13,447 B minified, 5,580 B gzip (2026-12-23). Each page bundles only the functions its components use, and `tests/page-size.test.ts` checks that.
 
 ## Dev server
 

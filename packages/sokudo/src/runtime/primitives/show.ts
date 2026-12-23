@@ -1,50 +1,29 @@
-import { createEffect, createScope } from '../core.js';
-import { P_SHOW } from '../ssr-markers.js';
+import { createEffect, createScope, logError } from '../core.js';
 
 export type ShowProps = {
   when: () => any;
-  initialNodes?: Node[];
+  /** A branch's nodes. For hydration it gets the first node the server rendered, and binds those. */
   children: (server?: Node) => Node;
   fallback?: (server?: Node) => Node;
-  /** Keep the content inside this element. */
-  host?: Element;
-  /** Instead of a host: two comments in the page, with the content between them. */
+  /** Compiled components: two comments in the page, with the content between them. */
   start?: Node;
   end?: Node;
-  /**
-   * Hydration: `children` and `fallback` bind the server's nodes when they are given the
-   * first one. Without it, those nodes are kept as they are.
-   */
-  adopt?: boolean;
 };
 
-const ANCHOR = 'Show Anchor';
 const enum Branch { None = -1, Fallback = 0, When = 1 }
 
 export function Show(props: ShowProps) {
-  const { host, adopt } = props;
   let { start, end } = props;
-  let result = (host || end?.parentNode) as Node;
-  if (!end) {
-    end = document.createComment(ANCHOR);
-    if (host) {
-      // Reuse the server's anchor instead of adding a second one.
-      const anchor = Array.from(host.childNodes).find((n) => n.nodeType === 8 && (n as Comment).data === ANCHOR);
-      if (anchor) end = anchor;
-      else host.appendChild(end);
-    } else {
-      start = document.createComment('Show');
-      result = document.createDocumentFragment();
-      (result as DocumentFragment).append(start, ...(props.initialNodes || []), end);
-    }
+  let result = end?.parentNode as Node;
+  if (!start || !end) {
+    result = document.createDocumentFragment();
+    (result as DocumentFragment).append((start = document.createComment('[')), (end = document.createComment(']')));
   }
 
   /** The nodes on the page now. A List among them can have changed their number. */
   const content = () => {
     const nodes: Node[] = [];
-    for (let n = start ? start.nextSibling : host!.firstChild; n && n !== end; n = n.nextSibling) {
-      if ((n as Element).tagName !== 'TEMPLATE') nodes.push(n);
-    }
+    for (let n = start!.nextSibling; n && n !== end; n = n.nextSibling) nodes.push(n);
     return nodes;
   };
 
@@ -54,23 +33,15 @@ export function Show(props: ShowProps) {
   /** Where each branch waits while hidden. Its nodes stay together, so a List inside keeps working. */
   const hidden: (DocumentFragment | undefined)[] = [];
   let shown = Branch.None;
-  let hydrating = content().some((n) => adopt || n.nodeType !== 3 || /\S/.test((n as Text).data));
-
-  /** Which branch the server rendered, written where hydration finds it. */
-  const mark = (when: boolean) => {
-    if (!host) (start as Comment).data = when ? '[1' : '[';
-    else if (when) host.setAttribute(P_SHOW, '1');
-    else host.removeAttribute(P_SHOW);
-  };
-  const marked = () => (host ? host.hasAttribute(P_SHOW) : (start as Comment).data === '[1');
+  let hydrating = start.nextSibling !== end;
 
   createEffect(() => {
     let when: any = false;
     try {
       when = props.when();
       if (typeof when === 'function') when = when(); // when={isOpen}
-    } catch (err) {
-      console.error('Sokudo: Error evaluating Show "when":', err);
+    } catch (error) {
+      logError('<Show when>', error);
     }
     const next = when ? Branch.When : Branch.Fallback;
     if (next === shown) return;
@@ -80,15 +51,16 @@ export function Show(props: ShowProps) {
 
     if (hydrating) {
       hydrating = false;
-      if (!adopt || marked() === !!next) {
+      // The opening comment says which branch the server rendered.
+      if (((start as Comment).data === '[1') === !!next) {
         shown = next;
-        if (adopt && render) branch(() => render(content()[0]));
+        if (render) branch(() => render(content()[0]));
         return;
       }
       // The server rendered the other branch: start over.
       for (const node of content()) parent.removeChild(node);
     }
-    if (adopt && (globalThis as any).__SOKUDO_SSR__) mark(!!next);
+    if ((globalThis as any).__SOKUDO_SSR__) (start as Comment).data = next ? '[1' : '[';
 
     if (shown !== Branch.None) {
       const store = (hidden[shown] ||= document.createDocumentFragment());
@@ -99,8 +71,8 @@ export function Show(props: ShowProps) {
     if (!nodes && render) {
       try {
         nodes = branch(render);
-      } catch (e) {
-        console.error('Sokudo: Error rendering Show:', e);
+      } catch (error) {
+        logError('<Show>', error);
         shown = Branch.None; // Try again next time.
       }
     }

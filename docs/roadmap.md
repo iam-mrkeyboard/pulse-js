@@ -53,7 +53,7 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 Every issue is fixed ([review](reviews/0.19.0.md)).
 
 
-### v0.20 Published as Sokudo (9)
+### v0.20 Published as Sokudo (8)
 
 - [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
 - [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
@@ -63,7 +63,6 @@ Every issue is fixed ([review](reviews/0.19.0.md)).
 - [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) CLI polish: NaN% cache rate, unknown flags silently ignored, stack trace on busy port, 'Fastest Web Framework' claim
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
-- [#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96) Runtime: every interactive page ships unused code (dead islands loader, List/Show)
 
 ### v0.21 Developer experience (14)
 
@@ -114,9 +113,9 @@ If the review fails, fix the failures and repeat the failed parts.
 | Budget | 1.0 target | Now | Measured |
 | --- | --- | --- | --- |
 | js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.08× vanilla (Solid 2.0.0-rc.18: 1.10× in the same run) | 2026-12-23 |
-| All runtime modules, min + gzip | ≤ 6 KB | 8,660 B (22,121 B minified). It grew by 23% in v0.19 | 2026-12-23 |
+| All runtime modules, min + gzip | ≤ 6 KB | 5,580 B (13,447 B minified). v0.19: 8,660 B | 2026-12-23 |
 | JS on a static page | 0 bytes | 0 bytes (17 of 30 docs pages) | 2026-12-18 |
-| JS on `examples/counter`'s counter page | Tracked, no target | 8,271 B (3,432 B gzip) | 2026-12-23 |
+| JS on `examples/counter`'s counter page | Tracked, no target | 6,914 B (2,938 B gzip) | 2026-12-23 |
 | Docs site build time, 30 pages | Tracked, no target | 1.6 s | 2026-12-18 |
 
 How each number is measured is in [benchmarks](research/benchmarks.md).

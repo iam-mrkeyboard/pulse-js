@@ -64,7 +64,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | --- | --- | --- |
 | RN-FR-40 | Hydration adopts the server DOM. It never replaces a node that the server rendered correctly. | Met (v0.16) |
 | RN-FR-41 | A text binding whose server value was empty still updates after hydration. | Met (v0.18) |
-| RN-FR-42 | A mismatch between server DOM and the component is recovered from by re-rendering only the mismatched part, warned about in development, and never crashes the page. | Partial: met for the rows of a List. Any other mismatch renders the whole page again. |
+| RN-FR-42 | A mismatch between server DOM and the component is recovered from by re-rendering only the mismatched part, warned about in development, and never crashes the page. | Met (v0.20) for the smallest part that knows about it: a List row, a Show, or a component, which is rendered again on its own. A component that fails in the browser too leaves the server's HTML on the page. |
 | RN-FR-43 | Hydration keeps what the user did before it finished: typed input values, focus, scroll position. | Not verified; needs a test |
 
 ## Page-level hydration and islands
@@ -78,8 +78,6 @@ Handlers are not attached per element. The runtime listens once per event type o
 | RN-FR-50 | Only interactive components hydrate. Static parts of an interactive page are never walked by the runtime. | Planned for 1.0: [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
 | RN-FR-51 | An island can wait to hydrate until the browser is idle or the island is visible. | Planned for 1.0. Design questions are on the developer-flow mockups. |
 | RN-FR-52 | The page loads only the code of the islands on it, and each island's code is shared between pages. | Planned for 1.0 |
-
-An older islands loader (`hydrateAll`, the `data-island` attribute, `/islands/*.js`) is still in `runtime/hydration.ts`, but nothing generates `data-island`. The islands work replaces it.
 
 ## Acceptance checks
 

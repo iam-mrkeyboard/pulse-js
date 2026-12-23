@@ -1,9 +1,9 @@
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
-import { createSignal, createEffect } from '../src/runtime/core';
+import { createEffect, createRoot, createSignal, onCleanup } from '../src/runtime/core';
+import { component } from '../src/runtime/dom';
 import { hydrate, renderToString } from '../src/runtime/hydration';
 import { List } from '../src/runtime/primitives/list';
 import { Show } from '../src/runtime/primitives/show';
-import { P_KEY, markKey } from '../src/runtime/ssr-markers';
 
 /**
  * Hand-written "compiled" Counter that mirrors ComponentCompiler output:
@@ -48,7 +48,7 @@ function ShowDemo(props: any = {}) {
   const container = props._hydrationNode || clone('<div class="show-demo"><!--[--><!--]--><button>Toggle</button></div>');
   const [visible, setVisible] = createSignal(true);
   Show({
-    start: container.firstChild, end: container.querySelector('button').previousSibling, when: visible, adopt: true,
+    start: container.firstChild, end: container.querySelector('button').previousSibling, when: visible,
     children: (server) => server || clone('<span id="content">Visible</span>'),
   });
   container.toggle = () => setVisible(!visible());
@@ -59,7 +59,7 @@ function ListDemo(props: any = {}) {
   const container = props._hydrationNode || clone('<div class="list-demo"><!--[--><!--]--><button>Add</button></div>');
   const [items, setItems] = createSignal([{ id: 1, label: 'a' }, { id: 2, label: 'b' }]);
   List({
-    start: container.firstChild, end: container.querySelector('button').previousSibling, each: items, key: (item) => item.id, adopt: true,
+    start: container.firstChild, end: container.querySelector('button').previousSibling, each: items, key: (item) => item.id,
     children: (item, _index, server) => {
       const row = (server || clone('<div class="row"></div>')) as HTMLElement;
       row.textContent = item.label;
@@ -120,7 +120,7 @@ describe('Adopt-and-bind hydration', () => {
   test('List: rows from the server stay when others are added', () => {
     root.innerHTML = renderToString(ListDemo);
     const rows = Array.from(root.querySelectorAll('.row'));
-    expect(rows.map((row) => row.getAttribute(P_KEY))).toEqual(['1', '2']);
+    expect(rows.map((row) => row.getAttribute('data-p-key'))).toEqual(['1', '2']);
     const demo = hydrate(ListDemo, root) as any;
     demo.add();
     const now = Array.from(root.querySelectorAll('.row'));
@@ -134,10 +134,13 @@ describe('Adopt-and-bind hydration', () => {
       const host = document.createElement('ul');
       const rows = server.map((key) => {
         const row = document.createElement('li');
-        if (key !== null) markKey(row, key);
+        if (key !== null) row.setAttribute('data-p-key', key);
         row.textContent = key;
         return host.appendChild(row);
       });
+      const [start, end] = ['[', ']'].map((data) => document.createComment(data));
+      host.prepend(start);
+      host.append(end);
       root.append(host);
       const bound: string[] = [];
       const [items, setItems] = createSignal(ids);
@@ -146,13 +149,10 @@ describe('Adopt-and-bind hydration', () => {
       console.warn = (message) => warnings.push(message);
       try {
         List({
-          each: items, host, key: (id) => id,
-          adopt: (row, id) => {
-            bound.push(id);
-            row.textContent = id;
-          },
-          children: (id) => {
-            const row = document.createElement('li');
+          each: items, start, end, key: (id) => id,
+          children: (id, _index, server) => {
+            if (server) bound.push(id);
+            const row = server || document.createElement('li');
             row.textContent = id;
             return row;
           },
@@ -202,14 +202,69 @@ describe('Adopt-and-bind hydration', () => {
 
   test('Mismatch: missing SSR root falls back to client render', () => {
     root.innerHTML = ''; // empty — no SSR
-    const warnings: string[] = [];
-    const node = hydrate(Counter, root, {
-      onMismatch: (r) => warnings.push(r),
-    });
-    expect(warnings).toContain('missing-ssr-root');
-    expect(node).not.toBeNull();
+    const { warn } = console, warnings: string[] = [];
+    console.warn = (message) => warnings.push(message);
+    try {
+      expect(hydrate(Counter, root)).toBe(root.querySelector('.counter')!);
+    } finally {
+      console.warn = warn;
+    }
+    expect(warnings.join()).toContain('Nothing to hydrate');
     expect(root.querySelector('.counter')).not.toBeNull();
     expect(root.querySelector('.display')!.textContent).toBe('0');
+  });
+
+  describe('a component that fails', () => {
+    /** Run `fn` and return the errors it logged. */
+    function logged(fn: () => void): string[] {
+      const { error } = console, errors: string[] = [];
+      console.error = (...args) => errors.push(args.join(' '));
+      try { fn(); } finally { console.error = error; }
+      return errors;
+    }
+
+    test('is built again without the server\'s nodes, and the first try is stopped', () => {
+      const [n, setN] = createSignal(0);
+      const log: string[] = [];
+      const Fussy = (props: any) => {
+        const attempt = props._hydrationNode ? 'first' : 'second';
+        createEffect(() => { log.push(`${attempt} ${n()}`); });
+        onCleanup(() => log.push(`${attempt} stopped`));
+        if (props._hydrationNode) throw new Error('no such node');
+        return clone('<p>browser</p>');
+      };
+      root.innerHTML = '<p>server</p>';
+      expect(logged(() => hydrate(Fussy, root))).toEqual(['[Sokudo] Error in <Fussy>: Error: no such node']);
+      expect(root.innerHTML).toBe('<p>browser</p>');
+      setN(1);
+      expect(log).toEqual(['first 0', 'first stopped', 'second 0', 'second 1']);
+    });
+
+    test('in the browser too: the page keeps what the server rendered', () => {
+      root.innerHTML = '<p>server</p>';
+      const Broken = () => { throw new Error('always'); };
+      expect(logged(() => hydrate(Broken, root))).toHaveLength(2);
+      expect(root.innerHTML).toBe('<p>server</p>');
+    });
+
+    test('inside another one, does not stop what is around it', () => {
+      const [n, setN] = createSignal(0);
+      const seen: number[] = [];
+      const Broken = () => { createEffect(() => { n(); seen.push(-1); }); throw new Error('always'); };
+      const Page = () => {
+        const page = clone('<div><p></p><!----></div>');
+        createEffect(() => { seen.push(n()); });
+        onCleanup(() => seen.push(99));
+        component(page.lastChild!, Broken, {});
+        return page;
+      };
+      logged(() => root.append(createRoot((stop) => { dispose = stop; return Page(); })));
+      setN(1);
+      expect(seen).toEqual([0, -1, 1]);
+      dispose();
+      expect(seen).toEqual([0, -1, 1, 99]);
+    });
+    let dispose = () => {};
   });
 
   test('hydrate does not call replaceWith on matching root', () => {

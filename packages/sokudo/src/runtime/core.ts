@@ -286,12 +286,14 @@ function flush() {
   }
 }
 
-/** Errors in effects must not reach the code that wrote the signal, or stop other effects. */
-/** @internal */
+/** @internal An error that must not stop the rest of the page. */
+export const logError = (where: string, error: unknown) => console.error(`[Sokudo] Error in ${where}:`, error);
+
+/** @internal Errors in effects must not reach the code that wrote the signal, or stop other effects. */
 export function report(error: unknown) {
   // In a browser this is an ordinary uncaught error, so monitoring sees it. On a server it would end the process.
   if (typeof process === 'undefined' && typeof reportError === 'function') reportError(error);
-  else console.error('[Sokudo] Error in an effect:', error);
+  else logError('an effect', error);
 }
 
 /** Dispose `node` together with the current owner. */
@@ -389,6 +391,23 @@ export function createScope(): <T>(fn: () => T) => T {
   const scope = createOwner();
   adopt(scope);
   return (fn) => runOwned(scope, fn);
+}
+
+/** @internal Run `fn`. If it throws, what it created is disposed, and nothing else. */
+export function attempt<T>(fn: () => T): T {
+  const node = owner, before = node?.children, cleanups = node?.cleanups?.length;
+  try {
+    return fn();
+  } catch (error) {
+    if (node) {
+      const failed = createOwner(), rest = node.cleanups?.splice(cleanups || 0);
+      failed.cleanups = rest || null;
+      for (let child = node.children; child && child !== before; child = child.sibling) dispose(child);
+      node.children = before || null;
+      reset(failed);
+    }
+    throw error;
+  }
 }
 
 /** @internal A row owned by the current effect. It stays when that effect reruns, until `disposeRow`. */

@@ -1,6 +1,5 @@
-import { buildRow, createEffect, createRow, createScope, disposeRow, onCleanup, updateRow, type Row } from '../core.js';
+import { buildRow, createEffect, createRow, createScope, disposeRow, logError, onCleanup, updateRow, type Row } from '../core.js';
 import { moveRange, rangeEnd } from '../ranges.js';
-import { P_KEY, markKey } from '../ssr-markers.js';
 
 export type ListProps = {
   /** The items: an array, or anything else that can be iterated. */
@@ -10,39 +9,32 @@ export type ListProps = {
    * Without it, a row follows the item itself, and one replaced in the same place updates its row.
    */
   key?: (item: any, index: number) => any;
-  /**
-   * The row's node, or the first one of a range, with the last in `row.end`. When the item
-   * of a row changes, it is called again for a new node.
-   */
+  /** The row's node, or the first one of a range, with the last in `row.end`. */
   children: (item: any, index: number, server?: Node, row?: Row) => Node;
   /**
-   * Hydration: bind a row the server rendered. `true` is for compiled components: `children`
-   * gets the server's node, and sets `row.fn` to write a changed item to the row it has.
+   * Compiled components: two comments in the page, with the rows between them. Their `children`
+   * binds the node the server rendered, if it gets one, and sets `row.fn` to write a changed
+   * item to the row it has. Without these, a changed item gets a new row.
    */
-  adopt?: true | ((node: Node, item: any, index: number) => void);
-  /** Rows the server rendered, when they are not in `host` or between `start` and `end`. */
-  initialNodes?: Node[];
-  /** Keep the rows inside this element. */
-  host?: Element;
-  /** Instead of a host: two comments in the page, with the rows between them. */
   start?: Node;
   end?: Node;
   /** The row shows its index, so it is written again when that changes. */
   index?: boolean;
 };
 
+/** The server writes the key of a row that is one element here. */
+const KEY = 'data-p-key';
 /** Only these survive as an attribute. An object would become "[object Object]" for every row. */
 const isPlainKey = (key: any) => typeof key === 'string' || typeof key === 'number';
 
 export function List(props: ListProps) {
-  const { host, start, key: keyOf, children, adopt } = props;
-  const compiled = adopt === true;
-  /** Rows go before this node. In a host they simply go last. */
-  const end: Node | null = props.end || (host ? null : document.createComment('List'));
-  let result = (host || end!.parentNode) as Node;
-  if (!result) {
+  const { key: keyOf, children } = props;
+  let { start, end } = props;
+  const compiled = !!start;
+  let result = end?.parentNode as Node;
+  if (!start || !end) {
     result = document.createDocumentFragment();
-    (result as DocumentFragment).append(...(props.initialNodes || []), end!);
+    (result as DocumentFragment).append((start = document.createComment('[')), (end = document.createComment(']')));
   }
 
   let rows: Row[] = [];
@@ -52,7 +44,7 @@ export function List(props: ListProps) {
   createScope()(() => onCleanup(() => rows.forEach(disposeRow)));
 
   createEffect(() => {
-    const parent = (host || end!.parentNode) as Element | null;
+    const parent = end!.parentNode;
     if (!parent) return;
 
     let items: any[] = [];
@@ -65,7 +57,7 @@ export function List(props: ListProps) {
         else if (process.env.NODE_ENV !== 'production') console.warn('[Sokudo] <List each> needs an array or another iterable, and got:', each);
       }
     } catch (error) {
-      console.error('Sokudo List each error:', error);
+      logError('<List each>', error);
     }
     const keys = keyOf ? items.map((item, i) => keyOf(item, i)) : items;
     if (process.env.NODE_ENV !== 'production' && keyOf && new Set(keys).size < keys.length) {
@@ -73,29 +65,26 @@ export function List(props: ListProps) {
     }
 
     const mount = (i: number, server?: Node): Row => {
-      const item = items[i];
-      const row = createRow(item, i, keys[i]);
+      const item = items[i], row = createRow(item, i, keys[i]);
       buildRow(row, () => {
         try {
-          if (server && !compiled) (adopt as Function)?.(server, item, i);
-          row.node = server && !compiled ? server : children(item, i, server, row);
+          row.node = children(item, i, server, row);
         } catch (error) {
           row.fn = row.end = null;
-          console.error(`Sokudo List ${server ? 'adopt' : 'render'} error:`, error);
-          // Compiled code stops at the first missing node, so that row is built again below.
-          row.node = server && !compiled ? server : document.createComment('list-error');
-          if (server && compiled) row.index = -1;
+          logError('a <List> row', error);
+          row.node = document.createComment('list-error');
+          // The code stops at the first missing node, so that row is built again below.
+          if (server) row.index = -1;
         }
       });
-      if (keyOf && isPlainKey(row.key) && (globalThis as any).__SOKUDO_SSR__ && row.node.nodeType === 1) markKey(row.node as Element, row.key);
+      if ((globalThis as any).__SOKUDO_SSR__ && keyOf && isPlainKey(row.key) && row.node.nodeType === 1) (row.node as Element).setAttribute(KEY, String(row.key));
       return row;
     };
 
     if (hydrating) {
       hydrating = false;
-      let nodes: Node[] = props.initialNodes || [];
-      if (!nodes.length && host) nodes = Array.from(host.children).filter((n) => n.tagName !== 'TEMPLATE');
-      else if (start) for (let n = start.nextSibling; n && n !== end; n = rangeEnd(n).nextSibling) nodes.push(n);
+      const nodes: Node[] = [];
+      for (let n = start!.nextSibling; n && n !== end; n = rangeEnd(n).nextSibling) nodes.push(n);
       if (nodes.length) rows = hydrate(nodes, parent, items.length, keyOf && keys, mount);
     }
 
@@ -124,7 +113,7 @@ export function List(props: ListProps) {
       remove(row);
     };
     /** Add rows for items `from` to `to` before `ref`. */
-    const fill = (from: number, to: number, ref: Node | null) => {
+    const fill = (from: number, to: number, ref: Node) => {
       if (from > to) return;
       const added = from < to ? document.createDocumentFragment() : null;
       for (let i = from; i <= to; i++) {
@@ -137,15 +126,14 @@ export function List(props: ListProps) {
     const clear = () => {
       rows.forEach(disposeRow);
       // Much faster than one by one, when the rows are all there is.
-      const others = [start, end].filter(Boolean) as Node[];
-      if (start ? !start.previousSibling && !end!.nextSibling : rows.length && parent.childNodes.length === rows.length + others.length) parent.replaceChildren(...others);
-      else rows.forEach(remove);
+      if (start!.previousSibling || end!.nextSibling) rows.forEach(remove);
+      else parent.replaceChildren(start!, end!);
     };
 
     // Most updates leave the start and the end of the list as they are, or exchange two rows.
     let first = 0, lastOld = rows.length - 1, last = items.length - 1;
     /** What follows the rows that are left. */
-    let after = end;
+    let after = end!;
     while (first <= lastOld && first <= last) {
       const head = rows[first], tail = rows[lastOld];
       if (head.key === keys[first]) keep(head, first++);
@@ -205,7 +193,7 @@ export function List(props: ListProps) {
       } else {
         gone.forEach(drop);
         const still = moved ? longestIncreasing(from) : null;
-        let s = still ? still.length - 1 : 0, ref: Node | null = after;
+        let s = still ? still.length - 1 : 0, ref = after;
         for (let i = last; i >= first; i--) {
           const old = from[i - first];
           if (!old) fill(i, i, ref);
@@ -242,7 +230,7 @@ const remove = ({ node, end }: Row) => {
  */
 function hydrate(nodes: Node[], parent: Node, count: number, keys: any[] | undefined, mount: (i: number, server: Node) => Row): Row[] {
   const byKey = new Map<string, Node>();
-  const keyOn = (node: Node | undefined) => (node && node.nodeType === 1 ? (node as Element).getAttribute(P_KEY) : null);
+  const keyOn = (node: Node | undefined) => (node && node.nodeType === 1 ? (node as Element).getAttribute(KEY) : null);
   for (const node of nodes) {
     const key = keyOn(node);
     if (key !== null) byKey.set(key, node);
