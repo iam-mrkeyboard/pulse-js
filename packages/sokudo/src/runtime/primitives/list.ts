@@ -38,7 +38,7 @@ export function List(props: ListProps) {
   const { host, start, key: keyOf, children, adopt } = props;
   const compiled = adopt === true;
   /** Rows go before this node. In a host they simply go last. */
-  const end = props.end || (host ? null : document.createComment('List'));
+  const end: Node | null = props.end || (host ? null : document.createComment('List'));
   let result = (host || end!.parentNode) as Node;
   if (!result) {
     result = document.createDocumentFragment();
@@ -142,11 +142,28 @@ export function List(props: ListProps) {
       else rows.forEach(remove);
     };
 
-    // Most updates leave the start and the end of the list as they are.
+    // Most updates leave the start and the end of the list as they are, or exchange two rows.
     let first = 0, lastOld = rows.length - 1, last = items.length - 1;
-    for (; first <= lastOld && first <= last && rows[first].key === keys[first]; first++) keep(rows[first], first);
-    for (; first <= lastOld && first <= last && rows[lastOld].key === keys[last]; lastOld--, last--) keep(rows[lastOld], last);
-    const after = last + 1 < items.length ? next[last + 1].node : end;
+    /** What follows the rows that are left. */
+    let after = end;
+    while (first <= lastOld && first <= last) {
+      const head = rows[first], tail = rows[lastOld];
+      if (head.key === keys[first]) keep(head, first++);
+      else if (tail.key === keys[last]) {
+        keep(tail, last);
+        after = next[last--].node;
+        lastOld--;
+      } else if (head.key === keys[last] && tail.key === keys[first]) {
+        keep(head, last);
+        keep(tail, first);
+        put(next[first], parent, next[last].node);
+        // Neighbours are in order now.
+        if (first + 1 < lastOld) put(next[last], parent, after);
+        after = next[last--].node;
+        first++;
+        lastOld--;
+      } else break;
+    }
 
     if (first > lastOld) fill(first, last, after);
     else if (first > last) {
@@ -188,7 +205,7 @@ export function List(props: ListProps) {
       } else {
         gone.forEach(drop);
         const still = moved ? longestIncreasing(from) : null;
-        let s = still ? still.length - 1 : 0, ref = after;
+        let s = still ? still.length - 1 : 0, ref: Node | null = after;
         for (let i = last; i >= first; i--) {
           const old = from[i - first];
           if (!old) fill(i, i, ref);

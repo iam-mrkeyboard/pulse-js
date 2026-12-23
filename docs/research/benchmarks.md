@@ -116,7 +116,7 @@ Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js
 - **v0.18 had to be written by hand** against the runtime API. Its compiler could not put rows in a `<tbody>` ([#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82)).
 - **Clearing rows was 17% slower when the same handwritten code ran on v0.19** (95% range: 7 to 21%). Compiled components were 18% faster at it. **Fixed for v0.20** ([#125](https://github.com/iam-mrkeyboard/pulse-js/issues/125)). Every effect called `unlink` after each run, nearly always with nothing to unsubscribe. V8 compiled the function for that case alone, and dropped the compiled code when the first row was cleared. Now it is only called when there is something to do. The same test afterwards, 20 runs each in alternating order: v0.18 60.4 ms, v0.19 65.0 ms, v0.20 47.4 ms.
 - **Most of the time to clear rows is Chrome's.** `replaceChildren` takes 40 to 49 ms of it, and differs by up to 10 ms between runs of the same page. Compare entries in alternating order, and not from one round.
-- **Swapping rows spends the most time in our own code compared with vanilla JS**: 7.7 ms, against 6.2 ms in v0.18 and 5.8 ms in Solid 2 ([#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124)).
+- **Swapping rows spent the most time in our own code compared with vanilla JS**: 7.7 ms, against 6.2 ms in v0.18 and 5.8 ms in Solid 2. **Fixed for v0.20** ([#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124)): `List` recognizes two rows that trade places. In the same test, 12 runs each in alternating order, script time went from 8.2 to 3.3 ms.
 
 Summarize the raw results of any run with `bun benchmarks/js-framework-benchmark/summary.ts <results folder> …`.
 

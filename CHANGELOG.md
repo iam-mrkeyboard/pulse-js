@@ -39,6 +39,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **The docs site says Sokudo, and says what is true** ([#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84)). It promised islands, TypeScript in `.pulse` files and hot updates in 100 ms, which do not exist yet. The start page now explains how to install Sokudo and write a first component. Posts from before v0.19 say that Sokudo was called Pulse.
 - **A static `style="…"` behaves like an inline style in production** ([#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10)). It used `!important`, so animations and `el.style` could not change it there, while in development they could.
 - **Selectors that were broken** ([#61](https://github.com/iam-mrkeyboard/pulse-js/issues/61)): `.a :global(.b)`, commas inside `:is()`, `:where()` and `:not()`, and `body.dark h1`.
+- **Swapping two rows** no longer looks at every row between them ([#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124)). Script time in js-framework-benchmark: 3.3 ms instead of 8.2 ms.
 - **Clearing a list whose rows have their own effects** takes 27% less time in js-framework-benchmark (47 ms instead of 65 ms) ([#125](https://github.com/iam-mrkeyboard/pulse-js/issues/125)).
 - **The build removed CSS that browsers need**: `-webkit-backdrop-filter` and `-webkit-user-select` for Safari, and every animation with an `animation-timeline`.
 - **Mistakes in CSS name the file, line and column**, and a selector no browser knows, such as `:deep(p)`, gives a warning.
