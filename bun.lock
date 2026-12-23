@@ -34,6 +34,20 @@
         "sokudo": "workspace:*",
       },
     },
+    "examples/scenarios": {
+      "name": "@sokudo/example-scenarios",
+      "version": "0.20.0",
+      "dependencies": {
+        "sokudo": "workspace:*",
+      },
+    },
+    "examples/todo": {
+      "name": "@sokudo/example-todo",
+      "version": "0.20.0",
+      "dependencies": {
+        "sokudo": "workspace:*",
+      },
+    },
     "packages/create-sokudo": {
       "name": "create-sokudo",
       "version": "0.20.0",
@@ -83,6 +97,10 @@
     "@sokudo/docs": ["@sokudo/docs@workspace:apps/docs"],
 
     "@sokudo/example-counter": ["@sokudo/example-counter@workspace:examples/counter"],
+
+    "@sokudo/example-scenarios": ["@sokudo/example-scenarios@workspace:examples/scenarios"],
+
+    "@sokudo/example-todo": ["@sokudo/example-todo@workspace:examples/todo"],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

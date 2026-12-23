@@ -1,0 +1,2 @@
+<p class="t">A</p>
+<style>.t { color: rgb(100, 0, 0); } @keyframes fade { from { opacity: 0.5 } }</style>
