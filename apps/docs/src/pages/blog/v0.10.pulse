@@ -16,7 +16,7 @@
     <div class="body">
       <p class="lead">Pulse v0.10.0 marks a critical milestone in our framework's maturity. We have completely removed the usage of <code>eval()</code> from our runtime, addressing major security and performance concerns.</p>
       
-      <h3>🛡️ Security & Performance</h3>
+      <h2>🛡️ Security & Performance</h2>
       <p>Previous versions relied on <code>eval()</code> to execute variable bindings in the DOM. This was unsafe and de-optimized by JS engines. v0.10.0 introduces a <strong>Secure Runtime</strong>:</p>
       <ul>
         <li><strong>No Eval:</strong> Replaced with <code>new Function</code> constructors that are safer and optimizable.</li>
@@ -24,14 +24,14 @@
         <li><strong>Compilation Cache:</strong> Repeated expressions are cached for high-performance re-evaluation.</li>
       </ul>
 
-      <h3>📦 Build Optimization</h3>
+      <h2>📦 Build Optimization</h2>
       <p>We've enhanced the production build pipeline:</p>
       <ul>
         <li><strong>Aggressive Minification:</strong> Reduced bundle size by ~40%.</li>
         <li><strong>Tree Shaking:</strong> Unused primitives are automatically stripped from the final build.</li>
         <li><strong>Splitting:</strong> Better chunking for faster initial loads.</li>
       </ul>
-      <h3>✨ v0.9 vs v10.0 Comparison</h3>
+      <h2>✨ v0.9 vs v10.0 Comparison</h2>
       <p>The Eval Exorcism brings massive improvements.</p>
       
       <div class="table-container">
@@ -97,7 +97,7 @@
     margin-bottom: 5px;
   }
   
-  h3 {
+  h2 {
     color: #6b46c1;
     margin-top: 30px;
     margin-bottom: 15px;
@@ -105,7 +105,7 @@
   }
   
   .date {
-    color: #999;
+    color: #6b7280;
     display: block;
     margin-bottom: 40px;
     font-weight: 500;

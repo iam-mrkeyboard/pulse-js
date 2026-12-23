@@ -37,7 +37,7 @@ bun run check:pages       # the built docs site and counter, with default-src 's
 bun run check:pages dev   # sokudo dev, with script-src 'self', compared with the built pages
 ```
 
-It opens every page and clicks every button. A page fails on a console error or warning, an exception, a missing file, a CSP violation, text that changes when the page hydrates, or a development page that looks different from the built one. It lists the buttons that changed nothing: check those by hand. Set `CHROME` if Chrome is not at `/usr/bin/google-chrome-stable`.
+It opens every page and clicks every button. A page fails on a console error or warning, an exception, a missing file, a CSP violation, text that changes when the page hydrates, something [axe](https://github.com/dequelabs/axe-core) finds that keeps people out (a field without a label, a button without a name, too little contrast, headings out of order), or a development page that looks different from the built one. It lists the buttons that changed nothing: check those by hand. Set `CHROME` if Chrome is not at `/usr/bin/google-chrome-stable`.
 
 Record the result in the release review ([roadmap](../roadmap.md#release-review-gate)).
 

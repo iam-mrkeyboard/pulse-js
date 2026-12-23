@@ -28,7 +28,7 @@
       <div class="demo-box">
         <div class="demo-label">Live Example</div>
         <div class="demo-content">
-          <input type="text" class="demo-input" placeholder="Type your name..." value="John Doe" />
+          <input type="text" class="demo-input" aria-label="Name" placeholder="Type your name..." value="John Doe" />
           <p class="demo-preview">Hello, <strong>John Doe</strong>! 👋</p>
         </div>
       </div>
@@ -41,11 +41,12 @@
   const [name, setName] = createSignal('');
 &lt;/script&gt;
 
+&lt;label for="name"&gt;Name&lt;/label&gt;
 &lt;input 
+  id="name"
   type="text"
   value={name} 
   onInput={e => setName(e.target.value)}
-  placeholder="Enter your name"
 /&gt;
 
 &lt;p&gt;Hello, &lt;strong&gt;{name}&lt;/strong&gt;!&lt;/p&gt;</code></pre>
@@ -56,18 +57,21 @@
         <pre><code is:raw>const [email, setEmail] = createSignal('');
 const [password, setPassword] = createSignal('');
 
+&lt;label for="email"&gt;Email&lt;/label&gt;
 &lt;input 
+  id="email"
   type="email"
   value={email}
   onInput={e => setEmail(e.target.value)}
   placeholder="you@example.com"
 /&gt;
 
+&lt;label for="password"&gt;Password&lt;/label&gt;
 &lt;input 
+  id="password"
   type="password"
   value={password}
   onInput={e => setPassword(e.target.value)}
-  placeholder="••••••••"
 /&gt;</code></pre>
       </div>
     </section>
@@ -115,7 +119,7 @@ const [password, setPassword] = createSignal('');
       <div class="demo-box">
         <div class="demo-label">Live Example</div>
         <div class="demo-content">
-          <select class="demo-select">
+          <select class="demo-select" aria-label="Role">
             <option value="user">User</option>
             <option value="admin" selected>Admin</option>
             <option value="moderator">Moderator</option>
@@ -129,7 +133,9 @@ const [password, setPassword] = createSignal('');
   const [role, setRole] = createSignal('user');
 &lt;/script&gt;
 
+&lt;label for="role"&gt;Role&lt;/label&gt;
 &lt;select 
+  id="role"
   value={role} 
   onChange={e => setRole(e.target.value)}
 &gt;
@@ -231,7 +237,7 @@ const [password, setPassword] = createSignal('');
       </div>
 
       <div class="info-box">
-        <h4>💡 Validation Tips</h4>
+        <p class="box-title">💡 Validation Tips</p>
         <ul>
           <li>Use <code>createMemo</code> for validation rules</li>
           <li>Combine multiple validations with logical AND</li>
@@ -251,7 +257,7 @@ const [password, setPassword] = createSignal('');
   .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .sidebar a { color: #4b5563; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; transition: all 0.2s; }
   .sidebar a:hover, .sidebar a.active { background: #f3e8ff; color: #6b46c1; }
-  .sidebar .back { margin-top: auto; color: #9ca3af; font-size: 0.85rem; }
+  .sidebar .back { margin-top: auto; color: #6b7280; font-size: 0.85rem; }
   .content { flex: 1; padding: 40px 60px; max-width: 800px; }
   h1 { color: #1f2937; font-size: 2.2rem; margin-bottom: 10px; }
   h2 { color: #6b46c1; font-size: 1.6rem; margin-top: 50px; margin-bottom: 15px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
@@ -260,26 +266,26 @@ const [password, setPassword] = createSignal('');
   p { color: #4b5563; line-height: 1.7; margin-bottom: 15px; }
 
   .demo-box { background: white; border: 2px solid #e5e7eb; border-radius: 12px; overflow: hidden; margin: 20px 0; }
-  .demo-label { background: #f3f4f6; padding: 10px 15px; font-size: 0.85rem; font-weight: 600; color: #6b7280; border-bottom: 1px solid #e5e7eb; }
+  .demo-label { background: #f3f4f6; padding: 10px 15px; font-size: 0.85rem; font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; }
   .demo-content { padding: 20px; }
   .demo-input { width: 100%; padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; margin-bottom: 15px; }
-  .demo-input:focus { outline: none; border-color: #6b46c1; }
+  .demo-input:focus { outline: 2px solid #6b46c1; border-color: #6b46c1; }
   .demo-preview { color: #374151; font-size: 1.1rem; margin: 0; }
   .demo-checkbox { display: flex; align-items: center; gap: 10px; cursor: pointer; }
   .demo-checkbox input { width: 20px; height: 20px; accent-color: #6b46c1; }
   .demo-status { margin-top: 15px; color: #6b7280; }
-  .demo-status .on { color: #10b981; font-weight: 600; }
+  .demo-status .on { color: #047857; font-weight: 600; }
   .demo-select { padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; width: 100%; margin-bottom: 15px; }
 
   .code-block { background: #1f2937; border-radius: 10px; overflow: hidden; margin: 20px 0; }
   .code-header { background: #374151; padding: 10px 15px; border-bottom: 1px solid #4b5563; }
-  .code-header .label { color: #9ca3af; font-size: 0.85rem; font-weight: 600; }
+  .code-header .label { color: #d1d5db; font-size: 0.85rem; font-weight: 600; }
   pre { margin: 0; padding: 20px; overflow-x: auto; }
   code { font-family: 'Fira Code', monospace; font-size: 0.9rem; color: #e5e7eb; }
-  p code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
+  p code, li code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
 
   .info-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 20px; margin: 25px 0; }
-  .info-box h4 { color: #4338ca; margin: 0 0 10px 0; }
+  .info-box .box-title { color: #4338ca; margin: 0 0 10px; font-weight: 700; }
   .info-box ul { margin: 0; padding-left: 20px; color: #4f46e5; }
   .info-box li { margin-bottom: 5px; }
 

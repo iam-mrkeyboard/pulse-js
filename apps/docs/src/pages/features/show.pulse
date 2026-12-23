@@ -33,9 +33,10 @@
           <button 
             class={activeId() === benefit.id ? 'trigger active' : 'trigger'} 
             onClick={() => toggle(benefit.id)}
+            aria-expanded={activeId() === benefit.id}
           >
             <span class="title">{benefit.title}</span>
-            <span class="arrow">▼</span>
+            <span class="arrow" aria-hidden="true">▼</span>
           </button>
           
           <Show when={activeId() === benefit.id}>

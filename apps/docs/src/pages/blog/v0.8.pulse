@@ -16,19 +16,19 @@
     <div class="body">
       <p class="lead">Pulse v0.8.0 marks a pivotal maturity point for the framework. We have completely rewritten the compilation pipeline to move away from regex-based extraction to a robust, standards-compliant parsing architecture.</p>
       
-      <h3>🚫 Zero Regex Parsing</h3>
+      <h2>🚫 Zero Regex Parsing</h2>
       <p>Previous versions relied on complex Regular Expressions to identify imports, state, and functions. This was fragile and prone to breaking with complex syntax (like Arrow Functions or nested objects). v0.8 introduces a bespoke <strong>ScriptParser</strong> that performs manual character-by-character token scanning. This ensures that valid JavaScript is always parsed correctly, no matter how it's formatted.</p>
 
-      <h3>🔒 Strict Mode & Explicit Tags</h3>
+      <h2>🔒 Strict Mode & Explicit Tags</h2>
       <p>To support this new level of precision, Pulse now enforces <strong>Strict Mode</strong>. Implicit top-level JavaScript is no longer guessed. All component logic must be wrapped in explicit <code>&lt;script&gt;</code> tags. This aligns Pulse with standard web development practices and improved tooling support.</p>
 
-      <h3>🧩 Robust Component Mounting</h3>
+      <h2>🧩 Robust Component Mounting</h2>
       <p>We solved the "Missing Component" issue. The new <code>TemplateTransformer</code> successfully identifies imported components (like <code>&lt;Navbar /&gt;</code>) even when deeply nested in primitives. It generates precise hydration markers (<code>data-pulse-component</code>), ensuring that your interactive islands hook up correctly every time.</p>
 
-      <h3>🎨 Standardization</h3>
+      <h2>🎨 Standardization</h2>
       <p>We have also standardized the visual language of the framework. All default components now adhere to the "Pulse Purple" design system, creating a cohesive visual experience out of the box.</p>
 
-      <h2>Performance Comparison</h2>
+      <h2 class="large">Performance Comparison</h2>
       <p>How does v0.8 compare to previous versions? The move to AST parsing introduces a slight build-time cost for significantly improved safety, while maintaining the small runtime footprint introduced in v0.7.</p>
       
       <div class="table-container">
@@ -99,7 +99,14 @@
     margin-bottom: 5px;
   }
   
-  h2 {
+h2 {
+    color: #6b46c1;
+    margin-top: 30px;
+    margin-bottom: 15px;
+    font-size: 1.4rem;
+  }
+  
+  h2.large {
     color: #333;
     font-size: 1.8rem;
     margin-top: 50px;
@@ -107,16 +114,9 @@
     border-bottom: 2px solid #f3f4f6;
     padding-bottom: 10px;
   }
-  
-  h3 {
-    color: #6b46c1;
-    margin-top: 30px;
-    margin-bottom: 15px;
-    font-size: 1.4rem;
-  }
-  
+
   .date {
-    color: #999;
+    color: #6b7280;
     display: block;
     margin-bottom: 40px;
     font-weight: 500;

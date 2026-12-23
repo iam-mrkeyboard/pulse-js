@@ -18,6 +18,7 @@
 
 <style>
   .footer {
+    font-family: system-ui, sans-serif;
     border-top: 1px solid #e5e7eb;
     background: #f9fafb;
     padding: 40px 0;

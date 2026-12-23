@@ -24,14 +24,17 @@
         <button 
           class={activeTab === 'home' ? 'tab active' : 'tab'}
           onClick={() => setActiveTab('home')}
+          aria-pressed={activeTab === 'home'}
         >Home</button>
         <button 
           class={activeTab === 'about' ? 'tab active' : 'tab'}
           onClick={() => setActiveTab('about')}
+          aria-pressed={activeTab === 'about'}
         >About</button>
         <button 
           class={activeTab === 'contact' ? 'tab active' : 'tab'}
           onClick={() => setActiveTab('contact')}
+          aria-pressed={activeTab === 'contact'}
         >Contact</button>
       </div>
       
@@ -112,15 +115,15 @@
     <h2>Features Used</h2>
     <div class="feature-list">
       <div class="feature">
-        <h4>Show Primitive</h4>
+        <h3>Show Primitive</h3>
         <p>Conditionally render content based on active tab</p>
       </div>
       <div class="feature">
-        <h4>Dynamic Classes</h4>
+        <h3>Dynamic Classes</h3>
         <p>Ternary expressions for active tab styling</p>
       </div>
       <div class="feature">
-        <h4>Event Handlers</h4>
+        <h3>Event Handlers</h3>
         <p>onClick to switch between tabs</p>
       </div>
     </div>
@@ -141,7 +144,7 @@
   .demo-box { background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
   
   .tabs { display: flex; background: #f3f4f6; }
-  .tab { flex: 1; padding: 16px 20px; border: none; background: transparent; cursor: pointer; font-weight: 600; color: #6b7280; border-bottom: 3px solid transparent; transition: all 0.2s; }
+  .tab { flex: 1; padding: 16px 20px; border: none; background: transparent; cursor: pointer; font-weight: 600; color: #4b5563; border-bottom: 3px solid transparent; transition: all 0.2s; }
   .tab:hover { color: #374151; background: #e5e7eb; }
   .tab.active { color: #6b46c1; background: white; border-bottom-color: #6b46c1; }
   
@@ -153,6 +156,6 @@
   .code-section code { font-family: 'Fira Code', monospace; }
   .feature-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
   .feature { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-  .feature h4 { color: #3b82f6; margin: 0 0 8px; font-family: 'Fira Code', monospace; }
+  .feature h3 { color: #2563eb; margin: 0 0 8px; font-family: 'Fira Code', monospace; }
   .feature p { color: #6b7280; margin: 0; font-size: 0.9rem; }
 </style>

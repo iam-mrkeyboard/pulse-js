@@ -16,7 +16,7 @@
     <div class="body">
       <p class="lead">Pulse v0.11.0 is a major release that fixes two critical issues: <strong>signal hydration</strong> for List/Show primitives and <strong>two-way data binding</strong> for form elements. Your forms now work correctly with the createSignal pattern!</p>
       
-      <h3>🔧 Problem #1: Content Flash</h3>
+      <h2>🔧 Problem #1: Content Flash</h2>
       <p>In v0.10.0, pages using List or Show primitives with signal-based state would exhibit a frustrating behavior:</p>
       <ul>
         <li><strong>Initial Render:</strong> SSR correctly rendered the content (e.g., list items).</li>
@@ -24,7 +24,7 @@
         <li><strong>Root Cause:</strong> The <code>getProp</code> function evaluated signal expressions and got getter functions instead of actual values.</li>
       </ul>
       
-      <h3>📝 Problem #2: Two-Way Binding Broken</h3>
+      <h2>📝 Problem #2: Two-Way Binding Broken</h2>
       <p>Form inputs with two-way binding weren't working properly:</p>
       <ul>
         <li><strong>Symptom:</strong> Input fields showed literal <code is:raw>{name}</code> instead of actual values.</li>
@@ -32,7 +32,7 @@
         <li><strong>Setter Functions:</strong> <code>setName</code>, <code>setEmail</code> were not being generated correctly.</li>
       </ul>
 
-      <h3>🛠️ Solution: Smart Getter Detection</h3>
+      <h2>🛠️ Solution: Smart Getter Detection</h2>
       <p>We updated the <code>getProp</code> function to detect signal getter functions and automatically invoke them:</p>
       <pre><code is:raw>// Before (v0.10.0)
 let result = eval(expr);
@@ -45,7 +45,7 @@ if (typeof result === 'function' && result.length === 0) {
 }
 return result;</code></pre>
       
-      <h3>✏️ Two-Way Binding Fixes</h3>
+      <h2>✏️ Two-Way Binding Fixes</h2>
       <p>Multiple fixes were applied to make forms work properly:</p>
       <ul>
         <li><strong>Property Assignment:</strong> Changed from <code>setAttribute('value', ...)</code> to direct <code>el.value = ...</code> for live DOM updates.</li>
@@ -61,7 +61,7 @@ const [email, setEmail] = createSignal('');
 &lt;input value={name} onInput={e => setName(e.target.value)} /&gt;
 &lt;p&gt;Hello, {name}!&lt;/p&gt;</code></pre>
 
-      <h3>📐 Template Transformer Fixes</h3>
+      <h2>📐 Template Transformer Fixes</h2>
       <p>The template transformer was also updated to properly wrap primitive attributes:</p>
       <ul>
         <li><strong>List each:</strong> Now outputs <code is:raw>each="{items}"</code> instead of <code>each="items"</code></li>
@@ -69,7 +69,7 @@ const [email, setEmail] = createSignal('');
         <li><strong>SSR Evaluation:</strong> Direct state variable names (not just <code>state.</code> prefix) now work for SSR</li>
       </ul>
 
-      <h3>🚀 createSignal Pattern</h3>
+      <h2>🚀 createSignal Pattern</h2>
       <p>v0.11.0 fully embraces the <code>createSignal</code> destructuring pattern that's familiar to SolidJS users:</p>
       <pre><code is:raw>// Recommended pattern
 const [items, setItems] = createSignal([
@@ -82,7 +82,7 @@ const [items, setItems] = createSignal([
   &lt;li&gt;{item.name}&lt;/li&gt;
 &lt;/List&gt;</code></pre>
 
-      <h3>✨ v0.10.0 vs v0.11.0 Comparison</h3>
+      <h2>✨ v0.10.0 vs v0.11.0 Comparison</h2>
       <p>A detailed comparison of what changed:</p>
       
       <div class="table-container">
@@ -134,7 +134,7 @@ const [items, setItems] = createSignal([
         </table>
       </div>
 
-      <h3>📝 Migration Notes</h3>
+      <h2>📝 Migration Notes</h2>
       <p>To migrate from v0.10.0:</p>
       <ul>
         <li><strong>No code changes required:</strong> The fix is entirely in the framework.</li>
@@ -175,7 +175,7 @@ const [items, setItems] = createSignal([
     margin-bottom: 5px;
   }
   
-  h3 {
+  h2 {
     color: #6b46c1;
     margin-top: 30px;
     margin-bottom: 15px;
@@ -183,7 +183,7 @@ const [items, setItems] = createSignal([
   }
   
   .date {
-    color: #999;
+    color: #6b7280;
     display: block;
     margin-bottom: 40px;
     font-weight: 500;

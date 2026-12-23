@@ -46,12 +46,14 @@
       value={newName} 
       onChange={(e) => setNewName(e.target.value)} 
       placeholder="Item name..."
+      aria-label="Item name"
     />
     <input 
       type="number" 
       value={newPrice} 
       onChange={(e) => setNewPrice(e.target.value)} 
       placeholder="Price"
+      aria-label="Price"
       step="0.01"
     />
     <button onClick={addItem}>Add Item</button>
@@ -62,7 +64,7 @@
       <li>
         <span class="name">{item.name}</span>
         <span class="price">${item.price.toFixed(2)}</span>
-        <button class="delete-btn" onClick={() => deleteItem(item.id)}>Delete</button>
+        <button class="delete-btn" onClick={() => deleteItem(item.id)} aria-label={`Delete ${item.name}`}>Delete</button>
       </li>
     </List>
   </ul>

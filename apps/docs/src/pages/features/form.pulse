@@ -64,8 +64,9 @@
         
         <!-- Text Input -->
         <div class="form-group">
-          <label>Full Name</label>
+          <label for="name">Full Name</label>
           <input 
+            id="name"
             type="text" 
             value={name} 
             onInput={handleNameInput} 
@@ -76,8 +77,9 @@
 
         <!-- Email Input -->
         <div class="form-group">
-          <label>Email Address</label>
+          <label for="email">Email Address</label>
           <input 
+            id="email"
             type="email" 
             value={email} 
             onInput={handleEmailInput} 
@@ -87,8 +89,8 @@
 
         <!-- Select Dropdown -->
         <div class="form-group">
-          <label>Role</label>
-          <select value={role} onChange={handleRoleChange}>
+          <label for="role">Role</label>
+          <select id="role" value={role} onChange={handleRoleChange}>
             <option value="developer">Developer</option>
             <option value="designer">Designer</option>
             <option value="manager">Manager</option>
@@ -96,8 +98,8 @@
         </div>
 
         <!-- Radio Group -->
-        <div class="form-group">
-          <label>Theme Preference</label>
+        <div class="form-group" role="radiogroup" aria-labelledby="theme">
+          <span class="group-label" id="theme">Theme Preference</span>
           <div class="radio-group">
             <label class="radio-label">
               <input 
@@ -233,7 +235,7 @@
     margin-bottom: 20px;
   }
 
-  label {
+  label, .group-label {
     display: block;
     margin-bottom: 8px;
     font-weight: 500;
@@ -266,7 +268,7 @@
     display: block;
     margin-top: 5px;
     font-size: 0.8rem;
-    color: #9ca3af;
+    color: #6b7280;
   }
 
   /* Radio & Checkbox */
@@ -362,6 +364,10 @@
 
   .boolean {
     color: #ff9e64; /* Orange */
+  }
+
+  .message-box p {
+    color: #4b5563;
   }
 
   .message-box {
