@@ -20,7 +20,7 @@ import { CompilationError } from '../bundler/compiler/errors';
 import { serveHMRClient, getHMRScript } from './hmr-client';
 import { serve404, generateSuggestion } from './html-wrapper';
 import { fileFor, isFile, isHidden } from './public-files';
-import { addresses, refusal, refused } from './hosts';
+import { addresses, listen, refusal, refused } from './hosts';
 import { ComponentCompiler } from './component-compiler';
 import { runtimeFile } from './sokudo-plugin';
 import { VERSION } from '../version';
@@ -49,11 +49,9 @@ export class DevServer {
     this.safeCompiler = new SafeCompiler(this.compiler);
   }
 
-  async start() {
-    const port = this.config.devServer.port;
-
-    this.server = Bun.serve({
-      port,
+  /** Without `exactPort`, a port that is taken becomes the next free one. */
+  async start({ exactPort = true } = {}) {
+    this.server = listen({
       hostname: this.config.devServer.host ?? 'localhost',
       fetch: async (req, server) => {
         const reason = refusal(req, this.config.devServer);
@@ -116,17 +114,14 @@ export class DevServer {
         },
         close: (ws) => this.hmr.removeClient(ws),
       },
-    });
+    }, this.config.devServer.port, exactPort);
 
     // Start file watching
     this.startFileWatcher();
 
     console.log(`\n⚡ Sokudo v${VERSION} Dev Server running\n`);
-    console.log(addresses(this.config.devServer.host, port));
-    console.log(
-      `  HMR:      ${this.config.devServer.hmr ? '✓ Enabled' : '✗ Disabled'}`,
-    );
-    console.log(`  Cache:    ✓ Enabled`);
+    console.log(addresses(this.config.devServer.host, this.server.port!));
+    if (!this.config.devServer.hmr) console.log('  Reload:   off (devServer.hmr)');
     console.log(`\n  Ready in ${Math.round(process.uptime() * 1000)}ms\n`);
   }
 

@@ -22,7 +22,7 @@ export type {
   TemplateNode,
   CompilationContext,
   OutputManifest,
-  IslandManifest,
+  BuildManifest,
   PageManifest,
   TransformResult,
 } from './bundler/types';

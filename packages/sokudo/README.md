@@ -27,7 +27,7 @@ To add it to a project you have: `bun add sokudo`.
 sokudo dev       # dev server on port 3000; CSS edits apply live, other edits reload the page
 sokudo build     # SSR every page, bundle client JS only where needed
 sokudo preview   # serve dist/
-sokudo analyze   # dependency graph / which components are interactive
+sokudo analyze   # the size of each built page and its JavaScript
 ```
 
 `dev` and `preview` listen on `localhost`. Add `--host` to open them to your network, for

@@ -26,6 +26,20 @@ export function refusal(req: Request, { host, allowedHosts = [] }: HostOptions):
 
 export const refused = (reason: string) => new Response(reason, { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 
+/** Start a server. If the port is taken, take the next free one, unless it has to be this port. */
+export function listen(options: Omit<Bun.Serve.Options<any>, 'port'>, port: number, exactPort: boolean): Bun.Server<any> {
+  for (let next = port; ; next++) {
+    try {
+      const server = Bun.serve({ ...options, port: next } as Bun.Serve.Options<any>);
+      if (next !== port) console.log(`\n  Port ${port} is in use, so this is port ${next}.`);
+      return server;
+    } catch (error: any) {
+      if (error.code !== 'EADDRINUSE') throw error;
+      if (exactPort || next >= Math.min(port + 20, 65535)) throw Object.assign(new Error(`Port ${port} is in use. Choose another one with --port, or stop the program that uses it.`), { code: error.code });
+    }
+  }
+}
+
 /** The lines that say where to open the site. */
 export function addresses(host = 'localhost', port: number): string {
   if (!EVERY_ADDRESS.includes(host)) return `  Local:    http://${host}:${port}\n  Network:  use --host to open it to your network`;
