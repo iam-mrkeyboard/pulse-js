@@ -1,13 +1,9 @@
-// ============================================================================
-// FILE: src/cli/commands/preview.ts
-// Preview production build locally
-// ============================================================================
-
 import fs from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
-import { addresses, refusal, refused } from '../server/hosts';
+import { addresses, listen, refusal, refused } from '../server/hosts';
+import { UsageError } from './args';
 import { fileFor } from '../server/public-files';
 
 /** Policy the build recorded for a page URL (optimization.inlineCSS), so preview behaves like the host. */
@@ -44,38 +40,23 @@ export function previewResponse(outDir: string, manifest: Parameters<typeof page
 
 const isHashed = (file: string) => /^assets[\\/].*-[a-z0-9]{8}\.(js|css)(\.map)?$/.test(file);
 
-export async function previewCommand(config: SokudoConfig): Promise<void> {
-  console.log(pc.bold(pc.magenta('\n📦 Sokudo Production Preview\n')));
-
+export async function previewCommand(config: SokudoConfig, exactPort: boolean): Promise<void> {
   const outDir = path.resolve(config.root, config.outDir);
-  const port = config.devServer.port || 3000;
 
-  let manifest: Parameters<typeof pageCsp>[0] = {};
-
-  // Check if build exists
-  try {
-    const manifestFile = Bun.file(path.join(outDir, 'manifest.json'));
-    if (!(await manifestFile.exists())) {
-      console.error(pc.red('❌ No build found. Run "sokudo build" first.'));
-      process.exit(1);
-    }
-    manifest = await manifestFile.json();
-  } catch (error) {
-    console.error(pc.red('❌ Error reading build directory'));
-    process.exit(1);
-  }
+  const manifestFile = path.join(outDir, 'manifest.json');
+  if (!fs.existsSync(manifestFile)) throw new UsageError('There is no build yet. Run sokudo build first.');
+  const manifest: Parameters<typeof pageCsp>[0] = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 
   const { host } = config.devServer;
-  Bun.serve({
-    port,
-    hostname: host ?? 'localhost',
+  const server = await listen({
     fetch: (req) => {
       const reason = refusal(req, config.devServer);
       return reason ? refused(reason) : previewResponse(outDir, manifest, req);
     },
-  });
+  }, host ?? 'localhost', config.devServer.port, exactPort);
 
-  console.log(addresses(host, port));
+  console.log(pc.bold(pc.magenta('\n📦 Sokudo Preview\n')));
+  console.log(addresses(host, server.port!));
   console.log(pc.gray('  Serving:  ') + pc.white(outDir));
   console.log('\n' + pc.gray('Press Ctrl+C to stop\n'));
 }

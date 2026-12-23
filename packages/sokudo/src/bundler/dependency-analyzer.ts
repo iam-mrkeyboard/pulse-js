@@ -94,7 +94,6 @@ export class DependencyAnalyzer {
       nodes: new Map(),
       edges: new Map(),
       entryPoints: new Set(),
-      islands: new Set(),
       staticPages: new Set(),
     };
     this.propsAnalyzer = new PropsAnalyzer(); // ADD THIS
@@ -102,7 +101,6 @@ export class DependencyAnalyzer {
 
   async analyze(entryPoint: string): Promise<DependencyGraph> {
     await this.analyzeFile(entryPoint, true);
-    this.detectIslands();
     this.markStaticPages();
     return this.graph;
   }
@@ -389,19 +387,6 @@ export class DependencyAnalyzer {
     return found;
   }
 
-  private detectIslands(): void {
-    const importedComponents = new Set<string>();
-    for (const [, deps] of this.graph.edges) {
-      deps.forEach((dep: string) => importedComponents.add(dep));
-    }
-
-    for (const [nodePath, node] of this.graph.nodes) {
-      if (!node.isStatic && !importedComponents.has(nodePath)) {
-        this.graph.islands.add(nodePath);
-      }
-    }
-  }
-
   private markStaticPages(): void {
     for (const [nodePath, node] of this.graph.nodes) {
       if (this.graph.entryPoints.has(nodePath) && node.isStatic) {
@@ -451,12 +436,6 @@ export class DependencyAnalyzer {
     return dependents;
   }
 
-  getIslands(): ComponentNode[] {
-    return Array.from(this.graph.islands)
-      .map((nodePath: string) => this.graph.nodes.get(nodePath))
-      .filter((node): node is ComponentNode => node !== undefined);
-  }
-
   getStaticPages(): ComponentNode[] {
     return Array.from(this.graph.staticPages)
       .map((nodePath: string) => this.graph.nodes.get(nodePath))
@@ -468,18 +447,11 @@ export class DependencyAnalyzer {
     console.log('━'.repeat(60));
     console.log(`Total Components: ${this.graph.nodes.size}`);
     console.log(`Entry Points: ${this.graph.entryPoints.size}`);
-    console.log(`Islands: ${this.graph.islands.size}`);
     console.log(`Static Pages: ${this.graph.staticPages.size}`);
     console.log('━'.repeat(60));
 
     for (const [nodePath, node] of this.graph.nodes) {
-      const type = this.graph.islands.has(nodePath)
-        ? '🏝️ Island'
-        : this.graph.staticPages.has(nodePath)
-          ? '📄 Static'
-          : node.isStatic
-            ? '⚪ Static Component'
-            : '🔵 Interactive';
+      const type = `${node.isStatic ? 'Static' : 'Interactive'} ${this.graph.entryPoints.has(nodePath) ? 'page' : 'component'}`;
 
       console.log(`\n${type}: ${node.name}`);
       console.log(`  Path: ${path.relative(this.config.root, nodePath)}`);

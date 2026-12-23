@@ -13,7 +13,7 @@ Requirements are numbered `CLI-FR-n`.
 | `sokudo dev` | Starts the development server ([specs 07](07-dev-server.md)) on port 3000 |
 | `sokudo build` | Builds the site into `dist/` ([specs 05](05-build-output.md)) |
 | `sokudo preview` | Serves `dist/` as a static site, with compressed files, on the dev port |
-| `sokudo analyze` | Prints page and bundle sizes from `dist/manifest.json` |
+| `sokudo analyze` | Prints the size of each page and of its JavaScript, from `dist/manifest.json` |
 | `sokudo clean` | Deletes `dist/` and the cache folder `.sokudo/` |
 | `sokudo help` | Prints usage. `sokudo` with no command does the same. |
 
@@ -23,16 +23,16 @@ Requirements are numbered `CLI-FR-n`.
 | `-p, --port <n>` | Port for `dev` and `preview` |
 | `--host [address]` | Open `dev` and `preview` to your network, or listen on one address |
 | `-m, --minify` / `--no-minify` | Turn minification on or off for `build` |
-| `-d, --debug` | Print stack traces and compiler detail |
+| `-d, --debug` | Print stack traces, and what each component contains |
 | `-h, --help`, `-v, --version` | Usage, version |
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | CLI-FR-1 | Exit code 0 on success, 1 on any failure, including a failed build and an unknown command. | Met (v0.19) |
-| CLI-FR-2 | An unknown flag is rejected with the closest valid flag suggested. | Gap: silently ignored, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
-| CLI-FR-3 | A busy port gives one clear line, or moves to the next free port and says so. | Gap: stack trace, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
-| CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Gap: "Cache Hit Rate: NaN%", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
-| CLI-FR-5 | The help text makes no claim the benchmarks don't support. | Gap: "The Fastest Web Framework", [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) |
+| CLI-FR-2 | An unknown flag or command is rejected with the closest valid one suggested, or with the option in `sokudo.config.ts` that has its name. | Met (v0.20) |
+| CLI-FR-3 | A port in use: `dev` and `preview` take the next free one and say so. A port given with `--port` has to be that one, so it gives one clear line. | Met (v0.20) |
+| CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Met (v0.20) |
+| CLI-FR-5 | The help text makes no claim the benchmarks don't support. | Met (v0.20) |
 | CLI-FR-6 | `sokudo check` type-checks `.pulse` files and exits non-zero on errors. | Planned for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 | CLI-FR-7 | Nothing the commands print, write or serve says Pulse, except the names of `.pulse` files. | Met (v0.20) |
 
@@ -78,8 +78,8 @@ Requirements are numbered `CLI-FR-n`.
 
 | Situation | Observable result | Test |
 | --- | --- | --- |
-| `sokudo frobnicate` | Error naming the command, exit 1 | Checked by hand ([audit](../reviews/2026-12-audit.md)); no test |
-| `sokudo build --outDir foo` | Error naming the unknown flag | None yet ([#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74)) |
+| `sokudo frobnicate` | Error naming the command, exit 1 | `tests/cli.test.ts` |
+| `sokudo build --outDir foo` | Error naming the unknown flag, and where to set `outDir` | `tests/cli.test.ts` |
 | Config sets `build.treeshake: true` | A warning says it is not an option, and lists the ones in `build` | `tests/config.test.ts` |
-| `sokudo dev -p <busy port>` | One line naming the port, or a move to the next free port | None yet ([#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74)) |
+| `sokudo dev -p <busy port>` | One line naming the port. Without `-p`, the next free port | `tests/cli.test.ts` |
 | `sokudo --version` | `Sokudo v<version>`; the version constant equals `package.json` | `tests/version.test.ts` (constant only) |

@@ -23,7 +23,6 @@ export interface DependencyGraph {
   nodes: Map<string, ComponentNode>;
   edges: Map<string, Set<string>>;
   entryPoints: Set<string>;
-  islands: Set<string>;
   staticPages: Set<string>;
 }
 
@@ -92,35 +91,33 @@ export interface CompilationContext {
   config: SokudoConfig;
   graph: DependencyGraph;
   output: OutputManifest;
-  cache: CompilationCache;
 }
 
 export interface OutputManifest {
-  runtime: {
-    core: string;
-    primitives: Map<string, string>;
-    size: number;
-  };
-  islands: Map<string, IslandManifest>;
   pages: Map<string, PageManifest>;
-  assets: Map<string, AssetManifest>;
+  /** Every JavaScript file. */
+  scripts: ScriptManifest[];
   stats: BundleStats;
 }
 
-export interface IslandManifest {
-  id: string;
+/** dist/manifest.json */
+export interface BuildManifest {
+  version: string;
+  buildTime: string;
+  stats: BundleStats;
+  /** `scripts` are the files the page loads. */
+  pages: (Pick<PageManifest, 'path' | 'isStatic' | 'size' | 'styleHash' | 'csp'> & { scripts: string[] })[];
+  scripts: ScriptManifest[];
+}
+
+export interface ScriptManifest {
   path: string;
-  code: string;
-  dependencies: string[];
-  primitives: PrimitiveType[];
   size: number;
-  isPreloaded: boolean;
 }
 
 export interface PageManifest {
   path: string;
   html: string;
-  islands: string[];
   isStatic: boolean;
   preloads: string[];
   css: string[];
@@ -131,13 +128,7 @@ export interface PageManifest {
   csp?: string;
 }
 
-export interface AssetManifest {
-  path: string;
-  hash: string;
-  size: number;
-  type: 'css' | 'js' | 'json' | 'other';
-}
-
+/** Sizes in bytes, before compression. */
 export interface BundleStats {
   totalSize: number;
   jsSize: number;
@@ -145,25 +136,8 @@ export interface BundleStats {
   htmlSize: number;
   staticPages: number;
   interactivePages: number;
-  islands: number;
-  cacheableSize: number;
 }
 
-export interface CompilationCache {
-  components: Map<string, CachedComponent>;
-  templates: Map<string, string>;
-  styles: Map<string, string>;
-  hits: number;
-  misses: number;
-}
-
-export interface CachedComponent {
-  hash: string;
-  compiled: string;
-  timestamp: number;
-}
-
-// FIXED: Make all properties required with defaults
 export interface SokudoConfig {
   root: string;
   srcDir: string;

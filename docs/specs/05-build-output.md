@@ -31,7 +31,7 @@ dist/
 │   ├── page-counter-<hash>.css     one stylesheet per page
 │   └── page-index-<hash>.css
 ├── _headers                        CSP for Netlify and Cloudflare Pages (only with inlineCSS)
-├── manifest.json                   pages, sizes, bundles, build stats
+├── manifest.json                   pages with their scripts, sizes, build stats
 └── .sokudo-files.json              files written by this build (for cleanup)
 ```
 
@@ -62,7 +62,7 @@ dist/
 | BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Met (v0.19) |
 | BLD-FR-31 | A bundling error shows Bun's real messages, not just "Bundle failed". | Met (v0.19) |
 | BLD-FR-32 | A server-rendering error fails the build with code 1 and names every page that has one. No page is written then. With `build.ssrErrors: 'warn'`, an interactive page is written without content instead. | Met (v0.19) |
-| BLD-FR-33 | The build summary shows only meaningful numbers. | Gap: "Cache Hit Rate: NaN%", and "Islands" counts pages, [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74), [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
+| BLD-FR-33 | The build summary shows only meaningful numbers. | Met (v0.20) |
 
 ## Acceptance checks
 

@@ -13,13 +13,14 @@ import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
 import { sokudoPlugin } from '../server/sokudo-plugin';
 import { Compressor } from './compressor';
+import { formatBytes, summary } from './summary';
 import { HEADERS_MARKER, MAX_HEADER_RULES, allowStyles, headersFile, inlineCssOptions, keepLinkedReason, styleHash } from './inline-css';
 import type {
   SokudoConfig,
+  BuildManifest,
   BuildResult,
   CompilationContext,
   PageManifest,
-  IslandManifest,
 } from './types';
 import { VERSION } from '../version';
 
@@ -39,31 +40,12 @@ export class SokudoBundler {
         nodes: new Map(),
         edges: new Map(),
         entryPoints: new Set(),
-        islands: new Set(),
         staticPages: new Set(),
       },
       output: {
-        runtime: { core: '', primitives: new Map(), size: 0 },
-        islands: new Map(),
         pages: new Map(),
-        assets: new Map(),
-        stats: {
-          totalSize: 0,
-          jsSize: 0,
-          cssSize: 0,
-          htmlSize: 0,
-          staticPages: 0,
-          interactivePages: 0,
-          islands: 0,
-          cacheableSize: 0,
-        },
-      },
-      cache: {
-        components: new Map(),
-        templates: new Map(),
-        styles: new Map(),
-        hits: 0,
-        misses: 0,
+        scripts: [],
+        stats: { totalSize: 0, jsSize: 0, cssSize: 0, htmlSize: 0, staticPages: 0, interactivePages: 0 },
       },
     };
 
@@ -97,7 +79,7 @@ export class SokudoBundler {
         this.ctx.graph = await analyzer.analyze(pageFile);
       }
 
-      analyzer.printGraph();
+      if (this.ctx.config.debug) analyzer.printGraph();
 
       // Phase 2: Classify pages (static pages ship no JS)
       const pages = pageFiles.map((file) => ({
@@ -177,7 +159,7 @@ export class SokudoBundler {
 
         const type = page.interactive ? '🔵 Interactive' : '📄 Static';
         console.log(
-          `  ✓ ${type} /${page.route}: ${this.formatBytes(pageManifest.size)}${body ? '' : ' (no SSR)'}`,
+          `  ✓ ${type} /${page.route}: ${formatBytes(pageManifest.size)}${body ? '' : ' (no SSR)'}`,
         );
       }
 
@@ -186,14 +168,10 @@ export class SokudoBundler {
 
       for (const message of this.copyPublicFiles()) {
         warnings.push({ file: this.ctx.config.publicDir, message });
-        console.warn(`  ⚠ ${message}`);
       }
 
       const headerWarning = await this.writeHeaders();
-      if (headerWarning) {
-        warnings.push({ file: '_headers', message: headerWarning });
-        console.warn(`  ⚠ ${headerWarning}`);
-      }
+      if (headerWarning) warnings.push({ file: '_headers', message: headerWarning });
 
       // Phase 7: Generate manifest file
       await this.writeManifest();
@@ -323,7 +301,7 @@ export class SokudoBundler {
       if (output.kind === 'sourcemap') continue; // written by Bun.build; not compressed or counted
       const code = await output.text();
       const size = Buffer.byteLength(code);
-      this.ctx.output.runtime.size += output.kind === 'chunk' ? size : 0;
+      this.ctx.output.scripts.push({ path: '/assets/' + path.basename(output.path), size });
       await this.compressFile(output.path, code);
 
       const base = path.basename(output.path);
@@ -333,21 +311,8 @@ export class SokudoBundler {
       const entryName = base.replace(/-[a-z0-9]+\.js$/, '');
       const pageFile = entryNameToPage.get(entryName);
       if (!pageFile) continue;
-      const url = '/assets/' + base;
       entries.set(pageFile, [base]);
-
-      const node = this.ctx.graph.nodes.get(pageFile)!;
-      const manifest: IslandManifest = {
-        id: node.id,
-        path: url,
-        code,
-        dependencies: [],
-        primitives: Array.from(node.primitives),
-        size,
-        isPreloaded: true,
-      };
-      this.ctx.output.islands.set(node.id, manifest);
-      console.log(`  ✓ ${entryName}: ${this.formatBytes(size)}`);
+      console.log(`  ✓ ${entryName}: ${formatBytes(size)}`);
     }
 
     for (const [pageFile, files] of entries) {
@@ -566,7 +531,6 @@ export class SokudoBundler {
     return {
       path: '/' + route,
       html: finalHTML,
-      islands: clientEntry ? [node.id] : [],
       isStatic,
       preloads,
       css: css.url ? [css.url] : [],
@@ -581,23 +545,17 @@ export class SokudoBundler {
     stats.staticPages = this.ctx.graph.staticPages.size;
     stats.interactivePages =
       this.ctx.graph.entryPoints.size - stats.staticPages;
-    stats.islands = this.ctx.output.islands.size;
-
-    stats.jsSize = this.ctx.output.runtime.size;
-    for (const island of this.ctx.output.islands.values()) {
-      stats.jsSize += island.size;
-    }
+    for (const { size } of this.ctx.output.scripts) stats.jsSize += size;
 
     for (const page of this.ctx.output.pages.values()) {
       stats.htmlSize += page.size;
     }
 
     stats.totalSize = stats.jsSize + stats.cssSize + stats.htmlSize;
-    stats.cacheableSize = this.ctx.output.runtime.size;
   }
 
   private async writeManifest(): Promise<void> {
-    const manifest = {
+    const manifest: BuildManifest = {
       version: VERSION,
       buildTime: new Date().toISOString(),
       stats: this.ctx.output.stats,
@@ -605,22 +563,11 @@ export class SokudoBundler {
         path: p.path,
         isStatic: p.isStatic,
         size: p.size,
-        islands: p.islands,
+        scripts: p.preloads,
         styleHash: p.styleHash,
         csp: p.csp,
       })),
-      islands: Array.from(this.ctx.output.islands.values()).map((i) => ({
-        id: i.id,
-        path: i.path,
-        size: i.size,
-        primitives: i.primitives,
-      })),
-      cache: {
-        hits: this.ctx.cache.hits,
-        misses: this.ctx.cache.misses,
-        hitRate:
-          this.ctx.cache.hits / (this.ctx.cache.hits + this.ctx.cache.misses),
-      },
+      scripts: this.ctx.output.scripts,
     };
 
     const manifestPath = path.join(this.outDir(), 'manifest.json');
@@ -628,36 +575,10 @@ export class SokudoBundler {
     this.track(manifestPath);
   }
   private printSummary(): void {
-    const stats = this.ctx.output.stats;
-    console.log('\n' + '━'.repeat(60));
-    console.log('📦 Build Summary');
-    console.log('━'.repeat(60));
-    console.log(`Total Size:        ${this.formatBytes(stats.totalSize)}`);
-    console.log(`  JavaScript:      ${this.formatBytes(stats.jsSize)}`);
-    console.log(`  HTML:            ${this.formatBytes(stats.htmlSize)}`);
-    console.log(`  CSS:             ${this.formatBytes(stats.cssSize)}`);
-    console.log('');
-    console.log(`Pages:             ${this.ctx.output.pages.size}`);
-    console.log(`  Static:          ${stats.staticPages} (0 KB JS)`);
-    console.log(`  Interactive:     ${stats.interactivePages}`);
-    console.log(`Islands:           ${stats.islands}`);
-    console.log('');
-    console.log(`Cacheable:         ${this.formatBytes(stats.cacheableSize)}`);
-    console.log(
-      `Cache Hit Rate:    ${((this.ctx.cache.hits / (this.ctx.cache.hits + this.ctx.cache.misses)) * 100).toFixed(1)}%`,
-    );
-    console.log('━'.repeat(60));
-    console.log(`✨ Output: ${this.outDir()}`);
-    console.log('━'.repeat(60) + '\n');
-  }
-  private formatBytes(bytes: number): string {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+    console.log(`\n${summary(this.ctx.output.stats)}\n  Folder       ${this.outDir()}\n`);
   }
 }
+
 export async function build(config: SokudoConfig): Promise<BuildResult> {
   const bundler = new SokudoBundler(config);
   return bundler.build();
