@@ -6,7 +6,7 @@ export type ShowProps = {
   initialNodes?: Node[];
   children: (server?: Node) => Node;
   fallback?: (server?: Node) => Node;
-  /** Keep the content inside this host (pulse-show). */
+  /** Keep the content inside this element. */
   host?: Element;
   /** Instead of a host: two comments in the page, with the content between them. */
   start?: Node;

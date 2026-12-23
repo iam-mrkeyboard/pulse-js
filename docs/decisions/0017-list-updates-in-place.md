@@ -11,7 +11,7 @@
 - **Other calls keep their own effect.** `{format(row.body)}` can be slow, so it must not run because a neighbor or an unrelated signal changed. It does run again whenever the item is replaced. Skipping it when its arguments look the same would be faster, but would miss an array changed in place.
 - **Nested Lists, Shows and component props follow the row.** They run again when it gets another item or index.
 - **Without a `key`, a row follows its item.** An item replaced in the same place is taken as its next version. Matching by position alone, as React, Vue and Svelte do, moves typed text to the wrong row when an item is removed.
-- **A row is one node.** Rows of text or of several elements get a `<slot>` around them, which does not affect layout.
+- **A row is one node.** Rows of text or of several elements get a `<slot>` around them, which does not affect layout. Since [0019](0019-no-wrapper-elements.md) such a row is a range between two comments instead.
 
 **Consequence.**
 

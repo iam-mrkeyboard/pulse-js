@@ -1,6 +1,6 @@
 # 0006 Adopt-and-bind hydration with `data-p-*` markers
 
-**Status** Accepted in v0.16.0 (2026-09-24), PR #3. The principle stands. Since [0016](0016-templates-as-dom-code.md) only `data-p-h`, `data-p-key` and `data-p-show` are written.
+**Status** Accepted in v0.16.0 (2026-09-24), PR #3. The principle stands. Since [0016](0016-templates-as-dom-code.md) and [0019](0019-no-wrapper-elements.md) only `data-p-key` is written, and the comments of a range.
 
 **Context.** Before v0.16, hydration replaced the server-rendered DOM with freshly created nodes (`replaceWith`). That threw away the server's work, could flash, and reset anything the user had already typed. The v0.16 micro benchmarks measured adopting 1,000 server-rendered keyed rows at about 0.2 ms, against about 1.0 ms to remount them ([micro results](../../benchmarks/micro/RESULTS.md#hydrate-vs-remount-1000-keyed-rows--local-measurement)).
 

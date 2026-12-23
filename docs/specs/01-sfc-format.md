@@ -95,7 +95,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-53 | Lists nest, and inner rows can read outer row items by name. | Met (v0.18) |
 | SFC-FR-54 | `<Show when={expr}>` renders its children while the expression is truthy. `fallback="text"` or `fallback={expr}` renders otherwise. | Met |
 | SFC-FR-55 | A fallback can be markup (`<Show>…<Fallback>…</Fallback></Show>` or similar). | Gap: [#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73) |
-| SFC-FR-56 | `<List>` works where HTML allows only certain children, such as `<tbody>`, `<ul>` and `<select>`. | Met (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)), also in `<svg>`. A `<Show>` or `<List>` that is a row's only content fails the build in a table or select |
+| SFC-FR-56 | `<List>` works where HTML allows only certain children, such as `<tbody>`, `<ul>` and `<select>`. | Met (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)), also in `<svg>`, and with rows of several elements (v0.20) |
 
 ## Components and props
 
@@ -106,7 +106,8 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-62 | `class` and `style` given to a component are props like any other. The component puts them on an element of its own (`class={props.class}`), and the CSS of the component that gave the class applies there. | Met (v0.20) |
 | SFC-FR-63 | Children passed between a component's tags render where the component puts `<slot />`. Named slots are supported. | Partly met: one `<slot />`, or `{props.children}`, works (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)). Named slots are missing |
 | SFC-FR-64 | Props destructured with `const` stay reactive, with defaults, renames, nested patterns and `...rest`. With `let` they are copies. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
-| SFC-FR-65 | A component works inside `<table>`, `<ul>`, `<select>` and other elements with restricted content. | Gap: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
+| SFC-FR-65 | A component works inside `<table>`, `<ul>`, `<select>` and other elements with restricted content. A component in a place where a browser would move its elements fails the build. | Met (v0.20, [0019](../decisions/0019-no-wrapper-elements.md)) |
+| SFC-FR-67 | A component is the markup in its template. No element is added around it, and it can have any number of elements at the top, text, or nothing. | Met (v0.20, [0019](../decisions/0019-no-wrapper-elements.md)) |
 | SFC-FR-66 | Props are declared once, with types in TypeScript components (`defineProps<Props>()`, proposal). The object form (`const props = { label: { type: String } }`) keeps working until a decision record retires it. | Proposed for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 
 ## Acceptance checks

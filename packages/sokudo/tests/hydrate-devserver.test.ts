@@ -1,6 +1,5 @@
 import { describe, test, expect } from 'bun:test';
 import { hydrate, renderToString } from '../src/runtime/hydration';
-import { P_HYDRATED } from '../src/runtime/ssr-markers';
 import { createSignal, createEffect } from '../src/runtime/core';
 
 /** Minimal component that adopts _hydrationNode like compiled output. */
@@ -11,7 +10,6 @@ function Counter(props: any = {}) {
   } else {
     root = document.createElement('div');
     root.className = 'counter';
-    root.setAttribute(P_HYDRATED, '1');
     const display = document.createElement('span');
     display.className = 'display';
     display.textContent = '0';
@@ -53,7 +51,7 @@ describe('dev-server runtime allowlist', () => {
     const hydJs = await t.transform(hyd);
     const markersJs = await t.transform(markers);
     expect(hydJs).toContain('hydrate');
-    expect(markersJs).toContain('data-p-h');
+    expect(markersJs).toContain('data-p-key');
     // dom re-exports hydrate
     const dom = await Bun.file(new URL('../src/runtime/dom.ts', import.meta.url)).text();
     expect(dom).toContain("from './hydration.js'");

@@ -53,7 +53,7 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 Every issue is fixed ([review](reviews/0.19.0.md)).
 
 
-### v0.20 Published as Sokudo (15)
+### v0.20 Published as Sokudo (14)
 
 - [#15](https://github.com/iam-mrkeyboard/pulse-js/issues/15) Leftover Pulse names in runtime/markup after Sokudo rename
 - [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
@@ -62,7 +62,6 @@ Every issue is fixed ([review](reviews/0.19.0.md)).
 - [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
 - [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) sokudo / create-sokudo are not published to npm — documented 'bun create sokudo' fails; names unclaimed
 - [#74](https://github.com/iam-mrkeyboard/pulse-js/issues/74) CLI polish: NaN% cache rate, unknown flags silently ignored, stack trace on busy port, 'Fastest Web Framework' claim
-- [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) Components inside <table>/<tbody>/<ul> corrupt the page: <tr>/<td> stripped, rows hoisted out, sibling elements vanish (wrapper <div>)
 - [#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83) Emitted output still Pulse-branded: pulse-component-<name> class on every component, <pulse-list>/<pulse-show>, data-pulse-*, __pulse_* globals
 - [#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84) Docs site still says Pulse (logo, 'Getting Started with Pulse', landing page); landing page claims 0.8KB runtime (actual ~7 KB gzip)
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
@@ -71,7 +70,7 @@ Every issue is fixed ([review](reviews/0.19.0.md)).
 - [#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124) List: swapping two rows looks at every row between them
 - [#125](https://github.com/iam-mrkeyboard/pulse-js/issues/125) Clearing rows is 17% slower than in v0.18 for code that calls the runtime directly
 
-### v0.21 Developer experience (13)
+### v0.21 Developer experience (14)
 
 - [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) Dev: page compile errors return HTTP 200 with "SSR Error: Bundle failed" instead of the error overlay
 - [#55](https://github.com/iam-mrkeyboard/pulse-js/issues/55) VS Code extension: tree-sitter-html.wasm is not copied to server/out — language server fails to start (ENOENT)
@@ -86,6 +85,7 @@ Every issue is fixed ([review](reviews/0.19.0.md)).
 - [#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87) VS Code extension still Pulse-branded throughout (language id, settings pulse.*, grammar scopes, diagnostics source, classes)
 - [#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118) Dev server: importing an npm package by name stops the page from hydrating
 - [#119](https://github.com/iam-mrkeyboard/pulse-js/issues/119) Compiler: `&quot;` and other character references in a quoted handler are not decoded
+- [#134](https://github.com/iam-mrkeyboard/pulse-js/issues/134) A recursive component runs handlers of the children it passes to itself in the wrong copy
 
 ### v0.22 App features (4)
 

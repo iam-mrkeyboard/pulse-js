@@ -53,7 +53,8 @@ const INLINE_ELEMENTS = new Set([
 function isInlineNode(node: ParsedNode | undefined): boolean {
   if (!node) return false;
   if (node.type === 'text' || node.type === 'expression') return true;
-  if (node.type === 'element' && node.tag) return INLINE_ELEMENTS.has(node.tag);
+  // What a component, List, Show or slot shows is not known here, and it can be a word in a sentence.
+  if (node.type === 'element' && node.tag) return INLINE_ELEMENTS.has(node.tag) || /^[A-Z]|^slot$/.test(node.tag);
   return false;
 }
 

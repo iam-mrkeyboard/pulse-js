@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { createRoot } from './core.js';
-import { markRoot, P_HYDRATED } from './ssr-markers.js';
+import { isRendered, moveRange, rangeEnd } from './ranges.js';
 
 export type HydrateOptions = {
   props?: Record<string, any>;
@@ -13,13 +13,10 @@ export type HydrateOptions = {
 };
 
 /**
- * Hydrate a Component into an existing SSR container.
- *
- * Contract:
- * - If `target` (or its first element child) looks like SSR output, pass it as
- *   `_hydrationNode` so the component binds effects/events to existing nodes.
- * - On mismatch / missing root, fall back to client render and warn.
- * - Does NOT call replaceWith on a matching SSR root.
+ * Hydrate a component in the element that holds what the server rendered: its first
+ * element, or first range of nodes. The component binds those nodes and keeps them.
+ * Without any, or when they do not match, it renders in the browser and warns.
+ * Returns the component's first node.
  */
 export function hydrate(
   Component: (props?: any) => Node,
@@ -35,51 +32,37 @@ export function hydrate(
   }
 
   const props = { ...(options.props || {}) };
-  const ssrRoot = findSSRRoot(el);
+  let server = el.firstChild;
+  while (server && !isRendered(server)) server = server.nextSibling;
   let dispose = () => {};
 
   try {
-    if (ssrRoot) {
-      // Adopt path
-      props._hydrationNode = ssrRoot;
+    if (server) {
+      props._hydrationNode = server;
       const result = createRoot((d) => {
         dispose = d;
         return Component(props);
       });
-      // Component returns the same node when adopting
-      if (result && result !== ssrRoot && result instanceof Node) {
-        // Soft mismatch: component created a new tree despite _hydrationNode
-        options.onMismatch?.('component-returned-new-tree');
-        console.warn(
-          '[Sokudo] Hydration mismatch: component returned a new tree; adopting returned node via replace.',
-        );
-        ssrRoot.replaceWith(result);
-        markRoot(result instanceof Element ? result : ssrRoot);
-        return result;
-      }
-      if (ssrRoot instanceof Element) markRoot(ssrRoot);
-      return ssrRoot;
+      if (!(result instanceof Node) || result === server) return server;
+      options.onMismatch?.('component-returned-new-tree');
+      console.warn('[Sokudo] Hydration mismatch: the component returned a new tree, which replaces the one of the server.');
+      const first = add(result, el, server);
+      moveRange(server, rangeEnd(server));
+      return first;
     }
 
-    // No SSR root — client render
     options.onMismatch?.('missing-ssr-root');
     if (process.env.NODE_ENV !== 'production') {
       console.warn('[Sokudo] No SSR root found; falling back to client render.');
     }
-    const node = Component(props);
-    el.appendChild(node);
-    if (node instanceof Element) markRoot(node);
-    return node;
+    return add(Component(props), el);
   } catch (err: any) {
     console.error('[Sokudo] Hydration error:', err);
     dispose(); // Stop what was bound before the error.
     options.onMismatch?.(`error:${err?.message || err}`);
-    // Last-resort fallback
     try {
       el.innerHTML = '';
-      const node = Component(options.props || {});
-      el.appendChild(node);
-      return node;
+      return add(Component(options.props || {}), el);
     } catch (e2) {
       console.error('[Sokudo] Client render fallback failed:', e2);
       return null;
@@ -87,24 +70,14 @@ export function hydrate(
   }
 }
 
-function findSSRRoot(container: Element): Element | null {
-  // Prefer explicit marker, else first element child (typical #app > component-root)
-  const marked = container.querySelector(`:scope > [${P_HYDRATED}], :scope [${P_HYDRATED}]`);
-  if (marked && container.contains(marked)) {
-    // Prefer direct child
-    for (const child of Array.from(container.children)) {
-      if (child.hasAttribute(P_HYDRATED)) return child;
-    }
-    return marked;
-  }
-  if (container.firstElementChild) return container.firstElementChild;
-  return null;
+/** Add a component's nodes to `el`, and return the first one. */
+function add(node: Node, el: Element, before: Node | null = null): Node | null {
+  const first = node.nodeType === 11 ? node.firstChild : node;
+  el.insertBefore(node, before);
+  return first;
 }
 
-/**
- * Render a component to an HTML string with hydration markers (for SSR / tests).
- * Runs the component in the current document (happy-dom or browser).
- */
+/** Render a component to an HTML string that `hydrate` can take over, in the current document (happy-dom or a browser). */
 export function renderToString(
   Component: (props?: any) => Node,
   props: Record<string, any> = {},
@@ -115,10 +88,7 @@ export function renderToString(
   const wasServer = g.__SOKUDO_SSR__;
   g.__SOKUDO_SSR__ = true;
   try {
-    const node = Component(props);
-    holder.appendChild(node);
-    if (node instanceof Element) markRoot(node);
-    // Ensure list rows have keys if List marked them; already handled in List.
+    holder.appendChild(Component(props));
     return holder.innerHTML;
   } finally {
     g.__SOKUDO_SSR__ = wasServer;

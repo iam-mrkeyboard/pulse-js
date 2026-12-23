@@ -222,7 +222,7 @@ describe('List rows', () => {
 describe('values', () => {
   test('null, undefined and false render nothing, properties are set as properties, one bad binding stays alone', async () => {
     const app = fx.app('values').replace(/<!---->/g, '');
-    expect(app).toMatch(/<p class="">\[\]<pulse-show[^>]*>00</);
+    expect(app).toContain('<p class="">[]<!--[1-->00<!--]--></p>');
     expect(app).not.toMatch(/<input[^>]*\schecked/);
 
     const hyd = await fx.hydrate('values');
@@ -245,8 +245,8 @@ describe('values', () => {
 describe('component children', () => {
   test('render on the server, hydrate in place and stay live in the parent scope', async () => {
     const app = fx.app('children').replace(/<!---->/g, '');
-    expect(app).toMatch(/<h2>first<\/h2><slot[^>]*><p class="kid"[^>]*>hello<\/p><\/slot>/);
-    expect(app).toMatch(/<h2>hello\?<\/h2><slot[^>]*>nothing<\/slot>/);
+    expect(app).toMatch(/<h2>first<\/h2><!--\[--><p class="kid"[^>]*>hello<\/p><!--\]--><\/section>/);
+    expect(app).toContain('<h2>hello?</h2><!--[-->nothing<!--]--></section>');
     expect(app).toContain('<q>two/hello</q>');
     expect(app).not.toMatch(/\[object|&lt;/);
 
@@ -323,10 +323,7 @@ describe('tables and selects', () => {
       ['<p><Show when={n}><ul><li>x</li></ul></Show></p>', '<ul> cannot be inside <p>'],
       ['<table><tbody>{n}</tbody></table>', '{n} cannot be directly in <tbody>'],
       ['<a><b><a>{n}</a></b></a>', '<a> cannot be inside <a>'],
-      ['<table><List each={[n()]}><Show when={n}><tr><td>x</td></tr></Show></List></table>', '<Show> cannot be the root of a <List> row in <tbody>'],
-      ['<table><List each={[n()]}><tr><td>x</td></tr><tr><td>y</td></tr></List></table>', 'A <List> row in <tbody> must be one element'],
       ['<svg><g><p>{n}</p></g></svg>', '<p> cannot be inside <svg>'],
-      ['<tr><td>{n}</td></tr>', '<tr> cannot be at the top of a component'],
     ]) expect(compile(template)).rejects.toThrow(message);
     for (const template of ['<p><button><div>{n}</div></button></p>', '<ul><li>{n}<ul><li>x</li></ul></li></ul>', '<table><tr><td><p>{n}</p></td></tr></table>']) {
       expect(await compile(template)).toContain('export default');

@@ -8,7 +8,7 @@ import { $, Glob } from 'bun';
 import fs from 'node:fs';
 import { DependencyAnalyzer } from './dependency-analyzer';
 import { ComponentCompiler as ServerComponentCompiler } from '../server/component-compiler';
-import { PageBuildError, SSRRenderer } from '../server/ssr';
+import { PageBuildError, SSRRenderer, type RenderedPage } from '../server/ssr';
 import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
 import { sokudoPlugin } from '../server/sokudo-plugin';
@@ -24,7 +24,9 @@ import type {
 import { VERSION } from '../version';
 
 /** A page's CSS: a linked file, or text for a <style> element and its CSP hash. */
-type PageCss = { url: string; inline?: undefined; hash?: undefined } | { url?: undefined; inline: string; hash: string };
+type PageCss = { url: string; inline?: undefined; hash?: undefined } | { url?: undefined; inline: string; hash: string }
+  /** The page has no CSS. */
+  | { url?: undefined; inline?: undefined; hash?: undefined };
 
 export class SokudoBundler {
   private ctx: CompilationContext;
@@ -129,10 +131,16 @@ export class SokudoBundler {
       // Every page, before any is written: a build that fails leaves the old pages alone.
       const rendered: { page: (typeof pages)[number]; body: string; css: string }[] = [];
       for (const page of pages) {
-        const result = { html: '', css: '' };
+        const result: RenderedPage = { html: '', css: '' };
         try {
           await ssr.renderPageStrict(page.file, {}, result);
           rendered.push({ page, body: result.html, css: result.css });
+          for (const problem of result.misplaced ?? []) {
+            const message = `${problem}. Browsers move or drop it`, file = path.relative(this.ctx.config.root, page.file);
+            // A page without a script only looks different. In others, the script would not find its elements.
+            if (page.interactive) errors.push({ file, message: `${message}, so the page would not match its components.` });
+            else warnings.push({ file, message: `${message}.` });
+          }
         } catch (error: any) {
           const file = path.relative(this.ctx.config.root, page.file);
           if (error instanceof PageBuildError) {
@@ -437,6 +445,7 @@ export class SokudoBundler {
 
   /** Write a page's stylesheet. Returns its URL, or the CSS itself when optimization.inlineCSS puts it in the page. */
   private async writePageCss(route: string, css: string): Promise<PageCss> {
+    if (!css) return {};
     if (this.ctx.config.build.minify) {
       try {
         const { transform } = await import('lightningcss');
@@ -533,7 +542,7 @@ export class SokudoBundler {
       '<meta charset="UTF-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
       `<title>${this.escapeHTML(node.name)}</title>`,
-      css.inline !== undefined ? `<style>${css.inline}</style>` : `<link rel="stylesheet" href="${css.url}">`,
+      css.inline !== undefined ? `<style>${css.inline}</style>` : css.url && `<link rel="stylesheet" href="${css.url}">`,
       ...preloads.map((url) => `<link rel="modulepreload" href="${url}">`),
     ]
       .filter(Boolean)

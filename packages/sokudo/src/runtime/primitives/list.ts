@@ -1,4 +1,5 @@
 import { buildRow, createEffect, createRow, createScope, disposeRow, onCleanup, updateRow, type Row } from '../core.js';
+import { moveRange, rangeEnd } from '../ranges.js';
 import { P_KEY, markKey } from '../ssr-markers.js';
 
 export type ListProps = {
@@ -9,7 +10,10 @@ export type ListProps = {
    * Without it, a row follows the item itself, and one replaced in the same place updates its row.
    */
   key?: (item: any, index: number) => any;
-  /** The row's node. When the item of a row changes, it is called again for a new node. */
+  /**
+   * The row's node, or the first one of a range, with the last in `row.end`. When the item
+   * of a row changes, it is called again for a new node.
+   */
   children: (item: any, index: number, server?: Node, row?: Row) => Node;
   /**
    * Hydration: bind a row the server rendered. `true` is for compiled components: `children`
@@ -76,7 +80,7 @@ export function List(props: ListProps) {
           if (server && !compiled) (adopt as Function)?.(server, item, i);
           row.node = server && !compiled ? server : children(item, i, server, row);
         } catch (error) {
-          row.fn = null;
+          row.fn = row.end = null;
           console.error(`Sokudo List ${server ? 'adopt' : 'render'} error:`, error);
           // Compiled code stops at the first missing node, so that row is built again below.
           row.node = server && !compiled ? server : document.createComment('list-error');
@@ -91,7 +95,7 @@ export function List(props: ListProps) {
       hydrating = false;
       let nodes: Node[] = props.initialNodes || [];
       if (!nodes.length && host) nodes = Array.from(host.children).filter((n) => n.tagName !== 'TEMPLATE');
-      else if (start) for (let n = start.nextSibling; n && n !== end; n = n.nextSibling) nodes.push(n);
+      else if (start) for (let n = start.nextSibling; n && n !== end; n = rangeEnd(n).nextSibling) nodes.push(n);
       if (nodes.length) rows = hydrate(nodes, parent, items.length, keyOf && keys, mount);
     }
 
@@ -117,7 +121,7 @@ export function List(props: ListProps) {
     };
     const drop = (row: Row) => {
       disposeRow(row);
-      row.node.parentNode?.removeChild(row.node);
+      remove(row);
     };
     /** Add rows for items `from` to `to` before `ref`. */
     const fill = (from: number, to: number, ref: Node | null) => {
@@ -125,16 +129,17 @@ export function List(props: ListProps) {
       const added = from < to ? document.createDocumentFragment() : null;
       for (let i = from; i <= to; i++) {
         next[i] = mount(i);
-        if (added) added.appendChild(next[i].node);
+        if (added) put(next[i], added, null);
+        else put(next[i], parent, ref);
       }
-      parent.insertBefore(added || next[from].node, ref);
+      if (added) parent.insertBefore(added, ref);
     };
     const clear = () => {
       rows.forEach(disposeRow);
       // Much faster than one by one, when the rows are all there is.
       const others = [start, end].filter(Boolean) as Node[];
-      if (rows.length && parent.childNodes.length === rows.length + others.length) parent.replaceChildren(...others);
-      else for (const { node } of rows) node.parentNode?.removeChild(node);
+      if (start ? !start.previousSibling && !end!.nextSibling : rows.length && parent.childNodes.length === rows.length + others.length) parent.replaceChildren(...others);
+      else rows.forEach(remove);
     };
 
     // Most updates leave the start and the end of the list as they are.
@@ -191,7 +196,7 @@ export function List(props: ListProps) {
             keep(rows[old - 1], i);
             if (still) {
               if (still[s] === i - first) s--;
-              else parent.insertBefore(next[i].node, ref);
+              else put(next[i], parent, ref);
             }
           }
           ref = next[i].node;
@@ -203,6 +208,16 @@ export function List(props: ListProps) {
 
   return result as DocumentFragment;
 }
+
+const put = ({ node, end }: Row, parent: Node, ref: Node | null) => {
+  if (end) moveRange(node, end, parent, ref);
+  else parent.insertBefore(node, ref);
+};
+
+const remove = ({ node, end }: Row) => {
+  if (end) moveRange(node, end);
+  else node.parentNode?.removeChild(node);
+};
 
 /**
  * Take over the server's rows: by key when both have one, otherwise by position. Returns
@@ -233,7 +248,7 @@ function hydrate(nodes: Node[], parent: Node, count: number, keys: any[] | undef
       rows.push(row);
     } else {
       differs = true;
-      if (node.parentNode === parent) parent.removeChild(node);
+      if (node.parentNode === parent) moveRange(node, rangeEnd(node));
     }
   }
   if (process.env.NODE_ENV !== 'production' && differs) {

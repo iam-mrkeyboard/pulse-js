@@ -64,7 +64,7 @@ describe('hydration bindings', () => {
     expect($('.inshow')!.textContent).toBe('2');
   });
 
-  test('Show fallback expression is evaluated; text branches hide; one anchor', () => {
+  test('Show fallback expression is evaluated; text branches hide', () => {
     expect($('.fb')!.textContent).toBe('closed 2');
     $('.toggle')!.click(); // open -> false
     expect($('.txt')!.textContent!.trim()).toBe('');
@@ -73,10 +73,7 @@ describe('hydration bindings', () => {
     $('.toggle')!.click(); // open -> true
     expect($('.txt')!.textContent!.trim()).toBe('plain text');
     expect($('.inshow')!.textContent).toBe('2');
-    for (const show of Array.from(document.querySelectorAll('pulse-show'))) {
-      const anchors = Array.from(show.childNodes).filter((c) => c.nodeType === 8 && (c as Comment).data === 'Show Anchor');
-      expect(anchors.length).toBe(1);
-    }
+    expect(document.querySelector('.txt')!.innerHTML).toBe('<!--[1-->plain text<!--]-->');
   });
 
   test('row bindings inside a Show within a List row bind the live content', () => {

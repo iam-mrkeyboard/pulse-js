@@ -36,6 +36,16 @@ const LIST_BOUNDARY = set('article aside blockquote button center dd details dir
 
 /** HTML again inside these, although they are in an <svg> or <math>. */
 export const HTML_INSIDE = set('foreignobject desc title mi mo mn ms mtext annotation-xml');
+/** Elements that only exist in <svg> and <math>. Others, such as <a> and <title>, are HTML too. */
+const SVG = set('animate animatemotion animatetransform circle clippath defs desc ellipse feblend fecolormatrix fecomponenttransfer fecomposite feconvolvematrix fediffuselighting fedisplacementmap fedistantlight fedropshadow feflood fefunca fefuncb fefuncg fefuncr fegaussianblur feimage femerge femergenode femorphology feoffset fepointlight fespecularlighting fespotlight fetile feturbulence filter foreignobject g image line lineargradient marker mask metadata mpath path pattern polygon polyline radialgradient rect set stop switch symbol text textpath tspan use view');
+const MATH = set('annotation annotation-xml maction merror mfrac mi mmultiscripts mn mo mover mpadded mphantom mprescripts mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover semantics');
+
+/** `svg` or `math` for nodes that must be parsed inside one, although it is not there to see. */
+export function namespaceOf(nodes: ParsedNode[]): string {
+  const tag = nodes.map(firstElement).find((name) => name) ?? '';
+  return SVG.has(tag) ? 'svg' : MATH.has(tag) ? 'math' : '';
+}
+
 /** End an open <svg> or <math>. */
 const ENDS_FOREIGN = set('b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 head hr i img li listing menu meta nobr ol p pre ruby s small span strong strike sub sup table tt u ul var');
 
@@ -72,9 +82,6 @@ export function misplacedIn(tag: string, ancestors: string[]): string | null {
 /** Text here is moved out of the table. */
 export const rejectsText = (parent: string | undefined) => parent !== undefined && parent in ONLY;
 
-/** Parents that do not keep unknown elements, in some or all browsers. */
-export const rejectsHosts = (parent: string | undefined) => rejectsText(parent) || parent === 'select' || parent === 'optgroup';
-
 /** Put rows written directly in a <table> in the <tbody> the browser would add. */
 export function withTableBody(children: ParsedNode[]): ParsedNode[] {
   const out: ParsedNode[] = [];
@@ -93,6 +100,7 @@ export function withTableBody(children: ParsedNode[]): ParsedNode[] {
 
 /** The element a node starts with, looking into List and Show. */
 function firstElement(node: ParsedNode | undefined): string | undefined {
-  if (node?.tag !== 'List' && node?.tag !== 'Show') return node?.tag?.toLowerCase();
+  // What a component starts with is in another file.
+  if (node?.tag !== 'List' && node?.tag !== 'Show') return /^[A-Z]/.test(node?.tag ?? '') ? undefined : node?.tag?.toLowerCase();
   return firstElement(node.children?.find((c) => c.type === 'element'));
 }

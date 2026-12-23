@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { inspectExpression } from './expression';
-import { IDENT_RE, type Block, type Op, type Row } from './template-transformer';
+import { IDENT_RE, type Block, type Op, type Row, type Unit } from './template-transformer';
 
 /** Runtime helpers by the name the generated code calls them. */
 const HELPERS: Record<string, [name: string, from: string]> = {
@@ -60,7 +60,7 @@ export class TemplateCodegen {
    * `reads`: functions that only read state (signals, memos, selectors). `props`: the same
    * for props, which can report a change and still give the same value.
    */
-  constructor(private readonly tag: string, private readonly reads = new Set<string>(), props: string[] = []) {
+  constructor(private readonly reads = new Set<string>(), props: string[] = []) {
     this.cheap = new Set([...reads, ...props]);
   }
 
@@ -79,10 +79,24 @@ export class TemplateCodegen {
     return helper;
   }
 
-  /** The component root: `node` gets its nodes, `server` is set when they came from the server. */
-  root(block: Block, server: string): { node: string; code: string } {
+  /**
+   * The component root. `node` is its element or the comment that opens its range, `result`
+   * what the component returns, and `server` is set when hydrating the server's nodes.
+   */
+  root(block: Unit, server: string): { node: string; code: string; result: string } {
+    const { node, start, code } = this.take(block, server);
+    return { node: start, code: code + this.body(block, node, server, false, start).code, result: start === node ? node : `${server} || ${node}` };
+  }
+
+  /**
+   * Take the server's nodes, or a fresh copy. `start` is the block's element, or the comment
+   * that opens its range. Paths lead from `node`: that element, or what holds the range.
+   */
+  private take(block: Unit, server: string): { node: string; start: string; code: string } {
     const node = this.id('n');
-    return { node, code: `const ${node} = ${server} || ${this.template(block)}();\n${this.body(block, node, server, false).code}` };
+    if (block.root !== 'range') return { node, start: node, code: `const ${node} = ${server} || ${this.template(block)}();\n` };
+    const start = this.id('n');
+    return { node, start, code: `const ${node} = ${server} ? ${server}.parentNode : ${this.template(block, true)}(), ${start} = ${server} || ${node}.firstChild;\n` };
   }
 
   /** `(server) => node` for a block with several root nodes. `server` is the first of them on the server's page. */
@@ -100,12 +114,14 @@ export class TemplateCodegen {
 
   /** `(item, index, server, row) => node`. The runtime runs `row.fn` now, and again for another item. */
   private row(row: Row): { code: string; usesIndex: boolean } {
-    const server = this.id('s'), node = this.id('n'), self = this.id('r');
+    const server = this.id('s'), self = this.id('r');
     const index = row.as === 'index' ? this.id('i') : 'index';
     const scope: RowInScope = { as: row.as, self, followed: false, usesIndex: false };
     this.rows.push(scope);
-    const { code, root, shared } = this.body(row, node, server, true);
+    const { node, start, code: take } = this.take(row, server);
+    const { code, root, shared } = this.body(row, node, server, true, start, self);
     this.rows.pop();
+    const end = row.root === 'range' ? `${self}.end = ${this.use('_$end')}(${start});\n` : '';
 
     let fn = '';
     if (scope.followed) {
@@ -114,10 +130,10 @@ export class TemplateCodegen {
     } else if (shared) fn = `(${row.as}${scope.usesIndex ? `, ${index}` : ''}) => {\n${shared}}`;
     // Delegated events find the row on its element.
     const outer = row.outer ? `${self}.outer = [${this.rows.map((r) => r.self).join(', ')}];\n` : '';
-    const context = row.context ? `${root}.__pctx = ${self};\n${self}.tag = '${this.tag}';\n${outer}` : '';
-    const params = [row.as, index, server, ...(fn || context ? [self] : [])].join(', ');
+    const context = row.context ? `${root}.__pctx = ${self};\n${self}.handlers = _$x;\n${outer}` : '';
+    const params = [row.as, index, server, ...(fn || context || row.root !== 'element' ? [self] : [])].join(', ');
     return {
-      code: `(${params}) => {\nconst ${node} = ${server} || ${this.template(row)}();\n${code}${fn && `${self}.fn = ${fn};\n`}${context}return ${root};\n}`,
+      code: `(${params}) => {\n${take}${end}${code}${fn && `${self}.fn = ${fn};\n`}${context}return ${root};\n}`,
       usesIndex: scope.usesIndex,
     };
   }
@@ -150,13 +166,14 @@ export class TemplateCodegen {
   }
 
   /**
-   * `first` finds the block's first node when it is not the first child of `node`.
-   * `shared` is the code of a row's own bindings.
+   * `first` finds the block's first node when it is not the first child of `node`. `row` is
+   * the variable of a List row. `root` is the row's first node, and `shared` the code of its
+   * own bindings.
    */
-  private body(block: Block, node: string, server: string, nested: boolean, first?: string): { code: string; root: string; shared: string } {
-    const isRow = 'as' in block;
-    const { code: walk, nodeAt } = this.walk(block.ops, node, first);
-    let root = node, mounts = '', bindings = '', shared = '';
+  private body(block: Block, node: string, server: string, nested: boolean, first?: string, row?: string): { code: string; root: string; shared: string } {
+    const isRow = row !== undefined;
+    const { code: walk, nodeAt } = this.walk(block.ops, node, first === node ? undefined : first);
+    let root = first ?? node, mounts = '', bindings = '', shared = '';
     const last: string[] = [], sharedCode: string[] = [];
     // Bindings come last: <select value={x}> needs its <option> rows to exist.
     for (const op of block.ops) {
@@ -184,30 +201,30 @@ export class TemplateCodegen {
           break;
         case 'list': {
           const each = this.following(op.each);
-          const row = this.row(op.row);
+          const inner = this.row(op.row);
           const key = op.key ? `\n  key: (${op.row.as}${op.row.as === 'index' ? '' : ', index'}) => (${op.key}),` : '';
-          mounts += `${this.use('_$List')}({\n  ${this.place(op.range, target)},\n  each: () => ${each},${key}${row.usesIndex ? '\n  index: true,' : ''}\n  adopt: true,\n  children: ${row.code},\n});\n`;
+          mounts += `${this.use('_$List')}({\n  ${this.place(target)},\n  each: () => ${each},${key}${inner.usesIndex ? '\n  index: true,' : ''}\n  adopt: true,\n  children: ${inner.code},\n});\n`;
           break;
         }
         case 'show':
-          mounts += `${this.use('_$Show')}({\n  ${this.place(op.range, target)},\n  when: () => ${this.following(op.when)},\n  adopt: true,\n  children: ${this.fragment(op.branch)},\n${
+          mounts += `${this.use('_$Show')}({\n  ${this.place(target)},\n  when: () => ${this.following(op.when)},\n  adopt: true,\n  children: ${this.fragment(op.branch)},\n${
             op.fallback ? `  fallback: ${this.fallback(op.fallback)},\n` : ''}});\n`;
           break;
         case 'component': {
           const props = op.props.map(({ name, code, text }) => (code === undefined ? `${JSON.stringify(name)}: ${JSON.stringify(text)}`
             : `get ${JSON.stringify(name)}() { return ${this.following(code)}; }`));
           if (op.children) props.push(`children: ${this.fragment(op.children)}`);
-          const call = `${this.use('_$component')}(${target}, ${op.name}, {${props.length ? ` ${props.join(', ')} ` : ''}}, ${server});\n`;
+          const call = `${this.use('_$component')}(${target}, ${op.name}, {${props.length ? ` ${props.join(', ')} ` : ''}}, ${server}${op.path.length ? '' : `, ${row}`});\n`;
           if (op.path.length) mounts += call;
           else {
-            // The row is the component: its element replaces the placeholder.
+            // The row is the component: its nodes replace the placeholder.
             root = this.id('n');
             mounts += `const ${root} = ${call}`;
           }
           break;
         }
         case 'slot':
-          mounts += `${this.use('_$slot')}(${target}, props.children${op.fallback ? ` || (${this.fragment(op.fallback)})` : ''}, ${server});\n`;
+          mounts += `${this.use('_$slot')}(${target}, ${this.rangeEnd(target)}, props.children${op.fallback ? ` || (${this.fragment(op.fallback)})` : ''}, ${server});\n`;
       }
     }
     if (shared) {
@@ -245,9 +262,9 @@ export class TemplateCodegen {
     return { code: `(_$v = ${value}) !== ${last} && (${set(`${last} = _$v`)});`, last };
   }
 
-  /** Where a List or Show goes: into a host element, or between two comments. */
-  private place(range: boolean, target: string): string {
-    return range ? `start: ${target},\n  end: ${this.rangeEnd(target)}` : `host: ${target}`;
+  /** Where a List or Show goes. */
+  private place(start: string): string {
+    return `start: ${start},\n  end: ${this.rangeEnd(start)}`;
   }
 
   private rangeEnd(start: string): string {
@@ -283,8 +300,8 @@ export class TemplateCodegen {
    * anything changes the tree. A node used once is written in place.
    */
   private walk(ops: Op[], root: string, first = `${root}.firstChild`): { code: string; nodeAt: (path: number[]) => string } {
-    interface Step { children: Map<number, Step>; text: boolean; range: boolean; target: boolean; name: string }
-    const step = (): Step => ({ children: new Map(), text: false, range: false, target: false, name: '' });
+    interface Step { children: Map<number, Step>; text: boolean; range: boolean; component: boolean; target: boolean; name: string }
+    const step = (): Step => ({ children: new Map(), text: false, range: false, component: false, target: false, name: '' });
     const tree = step();
     tree.name = root;
     for (const op of ops) {
@@ -295,7 +312,8 @@ export class TemplateCodegen {
       }
       at.target = true;
       if (op.type === 'text') at.text = true;
-      if ((op.type === 'list' || op.type === 'show') && op.range) at.range = true;
+      if (op.type === 'component') at.component = true;
+      if (op.type === 'list' || op.type === 'show' || op.type === 'slot') at.range = true;
     }
 
     let code = '';
@@ -318,9 +336,10 @@ export class TemplateCodegen {
         visit(child, node, `${node}.firstChild`);
         prev = node;
         prevIndex = index;
-        if (child.range) {
+        // On the server's page there can be any number of nodes here. In the markup, a range has two, and a component one.
+        if (child.range || (child.component && i < children.length - 1)) {
           prev = this.rangeEnd(node);
-          prevIndex++;
+          if (child.range) prevIndex++;
           code += `const ${prev} = ${this.use('_$end')}(${node});\n`;
           countable = false;
         }

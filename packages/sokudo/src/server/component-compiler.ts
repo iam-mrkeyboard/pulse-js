@@ -70,12 +70,11 @@ export class ComponentCompiler {
     this.warnAboutStaleNames(ast, script, compiled);
 
     this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
-    const html = `<div class="pulse-component-${baseName.toLowerCase()}">${compiled.html}</div>`;
 
-    // The template as code. Its server argument is the element to hydrate.
+    // The template as code. Its server argument is the first node to hydrate.
     const named = (...kinds: string[]) => [...bindings].filter(([, { kind }]) => kinds.includes(kind)).map(([name]) => name);
-    const codegen = new TemplateCodegen(tag, new Set(named('signal', 'memo', 'selector')), named('prop'));
-    const root = codegen.root({ ...compiled, html }, '_$h');
+    const codegen = new TemplateCodegen(new Set(named('signal', 'memo', 'selector')), named('prop'));
+    const root = codegen.root(compiled, '_$h');
     if (script.body.includes('_$prop(')) codegen.use('_$prop');
     if (script.body.includes('_$memo(')) codegen.use('_$memo');
 
@@ -89,18 +88,17 @@ export class ComponentCompiler {
     let name = baseName;
     while (runtime.has(name) || bindings.get(name)?.kind === 'import' || bindings.get(name)?.kind === 'runtime' || !isFunctionName(name)) name += '_';
 
-    const table = [
-      // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
-      handlers.length ? `${root.node}.__px = { t: '${tag}', x: [${handlers.join(', ')}] };\n` : '',
-      compiled.namedHandlers ? `${root.node}.__pulseHandlers = { ${named('function').join(', ')} };\n` : '',
-    ].join('');
+    // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
+    const table = handlers.length ? `const _$x = { t: '${tag}', x: [${handlers.join(', ')}] };\n` : '';
+    const onRoot = (table && `${root.node}.__px = _$x;\n`)
+      + (compiled.namedHandlers ? `${root.node}.__pulseHandlers = { ${named('function').join(', ')} };\n` : '');
     return `${imports.join('\n')}
 ${codegen.imports()}
 ${codegen.templates.join('')}${delegate}
 export default function ${name}(props) {
   props = props || {};
   const _$h = props._hydrationNode;
-${script.body.trim() ? `${script.body}\n;` : ''}${root.code}${table}  return ${root.node};
+${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  return ${root.result};
 }
 `;
   }

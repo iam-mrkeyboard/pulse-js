@@ -167,7 +167,8 @@ export class DevServer {
 
       // SSR Render
       console.log(`🔨 SSR Compiling: ${path.basename(pagePath)}`);
-      const { html: ssrHtml, css } = await this.ssr.renderPage(pagePath);
+      const { html: ssrHtml, css, misplaced = [] } = await this.ssr.renderPage(pagePath);
+      for (const problem of misplaced) console.warn(`⚠ ${problem}. Browsers move or drop it, and a build of a page with a script fails. (${path.relative(this.config.root, pagePath)})`);
 
       // Client Hydration Script
       // We request the page as a module using ?type=module query
@@ -192,7 +193,7 @@ export class DevServer {
       // Both are imported by the entry above. Named here, they load at the same time as it.
       const imported = [DevServer.moduleUrl(relativePath), '/runtime/hydration.js'];
       this.styles.set(relativePath, css);
-      const head = `<link rel="stylesheet" href="/__sokudo/page.css?page=${encodeURIComponent(relativePath)}">\n`
+      const head = (css && `<link rel="stylesheet" href="/__sokudo/page.css?page=${encodeURIComponent(relativePath)}">\n`)
         + imported.map((url) => `<link rel="modulepreload" href="${url}">\n`).join('') + getHMRScript(this.config);
 
       const fullHtml = this.ssr.wrapHTML(`

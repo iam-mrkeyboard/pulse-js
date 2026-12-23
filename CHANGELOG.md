@@ -20,6 +20,11 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 - **Sokudo needs Bun 1.4.0 or newer** ([#22](https://github.com/iam-mrkeyboard/pulse-js/issues/22)), and says so when it starts. The package claimed Bun 1.0 and Node.js 18. The tests fail on Bun 1.3 and older, and Node.js never worked.
 - **The config is checked** ([#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)). An option that does not exist, or has the wrong type, gives a warning that names it. A config file that fails to load stops the command: a mistyped import in it used to print "No sokudo.config.ts found" and build with the defaults.
+- **Nothing is added around a component** ([#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81), [why and how](docs/decisions/0019-no-wrapper-elements.md)). A component is the markup in its template, so it can be a table row, a list item, an `<option>` or a shape in an `<svg>`. It can also have several elements at the top. The extra `<div class="pulse-component-…">`, `<pulse-list>`, `<pulse-show>` and `<slot>` elements are gone. On a page with 1,000 rows and 1,000 components the HTML is 26% smaller and rows are created 15% faster. Check these when you upgrade:
+  - **CSS and tests that select those elements** need another selector. Give your own element a class.
+  - **Components next to each other are no longer on lines of their own**, unless their elements are blocks. Two components that are a `<span>` now flow like two `<span>`s. The space between them is kept.
+  - **Layout can now reach a component's elements**: they are direct children of a grid, a flex container or `ul > li`.
+  - **A component where its element is not allowed** fails the build and names the element: `<p><Card /></p>` when `Card` is a `<div>`, or a component that is a `<tr>` directly in a `<table>` (write the `<tbody>`).
 - **A component's CSS stays in that component** ([#60](https://github.com/iam-mrkeyboard/pulse-js/issues/60)). `p { … }` in a page also styled the `<p>` of every component in it. Check these when you upgrade:
   - **To style a child, give it a class**: `<Card class="wide" />`, with `class={props.class}` in `Card.pulse`. Your rules for `.wide` apply there. Or write `.article :global(p)` for everything inside your `.article`.
   - **`@keyframes` belong to the component** ([#62](https://github.com/iam-mrkeyboard/pulse-js/issues/62)). Two components can both have a `fade`. For one that other components use, or that a `style={…}` names, write `@keyframes -global-fade`.
@@ -36,9 +41,12 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **The build removed CSS that browsers need**: `-webkit-backdrop-filter` and `-webkit-user-select` for Safari, and every animation with an `animation-timeline`.
 - **Mistakes in CSS name the file, line and column**, and a selector no browser knows, such as `:deep(p)`, gives a warning.
 - **`import { build } from 'sokudo'` works in an installed package.** It could not find the runtime.
+- **Rows of several elements work in tables and selects**, and so does a `<Show>` or `<List>` as a row. The build used to refuse them.
+- **A component that is a part of an `<svg>`**, such as a `<circle>`, is drawn. It was created as an HTML element.
 
 ### Removed
 
+- **`mountPrimitives`**, as announced in v0.19.0, and with it `P_HYDRATED`, `P_LIST` and `markRoot`. They read and wrote the `<pulse-list>` and `<pulse-show>` elements in hand-written markup. Write a `.pulse` component, or call `List` and `Show`.
 - **`CSSScoper` and the option `extractStyles`** of `TemplateTransformer` and `SSRRenderer`. CSS is always in `ComponentCompiler.cssByFile`, never in a component's code.
 - **Config options that never did anything** ([#43](https://github.com/iam-mrkeyboard/pulse-js/issues/43)): `pages.defaultLayout`, `build.target`, `build.splitting`, `build.treeshake`, `build.islands`, `build.ssr`, `optimization.inlineStyles`, `optimization.criticalCSS`, `optimization.prefetch` and `devServer.open`. Delete them from `sokudo.config.ts`. Your site does not change.
 - **Code that nothing used** ([#21](https://github.com/iam-mrkeyboard/pulse-js/issues/21)): a second error overlay, an "auto-fixer" and a code analyzer were in the package, but no command ran them. With them go `docsUrl`, `quickFixes` and `preview` on `CompilationError`. The link pointed to a domain that is not ours ([#85](https://github.com/iam-mrkeyboard/pulse-js/issues/85)).
