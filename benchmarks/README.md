@@ -9,4 +9,4 @@ Method, rules and the latest results are in [docs/research/benchmarks.md](../doc
 
 `bun runtime-size.ts` prints the size of the whole client runtime, or of an older release's.
 
-`js-framework-benchmark/pulse-runtime/`, `sync-runtime.sh` and `src/App.compiled.js` belong to the runs of September 2026. Nothing uses them now ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)).
+The raw results of the September 2026 runs, and the copy of the runtime they used, are in the [v0.19.0 tag](https://github.com/iam-mrkeyboard/pulse-js/tree/v0.19.0/benchmarks/js-framework-benchmark).

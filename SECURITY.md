@@ -2,12 +2,7 @@
 
 ## Supported versions
 
-Sokudo is pre-1.0. Security fixes are released as a patch on the latest minor version only.
-
-| Version | Supported |
-| --- | --- |
-| 0.18.x (and the unreleased Sokudo rename on `master`) | ✅ |
-| < 0.18 | ❌ |
+Sokudo is pre-1.0. Only the [latest release](https://github.com/iam-mrkeyboard/pulse-js/releases/latest) gets security fixes, as a patch. Older minor versions do not.
 
 ## Scope
 

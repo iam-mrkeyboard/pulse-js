@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Removed
+
+- **Code that nothing used** ([#21](https://github.com/iam-mrkeyboard/pulse-js/issues/21)): a second error overlay, an "auto-fixer" and a code analyzer were in the package, but no command ran them. With them go `docsUrl`, `quickFixes` and `preview` on `CompilationError`. The link pointed to a domain that is not ours ([#85](https://github.com/iam-mrkeyboard/pulse-js/issues/85)).
+
 ## [0.19.0] - 2026-12-23
 
 Your code does what you wrote: scripts are plain JavaScript, lists keep their rows, and events and forms work as in HTML. Pulse is now called Sokudo. This release has many breaking changes, each with what to do. The package is not on npm yet.

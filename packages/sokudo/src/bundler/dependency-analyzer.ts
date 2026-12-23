@@ -19,8 +19,7 @@ import { splitSections } from './compiler/sections';
 
 /** Reactive / client-only APIs: calling any of them means the component must hydrate. */
 const REACTIVE_CALLS = new Set([
-  'createSignal', 'createMemo', 'createEffect', 'createStore', 'createSelector', 'createResource',
-  'createRoot', 'createDerived', 'onMount', 'onCleanup', 'batch', 'untrack',
+  'createSignal', 'createMemo', 'createEffect', 'createSelector', 'createRoot', 'onCleanup', 'batch', 'untrack',
 ]);
 /** Browser globals whose use in a component script is a client-side side effect. */
 const CLIENT_GLOBALS = new Set([

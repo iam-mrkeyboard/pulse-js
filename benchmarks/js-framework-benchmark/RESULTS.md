@@ -145,7 +145,7 @@ Morning geom mean vs vanilla among the four requested frameworks was **1.39**. T
 
 Bundle: `dist/main.js` minified **8.71 KB** (LIS + `createSelector` + `createRoot`).
 
-Raw JSON: `results/pulse-v0.16.0-keyed_*.json` and `results/vanillajs-keyed_*.json`.
+Raw JSON: [`results/`](https://github.com/iam-mrkeyboard/pulse-js/tree/v0.19.0/benchmarks/js-framework-benchmark/results) in the v0.19.0 tag.
 
 ---
 
@@ -216,7 +216,7 @@ Among just vanillajs / solid / vue / pulse: **Pulse ranks 4th (last)**.
 | **pulse-v0.15.0** | **9.7** | **16.0** | **2.9** | **2.8** | **33.5** | **0.6** | **89.6** | **9.6** | **32.5** | **3.719** |
 | vue-v3.5.39 | 18.3 | 22.8 | 5.7 | 2.9 | 3.2 | 7.5 | 147.9 | 17.8 | 40.4 | **5.292** |
 
-Raw JSON: `results/*.json` (copied next to this file) and `/workspace/jsfb/webdriver-ts/results/`.
+Raw JSON: [`results/`](https://github.com/iam-mrkeyboard/pulse-js/tree/v0.19.0/benchmarks/js-framework-benchmark/results) in the v0.19.0 tag.
 
 ## Weakest tests vs vanillajs / solid (evidence-based)
 
