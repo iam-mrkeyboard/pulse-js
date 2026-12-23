@@ -48,13 +48,12 @@ export async function previewCommand(config: SokudoConfig, exactPort: boolean): 
   const manifest: Parameters<typeof pageCsp>[0] = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 
   const { host } = config.devServer;
-  const server = listen({
-    hostname: host ?? 'localhost',
+  const server = await listen({
     fetch: (req) => {
       const reason = refusal(req, config.devServer);
       return reason ? refused(reason) : previewResponse(outDir, manifest, req);
     },
-  }, config.devServer.port, exactPort);
+  }, host ?? 'localhost', config.devServer.port, exactPort);
 
   console.log(pc.bold(pc.magenta('\n📦 Sokudo Preview\n')));
   console.log(addresses(host, server.port!));

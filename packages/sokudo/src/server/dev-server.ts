@@ -51,8 +51,7 @@ export class DevServer {
 
   /** Without `exactPort`, a port that is taken becomes the next free one. */
   async start({ exactPort = true } = {}) {
-    this.server = listen({
-      hostname: this.config.devServer.host ?? 'localhost',
+    this.server = await listen({
       fetch: async (req, server) => {
         const reason = refusal(req, this.config.devServer);
         if (reason) return refused(reason);
@@ -114,7 +113,7 @@ export class DevServer {
         },
         close: (ws) => this.hmr.removeClient(ws),
       },
-    }, this.config.devServer.port, exactPort);
+    }, this.config.devServer.host ?? 'localhost', this.config.devServer.port, exactPort);
 
     // Start file watching
     this.startFileWatcher();
