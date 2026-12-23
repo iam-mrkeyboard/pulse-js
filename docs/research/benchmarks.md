@@ -41,6 +41,21 @@ A button that counts clicks, built for production. Sokudo's counter is `examples
 
 Bun's tree-shaking kept large parts of Svelte's runtime that Rolldown removed. This matters to Sokudo users who import npm libraries. It is tracked in [big ideas](big-ideas.md#11-watch-buns-bundle-quality) and in the [Bun-versus-Vite research](bun-vs-vite.md).
 
+### A server-rendered page with a counter, against Astro
+
+The page of `examples/counter` (a heading, two buttons, the count and its double), rendered on the server and made interactive in the browser. Astro has no components of its own that run in the browser: a page uses another framework for that, or a script written by hand. Measured on 2026-12-23: all JavaScript that Chrome 159 loads for the page, files and inline scripts, from each framework's production build. In all four, the counter was clicked and counted. All four were compressed with Node's zlib, because tools differ by about 1%: Sokudo's file is 2,924 B with Node, and 2,913 B with Bun, which `sokudo build` uses.
+
+| Page | Minified | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| Astro 7.5.3, script by hand | 216 B | 155 B | 115 B |
+| **Sokudo** (v0.20, not released) | 6,958 B | **2,924 B** | **2,608 B** |
+| Astro 7.5.3 with a Svelte 5.63.0 component | 38,869 B | 15,670 B | 14,225 B |
+| Astro 7.5.3 with a Solid 2.0.6 component | 78,527 B | 30,214 B | 27,500 B |
+
+- **The script by hand is the smallest, and always will be.** It finds its elements and writes their text itself, which is fine for a counter and gets hard to keep right as a page grows.
+- **Astro's Solid integration** loads most of Solid's runtime, 26.6 KB of the 30.2 KB. A Solid page without Astro is smaller, see the table above.
+- **A page without interactivity** has no JavaScript in Astro and in Sokudo.
+
 ## Size: the whole runtime, by release
 
 Every module and export in one bundle, measured on 2026-12-23 with Bun 1.5.0 (`bun benchmarks/runtime-size.ts`).
@@ -53,7 +68,7 @@ Every module and export in one bundle, measured on 2026-12-23 with Bun 1.5.0 (`b
 
 The new reactive core and List are larger. Pages load less, because they no longer carry code that interprets the markup: `examples/counter`'s page went from 4,657 to 3,432 B gzip.
 
-In v0.20 the islands loader, helpers and options that nothing used are gone, `hydrate` uses the same code as a component inside a page, warnings for developers stay in development, and a page listens only for its own events ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)). `examples/counter`'s page is 2,938 B gzip. Shorter names for internal properties and terser were measured again: 2.5% and 2% less, not worth another build step.
+In v0.20 the islands loader, helpers and options that nothing used are gone, `hydrate` uses the same code as a component inside a page, warnings for developers stay in development, and a page listens only for its own events ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)). `examples/counter`'s page is 2,913 B gzip (6,958 B minified). Shorter names for internal properties and terser were measured again: 2.5% and 2% less, not worth another build step.
 
 ## Size: runtime modules
 
