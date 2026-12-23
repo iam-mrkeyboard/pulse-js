@@ -37,7 +37,7 @@ test('the docs site says Sokudo, and its links to sections work', () => {
   for (const file of new Bun.Glob('apps/docs/src/**/*.pulse').scanSync(repo)) {
     const text = read(file), ids = new Set([...text.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
     // Posts from before the rename keep the old name, and say so.
-    const oldPost = /\/blog\/v0[.-]\d/.test(file) && !file.includes('v0.19');
+    const oldPost = Number(file.match(/\/blog\/v0[.-](\d+)/)?.[1] ?? 19) < 19;
     if (oldPost) expect({ file, note: text.includes('<OldName />') }).toEqual({ file, note: true });
     else if (!/\/blog|OldName/.test(file)) expect({ file, names: text.match(/\bPulse\b|\bpulse-(?!js)/g) }).toEqual({ file, names: null });
     const missing = [...text.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]).filter((id) => !ids.has(id));

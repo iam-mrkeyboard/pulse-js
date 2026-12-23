@@ -1,0 +1,233 @@
+<script>
+  import Navbar from '../../components/Navbar.pulse';
+  import Footer from '../../components/Footer.pulse';
+</script>
+
+<Navbar />
+
+<main class="page">
+  <div class="header">
+    <span class="date">December 2026</span>
+    <h1>Sokudo v0.20: components that fit anywhere</h1>
+    <p class="subtitle">Components work inside tables and lists, their CSS stays inside them, and pages are smaller. It is also the first version on npm.</p>
+  </div>
+
+  <div class="body">
+    <h2>Start an app with one command</h2>
+    <pre><code>bun create sokudo my-app
+cd my-app
+bun run dev</code></pre>
+    <p>
+      The first command makes the app and installs its packages. You need Bun 1.4 or newer. The package has one
+      dependency, and is 2.4 MB instead of 5.4 MB.
+    </p>
+
+    <h2>A component can be a table row</h2>
+    <p>
+      Until now Sokudo put an element of its own around every component. Inside a table or a list, browsers do not
+      allow that, so the page broke. Now a component is exactly the markup you wrote, and nothing is added:
+    </p>
+    <pre><code is:raw>&lt;!-- Product.pulse --&gt;
+&lt;tr&gt;&lt;td&gt;{props.name}&lt;/td&gt;&lt;td&gt;{props.price}&lt;/td&gt;&lt;/tr&gt;
+
+&lt;!-- In a page --&gt;
+&lt;table&gt;
+  &lt;tbody&gt;
+    &lt;List each={products} as="product" key="id"&gt;
+      &lt;Product name={product.name} price={product.price} /&gt;
+    &lt;/List&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;</code></pre>
+    <p>
+      The same works for list items, options and parts of an SVG. If you put a component where its element is not
+      allowed, such as a <code>div</code> in a <code>p</code>, the build stops and names both.
+    </p>
+
+    <h2>CSS stays in its component</h2>
+    <p>
+      A rule such as <code is:raw>p { … }</code> in a page also styled every paragraph in the components it used. Now it
+      reaches only the page's own elements. Animation names belong to their component too, so two components can both
+      have a <code>fade</code>.
+    </p>
+
+    <h2>Less JavaScript</h2>
+    <p>
+      A page now loads only the parts of Sokudo that it uses. Our counter example went from 3.4 to 2.9 KB (gzip), and
+      everything Sokudo can load in a browser from 8.7 to 5.6 KB. A page without interactivity still loads none.
+    </p>
+
+    <h2>A command line that helps</h2>
+    <p>
+      A mistyped option gets the closest one as an answer. If the port is taken, <code>sokudo dev</code> uses the next
+      free one. A spinner shows what is being done, and a build ends with the pages that load the most JavaScript.
+    </p>
+
+    <h2>How fast is it?</h2>
+    <p>
+      We ran the official js-framework-benchmark with Sokudo v0.19 and v0.20, Solid 2 and Svelte 5 in the same run.
+      Each number is the time compared with plain JavaScript: 1.00× is just as fast, and lower is better.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Test</th><th>Sokudo v0.19</th><th>Sokudo v0.20</th><th>Solid 2</th><th>Svelte 5</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Create 1,000 rows</td><td>1.06×</td><td>1.05×</td><td>1.09×</td><td>1.14×</td></tr>
+          <tr><td>Replace all rows</td><td>1.08×</td><td>1.07×</td><td>1.10×</td><td>1.20×</td></tr>
+          <tr><td>Update every 10th row</td><td>1.07×</td><td>1.04×</td><td>1.06×</td><td>1.12×</td></tr>
+          <tr><td>Select a row</td><td>1.02×</td><td>1.04×</td><td>1.09×</td><td>1.80×</td></tr>
+          <tr><td>Swap two rows</td><td>1.16×</td><td>1.08×</td><td>1.09×</td><td>1.15×</td></tr>
+          <tr><td>Remove a row</td><td>1.03×</td><td>1.03×</td><td>1.05×</td><td>1.06×</td></tr>
+          <tr><td>Create 10,000 rows</td><td>1.09×</td><td>1.07×</td><td>1.08×</td><td>1.12×</td></tr>
+          <tr><td>Append 1,000 rows</td><td>1.10×</td><td>1.10×</td><td>1.11×</td><td>1.17×</td></tr>
+          <tr><td>Clear all rows</td><td>1.03×</td><td>0.99×</td><td>1.07×</td><td>1.15×</td></tr>
+          <tr class="total"><td>Overall</td><td>1.07×</td><td>1.05×</td><td>1.08×</td><td>1.20×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Swapping two rows takes 6% less time than in v0.19. The other tests show no clear difference, so we call v0.20
+      at least as fast, not faster. It is a little ahead of Solid 2, by about 3%. With 1,000 rows on the page, Sokudo
+      uses 2.5 MB of memory, Solid 2.9 MB and Svelte 3.1 MB. This page's script is 4.8 KB with Sokudo, 19.8 KB with
+      Solid and 13.1 KB with Svelte.
+    </p>
+    <p>
+      We measured Astro as well: 1.00×. Astro has no components of its own that run in the browser, so its version of
+      this page is plain JavaScript, written by hand.
+    </p>
+    <p class="note">
+      Measured on 23 December 2026 on one laptop (Intel i5-5300U, Linux, Chrome 159), with 15 runs per test and 45 for
+      selecting a row. Solid is 2.0.6, Svelte 5.63.0 and Astro 7.5.3. These are our own measurements, not the official
+      leaderboard.
+    </p>
+
+    <h2>What does not work yet</h2>
+    <ul>
+      <li>TypeScript in <code>.pulse</code> scripts. Importing <code>.ts</code> files works.</li>
+      <li>npm packages imported by name work in a build, but not in <code>sokudo dev</code>.</li>
+      <li>Saving a file reloads the whole page, so its state is lost.</li>
+      <li>Pages with a parameter in their address, such as <code>/blog/[slug]</code>, and layouts.</li>
+      <li>One interactive component makes its whole page load as JavaScript.</li>
+    </ul>
+    <p>The first three are the goal of the next release.</p>
+
+    <h2>Before you upgrade</h2>
+    <ul>
+      <li>Install Bun 1.4 or newer.</li>
+      <li>CSS or tests that select <code>pulse-list</code>, <code>pulse-show</code> or <code>.pulse-component-…</code> need another selector. Give your own element a class.</li>
+      <li>To style a child component from outside, give it a class, and use <code is:raw>class={props.class}</code> in the child.</li>
+      <li>Write <code>:global(.dark) p</code>, with parentheses.</li>
+      <li>Import from <code>sokudo/runtime</code>. The old <code>pulse/runtime</code> and <code>pulse-framework/runtime</code> are gone.</li>
+    </ul>
+    <p>The changelog has the full list, with what to do for each change.</p>
+  </div>
+</main>
+
+<Footer />
+
+<style>
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 80px 20px;
+    font-family: 'Inter', system-ui, sans-serif;
+    color: #1f2937;
+  }
+
+  .header {
+    margin-bottom: 48px;
+  }
+
+  .date {
+    color: #6b46c1;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  h1 {
+    font-size: 2.75rem;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 8px 0 16px;
+    color: #111827;
+  }
+
+  .subtitle {
+    font-size: 1.25rem;
+    line-height: 1.5;
+    color: #4b5563;
+    margin: 0;
+  }
+
+  .body {
+    font-size: 1.1rem;
+    line-height: 1.75;
+  }
+
+  h2 {
+    font-size: 1.6rem;
+    margin: 48px 0 12px;
+    color: #111827;
+  }
+
+  .body code {
+    background: #f3f4f6;
+    color: #5b21b6;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 0.9em;
+  }
+
+  .body pre {
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+
+  .body pre code {
+    background: none;
+    color: #e5e7eb;
+    padding: 0;
+    font-size: 0.95rem;
+  }
+
+  .body li {
+    margin-bottom: 10px;
+  }
+
+  .scroll {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td {
+    text-align: right;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+  }
+
+  th:first-child, td:first-child {
+    text-align: left;
+  }
+
+  .total td {
+    font-weight: 700;
+    border-top: 2px solid #111827;
+  }
+
+  .note {
+    font-size: 0.95rem;
+    color: #4b5563;
+  }
+</style>

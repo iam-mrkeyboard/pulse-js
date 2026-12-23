@@ -10,6 +10,25 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-23
+
+Components work wherever HTML does, their CSS stays inside them, and pages are smaller. This is the first version for npm: `bun create sokudo my-app`.
+
+**Before you upgrade.** This release has breaking changes, each with what to do below. The three that most apps meet: [nothing is added around a component](https://github.com/iam-mrkeyboard/pulse-js/issues/81), [CSS no longer reaches child components](https://github.com/iam-mrkeyboard/pulse-js/issues/60), and imports from `pulse/runtime` are gone. Sokudo now needs Bun 1.4.0.
+
+### Performance
+
+js-framework-benchmark, nine CPU tests, everything in the same run ([full results](docs/research/benchmarks.md#js-framework-benchmark)):
+
+| | v0.19 | v0.20 | Solid 2.0.6 | Svelte 5.63.0 |
+| --- | ---: | ---: | ---: | ---: |
+| Time compared with vanilla JS, geometric mean | 1.07× | **1.05×** | 1.08× | 1.20× |
+| Memory with 1,000 rows | 2.51 MB | 2.50 MB | 2.89 MB | 3.14 MB |
+| JavaScript of `examples/counter`'s page, gzip | 3.4 KB | **2.9 KB** | not measured | not measured |
+| All runtime modules, gzip | 8.7 KB | **5.6 KB** | not measured | not measured |
+
+Swapping two rows takes 6% less time. The other eight tests show no clear difference from v0.19.
+
 ### Added
 
 - **New apps are complete** ([#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50)): a `.gitignore`, a `tsconfig.json`, an example component and a README that explains the folders. `bun create sokudo .` makes the app in the current folder, and `--help` and `--version` work. A folder with files in it is never touched.
@@ -516,6 +535,9 @@ Reconstructed from blog post *Sokudo v0.6 Initial*.
 Only **v0.16.0** is expected to receive a Git tag when this release is cut.
 Older versions (**v0.6.0–v0.15.0**) were never tagged on this repository; compare links for them are omitted.
 
-[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.19.0...v0.20.0
+[0.19.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.18.0...v0.19.0
+[0.18.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/iam-mrkeyboard/pulse-js/releases/tag/v0.16.0
