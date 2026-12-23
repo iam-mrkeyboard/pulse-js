@@ -235,9 +235,9 @@ export class ComponentImportError extends Error {
 // Part 3: Errors at a place in a component
 // ----------------------------------------------------------------------------
 
-export type Section = 'script' | 'template';
+export type Section = 'script' | 'template' | 'style';
 
-/** An error at an offset in a component's script or template. `locateError` says where that is in the file. */
+/** An error at an offset in a component's script, template or style. `locateError` says where that is in the file. */
 export class SourceError extends Error {
   constructor(message: string, readonly at?: number, readonly section: Section = 'template') {
     super(message.startsWith('Sokudo Error') ? message : `Sokudo Error: ${message}`);

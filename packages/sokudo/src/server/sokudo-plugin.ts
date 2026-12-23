@@ -43,7 +43,7 @@ export function runtimeFile(specifier: string): string | null {
   return name ? path.join(runtimeDir(), `${name}.ts`) : null;
 }
 
-export function sokudoPlugin(compiler: ComponentCompiler, onCompile?: (file: string) => void): BunPlugin {
+export function sokudoPlugin(compiler: ComponentCompiler): BunPlugin {
   return {
     name: 'sokudo',
     setup(build) {
@@ -58,7 +58,6 @@ export function sokudoPlugin(compiler: ComponentCompiler, onCompile?: (file: str
       build.onLoad({ filter: /\.pulse$/ }, async (args) => {
         const content = await Bun.file(args.path).text();
         const contents = await compiler.compile(args.path, content);
-        onCompile?.(path.resolve(args.path));
         return { contents, loader: 'js' };
       });
     },

@@ -11,7 +11,7 @@ import { pageCsp } from '../src/cli/preview';
 const files = {
   'src/pages/index.pulse': `<script>\n  const [n, setN] = createSignal(0);\n</script>\n<button class="go" style="margin: 1px" onClick={() => setN(n() + 1)}>{n}</button>\n<style>.go { color: green; }</style>\n`,
   'src/pages/about.pulse': `<p class="a">about</p>\n<style>.a { color: red; }\r\n.a::after { content: "é"; }</style>\n`,
-  'src/pages/big.pulse': `<p class="b">big</p>\n<style>${Array.from({ length: 80 }, (_, i) => `.b${i} { color: red; }`).join('\n')}</style>\n`,
+  'src/pages/big.pulse': `<p class="b">big</p>\n<style>${Array.from({ length: 80 }, (_, i) => `.b${i} { top: ${i}px; }`).join('\n')}</style>\n`,
   'src/pages/img.pulse': `<p class="i">img</p>\n<style>.i { background: url(bg.png); }</style>\n`,
 };
 const sha = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;

@@ -24,8 +24,8 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| DEV-FR-1 | Pages served in development work under `script-src 'self'`: no inline scripts, no import map. | Met (v0.18) |
-| DEV-FR-2 | A page in development renders the same HTML and behaves the same as in production, apart from minification and source maps. | Partial: component CSS and static inline styles differ ([ST-FR-12](04-styling-and-csp.md#where-css-goes), [ST-FR-21](04-styling-and-csp.md#static-and-bound-inline-styles)); public files are served under `/public/` in development and not copied at all in production ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)) |
+| DEV-FR-1 | Pages served in development work under `default-src 'self'`, plus a `connect-src` for the reload connection: no inline scripts or styles, no import map. | Met (v0.20) |
+| DEV-FR-2 | A page in development renders the same HTML and behaves the same as in production, apart from minification and source maps. | Partial: public files are served under `/public/` in development and not copied at all in production ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)) |
 | DEV-FR-3 | Saving a `.css` file updates styles without a reload. | Met |
 | DEV-FR-4 | Saving a `.pulse` file replaces only the changed component, and signals keep their values. A change the runtime cannot apply in place falls back to a full reload, with a console message saying why. | Gap: every save is a full reload, [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78). Planned for 1.0. Design input: [Bun's `import.meta.hot`](../research/bun-vs-vite.md#option-c-recommended-bun-now-plus-a-vite-plugin-after-10). |
 | DEV-FR-5 | A compile or render error shows an overlay in the browser with the file, line, a code frame and a suggestion. Fixing the file clears it. | Partial: an overlay exists, but most errors show a bare page, [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) |
@@ -47,7 +47,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | Situation | Observable result | Test |
 | --- | --- | --- |
 | A page served by `sokudo dev` | External scripts only, no import map; runtime modules served as JS; hydration keeps the server-rendered nodes | `tests/dev-csp.test.ts`, `tests/hydrate-devserver.test.ts` |
-| Load each of the 30 docs pages from `sokudo dev` in a browser | Hydrates with 0 errors and 0 CSP violations under `script-src 'self'` | Checked by hand for v0.18; to automate ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)) |
+| Load each docs page from `sokudo dev` in a browser | Hydrates with 0 errors and 0 CSP violations under a strict policy, and has the pixels of the built page | `bun run check:pages dev`, in CI |
 | Click the counter to 5, then edit the counter's markup | The new markup shows and the count is still 5 | None yet ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)) |
 | Ask for a file no page imports, or with an unknown host name | 404, and 403 | `tests/dev-host.test.ts` |
 | Edit a component's `.css` import | Styles change without a reload | None yet |

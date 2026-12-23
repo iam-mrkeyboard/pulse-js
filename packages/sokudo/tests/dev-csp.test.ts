@@ -24,8 +24,9 @@ beforeAll(async () => {
   if (GlobalRegistrator.isRegistered) await GlobalRegistrator.unregister();
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-dev-csp-'));
   writeFiles(root, {
-    'src/pages/index.pulse': `<script>\n  const [n, setN] = createSignal(1);\n</script>\n<button onClick={() => setN(n() + 1)}>{n}</button>\n`,
+    'src/pages/index.pulse': `<script>\n  const [n, setN] = createSignal(1);\n</script>\n<button style="margin: 1px" title={n()} onClick={() => setN(n() + 1)}>{n}</button><i style={'top:' + n() + 'px'}></i>\n<style>button { color: red }</style>\n`,
   });
+  writeFiles(root, { 'src/pages/other.pulse': '<b>other</b>\n<style>b { color: blue }</style>\n' });
   const port = 40000 + Math.floor(Math.random() * 20000);
   const config = createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port, hmr: true } });
   console.log = (...args) => { printed.push(args.join(' ')); };
@@ -54,6 +55,26 @@ test('the page names the modules its entry imports, so they load together', asyn
   const named = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
   const imported = [...entry.matchAll(/from ["']([^"']+)["']/g)].map((m) => m[1]);
   expect(named).toEqual(imported);
+});
+
+test('styles are in a stylesheet, as in a build', async () => {
+  const html = await (await fetch(base + '/')).text();
+  expect(html).not.toContain('<style');
+  expect(html).not.toMatch(/\sstyle="/);
+  const sheet = await fetch(base + html.match(/<link rel="stylesheet" href="([^"]+)">/)![1]);
+  expect(sheet.headers.get('content-type')).toContain('text/css');
+  const css = await sheet.text(), scope = css.match(/button\.(s-\w+) \{/)![1];
+  expect(html).toMatch(new RegExp(`<button class="ps-\\w+ ${scope}"`));
+  expect(css).toContain(':not(#_#_#_){margin: 1px}');
+  expect(css).toContain(':not(#_#_#_){top: 1px}');
+  expect((await fetch(base + '/__sokudo/page.css?page=nope')).status).toBe(404);
+});
+
+test('pages that load at the same time each get their own styles', async () => {
+  // As after a save, when every open tab reloads.
+  const pages = await Promise.all(['/', '/other', '/', '/other'].map(async (url) => (await fetch(base + url)).text()));
+  const sheets = await Promise.all(pages.map(async (html) => (await fetch(base + html.match(/<link rel="stylesheet" href="([^"]+)">/)![1])).text()));
+  expect(sheets.map((css) => [css.includes('color: red'), css.includes('color: #00f')])).toEqual([[true, false], [false, true], [true, false], [false, true]]);
 });
 
 describe('dev server without inline scripts', () => {

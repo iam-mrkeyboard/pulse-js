@@ -38,7 +38,7 @@ example to test on a phone. Behind a tunnel or a proxy with its own name, add th
 
 | Specifier | Contents |
 |-----------|----------|
-| `sokudo` | `build`, `SokudoBundler`, `createDefaultConfig`, `DependencyAnalyzer`, `ComponentCompiler`, `TemplateTransformer`, `CSSScoper`, `DevServer`, `SSRRenderer`, runtime re-exports, `VERSION` |
+| `sokudo` | `build`, `SokudoBundler`, `createDefaultConfig`, `DependencyAnalyzer`, `ComponentCompiler`, `TemplateTransformer`, `DevServer`, `SSRRenderer`, runtime re-exports, `VERSION` |
 | `sokudo/runtime` | `createSignal`, `createEffect`, `createMemo`, `createSelector`, `createRoot`, `batch`, `untrack`, `onCleanup` |
 | `sokudo/runtime/dom` | `walk`, `template`, `text`, `setAttribute`, `on`, …, and helpers for compiled components (`mountPrimitives` is deprecated) |
 | `sokudo/runtime/list` / `sokudo/runtime/show` | `List`, `Show` primitives |
@@ -75,8 +75,8 @@ through CSSOM (`el.style.cssText`). Production pages therefore work under:
 Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'self'
 ```
 
-`sokudo dev` uses no inline scripts either (it works under `script-src 'self'`);
-in dev, component CSS stays inline. An expression that is not valid JavaScript
+`sokudo dev` serves pages the same way, with a WebSocket for reloads
+(`connect-src 'self' ws:`). An expression that is not valid JavaScript
 fails the build.
 
 ## When does a page ship JavaScript?

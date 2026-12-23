@@ -17,7 +17,7 @@ The compiler prints code that calls the runtime and that walks the page's nodes 
 ```
 
 ```js
-const _$t1 = _$tmpl(`<div class="data-v-4mrvk2c9 pulse-component-todos"><ul><pulse-list></pulse-list></ul></div>`);
+const _$t1 = _$tmpl(`<div class="pulse-component-todos"><ul><pulse-list></pulse-list></ul></div>`);
 const _$t8 = _$tmpl(`<li><b data-on-click="4mrvk2c9:0">x</b> </li>`);
 
 export default function Todos(props) {
@@ -84,7 +84,7 @@ Row variables are function parameters, so nested blocks read outer rows like any
 
 Handlers cost nothing until an event fires, so they are not attached. The markup names them, and one listener per event type on `document` finds them ([0011](../decisions/0011-event-delegation-on-document.md)).
 
-- **Reference.** `data-on-<event>="<tag>:<index>"`. `<tag>` is the hash part of the component's scope id.
+- **Reference.** `data-on-<event>="<tag>:<index>"`. `<tag>` is a hash of the component's path and content.
 - **Table.** The component's root element carries `__px = { t: tag, x: [handlers] }`. The runtime walks up from the event's target to the nearest table with that tag, so a handler always runs in the component that wrote it, even in markup passed to a child.
 - **Row.** A row's element carries `__pctx`, its row: `tag`, `item`, `index` and `outer` (enclosing rows). It is always current. Only rows whose handlers read the row have it.
 - **Order.** Handlers run from the target outwards, each with its own element as `currentTarget`, until one calls `stopPropagation()`. They are all found before the first one runs, because a handler can remove its element. An event that does not bubble runs only the handler on its target.
@@ -96,7 +96,8 @@ A bare name (`data-on-click="save"`) is for hand-written roots that set `__pulse
 
 | Node | Purpose |
 | --- | --- |
-| `<div class="data-v-<hash> pulse-component-<name>">` | Root of every component. Carries the scope class and `__px`. |
+| `<div class="pulse-component-<name>">` | Root of every component. Carries `__px`. |
+| `s-<hash>` class | On every element of a component whose CSS needs it. A child puts the `class` it is given on an element of its own, with this class in it ([specs 04](../specs/04-styling-and-csp.md#scoping)). |
 | `<pulse-list>`, `<pulse-show>` | Host of a List or Show, with `display: contents` |
 | `<!--[-->` … `<!--]-->` | Around a List or Show where a host element is not allowed: in `table`, `thead`, `tbody`, `tfoot`, `tr`, `colgroup`, `select`, `optgroup`, and anywhere in `<svg>` and `<math>` |
 | `<slot>` | Holds the children a component received. Browsers give it `display: contents`. |

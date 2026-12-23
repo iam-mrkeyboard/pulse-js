@@ -1,6 +1,6 @@
 # 0010 Strict style CSP: linked stylesheets, static styles as classes
 
-**Status** Accepted in v0.18.0 (2026-10-05). The `!important` part is under review ([#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10)).
+**Status** Accepted in v0.18.0 (2026-10-05). Amended for v0.20: no `!important`, and development works the same way.
 
 **Context.** After [0009](0009-compiled-closures-instead-of-eval.md), scripts passed a strict CSP but styles did not. Component CSS was inlined as `<style>`, and templates used `style="…"` attributes. Under `default-src 'self'` the v0.17 docs site had 74 style violations. The alternatives were nonces, which need a server per request and don't work for static files, hashes, which change with every style edit, or `'unsafe-inline'`, which gives up the protection.
 
@@ -22,3 +22,9 @@
 - On slow 4G it nearly halves first paint on the docs site, from 1,360 to 760 ms ([experiment](../research/performance-experiments.md#inline-css-on-the-docs-site-under-strict-csp)).
 - It is off by default. A site that sends its own `default-src 'self'` without the hashes would show unstyled pages.
 - Linked stylesheets stay the default and keep the guarantee above.
+
+**Amendment (2026-12-23): no `!important`, and one way to write styles.** With `!important`, a page looked right in development and broken in production: animations and `el.style` could not change those properties ([#10](https://github.com/iam-mrkeyboard/pulse-js/issues/10)).
+
+- The rule for a `ps-` or `pd-` class now ends in `:not(#_#_#_)`. That matches every element and counts as three ids. It beats component rules, and gives way to `!important`, animations and scripts, as an inline style does.
+- Cascade layers would do the same with less text. But CSS outside a layer beats all CSS in one, so a stylesheet a site links itself, such as a reset, would beat every component.
+- `sokudo dev` serves the same stylesheet, not minified, from `/__sokudo/page.css`. There is no second way to write styles any more, so pages differ only in minification.

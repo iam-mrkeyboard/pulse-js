@@ -21,33 +21,25 @@ export interface TemplateOptions {
   namesAreProps?: boolean;
   /** Prefix of event handler references. */
   tag?: string;
+  /** Class for every element, which the component's CSS asks for. */
+  scope?: string;
+  /** Turns the declarations of a `style` attribute into what the page needs. */
+  declarations?: (css: string) => string;
 }
 
 export class TemplateTransformer {
   /**
-   * Strict style-src CSP mode (production build): no inline style attributes in
-   * the markup. Static style="…" becomes a generated class (rules collected in
-   * `styleRules`); List/Show/component wrappers rely on the base CSS rule.
-   */
-  public extractStyles = false;
-
-  constructor(options: { extractStyles?: boolean } = {}) {
-    this.extractStyles = !!options.extractStyles;
-  }
-
-  /**
    * Turn a parsed template into blocks: markup, plus what to do with its nodes.
    * `template-codegen.ts` prints them as JavaScript.
    */
-  public transform(templateNode: ParsedNode, { bindings = new Map(), components = [], namesAreProps = false, tag = 'p' }: TemplateOptions = {}): TransformedTemplate {
+  public transform(templateNode: ParsedNode, { bindings = new Map(), components = [], namesAreProps = false, tag = 'p', scope: scopeClass = '', declarations = (css) => css }: TemplateOptions = {}): TransformedTemplate {
     // Event handlers, compiled to closures. The markup references them as
     // "<tag>:<index>", so the page never evaluates code from strings (CSP without
     // 'unsafe-eval') and a handler costs nothing until its event fires.
     const handlers: string[] = [];
     const events = new Set<string>();
+    /** Rules for the classes that static `style` attributes become. A strict style-src CSP allows no attributes. */
     const styleRules: string[] = [];
-    const extract = this.extractStyles;
-    const HOST_STYLE = extract ? '' : ' style="display:contents"';
     let namedHandlers = false;
     let misplaced = '';
 
@@ -226,7 +218,7 @@ export class TemplateTransformer {
       if (rejectsHosts(parent)) {
         misplaced ||= `<${tag === 'pulse-list' ? 'List' : 'Show'}> cannot be the root of a <List> row in <${parent}>. Filter the array in "each", or put it inside the row's own element`;
       }
-      return `<${tag}${HOST_STYLE}></${tag}>`;
+      return `<${tag}></${tag}>`;
     };
 
     const serializeList = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
@@ -278,10 +270,13 @@ export class TemplateTransformer {
         if (key.startsWith('bind:')) {
           throw new SourceError(`${key} on <${node.tag}>: bind: works on form fields. Pass the signal and its setter as props.`, node.at);
         }
+        // The child puts the class on an element of its own, where rules of this component must reach it.
+        const suffix = key === 'class' && scopeClass ? ` ${scopeClass}` : '';
         if (typeof val !== 'string' || isBraced(val)) {
-          props.push({ name: key, code: compile(expressionIn(val, node)!, scope, /^on[A-Z]/.test(key) ? 'callback' : 'value') });
+          const code = compile(expressionIn(val, node)!, scope, /^on[A-Z]/.test(key) ? 'callback' : 'value');
+          props.push({ name: key, code: suffix ? `((name) => name && name + "${suffix}")(${code})` : code });
         } else {
-          props.push({ name: key, text: decodeEntities(plain(key, val, node, scope)) });
+          props.push({ name: key, text: decodeEntities(plain(key, val, node, scope)) + suffix });
         }
       });
       scope.ops.push({
@@ -302,21 +297,23 @@ export class TemplateTransformer {
       }
       let attrs = '';
 
-      // Strict style CSP: a static style="…" becomes a generated class, merged
-      // into the element's static or bound class.
-      let styleCls = '';
+      // Classes besides the element's own: for a static style="…", and the component's scope.
+      const extra: string[] = [];
       const styleAttr = node.attributes?.get('style');
-      if (extract && typeof styleAttr === 'string' && !isBraced(styleAttr)) {
-        const sc = styleClass(decodeEntities(styleAttr));
+      const isStatic = typeof styleAttr === 'string' && !isBraced(styleAttr);
+      if (isStatic) {
+        const sc = styleClass(declarations(decodeEntities(styleAttr)));
         if (sc) {
-          styleCls = sc.cls;
+          extra.push(sc.cls);
           if (!styleRules.includes(sc.rule)) styleRules.push(sc.rule);
         }
       }
-      if (styleCls && node.attributes?.get('class') === undefined) attrs += ` class="${styleCls}"`;
+      if (scopeClass) extra.push(scopeClass);
+      const added = extra.join(' ');
+      if (added && node.attributes?.get('class') === undefined) attrs += ` class="${added}"`;
 
       node.attributes?.forEach((val, key) => {
-        if (key === 'style' && styleCls) return;
+        if (key === 'style' && isStatic) return;
         const expression = typeof val !== 'string' || isBraced(val) ? expressionIn(val, node)! : null;
 
         if (key.startsWith('bind:')) {
@@ -336,13 +333,13 @@ export class TemplateTransformer {
         }
         if (expression) {
           let code = compile(expression, scope);
-          if (key === 'class' && styleCls) code = `((${code}) || '') + " ${styleCls}"`;
+          if (key === 'class' && added) code = `((${code}) || '') + " ${added}"`;
           scope.ops.push({ type: 'attribute', path, name: key, code, svg: ns !== '', as: writtenAs(tagName, key) });
           return;
         }
         if (key.startsWith('data-on-')) namedHandlers = true;
         plain(key, val as string, node, scope);
-        if (key === 'class' && styleCls) val = val ? `${val} ${styleCls}` : styleCls;
+        if (key === 'class' && added) val = val ? `${val} ${added}` : added;
         attrs += ` ${key}="${(val as string).replaceAll('"', '&quot;')}"`;
       });
 
@@ -474,18 +471,21 @@ export function splitDeclarations(css: string): string[] {
   return out;
 }
 
+/** Matches every element, and counts as three ids. */
+const AS_STRONG_AS_INLINE = ':not(#_#_#_)';
+
 /**
- * Class + rule replacing an inline style attribute (strict style-src CSP).
- * Declarations are !important so they keep beating stylesheet rules the way an
- * inline style does. `prefix` is 'ps' for compile-time styles, 'pd' for styles
- * the server render produced (removed again when a style binding takes over).
+ * A class and its rule in place of a `style` attribute (strict style-src CSP). Like an
+ * inline style, the rule wins from other rules, and gives way to `!important`, animations
+ * and a style set by a script. `prefix` is 'ps' for styles in the template, and 'pd' for
+ * ones the server render produced (removed again when a style binding takes over).
  */
 export function styleClass(css: string, prefix = 'ps'): { cls: string; rule: string } | null {
   const decls = splitDeclarations(css).filter((d) => d.includes(':'));
   if (!decls.length) return null;
-  const body = decls.map((d) => (/!important\s*$/i.test(d) ? d : `${d} !important`)).join(';');
+  const body = decls.join(';');
   const cls = `${prefix}-${parseInt(createHash('sha256').update(body).digest('hex').slice(0, 10), 16).toString(36)}`;
-  return { cls, rule: `.${cls}{${body}}` };
+  return { cls, rule: `.${cls}${AS_STRONG_AS_INLINE}{${body}}` };
 }
 
 const shorten = (code: string) => { const text = code.trim().replace(/\s+/g, ' '); return text.length > 60 ? `${text.slice(0, 60)}…` : text; };

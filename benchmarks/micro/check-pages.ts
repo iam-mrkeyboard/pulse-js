@@ -3,7 +3,7 @@
  * Build first (`bun run build`), then:
  *
  *   bun benchmarks/micro/check-pages.ts production   the built site, with `default-src 'self'`
- *   bun benchmarks/micro/check-pages.ts dev          `sokudo dev`, with `script-src 'self'`, compared with the built site
+ *   bun benchmarks/micro/check-pages.ts dev          `sokudo dev`, with the same policy, compared with the built site
  *
  * A page fails on a console error or warning, an exception, a missing file, a CSP violation, an empty
  * page, text that changes when the page hydrates, or (dev) a picture that differs from the built page.
@@ -89,7 +89,7 @@ for (const app of ['apps/docs', 'examples/counter']) {
       const session = await page.createCDPSession();
       await session.send('Fetch.enable', { patterns: [{ resourceType: 'Document', requestStage: 'Response' }] });
       session.on('Fetch.requestPaused', ({ requestId, responseHeaders = [], responseStatusCode = 200 }) => {
-        session.send('Fetch.continueResponse', { requestId, responseCode: responseStatusCode, responseHeaders: [...responseHeaders, { name: 'Content-Security-Policy', value: "script-src 'self'" }] }).catch(() => {});
+        session.send('Fetch.continueResponse', { requestId, responseCode: responseStatusCode, responseHeaders: [...responseHeaders, { name: 'Content-Security-Policy', value: "default-src 'self'; connect-src 'self' ws:" }] }).catch(() => {});
       });
     }
     await page.goto(origin + url, { waitUntil: 'networkidle2', timeout: 20000 });

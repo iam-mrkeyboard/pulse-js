@@ -103,7 +103,7 @@ The script runs once per component instance. The template reads its top-level na
 | --- | --- | --- |
 | SFC-FR-60 | `<Name attr="text" other={expr} />` renders an imported component. `{expr}` props are live values: a signal passed in stays reactive. | Met (v0.18) |
 | SFC-FR-61 | A component reads props as `props.name`, or as `{name}` when its script declares nothing. A page has no parent, so an unknown name there is an error. | Met (v0.19) |
-| SFC-FR-62 | `class` and `style` given to a component apply to its root element. | Partial: both reach the component as props (`props.class`, `props.style`), and it has to put them on an element itself. To decide together with the wrapper element, [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
+| SFC-FR-62 | `class` and `style` given to a component are props like any other. The component puts them on an element of its own (`class={props.class}`), and the CSS of the component that gave the class applies there. | Met (v0.20) |
 | SFC-FR-63 | Children passed between a component's tags render where the component puts `<slot />`. Named slots are supported. | Partly met: one `<slot />`, or `{props.children}`, works (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)). Named slots are missing |
 | SFC-FR-64 | Props destructured with `const` stay reactive, with defaults, renames, nested patterns and `...rest`. With `let` they are copies. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-65 | A component works inside `<table>`, `<ul>`, `<select>` and other elements with restricted content. | Gap: [#81](https://github.com/iam-mrkeyboard/pulse-js/issues/81) |
