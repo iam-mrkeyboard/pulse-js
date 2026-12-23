@@ -41,6 +41,13 @@ beforeAll(async () => {
   <Card label="card" style="color: red" class="inner" />
   <ul><List each={rows} as="r" key="id"><li><a class="row" href={r.url} hidden={r.on}>x</a></li></List></ul>
 </main>`,
+    'src/pages/kept.pulse': `<script>
+  const [value, setValue] = createSignal('server');
+  const [on, setOn] = createSignal(true);
+  globalThis.__api = { change: () => { setValue('new'); setOn(false); } };
+</script>
+<main><input class="kept" value={value} /><input class="kept-check" type="checkbox" checked={on} /></main>
+`,
     'src/pages/fields.pulse': `<script>
   const [s, setS] = createSignal('b');
   const [num, changeNumber] = createSignal(1);
@@ -200,6 +207,19 @@ describe('form fields', () => {
     expect([($('.text') as any).value, ($('.one-way') as any).value]).toEqual(['b', 'b']);
   });
 
+  test('keep it too when they only show a signal, until that changes', async () => {
+    const src = fx.html('kept').match(/src="(\/assets\/[^"]+\.js)"/)![1];
+    document.body.innerHTML = `<div id="app">${fx.app('kept')}</div>`;
+    const state = () => [($('.kept') as any).value, ($('.kept-check') as any).checked];
+    ($('.kept') as any).value = 'mine';
+    ($('.kept-check') as any).checked = false;
+    await import(`${fx.dist}${src}?kept`);
+    expect(state()).toEqual(['mine', false]);
+    ($('.kept-check') as any).checked = true;
+    api().change();
+    expect(state()).toEqual(['new', false]);
+  });
+
   test('bind: that cannot work fails the build (#92)', async () => {
     const compiler = new ComponentCompiler(createDefaultConfig({}), new TemplateTransformer());
     const compile = (template: string) => compiler.compile('X.pulse', `<script>import Y from './Y.pulse'; const [n, setN] = createSignal(1); const plain = 1;</script>${template}`);
@@ -213,7 +233,7 @@ describe('form fields', () => {
       ['<input type="file" bind:value={n} />', 'e.target.files'],
       ['<select multiple bind:value={n}></select>', 'has several values'],
       ['<Y bind:value={n} />', 'Pass the signal and its setter as props'],
-    ]) expect(compile(template)).rejects.toThrow(message);
+    ]) await expect(compile(template)).rejects.toThrow(message);
     expect(await compile('<input type={n() ? "text" : "password"} bind:value={n} />')).toContain('export default');
   });
 });

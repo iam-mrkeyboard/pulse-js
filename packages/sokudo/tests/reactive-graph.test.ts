@@ -393,6 +393,17 @@ describe('createSelector', () => {
     expect(seen).toBe(true);
   });
 
+  test('a key nobody reads any more takes no work', () => {
+    const [id, setId] = createSignal(1), [key, setKey] = createSignal(1);
+    let asked: number[] = [];
+    const isSelected = createSelector(id, (key: number, value) => { asked.push(key); return key === value; });
+    createEffect(() => { isSelected(key()); });
+    setKey(2);
+    asked = [];
+    setId(3);
+    expect([...new Set(asked)]).toEqual([2]);
+  });
+
   test('custom equality wakes only the keys whose match changed', () => {
     const [range, setRange] = createSignal({ from: 1, to: 2 });
     const inRange = createSelector(range, (key: number, r) => key >= r.from && key <= r.to);

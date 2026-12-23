@@ -275,11 +275,15 @@ describe('component children', () => {
   });
 });
 
+/** The names of the elements in the first <tag>, itself included. */
+const tagsIn = (html: string, tag: string) => [...new Set(new RegExp(`<${tag}\\b.*?</${tag}>`, 's').exec(html)![0].match(/(?<=<)\w[\w-]*/g))].sort();
+
 describe('tables and selects', () => {
   test('List and Show are marked with comments, between other rows, cells and options', async () => {
     const app = fx.app('table');
     // A browser moves an element that is not a row out of the table.
-    expect(app).not.toContain('<pulse-');
+    expect(tagsIn(app, 'table')).toEqual(['table', 'tbody', 'td', 'th', 'tr']);
+    expect(tagsIn(app, 'select')).toEqual(['option', 'select']);
     expect(app).toMatch(/<table class="data"><tbody><tr class="head">/);
     const hyd = await fx.hydrate('table');
     expect(hyd.errors).toEqual([]);
@@ -303,7 +307,7 @@ describe('tables and selects', () => {
 
   test('shapes are SVG elements, on the server and when added later', async () => {
     // A browser does not draw what is inside an unknown element in <svg>.
-    expect(fx.app('svg').replace(/<foreignobject>.*?<\/foreignobject>/is, '')).not.toContain('<pulse-');
+    expect(tagsIn(fx.app('svg').replace(/<foreignObject>.*?<\/foreignObject>/s, ''), 'svg')).toEqual(['circle', 'line', 'rect', 'svg']);
     const hyd = await fx.hydrate('svg');
     expect(hyd.errors).toEqual([]);
     const shapes = () => all('circle, rect, line').map((e) => `${e.localName} ${e.namespaceURI!.split('/').pop()} ${e.getAttribute('cx') || e.getAttribute('width') || e.getAttribute('x1')}`);
@@ -324,7 +328,12 @@ describe('tables and selects', () => {
       ['<table><tbody>{n}</tbody></table>', '{n} cannot be directly in <tbody>'],
       ['<a><b><a>{n}</a></b></a>', '<a> cannot be inside <a>'],
       ['<svg><g><p>{n}</p></g></svg>', '<p> cannot be inside <svg>'],
-    ]) expect(compile(template)).rejects.toThrow(message);
+      ['<ul><li>{n}<b><li>x</li></b></li></ul>', '<li> cannot be inside <li>'],
+      ['<dl><dt>{n}<b><dd>x</dd></b></dt></dl>', '<dd> cannot be inside <dt>'],
+      ['<form><div><form>{n}</form></div></form>', '<form> cannot be inside <form>'],
+      ['<button><b><button>{n}</button></b></button>', '<button> cannot be inside <button>'],
+      ['<h1><h2>{n}</h2></h1>', '<h2> cannot be inside <h1>'],
+    ]) await expect(compile(template)).rejects.toThrow(message);
     for (const template of ['<p><button><div>{n}</div></button></p>', '<ul><li>{n}<ul><li>x</li></ul></li></ul>', '<table><tr><td><p>{n}</p></td></tr></table>']) {
       expect(await compile(template)).toContain('export default');
     }
@@ -364,6 +373,25 @@ describe('when the server page differs', () => {
       fx.app = app;
     }
   });
+});
+
+test('a Show whose content failed tries again at the next change', () => {
+  const [value, setValue] = createSignal(1);
+  const host = document.createElement('div'), logged: unknown[][] = [], error = console.error;
+  console.error = (...args) => { logged.push(args); };
+  try {
+    host.append(Show({ when: () => value(), children: () => {
+      if (value() < 3) throw new Error(`not yet ${value()}`);
+      return document.createTextNode('ready');
+    } }));
+    expect(host.textContent).toBe('');
+    setValue(2);
+    expect(logged.map(([where, reason]) => `${where} ${(reason as Error).message}`)).toEqual(['[Sokudo] Error in <Show>: not yet 1', '[Sokudo] Error in <Show>: not yet 2']);
+    setValue(3);
+    expect(host.textContent).toBe('ready');
+  } finally {
+    console.error = error;
+  }
 });
 
 test('Show leaves its nodes alone while the condition stays true', () => {

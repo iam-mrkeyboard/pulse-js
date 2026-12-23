@@ -77,9 +77,9 @@ test('CSS is written for current browsers', () => {
 describe('mistakes', () => {
   const compile = (style: string) => new ComponentCompiler(createDefaultConfig({ root: '/p' })).compile('/p/A.pulse', `<p>a</p>\n\n<style>\n${style}\n</style>\n`);
 
-  test('CSS that is not valid stops the build, and says where it is', () => {
-    expect(compile('  p { top: 0 }\n  ..a { top: 0 }')).rejects.toThrow(/the CSS is not valid: .*class selector.* \(\/p\/A\.pulse:5:4\)/);
-    expect(compile('  :global .a { top: 0 }')).rejects.toThrow(/write the selector inside the parentheses: :global\(\.name\) \(\/p\/A\.pulse:4:4\)/);
+  test('CSS that is not valid stops the build, and says where it is', async () => {
+    await expect(compile('  p { top: 0 }\n  ..a { top: 0 }')).rejects.toThrow(/the CSS is not valid: .*class selector.* \(\/p\/A\.pulse:5:4\)/);
+    await expect(compile('  :global .a { top: 0 }')).rejects.toThrow(/write the selector inside the parentheses: :global\(\.name\) \(\/p\/A\.pulse:4:4\)/);
   });
 
   test('a selector that no browser knows gives a warning', async () => {

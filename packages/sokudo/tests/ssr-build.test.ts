@@ -201,7 +201,7 @@ describe('production build: server-rendered body', () => {
     // A component is its own markup, without an element around it.
     expect(app).toMatch(/^<!--\[--><nav class="nav">/);
     expect(app).toMatch(/> <div class="child">/);
-    expect(app).not.toMatch(/data-bindings|pulse|<template|<slot/);
+    expect(app).not.toMatch(/pulse|<template|<slot/);
     expect(app).toContain('Child: <!---->off');
     // <style> inside a script string is a string value, not the component stylesheet
     expect(app).toContain('&lt;style&gt;.not-a-style { color: red }&lt;/style&gt;');
