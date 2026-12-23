@@ -51,7 +51,7 @@ All of these change together, in one commit:
 
 1. **Decide what is in.** Run the check [above](#when-to-release). Move the milestone's open issues to a later one ([roadmap](../roadmap.md)).
 2. **Review written.** Pass the [release review gate](../roadmap.md#release-review-gate) and save it as `docs/reviews/<version>.md`. It covers:
-   - tests and typecheck
+   - the tests and the speed comparison, step by step in [testing before a release](release-testing.md)
    - the real-browser hydration and CSP check ([testing](testing.md#hydration-and-csp-checks-in-a-real-browser))
    - sizes against the budgets
    - docs that match the release

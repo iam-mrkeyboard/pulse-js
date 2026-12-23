@@ -30,7 +30,7 @@ These come from the research in this folder: [benchmarks](benchmarks.md), [perfo
 
 **Idea.** The compiler already knows which features each component uses. Split the runtime into small feature modules (`text`, `attr`, `events`, `list`, `show`, `component`, `adopt`) and import only those. Make it a rule that every future feature (stores, async, transitions, client router) is a module that costs nothing when unused. Add production-only stripping of development warnings and mangling of internal property names (Preact's method).
 
-**Done in v0.20** ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)): the counter page is 2,938 B gzip and the whole runtime 5,580 B. What is left on that page is code it uses. The next step down is to ship only the interactive part of a page (islands, [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)).
+**Done in v0.20** ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)): the counter page is 2,913 B gzip and the whole runtime 5,580 B. What is left on that page is code it uses. The next step down is to ship only the interactive part of a page (islands, [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)).
 
 **Prove it.** Counter page under 2.5 KB gzip, docs site total JS down at least 30%, all tests green.
 

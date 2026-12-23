@@ -41,6 +41,21 @@ A button that counts clicks, built for production. Sokudo's counter is `examples
 
 Bun's tree-shaking kept large parts of Svelte's runtime that Rolldown removed. This matters to Sokudo users who import npm libraries. It is tracked in [big ideas](big-ideas.md#11-watch-buns-bundle-quality) and in the [Bun-versus-Vite research](bun-vs-vite.md).
 
+### A server-rendered page with a counter, against Astro
+
+The page of `examples/counter` (a heading, two buttons, the count and its double), rendered on the server and made interactive in the browser. Astro has no components of its own that run in the browser: a page uses another framework for that, or a script written by hand. Measured on 2026-12-23: all JavaScript that Chrome 159 loads for the page, files and inline scripts, from each framework's production build. In all four, the counter was clicked and counted. All four were compressed with Node's zlib, because tools differ by about 1%: Sokudo's file is 2,924 B with Node, and 2,913 B with Bun, which `sokudo build` uses.
+
+| Page | Minified | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| Astro 7.5.3, script by hand | 216 B | 155 B | 115 B |
+| **Sokudo** (v0.20, not released) | 6,958 B | **2,924 B** | **2,608 B** |
+| Astro 7.5.3 with a Svelte 5.63.0 component | 38,869 B | 15,670 B | 14,225 B |
+| Astro 7.5.3 with a Solid 2.0.6 component | 78,527 B | 30,214 B | 27,500 B |
+
+- **The script by hand is the smallest, and always will be.** It finds its elements and writes their text itself, which is fine for a counter and gets hard to keep right as a page grows.
+- **Astro's Solid integration** loads most of Solid's runtime, 26.6 KB of the 30.2 KB. A Solid page without Astro is smaller, see the table above.
+- **A page without interactivity** has no JavaScript in Astro and in Sokudo.
+
 ## Size: the whole runtime, by release
 
 Every module and export in one bundle, measured on 2026-12-23 with Bun 1.5.0 (`bun benchmarks/runtime-size.ts`).
@@ -53,7 +68,7 @@ Every module and export in one bundle, measured on 2026-12-23 with Bun 1.5.0 (`b
 
 The new reactive core and List are larger. Pages load less, because they no longer carry code that interprets the markup: `examples/counter`'s page went from 4,657 to 3,432 B gzip.
 
-In v0.20 the islands loader, helpers and options that nothing used are gone, `hydrate` uses the same code as a component inside a page, warnings for developers stay in development, and a page listens only for its own events ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)). `examples/counter`'s page is 2,938 B gzip. Shorter names for internal properties and terser were measured again: 2.5% and 2% less, not worth another build step.
+In v0.20 the islands loader, helpers and options that nothing used are gone, `hydrate` uses the same code as a component inside a page, warnings for developers stay in development, and a page listens only for its own events ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)). `examples/counter`'s page is 2,913 B gzip (6,958 B minified). Shorter names for internal properties and terser were measured again: 2.5% and 2% less, not worth another build step.
 
 ## Size: runtime modules
 
@@ -86,6 +101,44 @@ The structural fix (compile only the paths a page uses) is larger and is describ
 ## js-framework-benchmark
 
 Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark).
+
+### v0.20 against v0.19, Solid 2, Svelte 5 and Astro
+
+**Setup.** 2026-12-23, Intel i5-5300U on mains power, Linux, Chrome 159.0.8154.112 headless, [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) at `b1b9f73` with its own CPU throttling. Three rounds of 5 runs per test (15 for select), so 15 runs of each (45 for select), in an order that changes with every test and round. A run started only when the processor was idle. Memory is the median of 3 runs. All entries pass the harness's keyed check. The entries of Solid, Svelte and Astro are the official ones with newer versions.
+
+| Test, median ms | Vanilla JS | Sokudo v0.20 | Sokudo v0.19 | Solid 2.0.6 | Svelte 5.63.0 | Astro 7.5.3, script by hand |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 rows | 120.7 | 126.2 (1.05×) | 127.5 (1.06×) | 131.2 (1.09×) | 137.3 (1.14×) | 121.8 (1.01×) |
+| Replace all rows | 128.6 | 137.1 (1.07×) | 138.6 (1.08×) | 141.9 (1.10×) | 154.8 (1.20×) | 133.2 (1.04×) |
+| Update every 10th row | 63.6 | 65.9 (1.04×) | 68.1 (1.07×) | 67.6 (1.06×) | 71.3 (1.12×) | 65.2 (1.03×) |
+| Select a row | 15.2 | 15.8 (1.04×) | 15.5 (1.02×) | 16.6 (1.09×) | 27.4 (1.80×) | 14.1 (0.93×) |
+| Swap two rows | 72.7 | 78.8 (1.08×) | 84.2 (1.16×) | 79.4 (1.09×) | 83.3 (1.15×) | 72.2 (0.99×) |
+| Remove a row | 63.9 | 66.1 (1.03×) | 65.6 (1.03×) | 66.9 (1.05×) | 67.6 (1.06×) | 62.5 (0.98×) |
+| Create 10,000 rows | 1226.2 | 1314.6 (1.07×) | 1332.1 (1.09×) | 1319.4 (1.08×) | 1372.3 (1.12×) | 1260.3 (1.03×) |
+| Append 1,000 rows | 129.6 | 142.8 (1.10×) | 143.2 (1.10×) | 143.3 (1.11×) | 151.3 (1.17×) | 134.4 (1.04×) |
+| Clear all rows | 43.9 | 43.6 (0.99×) | 45.2 (1.03×) | 46.8 (1.07×) | 50.3 (1.15×) | 42.0 (0.96×) |
+| **Geometric mean** | **1.00×** | **1.05×** | **1.07×** | **1.08×** | **1.20×** | **1.00×** |
+| Each round alone | 1.00× | 1.06, 1.06, 1.05× | 1.08, 1.06, 1.08× | 1.09, 1.09, 1.08× | 1.20, 1.20, 1.20× | 1.00, 1.01, 0.99× |
+
+| | Vanilla JS | Sokudo v0.20 | Sokudo v0.19 | Solid 2.0.6 | Svelte 5.63.0 | Astro 7.5.3, script by hand |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Memory, page ready | 0.57 MB | 0.54 MB | 0.62 MB | 0.68 MB | 0.67 MB | 0.50 MB |
+| Memory, 1,000 rows | 1.86 MB | 2.50 MB | 2.51 MB | 2.89 MB | 3.14 MB | 1.72 MB |
+| Memory, rows cleared | 0.66 MB | 0.78 MB | 0.79 MB | 1.17 MB | 1.10 MB | 0.63 MB |
+| Script, compressed | 2.5 KB | 4.8 KB | 5.5 KB | 19.8 KB | 13.1 KB | 1.0 KB |
+
+**What it shows.**
+
+- **No test is more than 5% slower than in v0.19.** The largest is selecting a row: 0.3 ms or 2%, and it can be chance (95% range: 1% faster to 7% slower).
+- **Swapping two rows takes 6% less time** (95% range: 2 to 10%). Our own code went from 8.1 to 2.9 ms ([#124](https://github.com/iam-mrkeyboard/pulse-js/issues/124)). The rest is Chrome's layout and painting. The other eight tests do not show a clear difference.
+- **Overall v0.20 is at least as fast as v0.19.** It measured 1.6% ahead (95% range: 0.1 to 3%), but in the second round the two were equal.
+- **Sokudo is a little ahead of Solid 2**, by 2.7% (95% range: 1.4 to 3.9%), and in every round.
+- **Svelte takes 14% more time than Sokudo.** Without selecting a row, where it is furthest behind, it is 8%.
+- **Astro's entry is not made with a framework.** Astro has no components of its own that run in the browser, so the entry creates and moves its rows with plain JavaScript in a `<script>` tag. The harness marks it with [#772](https://github.com/krausest/js-framework-benchmark/issues/772), [#801](https://github.com/krausest/js-framework-benchmark/issues/801) and [#1139](https://github.com/krausest/js-framework-benchmark/issues/1139). Interactive parts of a real Astro site use another framework, such as Solid or Svelte.
+
+Five runs of "create 10,000 rows" stopped because the harness could not read Chrome's recording. They gave no numbers and were repeated.
+
+The same comparison on a shared cloud machine was not usable: two identical copies of v0.19 differed by up to 9%.
 
 ### v0.19 against v0.18 and Solid 2
 
@@ -129,7 +182,7 @@ Summarize the raw results of any run with `bun benchmarks/js-framework-benchmark
 | --- | --- |
 | 2026-09-24, Chrome 151 headless, count 10, 9 CPU tests, v0.16 with vanillajs, Solid 1.9.3 and Vue | Sokudo geometric mean **1.16×** vanilla. Solid 1.9.3 **1.13×** in the same run. |
 
-**Still to do.** The folder still holds the old copy of the runtime, which nothing uses now ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)). A later run should add Svelte 5, Preact 11 with signals and Vue 3.6 Vapor.
+**Still to do.** The folder still holds the old copy of the runtime, which nothing uses now ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)). A later run should add Preact 11 with signals and Vue 3.6 Vapor.
 
 ### What the benchmark's results and issues teach
 
@@ -172,7 +225,7 @@ Studied 2026-12-19 from the benchmark's [README](https://github.com/krausest/js-
 
   Solid 2 kept Solid 1's speed but its entry is 4.5× larger and paints first 39 ms later. Vue Vapor is faster than Solid but just as large. Speed and size are now separate races. Among widely used frameworks only ivi, mikado and Solid 1 are near the front in both.
 - **Strict CSP is measured, and many fail it.** 49 of the 222 entries carry #1139, including Astro, Marko, Qwik, Alpine, Leptos, Dioxus, Yew and Knockout. Sokudo's CSP lead can be shown on this public table.
-- **Memory separates frameworks more than CPU does.** CPU ratios of idiomatic entries cluster between 1.04 and 1.30, while memory ranges from 1.17 to 3.65. Sokudo has never been measured on memory.
+- **Memory separates frameworks more than CPU does.** CPU ratios of idiomatic entries cluster between 1.04 and 1.30, while memory ranges from 1.17 to 3.65. Sokudo v0.20 is at 1.34× with 1,000 rows, measured here.
 
 **What maintainers and contributors flagged as wrong (from the issues):**
 
