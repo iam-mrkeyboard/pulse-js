@@ -1,4 +1,5 @@
 /** Where the dev and preview servers listen, and which requests they answer. */
+import { lookup } from 'node:dns/promises';
 import os from 'node:os';
 import type { SokudoConfig } from '../bundler/types';
 
@@ -26,18 +27,31 @@ export function refusal(req: Request, { host, allowedHosts = [] }: HostOptions):
 
 export const refused = (reason: string) => new Response(reason, { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 
-/** Start a server. If the port is taken, take the next free one, unless it has to be this port. */
-export function listen(options: Omit<Bun.Serve.Options<any>, 'port'>, port: number, exactPort: boolean): Bun.Server<any> {
-  for (let next = port; ; next++) {
+/**
+ * If another program has this port. `localhost` can be two addresses, 127.0.0.1 and ::1. Bun 1.4 starts on
+ * one of them when the other is taken, and a browser would then open one or the other.
+ */
+async function isTaken(hostname: string, port: number): Promise<boolean> {
+  const found = await lookup(hostname, { all: true }).catch(() => []);
+  return found.some(({ address }) => {
     try {
-      const server = Bun.serve({ ...options, port: next } as Bun.Serve.Options<any>);
-      if (next !== port) console.log(`\n  Port ${port} is in use, so this is port ${next}.`);
-      return server;
+      Bun.serve({ hostname: address, port, fetch: () => new Response() }).stop(true);
     } catch (error: any) {
-      if (error.code !== 'EADDRINUSE') throw error;
-      if (exactPort || next >= Math.min(port + 20, 65535)) throw Object.assign(new Error(`Port ${port} is in use. Choose another one with --port, or stop the program that uses it.`), { code: error.code });
+      return error.code === 'EADDRINUSE';
     }
+  });
+}
+
+/** Start a server. If the port is taken, take the next free one, unless it has to be this port. */
+export async function listen(options: Bun.Serve.Options<any>, hostname: string, port: number, exactPort: boolean): Promise<Bun.Server<any>> {
+  const last = exactPort || port === 0 ? port : Math.min(port + 20, 65535);
+  for (let next = port; next <= last; next++) {
+    if (next && (await isTaken(hostname, next))) continue;
+    const server = Bun.serve({ ...options, hostname, port: next } as Bun.Serve.Options<any>);
+    if (next !== port) console.log(`\n  Port ${port} is in use, so this is port ${next}.`);
+    return server;
   }
+  throw Object.assign(new Error(`Port ${port} is in use. Choose another one with --port, or stop the program that uses it.`), { code: 'EADDRINUSE' });
 }
 
 /** The lines that say where to open the site. */

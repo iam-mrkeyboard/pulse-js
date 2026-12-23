@@ -88,7 +88,7 @@ ${pc.bold('DOCUMENTATION:')}
 }
 
 main().catch((error) => {
-  const expected = error instanceof UsageError || error.code === 'EADDRINUSE';
+  const expected = error instanceof UsageError || ['EADDRINUSE', 'EACCES', 'EADDRNOTAVAIL'].includes(error.code);
   console.error(pc.red(expected ? error.message : `Fatal error: ${error.message}`));
   if (error.stack && !expected) console.error(pc.gray(error.stack));
   process.exit(1);
