@@ -6,12 +6,9 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { type SokudoConfig } from '../bundler/types';
 import path from 'node:path';
 import { type ComponentCompiler } from './component-compiler';
-import { markRoot } from '../runtime/ssr-markers';
+import { misplacedIn, rejectsText } from './html-nesting';
 import { sokudoPlugin } from './sokudo-plugin';
 import { styleClass } from './template-transformer';
-
-/** Layout of Sokudo's wrapper elements. */
-export const SOKUDO_BASE_CSS = 'pulse-list,pulse-show{display:contents}';
 
 /**
  * Register happy-dom DOM globals once for SSR, but keep Bun's own networking /
@@ -106,6 +103,26 @@ function importOrder(meta: { inputs: Record<string, { imports: { path: string }[
   return [...order];
 }
 
+/**
+ * What a browser would move or drop when it parses this page. The compiler finds these in a
+ * component. This finds a component in the wrong place, such as a <div> in a <p>.
+ */
+function misplaced(root: Element): string[] {
+  const found = new Set<string>(), ancestors: string[] = [];
+  const visit = (node: Node) => {
+    const parent = ancestors[ancestors.length - 1];
+    if (node.nodeType === 3 && rejectsText(parent) && /\S/.test((node as Text).data)) found.add(`the text "${(node as Text).data.trim().slice(0, 40)}" cannot be directly in <${parent}>`);
+    if (node.nodeType !== 1) return;
+    const tag = (node as Element).localName.toLowerCase(), wrong = misplacedIn(tag, ancestors);
+    if (wrong) found.add(`<${tag}> cannot be inside <${wrong}>${tag === 'tr' && wrong === 'table' ? '. Write the <tbody> around it' : ''}`);
+    ancestors.push(tag);
+    node.childNodes.forEach(visit);
+    ancestors.pop();
+  };
+  root.childNodes.forEach(visit);
+  return [...found];
+}
+
 export interface RenderedPage {
   /** The page's markup, with hydration markers. */
   html: string;
@@ -114,6 +131,8 @@ export interface RenderedPage {
    * both say something about an element.
    */
   css: string;
+  /** Elements that a browser would put elsewhere, so the page's script would not find them. */
+  misplaced?: string[];
 }
 
 export class SSRRenderer {
@@ -161,8 +180,8 @@ export class SSRRenderer {
     }
 
     const files = importOrder(buildResult.metafile!, pagePath).filter((file) => file.endsWith('.pulse'));
-    const rules = [SOKUDO_BASE_CSS, ...files.map((file) => this.compiler.cssByFile.get(file))];
-    const stylesheet = () => [...new Set(rules)].filter(Boolean).join('\n') + '\n';
+    const rules = files.map((file) => this.compiler.cssByFile.get(file));
+    const stylesheet = () => [...new Set(rules)].filter(Boolean).map((css) => `${css}\n`).join('');
     page.css = stylesheet();
 
     // 2. Write to a per-page cache file (hash of the path avoids basename collisions)
@@ -184,14 +203,13 @@ export class SSRRenderer {
     const prevFlag = g.__SOKUDO_SSR__;
     g.__SOKUDO_SSR__ = true;
     try {
-      const rootNode = withoutLater(() => Component(props));
-      if (rootNode instanceof Element) markRoot(rootNode);
       const holder = document.createElement('div');
-      holder.appendChild(rootNode);
+      holder.appendChild(withoutLater(() => Component(props)));
       writeFields(holder);
       rules.push(...this.extractInlineStyles(holder));
       page.css = stylesheet();
       page.html = holder.innerHTML;
+      page.misplaced = misplaced(holder);
       return page;
     } finally {
       g.__SOKUDO_SSR__ = prevFlag;

@@ -75,9 +75,11 @@ export interface Row extends Computation {
   item: any;
   index: number;
   key: any;
+  /** Its element, or the comment that opens its range, which then ends at `end`. */
   node: Node;
-  /** For event handlers: the component's tag, and the rows around this one. */
-  tag: string;
+  end: Node | null;
+  /** For event handlers: those of the component, and the rows around this one. */
+  handlers: object | null;
   outer: { item: any }[] | null;
 }
 
@@ -389,7 +391,7 @@ export function createRow(item: any, index: number, key: any): Row {
   return {
     state: State.Clean, owner, children: null, sibling: null, cleanups: null, sources: null, lastSource: null,
     readers: null, lastReader: null, fn: null, kind: Kind.Row, value: undefined,
-    item, index, key, node: null!, tag: '', outer: null,
+    item, index, key, node: null!, end: null, handlers: null, outer: null,
   };
 }
 

@@ -188,7 +188,6 @@ describe('production build: server-rendered body', () => {
       expect(html).not.toMatch(/<body>\s*<\/body>/);
       const app = appHTML(html);
       expect(app.replace(/<[^>]+>/g, '').trim().length).toBeGreaterThan(10);
-      expect(app).toContain('data-p-h');
     }
   });
 
@@ -198,10 +197,11 @@ describe('production build: server-rendered body', () => {
     expect(app).toContain('Count: <!---->0');
     expect(app).toContain('Doubled: <!---->0');
     // Closed Show, then components. None of it carries bindings: those are in the page's code.
-    expect(app).toContain('<pulse-show><!--Show Anchor--></pulse-show>');
-    expect(app).toMatch(/pulse-component-child"><div class="child">/);
-    expect(app).toMatch(/pulse-component-nav"><nav class="nav">/);
-    expect(app).not.toMatch(/data-bindings|data-pulse-|<template/);
+    expect(app).toContain('<!--[--><!--]-->');
+    // A component is its own markup, without an element around it.
+    expect(app).toMatch(/^<!--\[--><nav class="nav">/);
+    expect(app).toMatch(/> <div class="child">/);
+    expect(app).not.toMatch(/data-bindings|pulse|<template|<slot/);
     expect(app).toContain('Child: <!---->off');
     // <style> inside a script string is a string value, not the component stylesheet
     expect(app).toContain('&lt;style&gt;.not-a-style { color: red }&lt;/style&gt;');
@@ -287,7 +287,7 @@ describe('production build: hydration adopts the SSR DOM', () => {
     const ssrRoot = app.firstElementChild!;
     const ssrNodes = Array.from(app.querySelectorAll('*'));
     const countText = app.querySelector('.count')!;
-    const childRoot = app.querySelector('.pulse-component-child')!;
+    const childRoot = app.querySelector('.child')!;
 
     const warnings: string[] = [];
     const origWarn = console.warn;
@@ -307,7 +307,7 @@ describe('production build: hydration adopts the SSR DOM', () => {
       expect(app.firstElementChild).toBe(ssrRoot);
       expect(ssrNodes.every((n) => n.isConnected)).toBe(true);
       expect(replaceCalls).toBe(0);
-      expect(app.querySelector('.pulse-component-child')).toBe(childRoot);
+      expect(app.querySelector('.child')).toBe(childRoot);
 
       (app.querySelector('.inc') as HTMLElement).click();
       expect(countText.textContent).toBe('Count: 1');
@@ -336,7 +336,7 @@ describe('production build: List rows are adopted and bound', () => {
   test('SSR rows stay, handlers work, nested Show sees the row item', async () => {
     const html = fs.readFileSync(path.join(dist, 'items/index.html'), 'utf8');
     const app = appHTML(html);
-    expect(app).toContain('<pulse-list><li class="row">');
+    expect(app).toContain('<!--[--><li class="row">');
     expect(app).toContain('<span class="name">Apple</span>');
     expect(app).not.toContain('list-error');
     // object items have no serializable key: no "[object Object]" keys
@@ -400,7 +400,7 @@ describe('production build: CSP-safe output (no eval / new Function)', () => {
       const app = appHTML(fs.readFileSync(path.join(dist, rel), 'utf8'));
       const refs = [...app.matchAll(/\s(?:data-on-[a-z]+|each|when)="([^"]*)"/g)].map((m) => m[1]);
       expect(refs.length).toBeGreaterThan(0);
-      for (const r of refs) expect(r).toMatch(/^[\w$]+:\d+$/);
+      for (const r of refs) expect(r).toMatch(/^[\w$]+:\d+\[?$/);
     }
   });
 

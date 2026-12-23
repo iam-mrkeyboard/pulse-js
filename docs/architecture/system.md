@@ -52,7 +52,7 @@ Inside `packages/sokudo/src`:
 
 | Folder | Contents | Runs in |
 | --- | --- | --- |
-| `runtime/` | `core.ts`, `dom.ts`, `hydration.ts`, `ssr-markers.ts`, `primitives/list.ts`, `primitives/show.ts` | Browser and SSR |
+| `runtime/` | `core.ts`, `dom.ts`, `ranges.ts`, `hydration.ts`, `ssr-markers.ts`, `primitives/list.ts`, `primitives/show.ts` | Browser and SSR |
 | `server/` | The compiler (`component-compiler.ts`, `template-transformer.ts`, `template-codegen.ts`, `html-nesting.ts`, `script-compiler.ts`, `scope.ts`), SSR (`ssr.ts`), the Bun plugin (`sokudo-plugin.ts`), the dev server, HMR and error overlay | Bun |
 | `bundler/` | `SokudoBundler` (`index.ts`), dependency analysis, compression, config types, and `compiler/` (HTML parser, CSS scoper, validator) | Bun |
 | `cli/` | `sokudo` commands | Bun |
@@ -65,7 +65,7 @@ The compiler living under `server/` and `bundler/compiler/` is historical. Split
 
 1. **Split.** `UnifiedParser` separates `<script>`, `<style>` and the template, and drops leading file-header comments.
 2. **Script.** `compileScript` parses it as JavaScript and keeps every statement, in order. It notes what each top-level name is (signal, memo, function, prop, …). `scope.ts` then finds where those names are read, skipping parameters and locals, and turns reads of state into calls. Templates use the same rules ([0018](../decisions/0018-scripts-as-javascript.md)).
-3. **Template.** `TemplateTransformer` walks the parsed HTML. Static markup stays as HTML. Each `{expr}`, `attr={expr}`, `<List>`, `<Show>`, component and `<slot>` becomes an operation with a child-index path. `on*` handlers go in a table that the markup refers to. Markup that a browser would rearrange is an error. Static `style="…"` becomes a `ps-` class.
+3. **Template.** `TemplateTransformer` walks the parsed HTML. Static markup stays as HTML. Each `{expr}`, `attr={expr}`, `<List>`, `<Show>`, component and `<slot>` becomes an operation with a child-index path. `on*` handlers go in a table that the markup refers to. Markup that a browser would rearrange is an error. A template that is one element stays that element, and any other becomes a range between two comments ([0019](../decisions/0019-no-wrapper-elements.md)). Static `style="…"` becomes a `ps-` class.
 4. **Emit.** `ComponentCompiler` writes an ES module whose default export builds or adopts the component. `TemplateCodegen` prints the operations as DOM code: clone or take the server's nodes, walk, mount, bind ([0016](../decisions/0016-templates-as-dom-code.md)).
 5. **Style.** `scopeCss` reads the CSS with Lightning CSS, ends every selector in the component's scope class `s-<hash>`, and gives animations a scoped name. It runs before the template, whose elements get the class. The hash covers the file's relative path and content.
 
@@ -78,7 +78,7 @@ The output format is specified in the [compiler–runtime contract](compiler-run
 1. Glob `**/*.pulse` and build the dependency graph. Mark each page static or interactive ([0007](../decisions/0007-zero-js-static-pages-page-level-hydration.md)).
 2. Write one entry per interactive page (`import Page …; hydrate(Page, document.getElementById('app'))`) and bundle all of them in one `Bun.build` call with `sokudoPlugin`, splitting on, into `assets/page-<route>-<hash>.js` and `chunk-<hash>.js`.
 3. Render every page with `renderPageStrict` (`server/ssr.ts`): bundle the page for Bun, register happy-dom globals, render into `#app`, serialize ([0005](../decisions/0005-ssr-at-build-time-with-happy-dom.md)).
-4. Write `assets/page-<route>-<hash>.css` per page: base wrapper rule, component CSS, generated classes ([0010](../decisions/0010-strict-style-csp.md)).
+4. Write `assets/page-<route>-<hash>.css` per page: component CSS, generated classes ([0010](../decisions/0010-strict-style-csp.md)).
 5. Write the HTML, gzip and brotli copies of files over 1 KB, and `manifest.json`. Delete files from the previous build that are listed in `.sokudo-files.json` and were not written again.
 
 ## Runtime
@@ -86,7 +86,7 @@ The output format is specified in the [compiler–runtime contract](compiler-run
 | Module | Size role | Loaded when |
 | --- | --- | --- |
 | `core` | Signals, effects, memos, roots, selector, batch, untrack, onCleanup | Every interactive page |
-| `dom` | Helpers the compiled code calls (`tmpl`, `textNode`, `bind`, `setAttr`, `component`, `slot`), event delegation. Only the ones a page uses are in its bundle. `mountPrimitives` is deprecated. | Every interactive page |
+| `dom` | Helpers the compiled code calls (`tmpl`, `textNode`, `bind`, `setAttr`, `component`, `slot`), event delegation. Only the ones a page uses are in its bundle. | Every interactive page |
 | `list` | Keyed reconcile (prefix and suffix skip, Map reuse, longest increasing subsequence for moves) | Pages that use `<List>` |
 | `show` | Conditional branches | Pages that use `<Show>` |
 | `hydration` | `hydrate()`, `renderToString()`, client-render fallback | Every interactive page (page entry) |

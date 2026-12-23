@@ -228,6 +228,43 @@ const {
       </div>
     </section>
 
+    <section id="markup">
+      <h2>A Component Is Its Markup</h2>
+      <p>
+        Nothing is added around a component. It can be a table row, a list item or an <code>&lt;option&gt;</code>,
+        and it can have several elements at the top, or only text.
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">components/Row.pulse</span>
+        </div>
+        <pre><code is:raw>&lt;tr class={props.class}&gt;
+  &lt;td&gt;{props.name}&lt;/td&gt;
+  &lt;td&gt;{props.price}&lt;/td&gt;
+&lt;/tr&gt;</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Using it</span>
+        </div>
+        <pre><code is:raw>&lt;table&gt;
+  &lt;tbody&gt;
+    &lt;List each={products} as="product" key="id"&gt;
+      &lt;Row name={product.name} price={product.price} class="item" /&gt;
+    &lt;/List&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;</code></pre>
+      </div>
+
+      <p>
+        <code>class</code> and <code>style</code> are props like any other: the component puts them on the element
+        you mean. When a component is in a place where HTML does not allow its elements, such as a
+        <code>&lt;div&gt;</code> in a <code>&lt;p&gt;</code>, the build stops and names both.
+      </p>
+    </section>
+
     <section id="braces">
       <h2>Expressions &amp; Literal Braces</h2>
       <p>

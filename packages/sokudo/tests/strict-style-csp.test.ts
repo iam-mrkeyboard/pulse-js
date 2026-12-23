@@ -50,9 +50,8 @@ describe('strict style-src', () => {
     }
   });
 
-  test('stylesheet: base rule, component CSS before page CSS, generated classes', () => {
+  test('stylesheet: component CSS before page CSS, generated classes', () => {
     const css = cssOf('index');
-    expect(css).toContain('pulse-list,pulse-show{display:contents}');
     expect(css.indexOf('font-family: serif')).toBeGreaterThan(-1);
     expect(css.indexOf('font-family: serif')).toBeLessThan(css.indexOf('font-family: sans-serif'));
     expect(css).toMatch(/\.ps-[a-z0-9]+:not\(#_#_#_\)\{border: 1px solid red\}/);

@@ -130,7 +130,7 @@ describe('no string-to-code in the browser', () => {
       if (/new Function|safeEvalExpr|__accessors/.test(moduleOnly)) offenders.push(path.relative(repo, f));
       // Markup references compiled handlers ("<tag>:<n>"); it never carries code.
       const refs = [...code.matchAll(/\sdata-on-[a-z]+=\\?"([^"\\]*)/g)].map((m) => m[1]);
-      for (const r of refs) if (!/^[\w$]+:\d+$/.test(r)) offenders.push(`${path.relative(repo, f)}: ${r}`);
+      for (const r of refs) if (!/^[\w$]+:\d+\[?$/.test(r)) offenders.push(`${path.relative(repo, f)}: ${r}`);
     }
     expect(offenders).toEqual([]);
   }, 60_000);

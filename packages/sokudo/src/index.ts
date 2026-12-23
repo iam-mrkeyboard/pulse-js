@@ -42,9 +42,9 @@ export {
 } from './runtime/core';
 export { List } from './runtime/primitives/list';
 export { Show } from './runtime/primitives/show';
-export { walk, template, mountPrimitives, text, setAttribute, on } from './runtime/dom';
+export { walk, template, text, setAttribute, on } from './runtime/dom';
 export { hydrate, hydrateAll, renderToString } from './runtime/hydration';
-export { P_HYDRATED, P_KEY, P_LIST, P_SHOW, markRoot, markKey } from './runtime/ssr-markers';
+export { P_KEY, P_SHOW, markKey } from './runtime/ssr-markers';
 
 // Server exports
 export { DevServer } from './server/dev-server';

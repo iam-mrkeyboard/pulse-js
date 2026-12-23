@@ -39,7 +39,7 @@ describe('build with inlineCSS', () => {
     const pages = manifest(fx).pages;
     for (const [route, page] of [['/', 'index'], ['/about', 'about']]) {
       const html = fx.html(page), css = block(html)!;
-      expect(css).toContain('display:contents');
+      expect(css).toContain('color:');
       expect(css).not.toContain('\r');
       expect(html).not.toContain('rel="stylesheet"');
       expect(html.indexOf('<style>')).toBeLessThan(html.indexOf('</head>'));

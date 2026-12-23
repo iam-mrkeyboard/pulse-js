@@ -21,8 +21,8 @@ The legacy specifiers `pulse/runtime*` and `pulse-framework/runtime*` still reso
 - **Extension.** The `.pulse` file extension stays. It is the name of the component format.
 - **Repository.** It is renamed from `pulse-js` to `sokudo` ([#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86)).
 - **Emitted names.** These get Sokudo names, with one release in which the old names still work ([#83](https://github.com/iam-mrkeyboard/pulse-js/issues/83)):
-  - the DOM wrapper tags `pulse-list` and `pulse-show`
-  - the `pulse-component-*` classes
+  - the DOM wrapper tags `pulse-list` and `pulse-show` (since [0019](0019-no-wrapper-elements.md) there are none)
+  - the `pulse-component-*` classes (also gone)
   - the `data-pulse-*` attributes
   - the `__pulse*` globals
 - **Remaining branding.** The docs site, the VS Code extension and the error links are rebranded ([#84](https://github.com/iam-mrkeyboard/pulse-js/issues/84), [#85](https://github.com/iam-mrkeyboard/pulse-js/issues/85), [#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87)).

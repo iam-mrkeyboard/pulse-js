@@ -132,7 +132,7 @@ describe('on a page', () => {
 
   test('a class given to a component brings its rules with it', () => {
     expect(reached('.given').map((el) => el.localName)).toEqual(['div']);
-    const second = document.querySelectorAll('main > div > div')[1];
+    const second = document.querySelectorAll('main > div')[1];
     expect(second.className).toMatch(/^odd s-\w+ s-\w+$/);
   });
 

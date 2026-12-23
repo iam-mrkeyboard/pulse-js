@@ -4,7 +4,7 @@
 // ============================================================================
 
 import type { ParsedNode } from '../bundler/compiler/html-parser';
-import { HTML_INSIDE, misplacedIn, rejectsHosts, rejectsText, withTableBody } from './html-nesting';
+import { HTML_INSIDE, misplacedIn, namespaceOf, rejectsText, withTableBody } from './html-nesting';
 import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
 import { GLOBALS, RUNTIME, applyEdits, outerReferences, parseExpression, readEdits, type Bindings, type Edit } from './scope';
@@ -113,7 +113,9 @@ export class TemplateTransformer {
       let index = handlers.indexOf(closure.code);
       if (index < 0) index = handlers.push(closure.code) - 1;
       events.add(event);
-      return ` data-on-${event}="${tag}:${index}"`;
+      // What it needs is on the elements around it, unless that component or row is not an element.
+      const inRange = (row && closure.usesRow ? row : root).root !== 'element';
+      return ` data-on-${event}="${tag}:${index}${inRange ? '[' : ''}"`;
     };
 
     /** An attribute's quoted text. Braces in it are text too, which a name in them says was not meant. */
@@ -136,21 +138,19 @@ export class TemplateTransformer {
     // runs (e.g. "Count: " + a {count} placeholder) would merge into ONE text node
     // when the HTML is parsed (innerHTML or SSR HTML), breaking paths, so an
     // empty comment separator is emitted between them and counted in the index.
-    const serializeChildren = (children: ParsedNode[], scope: Scope, basePath: number[]): string => {
+    const serializeChildren = (children: ParsedNode[], scope: Scope, basePath: number[], domIndex = 0): string => {
       let out = '';
-      let domIndex = 0;
       let prevText = false;
       for (const c of withConstants(children, scope)) {
         if (c.type === 'text' && !c.content) continue;
-        const isText = c.type === 'text' || (c.type === 'expression' && !isSlot(c));
+        const isRange = c.tag === 'List' || c.tag === 'Show' || isSlotNode(c) || isSlot(c);
+        const isText = c.type === 'text' || (c.type === 'expression' && !isRange);
         if (isText && prevText) {
           out += '<!---->';
           domIndex++;
         }
-        const str = serialize(c, scope, [...basePath, domIndex]);
-        if (str === '') continue;
-        out += str;
-        domIndex += str === RANGE ? 2 : 1;
+        out += serialize(c, scope, [...basePath, domIndex]);
+        domIndex += isRange ? 2 : 1;
         prevText = isText;
       }
       return out;
@@ -160,6 +160,7 @@ export class TemplateTransformer {
     const withConstants = (children: ParsedNode[], scope: Omit<Scope, 'ops' | 'nested'>): ParsedNode[] => {
       const out: ParsedNode[] = [];
       for (const child of children) {
+        if (child.type === 'comment') continue;
         const text = child.type === 'expression' ? constantText(child.content!) : null;
         const node = text === null ? child : { type: 'text' as const, content: text };
         const parent = scope.ancestors[scope.ancestors.length - 1];
@@ -173,21 +174,40 @@ export class TemplateTransformer {
 
     /** Compile `children` as a block of their own; paths start at the block's fragment. */
     const block = (children: ParsedNode[], scope: Omit<Scope, 'ops' | 'nested'>): Block => {
-      const ops: Op[] = [];
-      const html = serializeChildren(children, { ...scope, ops, nested: true }, []);
-      return { html, ops, ns: scope.ns };
+      const ops: Op[] = [], ns = scope.ns || (scope.ancestors.length ? '' : namespaceOf(children));
+      const html = serializeChildren(children, { ...scope, ns, ops, nested: true }, []);
+      return { html, ops, ns };
+    };
+
+    /**
+     * Fill `unit`, a component's root or a row, so that it can be found, moved and removed as
+     * a whole. Paths start at its element, or at what holds its range.
+     */
+    const fill = (unit: Unit, children: ParsedNode[], scope: Scope) => {
+      const content = children.filter((c) => c.type !== 'comment' && !(c.type === 'text' && !/\S/.test(c.content || '')));
+      const only = content.length === 1 && content[0].type === 'element' ? content[0] : null;
+      const isComponent = !!only && components.includes(only.tag!);
+      if (only && (only.tag === 'List' || only.tag === 'Show' || isSlotNode(only))) {
+        // It is a range already.
+        unit.html = serialize(only, scope, [0]);
+      } else if (only && !(isComponent && !scope.nested)) {
+        unit.root = isComponent ? 'component' : 'element';
+        unit.html = serialize(only, scope, []);
+      } else {
+        // Also around a component's only component: each keeps its event handlers on its own root.
+        unit.html = `<!--[-->${serializeChildren(children, scope, [], 1)}<!--]-->`;
+      }
     };
 
     const serialize = (node: ParsedNode, scope: Scope, path: number[]): string => {
       // Whitespace is kept exactly as parsed: compiler and browser must see the same nodes.
       if (node.type === 'text') return node.content || '';
-      if (node.type === 'comment') return `<!--${node.content}-->`;
 
       if (node.type === 'expression') {
         const content = node.content || '';
         if (isSlot(node)) {
           scope.ops.push({ type: 'slot', path });
-          return '<slot></slot>';
+          return RANGE;
         }
         const kind = scope.rows.some((r) => r.as === content) ? undefined : bindings.get(content)?.kind;
         if (kind === 'function' || kind === 'selector') throw new SourceError(`${content} is a function. To show its result, write {${content}(${kind === 'function' ? '' : '…'})}`, node.at);
@@ -203,22 +223,12 @@ export class TemplateTransformer {
       if (tagName === 'List') return serializeList(node, children, scope, path);
       if (tagName === 'Show') return serializeShow(node, children, scope, path);
       if (components.includes(tagName)) return serializeComponent(node, children, scope, path);
-      if (tagName === 'slot' && !node.attributes?.has('name')) {
+      if (isSlotNode(node)) {
         // <slot>fallback</slot>: the fallback is a block, used when the parent passes nothing.
         scope.ops.push({ type: 'slot', path, fallback: children.length ? block(children, scope) : undefined });
-        return '<slot></slot>';
+        return RANGE;
       }
       return serializeElement(node, children, scope, path);
-    };
-
-    /** The element around a List or Show. The root of a row has one everywhere, because a row is one node. */
-    const host = (tag: string, scope: Scope): string => {
-      if (scope.ns) return scope.ns === 'svg' ? '<g></g>' : '<mrow></mrow>';
-      const parent = scope.ancestors[scope.ancestors.length - 1];
-      if (rejectsHosts(parent)) {
-        misplaced ||= `<${tag === 'pulse-list' ? 'List' : 'Show'}> cannot be the root of a <List> row in <${parent}>. Filter the array in "each", or put it inside the row's own element`;
-      }
-      return `<${tag}></${tag}>`;
     };
 
     const serializeList = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
@@ -234,20 +244,11 @@ export class TemplateTransformer {
       if (key && typeof keyAttr === 'string' && !isBraced(keyAttr) && IDENTIFIER.test(key.code.trim())) {
         key.code = `${as}.${key.code.trim()}`;
       }
-      const row: Row = { as, html: '', ops: [], context: false, outer: false, ns: scope.ns };
+      const row: Row = { as, html: '', ops: [], root: 'range', context: false, outer: false, ns: scope.ns };
       const rowScope: Scope = { ...scope, ops: row.ops, nested: true, rows: [...scope.rows, row] };
-      // A row is one node, so it can move and hydrate as a whole. Its paths start there.
-      const content = children.filter((c) => c.type !== 'comment' && !(c.type === 'text' && !/\S/.test(c.content || '')));
-      if (content.length === 1 && content[0].type === 'element') row.html = serialize(content[0], rowScope, []);
-      else if (content.length) {
-        const parent = scope.ancestors[scope.ancestors.length - 1];
-        if (rejectsHosts(parent)) misplaced ||= `A <List> row in <${parent}> must be one element`;
-        const wrapper = scope.ns === 'math' ? 'mrow' : !scope.ns ? 'slot' : /^(text|tspan)$/.test(parent) ? 'tspan' : 'g';
-        row.html = `<${wrapper}>${serializeChildren(children, rowScope, [])}</${wrapper}>`;
-      }
-      const range = needsRange(scope, path);
-      if (each) scope.ops.push({ type: 'list', path, range, each: compile(each, scope), key: key && compile(key, rowScope), row });
-      return range ? RANGE : host('pulse-list', scope);
+      fill(row, children, rowScope);
+      if (each) scope.ops.push({ type: 'list', path, each: compile(each, scope), key: key && compile(key, rowScope), row });
+      return RANGE;
     };
 
     const serializeShow = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
@@ -257,9 +258,8 @@ export class TemplateTransformer {
       const fallback = attr === undefined ? undefined
         : typeof attr !== 'string' || isBraced(attr) ? compile(expressionIn(attr, node)!, scope) : JSON.stringify(plain('fallback', attr, node, scope));
       const branch = block(children, scope);
-      const range = needsRange(scope, path);
-      if (when) scope.ops.push({ type: 'show', path, range, when: compile(when, scope), fallback, branch });
-      return range ? RANGE : host('pulse-show', scope);
+      if (when) scope.ops.push({ type: 'show', path, when: compile(when, scope), fallback, branch });
+      return RANGE;
     };
 
     const serializeComponent = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
@@ -292,8 +292,7 @@ export class TemplateTransformer {
       const ns = tagName === 'svg' || tagName === 'math' ? tagName : scope.ns;
       const parent = misplacedIn(tagName, scope.ancestors);
       if (parent) {
-        misplaced ||= scope.ancestors.length > 1 ? `<${tagName}> cannot be inside <${parent}>`
-          : `<${tagName}> cannot be at the top of a component, which is rendered in a <div>`;
+        misplaced ||= `<${tagName}> cannot be inside <${parent}>`;
       }
       let attrs = '';
 
@@ -351,13 +350,13 @@ export class TemplateTransformer {
       return `<${tagName}${attrs}>${inner}</${tagName}>`;
     };
 
-    const ops: Op[] = [];
-    // The component's own root element is a <div>.
-    const html = serializeChildren(templateNode.children || [], { ops, rows: [], nested: false, ns: '', ancestors: ['div'] }, []);
-    if (misplaced && ops.length) {
+    const children = templateNode.children || [];
+    const root: Unit = { html: '', ops: [], root: 'range', ns: namespaceOf(children) };
+    fill(root, children, { ops: root.ops, rows: [], nested: false, ns: root.ns, ancestors: [] });
+    if (misplaced && root.ops.length) {
       throw new Error(`Sokudo Error: ${misplaced}. Browsers move or drop it, so the page would not match this component.`);
     }
-    return { html, ops, ns: '', handlers, events, styleRules, namedHandlers, runtime, shown, handlerNames, changed };
+    return { ...root, handlers, events, styleRules, namedHandlers, runtime, shown, handlerNames, changed };
   }
 }
 
@@ -369,8 +368,12 @@ export interface Block {
   ns: string;
 }
 
-/** A List row. Its root is one element. */
-export interface Row extends Block {
+/** A block that is one thing on the page: an element, a range between two comments, or whatever another component renders. */
+export interface Unit extends Block {
+  root: 'element' | 'range' | 'component';
+}
+
+export interface Row extends Unit {
   /** The row variable. */
   as: string;
   /** A handler inside reads the row (or an enclosing row), so the row element must carry it. */
@@ -388,12 +391,12 @@ export type Op =
   | { type: 'text'; path: number[]; code: string }
   | { type: 'attribute'; path: number[]; name: string; code: string; svg: boolean; as: WrittenAs }
   | { type: 'bind'; path: number[]; name: 'value' | 'checked'; get: string; set: string }
-  | { type: 'list'; path: number[]; range: boolean; each: string; key?: string; row: Row }
-  | { type: 'show'; path: number[]; range: boolean; when: string; fallback?: string; branch: Block }
+  | { type: 'list'; path: number[]; each: string; key?: string; row: Row }
+  | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block }
   | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block }
   | { type: 'slot'; path: number[]; fallback?: Block };
 
-export interface TransformedTemplate extends Block {
+export interface TransformedTemplate extends Unit {
   /** Event handler closures; the markup refers to them by index. */
   handlers: string[];
   /** Event types the template listens to. */
@@ -423,12 +426,10 @@ interface Scope {
   ancestors: string[];
 }
 
-/**
- * Marks the place of a List or Show with two comments, where a host element is not
- * allowed (tables, <select>). A row that is itself a List or Show needs a single element.
- */
+/** The place of a List, a Show or a component's children: its nodes come between two comments. */
 const RANGE = '<!--[--><!--]-->';
-const needsRange = (scope: Scope, path: number[]) => path.length > 0 && (scope.ns !== '' || rejectsHosts(scope.ancestors[scope.ancestors.length - 1]));
+/** `<slot>`, for the children a parent passes. One with a name is an element for a shadow root. */
+const isSlotNode = (node: ParsedNode) => node.tag === 'slot' && !node.attributes?.has('name');
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);

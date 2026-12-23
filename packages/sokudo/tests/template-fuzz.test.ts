@@ -11,7 +11,24 @@ import { ComponentCompiler } from '../src/server/component-compiler';
 import { sokudoPlugin } from '../src/server/sokudo-plugin';
 import { createDefaultConfig } from '../src/bundler/types';
 
-const PROGRAMS = 60;
+const PROGRAMS = Number(process.env.FUZZ) || 120;
+
+/** Components with one element, several nodes, only a component, a List or text, and ones that fit in a table or <svg>. */
+const counter = '<script>const [k, setK] = createSignal(0);</script>', own = 'class="own" onClick={() => setK(k() + 1)}';
+const COMPONENTS: Record<string, string> = {
+  Leaf: `${counter}<i ${own}>{props.text}:{k}</i>`,
+  Card: `${counter}<div><em ${own}>{props.label}{k}</em><Show when={k() % 2 === 0}><slot>none</slot></Show></div>`,
+  Pair: `${counter}{props.text}<i ${own}>{k}</i><Show when={k() % 2 === 0} fallback={'odd' + k()}><b>{props.text}</b>{k}</Show>`,
+  Only: "<script>import Pair from './Pair.pulse';</script><Pair text={props.text} />",
+  Frame: `${counter}<slot>none</slot><u ${own}>{k}</u>{props.label}`,
+  Pass: '{props.children}',
+  Items: `<script>import Leaf from './Leaf.pulse'; import Pair from './Pair.pulse';</script><List each={props.items} as="it"><Show when={it !== 'b'}><Pair text={it} /></Show><Leaf text={it} /></List>`,
+  Tree: `<script>import Tree from './Tree.pulse'; ${counter.slice(8, -9)}</script><i ${own}>{props.depth}{k}</i><Show when={props.depth > 0}><Tree depth={props.depth - 1} /></Show>`,
+  Cells: `${counter}<td>{props.text}</td><td ${own}>{k}</td>`,
+  Line: "<script>import Cells from './Cells.pulse';</script><tr><Cells text={props.text} /><slot /></tr>",
+  Lines: "<script>import Line from './Line.pulse';</script><Line text={props.text} /><Show when={props.text}><Line text={props.text}><td>+</td></Line></Show>",
+  Dots: `${counter}<circle r={props.r} ${own}/><text>{props.r}{k}</text>`,
+};
 
 /** mulberry32: the same seed gives the same program. */
 function random(seed: number) {
@@ -38,10 +55,12 @@ function component(next: () => number): string {
   const many = (depth: number, v: Vars) => Array.from({ length: 1 + Math.floor(next() * 3) }, () => node(depth, v)).join('');
   const box = (depth: number, v: Vars) => `<div${attrs(v)}>${many(depth - 1, v)}</div>`;
   const cell = (v: Vars) => (chance(0.3) ? `<Show when={${when(v)}}><td>{${text(v)}}</td></Show>` : `<td${attrs(v)}>{${text(v)}}</td>`);
-  const table = () => `<table>${chance(0.5) ? `<tr${attrs([])}>${cell([])}</tr>` : ''}<Show when={${when([])}}><List each={rows} as="row" key="id"><tr${
-    attrs(['row'])}>${cell(['row'])}${cell(['row'])}</tr></List></Show>${chance(0.5) ? '<tr><td>{s}</td></tr>' : ''}</table>`;
+  const line = (v: Vars) => (chance(0.5) ? `<tr${attrs(v)}>${cell(v)}${chance(0.3) ? `<Cells text={${text(v)}} />` : cell(v)}</tr>`
+    : chance(0.5) ? `<Line text={${text(v)}}>${cell(v)}</Line>` : `<Lines text={${text(v)}} />`);
+  const table = () => `<table><tbody>${chance(0.5) ? `<tr${attrs([])}>${cell([])}</tr>` : ''}<Show when={${when([])}}><List each={rows} as="row"${
+    chance(0.7) ? ' key="id"' : ''}>${line(['row'])}${chance(0.3) ? line(['row']) : ''}</List></Show>${chance(0.5) ? '<tr><td>{s}</td></tr>' : ''}</tbody></table>`;
 
-  const shape = (v: Vars) => `<g${attrs(v)}><text>{${text(v)}}</text><circle r={n() + 1}/></g>`;
+  const shape = (v: Vars) => (chance(0.7) ? `<g${attrs(v)}><text>{${text(v)}}</text><circle r={n() + 1}/></g>` : '<Dots r={n() + 1} />');
   const svg = () => `<svg>${shape([])}<List each={rows} as="row" key="id">${chance(0.5) ? shape(['row']) : `<Show when={${when(['row'])}}>${shape(['row'])}</Show>`}</List><Show when={${
     when([])}}>${shape([])}<path d="M0 0"/></Show><foreignObject>${node(1, [])}</foreignObject></svg>`;
 
@@ -53,15 +72,18 @@ function component(next: () => number): string {
     if (x < 0.7) return `<Show when={${when(v)}}${chance(0.5) ? ` fallback={${text(v)}}` : ''}>${many(depth - 1, v)}</Show>`;
     if (x < 0.85 && !v.includes('tag')) {
       return v.includes('row') ? `<List each={row.tags} as="tag">${box(depth - 1, [...v, 'tag'])}</List>`
-        : `<List each={rows} as="row"${chance(0.7) ? ' key="id"' : ''}>${chance(0.8) ? box(depth, ['row']) : many(depth, ['row'])}</List>`;
+        : `<List each={rows} as="row"${chance(0.7) ? ' key="id"' : ''}>${chance(0.5) ? box(depth, ['row']) : many(depth, ['row'])}</List>`;
     }
     if (x < 0.9 && !v.length) return chance(0.5) ? table() : svg();
-    return chance(0.5) ? `<Leaf text={${text(v)}} />` : `<Card label={${text(v)}}>${many(depth - 1, v)}</Card>`;
+    return pick([
+      () => `<${pick(['Leaf', 'Pair', 'Only'])} text={${text(v)}} />`,
+      () => `<${pick(['Card', 'Frame', 'Pass'])} label={${text(v)}}>${many(depth - 1, v)}</${''}>`,
+      () => (chance(0.5) ? `<Items items={${v.includes('row') ? 'row.tags' : 'rows().map((r) => r.label)'}} />` : '<Tree depth={n() % 3} />'),
+    ])().replace(/^<(\w+)(.*)<\/>$/s, '<$1$2</$1>');
   }
 
   return `<script>
-  import Leaf from './Leaf.pulse';
-  import Card from './Card.pulse';
+  ${Object.keys(COMPONENTS).map((name) => `import ${name} from './${name}.pulse';`).join(' ')}
   const init = globalThis.__init;
   const [s, setS] = createSignal(init ? init.s : ${pick(["''", "'str'"])});
   const [n, setN] = createSignal(init ? init.n : ${pick([0, 1])});
@@ -71,16 +93,15 @@ function component(next: () => number): string {
   const [rows, setRows] = createSignal(init ? init.rows : [{ id: 1, label: 'one', open: true, tags: ['a', 'b'] }, { id: 2, label: 'two', open: false, tags: [] }, { id: 3, label: '', open: true, tags: ['c'] }]);
   const api = (globalThis.__api = { rows: () => rows(), setRows: (v) => setRows(v), state: () => ({ 's': s(), 'n': n(), 'b': b(), 'pick': pick(), 'rows': rows() }) });
 </script>
-<main>${many(3, [])}${node(4, [])}${node(4, [])}</main>`;
+${((html) => (chance(0.5) ? `<main>${html}</main>` : html))(many(3, []) + node(4, []) + node(4, []))}`;
 }
 
-/** The page as a reader sees it: text, elements and attributes, without hosts and markers. */
+/** The page as a reader sees it: text, elements and attributes, without comments. */
 function view(node: Node): string {
   return Array.from(node.childNodes).map((child) => {
     if (child.nodeType === 3) return (child as Text).data;
     if (child.nodeType !== 1) return '';
     const el = child as Element, tag = el.tagName.toLowerCase();
-    if (tag === 'pulse-list' || tag === 'pulse-show' || tag === 'slot') return view(el);
     const attributes = Array.from(el.attributes).filter((a) => !a.name.startsWith('data-')).map((a) => ` ${a.name}=${a.value}`).sort();
     return `<${tag}${attributes.join('')}>${view(el)}</${tag}>`;
   }).join('');
@@ -88,10 +109,11 @@ function view(node: Node): string {
 
 test(`${PROGRAMS} random components hydrate to what the browser would render`, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-fuzz-'));
-  const counter = '<script>const [k, setK] = createSignal(0);</script>';
-  fs.writeFileSync(`${dir}/Leaf.pulse`, `${counter}<i class="own" onClick={() => setK(k() + 1)}>{props.text}:{k}</i>`);
-  fs.writeFileSync(`${dir}/Card.pulse`, `${counter}<div><em class="own" onClick={() => setK(k() + 1)}>{props.label}{k}</em><Show when={k() % 2 === 0}><slot>none</slot></Show></div>`);
-  const g = globalThis as any;
+  for (const [name, source] of Object.entries(COMPONENTS)) fs.writeFileSync(`${dir}/${name}.pulse`, source);
+  const g = globalThis as any, { error, warn } = console;
+  // A part that fails looks the same everywhere, so what is reported counts too.
+  let reported: string[] = [];
+  console.error = console.warn = (...args: any[]) => { reported.push(args.map((a) => a?.stack || String(a)).join(' ').slice(0, 400)); };
   try {
     for (let seed = 1; seed <= PROGRAMS; seed++) {
       const next = random(seed), source = component(next);
@@ -110,8 +132,10 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
           const server = document.createElement('div');
           try { server.append(Page({})); } finally { g.__SOKUDO_SSR__ = false; }
           app.innerHTML = server.innerHTML;
-          const nodes = Array.from(app.querySelectorAll('*'));
-          Page({ _hydrationNode: app.firstElementChild });
+          const nodes: Node[] = [];
+          const collect = (node: Node) => { if (node.nodeType !== 3) nodes.push(node); node.childNodes.forEach(collect); };
+          collect(app);
+          Page({ _hydrationNode: app.firstChild });
           expect(nodes.every((n) => n.isConnected)).toBe(true);
         } else app.append(Page({}));
         const seen = [view(app)];
@@ -140,13 +164,16 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
         }
         return seen;
       };
+      reported = [];
       expect({ seed, source, seen: run(true) }).toEqual({ seed, source, seen: run(false) });
+      expect({ seed, source, reported }).toEqual({ seed, source, reported: [] });
     }
   } finally {
+    Object.assign(console, { error, warn });
     document.body.innerHTML = '';
     fs.rmSync(dir, { recursive: true, force: true });
   }
-}, 60_000);
+}, 600_000);
 
 const pickStep = (x: number) => (x < 0.45 ? 'click' : x < 0.55 ? 'add' : x < 0.65 ? 'remove' : x < 0.9 ? 'edit' : 'reverse');
 

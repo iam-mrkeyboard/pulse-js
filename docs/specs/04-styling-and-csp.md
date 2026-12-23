@@ -28,7 +28,7 @@ Lightning CSS reads the CSS, so all of CSS works, including nesting. Rules to kn
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| ST-FR-10 | In production, each page links one hashed stylesheet, `assets/page-<route>-<hash>.css`. It holds the base rule for wrapper elements, the CSS of each component the page renders (imports first, then the page), and the generated style classes. | Met (v0.18) |
+| ST-FR-10 | In production, each page links one hashed stylesheet, `assets/page-<route>-<hash>.css`. It holds the CSS of each component the page renders (imports first, then the page), and the generated style classes. A page without CSS links none. | Met (v0.18) |
 | ST-FR-11 | Production HTML has no `<style>` elements and no `style` attributes, unless `optimization.inlineCSS` is on. | Met (v0.18) |
 | ST-FR-13 | With `optimization.inlineCSS` (off by default), page CSS up to `maxSize` (20,480 bytes) goes in one `<style>` in the `<head>` instead of a file. CSS with a relative URL, `@import`, `image-set()` or `</style` stays linked. | Met (v0.19) |
 | ST-FR-12 | In development a page has the same stylesheet as in production, not minified, at `/__sokudo/page.css`. | Met (v0.20) |

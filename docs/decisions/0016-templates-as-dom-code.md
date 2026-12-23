@@ -1,6 +1,6 @@
 # 0016 Templates compile to plain DOM code
 
-**Status** Proposed (2026-12-22). Replaces the markup format of [0009](0009-compiled-closures-instead-of-eval.md) for everything except event handlers, and the List, Show and component markers of [0006](0006-adopt-and-bind-hydration.md). Extends [0004](0004-template-cloning-with-path-walk.md) to rows, branches and children.
+**Status** Proposed (2026-12-22). Host elements are replaced by comments everywhere in [0019](0019-no-wrapper-elements.md). Replaces the markup format of [0009](0009-compiled-closures-instead-of-eval.md) for everything except event handlers, and the List, Show and component markers of [0006](0006-adopt-and-bind-hydration.md). Extends [0004](0004-template-cloning-with-path-walk.md) to rows, branches and children.
 
 **Context.** The compiler described Lists, Shows, components and row bindings in attributes and JSON, and `mountPrimitives` interpreted them in the browser. For each row it searched the DOM for nested parts and followed a path for each binding. In a profile that was about half the time to create nested rows, and every page shipped the interpreter. It was also the cause of several bugs: component children had no access to the parent's state ([#63](https://github.com/iam-mrkeyboard/pulse-js/issues/63)), and host elements were thrown out of tables ([#82](https://github.com/iam-mrkeyboard/pulse-js/issues/82)). The [experiments](../research/performance-experiments.md#1-compile-rows-to-direct-code) measured direct code as the largest single gain on creating rows.
 

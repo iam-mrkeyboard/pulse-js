@@ -3,8 +3,7 @@ import { createSignal, createEffect } from '../src/runtime/core';
 import { hydrate, renderToString } from '../src/runtime/hydration';
 import { List } from '../src/runtime/primitives/list';
 import { Show } from '../src/runtime/primitives/show';
-import { mountPrimitives, walk } from '../src/runtime/dom';
-import { P_HYDRATED, P_KEY, markRoot, markKey } from '../src/runtime/ssr-markers';
+import { P_KEY, markKey } from '../src/runtime/ssr-markers';
 
 /**
  * Hand-written "compiled" Counter that mirrors ComponentCompiler output:
@@ -16,7 +15,7 @@ function Counter(props: any = {}) {
     container = props._hydrationNode;
   } else {
     const tpl = document.createElement('template');
-    tpl.innerHTML = `<div class="counter" data-p-h="1">
+    tpl.innerHTML = `<div class="counter">
       <div class="display"> </div>
       <button class="increment" data-on-click="increment">+</button>
     </div>`;
@@ -31,95 +30,43 @@ function Counter(props: any = {}) {
   function increment() { state.count = state.count + 1; }
 
   createEffect(() => {
-    const el = walk(container, [0, 0]); // .display text? path: child 0 = display div
-    // display is first element child; its text node is child 0
     const display = container.querySelector('.display');
     if (display) display.textContent = String(state.count);
   });
 
   (container as any).__pulseHandlers = { increment };
-  container.setAttribute(P_HYDRATED, '1');
   return container;
 }
 
+const clone = (html: string) => {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return template.content.firstElementChild as HTMLElement;
+};
+
 function ShowDemo(props: any = {}) {
-  let container: HTMLElement;
-  if (props._hydrationNode) {
-    container = props._hydrationNode;
-  } else {
-    const tpl = document.createElement('template');
-    tpl.innerHTML = `<div class="show-demo" data-p-h="1">
-      <pulse-show when="sd:0" data-p-show="1" style="display:contents">
-        <template data-pulse-template><span id="content">Visible</span></template>
-        <span id="content">Visible</span>
-      </pulse-show>
-      <button data-on-click="toggle">Toggle</button>
-    </div>`;
-    container = tpl.content.firstElementChild as HTMLElement;
-  }
-
+  const container = props._hydrationNode || clone('<div class="show-demo"><!--[--><!--]--><button>Toggle</button></div>');
   const [visible, setVisible] = createSignal(true);
-  function toggle() { setVisible(!visible()); }
-
-  // Expression table as the compiler emits it (when={visible()} -> "sd:0").
-  mountPrimitives(container, { t: 'sd', x: [() => visible()] }, { List: undefined, Show, createEffect });
-  (container as any).__pulseHandlers = { toggle };
-  container.setAttribute(P_HYDRATED, '1');
+  Show({
+    start: container.firstChild, end: container.querySelector('button').previousSibling, when: visible, adopt: true,
+    children: (server) => server || clone('<span id="content">Visible</span>'),
+  });
+  container.toggle = () => setVisible(!visible());
   return container;
 }
 
 function ListDemo(props: any = {}) {
-  let container: HTMLElement;
-  if (props._hydrationNode) {
-    container = props._hydrationNode;
-  } else {
-    const tpl = document.createElement('template');
-    tpl.innerHTML = `<div class="list-demo" data-p-h="1">
-      <pulse-list each="ld:0" key="1" data-p-list="1" data-template-id="t0" data-bindings="[]" style="display:contents">
-        <template data-pulse-template><div class="row"></div></template>
-      </pulse-list>
-      <button data-on-click="add">Add</button>
-    </div>`;
-    container = tpl.content.firstElementChild as HTMLElement;
-  }
-
+  const container = props._hydrationNode || clone('<div class="list-demo"><!--[--><!--]--><button>Add</button></div>');
   const [items, setItems] = createSignal([{ id: 1, label: 'a' }, { id: 2, label: 'b' }]);
-  function add() {
-    const cur = items();
-    setItems([...cur, { id: cur.length + 1, label: String.fromCharCode(97 + cur.length) }]);
-  }
-
-  const exprs = { t: 'ld', x: [() => items(), (item: any) => item.id] };
-  const templates = {
-    t0: '<div class="row"></div>',
-  };
-  // Manual List mount with host so rows get keys filled for SSR
-  const listEl = container.querySelector('pulse-list')!;
-  // Pre-fill SSR rows when not hydrating
-  if (!props._hydrationNode) {
-    // Let mountPrimitives create rows
-  }
-
-  mountPrimitives(container, exprs, {
-    List,
-    Show: undefined,
-    createEffect,
-  }, templates);
-
-  // Ensure rows have text labels after first effect
-  createEffect(() => {
-    const rows = container.querySelectorAll('.row');
-    const data = items();
-    rows.forEach((row, i) => {
-      if (data[i]) {
-        row.textContent = data[i].label;
-        markKey(row as Element, data[i].id);
-      }
-    });
+  List({
+    start: container.firstChild, end: container.querySelector('button').previousSibling, each: items, key: (item) => item.id, adopt: true,
+    children: (item, _index, server) => {
+      const row = (server || clone('<div class="row"></div>')) as HTMLElement;
+      row.textContent = item.label;
+      return row;
+    },
   });
-
-  (container as any).__pulseHandlers = { add };
-  container.setAttribute(P_HYDRATED, '1');
+  container.add = () => setItems([...items(), { id: 3, label: 'c' }]);
   return container;
 }
 
@@ -160,46 +107,28 @@ describe('Adopt-and-bind hydration', () => {
     expect(ssrDisplay.textContent).toBe('2');
   });
 
-  test('Show: preserves branch node identity across hydration', () => {
-    const html = renderToString(ShowDemo);
-    root.innerHTML = html;
+  test('Show: the branch from the server stays, and is the one that hides and returns', () => {
+    root.innerHTML = renderToString(ShowDemo);
     const content = root.querySelector('#content');
     expect(content).not.toBeNull();
-    const ssrRoot = root.firstElementChild!;
-
-    hydrate(ShowDemo, root);
-    expect(root.firstElementChild).toBe(ssrRoot);
-    // Same node still present (adopted)
+    const demo = hydrate(ShowDemo, root) as any;
+    expect(demo).toBe(root.firstElementChild);
+    expect(root.querySelector('#content')).toBe(content);
+    demo.toggle();
+    expect(root.querySelector('#content')).toBeNull();
+    demo.toggle();
     expect(root.querySelector('#content')).toBe(content);
   });
 
-  test('List: reuses adopted keyed rows after hydration', () => {
-    const html = renderToString(ListDemo);
-    root.innerHTML = html;
-    const ssrRoot = root.firstElementChild!;
-    const row1 = root.querySelector('.row');
-    expect(row1).not.toBeNull();
-    const key1 = row1!.getAttribute(P_KEY);
-
-    hydrate(ListDemo, root);
-    expect(root.firstElementChild).toBe(ssrRoot);
-
-    const rowsAfter = root.querySelectorAll('.row');
-    // First row should be the same object if key matched
-    if (key1) {
-      const still = root.querySelector(`[${P_KEY}="${key1}"]`);
-      expect(still).toBe(row1);
-    }
-
-    // Append via handler — prior rows keep identity
-    const before = Array.from(root.querySelectorAll('.row'));
-    (ssrRoot as any).__pulseHandlers.add();
-    const after = Array.from(root.querySelectorAll('.row'));
-    expect(after.length).toBe(before.length + 1);
-    // Original rows still in the list (by identity for those that existed)
-    for (const r of before) {
-      expect(after.includes(r)).toBe(true);
-    }
+  test('List: rows from the server stay when others are added', () => {
+    root.innerHTML = renderToString(ListDemo);
+    const rows = Array.from(root.querySelectorAll('.row'));
+    expect(rows.map((row) => row.getAttribute(P_KEY))).toEqual(['1', '2']);
+    const demo = hydrate(ListDemo, root) as any;
+    demo.add();
+    const now = Array.from(root.querySelectorAll('.row'));
+    expect(now.slice(0, 2)).toEqual(rows);
+    expect(now.map((row) => row.textContent)).toEqual(['a', 'b', 'c']);
   });
 
   describe('List: the server rendered other rows than the browser has items', () => {

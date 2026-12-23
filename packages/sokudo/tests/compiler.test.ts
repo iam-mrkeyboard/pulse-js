@@ -24,10 +24,11 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
 
     const result = transformer.transform(root, { bindings: names });
 
-    // The markup keeps only an empty host. The condition and the branch are data for the code generator.
-    expect(result.html).toBe('<pulse-show></pulse-show>');
+    // The markup keeps only its place. The condition and the branch are data for the code generator.
+    expect(result.html).toBe('<!--[--><!--]-->');
+    expect(result.root).toBe('range');
     expect(result.ops).toEqual([
-      { type: 'show', path: [0], range: false, when: 'isOpen()', fallback: undefined, branch: { html: '<div>Content</div>', ops: [], ns: '' } },
+      { type: 'show', path: [0], when: 'isOpen()', fallback: undefined, branch: { html: '<div>Content</div>', ops: [], ns: '' } },
     ]);
   });
 
@@ -44,12 +45,12 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
 
     const result = transformer.transform(root, { bindings: names });
 
-    expect(result.html).toBe('<pulse-list></pulse-list>');
+    expect(result.html).toBe('<!--[--><!--]-->');
     expect(result.ops).toHaveLength(1);
     // The row's paths start at its element, so the text is its first child.
     expect(result.ops[0]).toMatchObject({
       type: 'list', path: [0], each: 'items()', key: undefined,
-      row: { as: 'item', html: '<span> </span>', ops: [{ type: 'text', path: [0], code: 'item.name' }] },
+      row: { as: 'item', root: 'element', html: '<span> </span>', ops: [{ type: 'text', path: [0], code: 'item.name' }] },
     });
   });
 
@@ -67,7 +68,7 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
     const names = bindings({ signal: ['data', 'selected'], function: ['select'] });
     const result = transformer.transform(root, { bindings: names });
     expect(result.ops.map((op) => op.type)).toEqual(['list']);
-    // The browser would add the <tbody>, and a host element cannot be in it.
+    // The browser would add the <tbody>.
     expect(result.html).toBe('<table><tbody><!--[--><!--]--></tbody></table>');
     const { row } = result.ops[0] as Extract<Op, { type: 'list' }>;
     expect(row.ops[0]).toMatchObject({ type: 'attribute', path: [], name: 'class', code: 'selected() === row.id ? "danger" : ""' });
@@ -87,8 +88,9 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
     expect(result.html).toContain('data-on-click=');
 
     // Check for Text Binding ({count})
-    // "Count: " is the button's first child, and a comment keeps the two texts apart.
-    expect(result.ops).toEqual([{ type: 'text', path: [0, 2], code: 'count()' }]);
+    // Paths start at the button, the component's root. "Count: " is its first child, and a comment keeps the two texts apart.
+    expect(result.root).toBe('element');
+    expect(result.ops).toEqual([{ type: 'text', path: [2], code: 'count()' }]);
     expect(result.html).toBe('<button data-on-click="p:0">Count: <!----> </button>');
 
     // Initial check: HTML should NOT contain legacy data-ids
