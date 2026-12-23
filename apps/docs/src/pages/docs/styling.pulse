@@ -66,7 +66,7 @@
       </div>
 
       <div class="info-box">
-        <h4>🔒 How Scoping Works</h4>
+        <p class="box-title">🔒 How Scoping Works</p>
         <p>Each component has a class of its own, such as <code>s-1a2b3c</code>. Sokudo puts it on the component's elements and in its selectors: <code>.btn</code> becomes <code>.btn.s-1a2b3c</code>. Animation names from <code>@keyframes</code> are scoped too.</p>
       </div>
 
@@ -288,7 +288,7 @@ export default createDefaultConfig({
   .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .sidebar a { color: #4b5563; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; transition: all 0.2s; }
   .sidebar a:hover, .sidebar a.active { background: #f3e8ff; color: #6b46c1; }
-  .sidebar .back { margin-top: auto; color: #9ca3af; font-size: 0.85rem; }
+  .sidebar .back { margin-top: auto; color: #6b7280; font-size: 0.85rem; }
   .content { flex: 1; padding: 40px 60px; max-width: 800px; }
   h1 { color: #1f2937; font-size: 2.2rem; margin-bottom: 10px; }
   h2 { color: #6b46c1; font-size: 1.6rem; margin-top: 50px; margin-bottom: 15px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
@@ -297,20 +297,20 @@ export default createDefaultConfig({
   p { color: #4b5563; line-height: 1.7; margin-bottom: 15px; }
 
   .demo-box { background: white; border: 2px solid #e5e7eb; border-radius: 12px; overflow: hidden; margin: 20px 0; }
-  .demo-label { background: #f3f4f6; padding: 10px 15px; font-size: 0.85rem; font-weight: 600; color: #6b7280; border-bottom: 1px solid #e5e7eb; }
+  .demo-label { background: #f3f4f6; padding: 10px 15px; font-size: 0.85rem; font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; }
   .demo-content { padding: 20px; }
   .demo-btn-a { background: #6b46c1; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
-  .demo-btn-b { background: #ef4444; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  .demo-btn-b { background: #dc2626; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
 
   .code-block { background: #1f2937; border-radius: 10px; overflow: hidden; margin: 20px 0; }
   .code-header { background: #374151; padding: 10px 15px; border-bottom: 1px solid #4b5563; }
-  .code-header .label { color: #9ca3af; font-size: 0.85rem; font-weight: 600; }
+  .code-header .label { color: #d1d5db; font-size: 0.85rem; font-weight: 600; }
   pre { margin: 0; padding: 20px; overflow-x: auto; }
   code { font-family: 'Fira Code', monospace; font-size: 0.9rem; color: #e5e7eb; }
-  p code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
+  p code, li code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
 
   .info-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 20px; margin: 25px 0; }
-  .info-box h4 { color: #4338ca; margin: 0 0 10px 0; }
+  .info-box .box-title { color: #4338ca; margin: 0 0 10px; font-weight: 700; }
   .info-box p { color: #4f46e5; margin: 0; }
 
   table { width: 100%; background: white; border-collapse: separate; border-spacing: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin: 20px 0; }

@@ -116,8 +116,9 @@ bun run dev</code></pre>
       <button 
         class={showCode ? 'btn-toggle active' : 'btn-toggle'} 
         onClick={() => setShowCode(!showCode)}
+        aria-expanded={showCode}
       >
-        <span class="icon">{showCode ? '👁️' : '👨‍💻'}</span>
+        <span class="icon" aria-hidden="true">{showCode ? '👁️' : '👨‍💻'}</span>
         {showCode ? 'Hide Code' : 'View Code'}
       </button>
     </div>
@@ -662,7 +663,7 @@ bun run dev</code></pre>
   }
 
   .footer-brand p {
-    color: #6b7280;
+    color: #9ca3af;
     margin: 8px 0 0;
   }
 
@@ -683,7 +684,7 @@ bun run dev</code></pre>
 
   .footer-bottom {
     text-align: center;
-    color: #4b5563;
+    color: #9ca3af;
     font-size: 0.9rem;
   }
 

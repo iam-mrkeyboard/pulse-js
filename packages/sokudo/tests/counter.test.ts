@@ -1,67 +1,41 @@
-import { describe, test, expect } from 'bun:test';
-import { readFileSync } from 'fs';
-import path from 'path';
-import { ComponentCompiler } from '../src/server/component-compiler';
-import { TemplateTransformer } from '../src/server/template-transformer';
+/** examples/counter's component: what the compiler makes of it, and that it counts. */
+import { expect, test } from 'bun:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createDefaultConfig } from '../src/bundler/types';
+import { ComponentCompiler } from '../src/server/component-compiler';
 
-const appRoot = path.resolve(import.meta.dir, '../../../apps/docs');
+const root = path.join(import.meta.dir, '../../../examples/counter');
+const file = path.join(root, 'src/components/Counter.pulse');
+const compile = (source: string) => new ComponentCompiler(createDefaultConfig({ root })).compile(file, source);
 
-async function compileComponent(rel: string) {
-  const filePath = path.join(appRoot, rel);
-  const content = readFileSync(filePath, 'utf8');
-  const config = createDefaultConfig({ root: appRoot, debug: false });
-  const compiler = new ComponentCompiler(config, new TemplateTransformer());
-  return compiler.compile(filePath, content);
-}
+test('the script stays as written, and the page reads its signals', async () => {
+  const code = await compile(fs.readFileSync(file, 'utf8'));
+  expect(code).toContain('const doubled = createMemo(() => count() * 2);');
+  expect(code).toContain('_$str(count())');
+  expect(code).toContain('_$tmpl(`<div class="');
+});
 
-describe('Counter compile + click', () => {
-  test('Counter.pulse (bare script) calls the signals it reads', async () => {
-    const code = await compileComponent('src/components/Counter.pulse');
-    expect(code).toContain('createSignal');
-    expect(code).toContain('_$str(count())');
-    expect(code).toContain('_$tmpl(`<div class="');
-  });
-
-  test('Counter2.pulse (<script>) keeps its functions as written', async () => {
-    const code = await compileComponent('src/components/Counter2.pulse');
-    expect(code).toContain('createSignal');
-    expect(code).toContain('setCount(count() + 1);');
-  });
-
-  test('compiled Counter2 increments DOM on click (happy-dom)', async () => {
-    const code = await compileComponent('src/components/Counter2.pulse');
-    let mod = code
-      .replaceAll("from 'sokudo/runtime/dom'", "from '../src/runtime/dom.ts'")
-      .replaceAll("from 'sokudo/runtime/list'", "from '../src/runtime/primitives/list.ts'")
-      .replaceAll("from 'sokudo/runtime/show'", "from '../src/runtime/primitives/show.ts'")
-      .replaceAll("from 'sokudo/runtime'", "from '../src/runtime/core.ts'")
-      .replaceAll('/runtime/core.js', '../src/runtime/core.ts')
-      .replaceAll('/runtime/dom.js', '../src/runtime/dom.ts')
-      .replaceAll('/runtime/primitives/list.js', '../src/runtime/primitives/list.ts')
-      .replaceAll('/runtime/primitives/show.js', '../src/runtime/primitives/show.ts');
-
-    // Force event delegation init by importing dom
-    const tmp = path.join(import.meta.dir, '_counter2_gen.ts');
-    await Bun.write(tmp, mod);
-    try {
-      const { default: Counter2 } = await import(tmp + '?t=' + Date.now());
-      const el = Counter2({});
-      document.body.appendChild(el);
-      const display = el.querySelector('.display');
-      expect(display?.textContent?.trim()).toBe('0');
-      const buttons = Array.from(el.querySelectorAll('button')) as HTMLElement[];
-      const minus = buttons.find((b) => /^\s*[-−]/.test(b.textContent!))!;
-      const plus = buttons.find((b) => /^\s*\+/.test(b.textContent!))!;
-      plus.click();
-      expect(display?.textContent?.trim()).toBe('1');
-      plus.click();
-      expect(display?.textContent?.trim()).toBe('2');
-      minus.click();
-      expect(display?.textContent?.trim()).toBe('1');
-      el.remove();
-    } finally {
-      try { await Bun.write(tmp, '// cleaned'); } catch {}
-    }
-  });
+test('the buttons count, and the memo follows', async () => {
+  const code = await compile(fs.readFileSync(file, 'utf8'));
+  const generated = path.join(import.meta.dir, `_counter_${process.pid}.ts`);
+  fs.writeFileSync(generated, code
+    .replaceAll("'sokudo/runtime/dom'", "'../src/runtime/dom.ts'")
+    .replaceAll("'sokudo/runtime'", "'../src/runtime/core.ts'"));
+  try {
+    const { default: Counter } = await import(generated);
+    const counter = Counter({});
+    document.body.appendChild(counter);
+    const shown = () => [...counter.querySelectorAll('p')].map((p: Element) => p.textContent);
+    const click = (name: string) => counter.querySelector(`[aria-label="${name}"]`).click();
+    expect(shown()).toEqual(['Count: 0', 'Doubled: 0']);
+    click('One more');
+    click('One more');
+    expect(shown()).toEqual(['Count: 2', 'Doubled: 4']);
+    click('One less');
+    expect(shown()).toEqual(['Count: 1', 'Doubled: 2']);
+    counter.remove();
+  } finally {
+    fs.rmSync(generated);
+  }
 });

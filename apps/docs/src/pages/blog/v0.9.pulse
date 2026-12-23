@@ -16,7 +16,7 @@
     <div class="body">
       <p class="lead">Pulse v0.9.0 focuses on code quality, maintainability, and runtime efficiency. We have gutted the massive inline script injection system in favor of a modern, modular runtime architecture.</p>
       
-      <h3>🧹 Runtime Logic Extraction</h3>
+      <h2>🧹 Runtime Logic Extraction</h2>
       <p>In previous versions, the compiler injected ~150 lines of raw string helpers into <em>every single component</em> to handle primitives like `List` and `Show`. In v0.9, we moved this logic to a shared <code>/runtime/dom.js</code> library.</p>
       <ul>
         <li><strong>Bundle Size:</strong> Significantly reduced for apps with multiple components.</li>
@@ -24,7 +24,7 @@
         <li><strong>Maintainability:</strong> Core DOM logic lives in a proper TypeScript file, not inside template strings.</li>
       </ul>
 
-      <h3>✨ Performance Comparison</h3>
+      <h2>✨ Performance Comparison</h2>
       <p>The architecture shift continues our trend of prioritizing runtime efficiency.</p>
       
       <div class="table-container">
@@ -85,7 +85,7 @@
     margin-bottom: 5px;
   }
   
-  h3 {
+  h2 {
     color: #6b46c1;
     margin-top: 30px;
     margin-bottom: 15px;
@@ -93,7 +93,7 @@
   }
   
   .date {
-    color: #999;
+    color: #6b7280;
     display: block;
     margin-bottom: 40px;
     font-weight: 500;

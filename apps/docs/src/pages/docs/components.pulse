@@ -120,7 +120,7 @@ const {
       <p>The names stay live: when the parent passes a new value, the component shows it. Use <code>let</code> instead of <code>const</code> for a copy that the component changes itself.</p>
 
       <div class="info-box">
-        <h4>💡 Props Best Practices</h4>
+        <p class="box-title">💡 Props Best Practices</p>
         <ul>
           <li>Use destructuring for cleaner code</li>
           <li>Provide sensible defaults</li>
@@ -333,7 +333,7 @@ const {
   .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .sidebar a { color: #4b5563; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; transition: all 0.2s; }
   .sidebar a:hover, .sidebar a.active { background: #f3e8ff; color: #6b46c1; }
-  .sidebar .back { margin-top: auto; color: #9ca3af; font-size: 0.85rem; }
+  .sidebar .back { margin-top: auto; color: #6b7280; font-size: 0.85rem; }
   .content { flex: 1; padding: 40px 60px; max-width: 800px; }
   h1 { color: #1f2937; font-size: 2.2rem; margin-bottom: 10px; }
   h2 { color: #6b46c1; font-size: 1.6rem; margin-top: 50px; margin-bottom: 15px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
@@ -352,13 +352,13 @@ const {
 
   .code-block { background: #1f2937; border-radius: 10px; overflow: hidden; margin: 20px 0; }
   .code-header { background: #374151; padding: 10px 15px; border-bottom: 1px solid #4b5563; }
-  .code-header .label { color: #9ca3af; font-size: 0.85rem; font-weight: 600; }
+  .code-header .label { color: #d1d5db; font-size: 0.85rem; font-weight: 600; }
   pre { margin: 0; padding: 20px; overflow-x: auto; }
   code { font-family: 'Fira Code', monospace; font-size: 0.9rem; color: #e5e7eb; }
-  p code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
+  p code, li code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
 
   .info-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 20px; margin: 25px 0; }
-  .info-box h4 { color: #4338ca; margin: 0 0 10px 0; }
+  .info-box .box-title { color: #4338ca; margin: 0 0 10px; font-weight: 700; }
   .info-box ul { margin: 0; padding-left: 20px; color: #4f46e5; }
   .info-box li { margin-bottom: 5px; }
 

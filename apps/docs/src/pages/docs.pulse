@@ -11,7 +11,7 @@
       
     </div>
     
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="On this page">
       <div class="nav-section">
         <h4>Getting Started</h4>
         <a href="#introduction" class="active">Introduction</a>
@@ -46,7 +46,7 @@
       <div class="info-box highlight">
         <div class="info-icon">🚀</div>
         <div>
-          <h4>Why Sokudo?</h4>
+          <p class="box-title">Why Sokudo?</p>
           <p>A page without interactivity ships no JavaScript. In the others, a change updates only the text and attributes that show it, without a virtual DOM.</p>
         </div>
       </div>
@@ -160,7 +160,7 @@ bun run dev</code></pre>
     margin: 0 0 10px;
     font-size: 0.8rem;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: #64748b;
     letter-spacing: 0.05em;
     font-weight: 700;
   }
@@ -251,8 +251,9 @@ bun run dev</code></pre>
     font-size: 2rem;
   }
 
-  .info-box h4 {
+  .info-box .box-title {
     margin: 0 0 10px;
+    font-weight: 700;
     color: #1e293b;
     font-size: 1.1rem;
   }

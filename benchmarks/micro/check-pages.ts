@@ -6,9 +6,11 @@
  *   bun benchmarks/micro/check-pages.ts dev          `sokudo dev`, with the same policy, compared with the built site
  *
  * A page fails on a console error or warning, an exception, a missing file, a CSP violation, an empty
- * page, text that changes when the page hydrates, or (dev) a picture that differs from the built page.
+ * page, text that changes when the page hydrates, something axe finds that keeps people out (WCAG 2.2 AA),
+ * or (dev) a picture that differs from the built page.
  */
 import path from 'node:path';
+import axe from 'axe-core';
 import puppeteer, { type Browser, type Page } from 'puppeteer';
 
 const mode = process.argv[2] === 'dev' ? 'dev' : 'production';
@@ -16,6 +18,7 @@ const root = path.join(import.meta.dir, '../..'), wait = (ms: number) => new Pro
 /** Only the tab in front is drawn, so each worker has a browser of its own. */
 const browsers = await Promise.all([1, 2].map(() => puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome-stable', headless: true })));
 const text = (page: Page) => page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').trim());
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 let failures = 0;
 
 function serve(dist: string) {
@@ -95,6 +98,11 @@ for (const app of ['apps/docs', 'examples/counter']) {
     await page.goto(origin + url, { waitUntil: 'networkidle2', timeout: 20000 });
     const shown = await text(page);
     if (shown.length < 40) problems.push('almost empty page');
+
+    // Fields without a label, buttons without a name, too little contrast.
+    await page.evaluate(axe.source);
+    const { violations } = await page.evaluate((tags) => (window as any).axe.run(document, { runOnly: tags, resultTypes: ['violations'] }), WCAG) as axe.AxeResults;
+    for (const { id, help, nodes } of violations) problems.push(`${id}: ${help}\n${nodes.map((node) => `    ${node.html.slice(0, 120)}`).join('\n')}`);
 
     const plain = await browser.newPage();
     await plain.setViewport({ width: 1100, height: 900 });

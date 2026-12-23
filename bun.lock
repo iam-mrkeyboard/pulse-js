@@ -23,6 +23,7 @@
       "name": "@sokudo/bench-micro",
       "version": "0.17.0",
       "devDependencies": {
+        "axe-core": "^4.14.1",
         "puppeteer": "^25.12.0",
       },
     },
@@ -37,14 +38,14 @@
       "name": "create-sokudo",
       "version": "0.19.0",
       "bin": {
-        "create-sokudo": "./bin/create-sokudo.js",
+        "create-sokudo": "bin/create-sokudo.js",
       },
     },
     "packages/sokudo": {
       "name": "sokudo",
       "version": "0.19.0",
       "bin": {
-        "sokudo": "./bin/sokudo.js",
+        "sokudo": "bin/sokudo.js",
       },
       "dependencies": {
         "lightningcss": "^1.31.1",
@@ -75,9 +76,9 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@sokudo/bench-micro": ["@sokudo/bench-micro@workspace:benchmarks/micro"],
-
     "@puppeteer/browsers": ["@puppeteer/browsers@3.2.3", "", { "dependencies": { "modern-tar": "^0.8.4", "yargs": "^18.0.0" }, "peerDependencies": { "proxy-agent": ">=8.0.1", "yauzl": "^2.10.0 || ^3.4.0" }, "optionalPeers": ["proxy-agent", "yauzl"], "bin": { "browsers": "lib/main-cli.js" } }, "sha512-2Bt3m6dDAJqmZehn0wiXSYyQmuhyiHHZ7FjvrVaS1W2RoFGV6eCK71UvKYkNJjkwC1Q9nobjhvTMhLQztFVINA=="],
+
+    "@sokudo/bench-micro": ["@sokudo/bench-micro@workspace:benchmarks/micro"],
 
     "@sokudo/docs": ["@sokudo/docs@workspace:apps/docs"],
 
@@ -140,6 +141,8 @@
     "ansi-regex": ["ansi-regex@6.3.0", "", {}, "sha512-WpDfL7NO6j7tH88IDBNVdUJxDh9nmCteAVW9dsep846XdwF4naCBK+/tGLX3KJgcpgMRXCFlTM2hKGoK9FsdrQ=="],
 
     "ansi-styles": ["ansi-styles@6.2.3", "", {}, "sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg=="],
+
+    "axe-core": ["axe-core@4.14.1", "", {}, "sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ=="],
 
     "buffer-from": ["buffer-from@1.1.2", "", {}, "sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="],
 

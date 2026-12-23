@@ -31,9 +31,9 @@
       </div>
       
       <div class="button-group">
-        <button class="btn-action" onClick={decrement}>−</button>
+        <button class="btn-action" onClick={decrement} aria-label="One less">−</button>
         <button class="btn-reset" onClick={reset}>Reset</button>
-        <button class="btn-action" onClick={increment}>+</button>
+        <button class="btn-action" onClick={increment} aria-label="One more">+</button>
       </div>
       
       <div class="derived-values">
@@ -72,9 +72,9 @@
   &lt;span class="count"&gt;{count}&lt;/span&gt;
   
   &lt;div class="buttons"&gt;
-    &lt;button onClick={decrement}&gt;−&lt;/button&gt;
+    &lt;button onClick={decrement} aria-label="One less"&gt;−&lt;/button&gt;
     &lt;button onClick={reset}&gt;Reset&lt;/button&gt;
-    &lt;button onClick={increment}&gt;+&lt;/button&gt;
+    &lt;button onClick={increment} aria-label="One more"&gt;+&lt;/button&gt;
   &lt;/div&gt;
   
   &lt;div class="derived"&gt;
@@ -88,15 +88,15 @@
     <h2>Features Used</h2>
     <div class="feature-list">
       <div class="feature">
-        <h4>createSignal</h4>
+        <h3>createSignal</h3>
         <p>Core reactive primitive for mutable state</p>
       </div>
       <div class="feature">
-        <h4>createMemo</h4>
+        <h3>createMemo</h3>
         <p>Derived values that cache and recompute efficiently</p>
       </div>
       <div class="feature">
-        <h4>createEffect</h4>
+        <h3>createEffect</h3>
         <p>Side effects that run when dependencies change</p>
       </div>
     </div>
@@ -241,7 +241,7 @@
   .derived-item .label {
     display: block;
     font-size: 0.85rem;
-    color: #6b7280;
+    color: #4b5563;
     margin-bottom: 5px;
   }
   
@@ -278,7 +278,7 @@
     box-shadow: 0 2px 10px rgba(0,0,0,0.05);
   }
   
-  .feature h4 {
+  .feature h3 {
     color: #6b46c1;
     margin: 0 0 8px;
     font-family: 'Fira Code', monospace;

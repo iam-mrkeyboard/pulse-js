@@ -58,6 +58,7 @@
           value={newTodo}
           onInput={e => setNewTodo(e.target.value)}
           placeholder="What needs to be done?"
+          aria-label="New todo"
         />
         <button type="submit">Add</button>
       </form>
@@ -69,9 +70,10 @@
               type="checkbox" 
               checked={todo.done}
               onChange={() => toggleTodo(todo.id)}
+              aria-label={`Done: ${todo.text}`}
             />
             <span class="todo-text">{todo.text}</span>
-            <button class="delete" onClick={() => deleteTodo(todo.id)}>×</button>
+            <button class="delete" onClick={() => deleteTodo(todo.id)} aria-label={`Delete ${todo.text}`}>×</button>
           </li>
         </List>
       </ul>
@@ -115,6 +117,7 @@
     value={newTodo}
     onInput={e =&gt; setNewTodo(e.target.value)}
     placeholder="What needs to be done?"
+    aria-label="New todo"
   /&gt;
   &lt;button type="submit"&gt;Add&lt;/button&gt;
 &lt;/form&gt;
@@ -127,9 +130,13 @@
       type="checkbox" 
       checked={todo.done}
       onChange={() =&gt; toggleTodo(todo.id)}
+      aria-label={`Done: ${todo.text}`}
     /&gt;
     &lt;span&gt;{todo.text}&lt;/span&gt;
-    &lt;button onClick={() =&gt; deleteTodo(todo.id)}&gt;×&lt;/button&gt;
+    &lt;button 
+      onClick={() =&gt; deleteTodo(todo.id)}
+      aria-label={`Delete ${todo.text}`}
+    &gt;×&lt;/button&gt;
   &lt;/li&gt;
 &lt;/List&gt;</code></pre>
   </div>
@@ -138,15 +145,15 @@
     <h2>Features Used</h2>
     <div class="feature-list">
       <div class="feature">
-        <h4>List Primitive</h4>
+        <h3>List Primitive</h3>
         <p>Efficiently renders arrays with automatic updates</p>
       </div>
       <div class="feature">
-        <h4>Form Handling</h4>
+        <h3>Form Handling</h3>
         <p>Two-way binding for inputs with onSubmit</p>
       </div>
       <div class="feature">
-        <h4>createMemo</h4>
+        <h3>createMemo</h3>
         <p>Computed remaining count updates automatically</p>
       </div>
     </div>
@@ -167,17 +174,17 @@
   .demo-box { background: white; border-radius: 16px; padding: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
   .todo-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
   .todo-header h3 { margin: 0; color: #1f2937; }
-  .remaining { background: #10b981; color: white; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+  .remaining { background: #047857; color: white; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
   
   .add-form { display: flex; gap: 10px; margin-bottom: 20px; }
   .add-form input { flex: 1; padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 1rem; }
-  .add-form input:focus { outline: none; border-color: #6b46c1; }
+  .add-form input:focus { outline: 2px solid #6b46c1; border-color: #6b46c1; }
   .add-form button { background: linear-gradient(135deg, #6b46c1 0%, #8b5cf6 100%); color: white; border: none; padding: 12px 24px; border-radius: 10px; font-weight: 600; cursor: pointer; }
   
   .todo-list { list-style: none; padding: 0; margin: 0; }
   .todo-list li { display: flex; align-items: center; gap: 12px; padding: 15px; border-bottom: 1px solid #f3f4f6; }
   .todo-list li:last-child { border-bottom: none; }
-  .todo-list li.done .todo-text { text-decoration: line-through; color: #9ca3af; }
+  .todo-list li.done .todo-text { text-decoration: line-through; color: #6b7280; }
   .todo-list input[type="checkbox"] { width: 22px; height: 22px; accent-color: #10b981; }
   .todo-text { flex: 1; font-size: 1rem; color: #374151; }
   .delete { background: #fee2e2; color: #ef4444; border: none; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 1.2rem; }
@@ -186,6 +193,6 @@
   .code-section code { font-family: 'Fira Code', monospace; }
   .feature-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
   .feature { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-  .feature h4 { color: #10b981; margin: 0 0 8px; font-family: 'Fira Code', monospace; }
+  .feature h3 { color: #047857; margin: 0 0 8px; font-family: 'Fira Code', monospace; }
   .feature p { color: #6b7280; margin: 0; font-size: 0.9rem; }
 </style>

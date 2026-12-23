@@ -17,7 +17,7 @@
     <a href="/features/list" class="example-card featured">
       <div class="card-icon">📋</div>
       <div class="card-content">
-        <h3>List Primitive</h3>
+        <h2>List Primitive</h2>
         <p>Dynamic product list with add/delete functionality and two-way binding</p>
         <div class="tags">
           <span>List</span>
@@ -31,7 +31,7 @@
     <a href="/features/show" class="example-card featured">
       <div class="card-icon">👁️</div>
       <div class="card-content">
-        <h3>Show Primitive</h3>
+        <h2>Show Primitive</h2>
         <p>Conditional rendering with toggle and counter demonstration</p>
         <div class="tags">
           <span>Show</span>
@@ -45,7 +45,7 @@
     <a href="/features/form" class="example-card featured">
       <div class="card-icon">📝</div>
       <div class="card-content">
-        <h3>Form Elements</h3>
+        <h2>Form Elements</h2>
         <p>Complete form with inputs, selects, checkboxes, and live preview</p>
         <div class="tags">
           <span>Two-Way Binding</span>
@@ -62,7 +62,7 @@
     <a href="/examples/counter" class="example-card">
       <div class="card-icon">🔢</div>
       <div class="card-content">
-        <h3>Interactive Counter</h3>
+        <h2>Interactive Counter</h2>
         <p>Learn signals, effects, and memos with a classic counter example</p>
         <div class="tags">
           <span>createSignal</span>
@@ -76,7 +76,7 @@
     <a href="/examples/todo" class="example-card">
       <div class="card-icon">✅</div>
       <div class="card-content">
-        <h3>Todo Application</h3>
+        <h2>Todo Application</h2>
         <p>Full CRUD app with List primitive, forms, and filtering</p>
         <div class="tags">
           <span>List</span>
@@ -90,7 +90,7 @@
     <a href="/examples/tabs" class="example-card">
       <div class="card-icon">📑</div>
       <div class="card-content">
-        <h3>Tabs Component</h3>
+        <h2>Tabs Component</h2>
         <p>Tab navigation with Show primitive for conditional rendering</p>
         <div class="tags">
           <span>Show</span>
@@ -204,7 +204,7 @@
     flex: 1;
   }
   
-  .card-content h3 {
+  .card-content h2 {
     color: #1f2937;
     font-size: 1.4rem;
     margin: 0 0 8px;
