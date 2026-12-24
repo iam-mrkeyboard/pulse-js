@@ -1,0 +1,12 @@
+<script>
+  const { title = 'Untitled', children } = props;
+</script>
+<article class={props.class}>
+  <h2>{title}</h2>
+  <div class="body"><slot /></div>
+  <footer>{children}</footer>
+</article>
+<style>
+  article { border: 1px solid #ccc; }
+  h2 { color: rgb(1, 2, 3); }
+</style>

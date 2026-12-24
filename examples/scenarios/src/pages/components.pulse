@@ -1,0 +1,25 @@
+<script>
+  import Card from '../components/Card.pulse';
+  import Badge from '../components/Badge.pulse';
+  import Row from '../components/Row.pulse';
+  import Dot from '../components/Dot.pulse';
+  import Multi from '../components/Multi.pulse';
+  import Pair from '../components/Pair.pulse';
+  const [label, setLabel] = createSignal('live');
+  const data = [{ id: 1, label: 'one' }, { id: 2, label: 'two' }];
+</script>
+<main>
+  <button id="relabel" onClick={() => setLabel(label + '!')}>relabel</button>
+  <div id="c1"><Card title="Hello" class="wide"><p class="child-p">child paragraph <Badge label={label} /></p></Card></div>
+  <div id="c2"><Card><Badge label="default title" /></Card></div>
+  <table><tbody id="tb">
+    <List each={data} key="id"><Row id={item.id} label={item.label}>slot {index}</Row></List>
+  </tbody></table>
+  <svg id="svg" width="100" height="20"><Dot cx="10" /><Dot cx="30" /></svg>
+  <dl id="dl"><Multi k="k1" v="v1" /><Multi k="k2" v="v2" /></dl>
+  <p id="pair"><Pair /></p>
+</main>
+<style>
+  h2 { color: rgb(9, 9, 9); }
+  p { color: rgb(8, 8, 8); }
+</style>

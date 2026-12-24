@@ -1,0 +1,15 @@
+{
+  "name": "@sokudo/example-scenarios",
+  "version": "0.20.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "sokudo dev",
+    "build": "sokudo build",
+    "preview": "sokudo preview"
+  },
+  "dependencies": {
+    "sokudo": "workspace:*"
+  },
+  "description": "Scenario pages used to test the published npm beta."
+}

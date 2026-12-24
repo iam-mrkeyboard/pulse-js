@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "sokudo": [
+        "../../packages/sokudo/src/index.ts"
+      ],
+      "sokudo/*": [
+        "../../packages/sokudo/src/*"
+      ]
+    },
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "sokudo.config.ts"
+  ]
+}

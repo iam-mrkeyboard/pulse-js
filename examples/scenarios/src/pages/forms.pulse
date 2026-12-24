@@ -1,0 +1,29 @@
+<script>
+  const [name, setName] = createSignal('');
+  const [age, setAge] = createSignal(18);
+  const [ok, setOk] = createSignal(false);
+  const [pick, setPick] = createSignal('b');
+  const [note, setNote] = createSignal('hello');
+  const [submitted, setSubmitted] = createSignal('');
+  const [keys, setKeys] = createSignal('');
+  function submit(e) { e.preventDefault(); setSubmitted(JSON.stringify({ name, age, ok, pick, note })); }
+</script>
+<main>
+  <form id="f" onSubmit={submit}>
+    <input id="name" bind:value={name} placeholder="name" />
+    <input id="age" type="number" bind:value={age} />
+    <input id="ok" type="checkbox" bind:checked={ok} />
+    <select id="pick" bind:value={pick}><option value="a">A</option><option value="b">B</option><option value="c">C</option></select>
+    <textarea id="note" bind:value={note}></textarea>
+    <input id="keys" onKeydown={(e) => setKeys(keys + e.key)} />
+    <button id="go" type="submit" disabled={!ok}>Send</button>
+  </form>
+  <output id="name-out">{name}</output>
+  <output id="age-out">{typeof age}:{age}</output>
+  <output id="ok-out">{ok}</output>
+  <output id="pick-out">{pick}</output>
+  <output id="note-out">{note}</output>
+  <output id="submitted">{submitted}</output>
+  <output id="keys-out">{keys}</output>
+  <p id="attrs" title={name} data-x={ok} aria-hidden={ok} class={ok ? 'on' : 'off'} style={'color: ' + (ok ? 'red' : 'blue')}>attrs</p>
+</main>

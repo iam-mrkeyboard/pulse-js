@@ -1,0 +1,16 @@
+<script>
+  const [on, setOn] = createSignal(false);
+  const [mode, setMode] = createSignal('a');
+  const [n, setN] = createSignal(0);
+</script>
+<main>
+  <button id="toggle" onClick={() => setOn(!on)}>toggle</button>
+  <button id="mode" onClick={() => setMode(mode === 'a' ? 'b' : 'a')}>mode</button>
+  <div id="s1"><Show when={on}><p class="yes">Visible</p></Show></div>
+  <div id="s2"><Show when={on} fallback="Off"><span>On</span></Show></div>
+  <div id="s3"><Show when={on}>Only text</Show></div>
+  <div id="s4"><Show when={mode === 'a'}><Show when={on}><b>nested both</b></Show></Show></div>
+  <div id="s5"><Show when={on}><button id="inner" onClick={() => setN(n + 1)}>inner {n}</button></Show></div>
+  <div id="s6"><Show when={on}><ul><List each={[1, 2, 3]} as="x"><li>item {x}</li></List></ul></Show></div>
+  <div id="s7"><Show when={!on} fallback={mode}>fallback expr</Show></div>
+</main>
