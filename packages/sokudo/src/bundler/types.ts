@@ -283,7 +283,11 @@ const VALUES: Record<string, unknown[]> = {
 /** What every Content-Security-Policy has at least one of. */
 const DIRECTIVE = /(?:^|;)\s*(?:[a-z-]+-src(?:-elem|-attr)?|base-uri|form-action|frame-ancestors|sandbox|report-uri|report-to|trusted-types|require-trusted-types-for|upgrade-insecure-requests|block-all-mixed-content)(?=[\s;]|$)/i;
 
-const notPolicies = new Set<string>();
+/**
+ * Policies already named. The command reads what createDefaultConfig in the config file returned,
+ * and the two have their own copy of this module.
+ */
+const notPolicies: Set<string> = ((globalThis as any)[Symbol.for('sokudo.notPolicies')] ||= new Set());
 
 const typeName = (value: unknown) => (Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value);
 const shown = (value: unknown) => (typeof value === 'string' ? `'${value}'` : typeof value === 'object' ? typeName(value) : String(value));
@@ -318,7 +322,6 @@ function inlineCss(name: string, value: any): SokudoConfig['optimization']['inli
   if (typeof csp === 'string' || csp === false) options.csp = csp;
   else if (csp !== undefined) mustBe(`${name}.csp`, 'a policy or false', shown(csp));
   // It is used as it is: the default can be stricter than what the site needs.
-  // The command reads the config that createDefaultConfig in the config file returned: once is enough.
   if (typeof csp === 'string' && !DIRECTIVE.test(csp) && !notPolicies.has(csp) && notPolicies.add(csp)) warn(`${name}.csp is ${shown(csp)}, which is not a Content-Security-Policy, so browsers ignore it. An example: "default-src 'self'".`);
   return options;
 }

@@ -79,6 +79,12 @@ test('checks the options of inlineCSS', () => {
   expect(inline(null)).toEqual([false, ['inlineCSS must be true, false or an object with maxSize and csp, not null. The default is used.']]);
 });
 
+test('a csp that is not a policy is named once by a command', () => {
+  const types = JSON.stringify(path.resolve(import.meta.dir, '../src/bundler/types.ts?copy'));
+  const { output } = run(`import { createDefaultConfig } from ${types};\nexport default createDefaultConfig({ optimization: { inlineCSS: { csp: 'none' } } });`);
+  expect(output.match(/is not a Content-Security-Policy/g)).toHaveLength(1);
+});
+
 /** Runs a command in an empty project with this sokudo.config.ts. */
 const run = (config: string | null, ...args: string[]) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-config-'));
