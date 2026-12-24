@@ -109,6 +109,8 @@ export type TemplateAST =
     type: 'valid';
     ast: ParsedNode;
     code: string;
+    /** Its <html>, <head> and <body> tags, which are not in `ast`. */
+    pageTags: ParsedNode[];
     components: ComponentUsage[];
     bindings: Binding[];
     events: EventHandler[];

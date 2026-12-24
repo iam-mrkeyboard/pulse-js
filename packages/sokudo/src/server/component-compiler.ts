@@ -68,6 +68,7 @@ export class ComponentCompiler {
     });
     const { handlers, events, eventsInRanges, styleRules } = compiled;
     this.warnAboutStaleNames(ast, script, compiled);
+    this.warnAboutPageTags(ast);
 
     this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
 
@@ -122,6 +123,17 @@ ${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  r
       const message = `${name} changes here, but it is not a signal, so the page keeps showing the first value. Use const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…)`;
       this.warn(ast.metadata.locate(new SourceError(message, at, section)) as Error);
     }
+  }
+
+  /** The parser keeps what is in a <body>, and not the tag. */
+  private warnAboutPageTags(ast: ComponentAST) {
+    const tags = ast.template.type === 'valid' ? ast.template.pageTags.sort((a, b) => a.at! - b.at!) : [];
+    if (!tags.length) return;
+    const names = tags.map(({ tag }) => `<${tag!.toLowerCase()}>`);
+    const lost = tags.flatMap(({ attributes }, i) => attributes!.size ? [`${[...attributes!.keys()].join(' and ')} on ${names[i]}`] : []);
+    const left = names.length > 1 ? 'the ones here are left out' : `the ${names[0]} here is left out`;
+    const message = `Sokudo writes <html>, <head> and <body> itself, so ${left}${lost.length ? `, with ${lost.join(' and ')}` : ''}. A page is only what goes inside <body>`;
+    this.warn(ast.metadata.locate(new SourceError(message, tags[0].at)) as Error);
   }
 
   private warn({ message }: Error) {
