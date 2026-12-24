@@ -4,6 +4,7 @@
 
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { type SokudoConfig } from '../bundler/types';
+import fs from 'node:fs';
 import path from 'node:path';
 import { type ComponentCompiler } from './component-compiler';
 import { misplacedIn, rejectsText } from './html-nesting';
@@ -88,6 +89,9 @@ export class PageBuildError extends Error {
     super(reasons.join('\n'));
   }
 }
+
+/** Of all renderers. It is in the names of the modules they import. */
+let renders = 0;
 
 /** The files a bundle was made of, each after the files it imports. */
 function importOrder(meta: { inputs: Record<string, { imports: { path: string }[] }> }, entry: string): string[] {
@@ -194,9 +198,15 @@ export class SSRRenderer {
     const outFile = path.join(cacheDir, `${path.basename(pagePath)}.${key}.mjs`);
     await Bun.write(outFile, buildResult.outputs[0]);
 
-    // 3. Import, past the module cache.
-    const module = await import(`${outFile}?t=${Date.now()}`);
-    const Component = module.default;
+    // 3. Import. Each render needs fresh code, as each visit in a browser has, and Bun keeps
+    // every module it imports: a big build would run out of memory.
+    const name = `${fs.realpathSync(outFile)}?t=${++renders}`;
+    let Component;
+    try {
+      Component = (await import(name)).default;
+    } finally {
+      delete require.cache[name];
+    }
     if (typeof Component !== 'function') {
       throw new Error(`Page ${pagePath} has no default component export`);
     }
