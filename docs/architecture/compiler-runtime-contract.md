@@ -87,6 +87,7 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `setAttr(el, name, value)` | Writes an attribute. `null`, `undefined` and `false` remove it, `true` sets it empty, except where true and false are words (`aria-*`, `data-*`, `draggable`, …). `style` goes through `style.cssText`. |
 | `safeUrl(value)` | Around the value of `href`, `src`, `action`, `formaction` and `data`. A `javascript:` URL becomes `about:blank#blocked`. |
 | `setField(el, name, value, server?)` | Writes `value`, `checked`, `selected` or `muted` as a property. When hydrating, it leaves a field the server already filled in, because the visitor can have changed it. |
+| `setOption(el, name, value)` | The `value={…}` of an `<option>`: the attribute, and the number it came from, which `bindField` reads. |
 | `bindField(el, name, get, set, server?)` | `bind:value` and `bind:checked`. It listens on the field itself, so the signal is up to date when `on*` handlers run. |
 | `component(node, C, props, server?, row?)` | Renders `C` in place of `node`, or hydrates what starts at `node`. If that fails, it stops what the component started and renders it again. If that fails too, the nodes in the page stay. Returns its first node, and sets `row.end` if it is a range. |
 | `slot(start, end, children, server?)` | Puts the children a component received, a block or nodes, between two comments |

@@ -296,6 +296,8 @@ export class TemplateTransformer {
         misplaced ||= `<${tagName}> cannot be inside <${parent}>`;
       }
       let attrs = '';
+      // After its options, which can have a value of their own.
+      let bound: Op | undefined;
 
       // Classes besides the element's own: for a static style="…", and the component's scope.
       const extra: string[] = [];
@@ -323,7 +325,8 @@ export class TemplateTransformer {
             || (binding?.kind !== 'signal' && `it needs a signal from createSignal, and got {${signal}}. For anything else, set ${name}={…} and write it back in on${name === 'value' ? 'Input' : 'Change'}`);
           if (problem) throw new SourceError(`${key} on <${node.tag}>: ${problem}.`, expression?.at ?? node.at);
           shown.add(signal);
-          scope.ops.push({ type: 'bind', path, name: name as 'value' | 'checked', get: signal, set: (binding as { setter: string }).setter });
+          bound = { type: 'bind', path, name: name as 'value' | 'checked', get: signal, set: (binding as { setter: string }).setter };
+          if (tagName !== 'select') scope.ops.push(bound);
           return;
         }
         if (key.startsWith('on')) {
@@ -346,6 +349,7 @@ export class TemplateTransformer {
       const inner = serializeChildren(children, {
         ...scope, ns: HTML_INSIDE.has(tagName) ? '' : ns, ancestors: [...scope.ancestors, tagName],
       }, path);
+      if (bound && tagName === 'select') scope.ops.push(bound);
       if (VOID_ELEMENTS.has(tagName) && children.length === 0) return `<${tagName}${attrs} />`;
       return `<${tagName}${attrs}>${inner}</${tagName}>`;
     };
@@ -381,8 +385,8 @@ export interface Row extends Unit {
   outer: boolean;
 }
 
-/** As an attribute, a URL that must not be `javascript:`, a form field's state, or a property. */
-export type WrittenAs = 'attribute' | 'url' | 'field' | 'property';
+/** As an attribute, a URL that must not be `javascript:`, a form field's state, a property, or an option's value. */
+export type WrittenAs = 'attribute' | 'url' | 'field' | 'property' | 'option';
 
 /** A component's prop: an expression, or literal text. */
 export type Prop = { name: string; code: string; text?: undefined } | { name: string; code?: undefined; text: string };
@@ -531,6 +535,7 @@ const FIELDS: Record<string, string[]> = {
 
 function writtenAs(tag: string, name: string): WrittenAs {
   if (FIELDS[name]?.includes(tag)) return 'field';
+  if (name === 'value' && tag === 'option') return 'option';
   if (name === 'indeterminate' && tag === 'input') return 'property';
   // Custom elements take rich values as properties.
   if (tag.includes('-') && (name === 'value' || name === 'checked')) return 'property';

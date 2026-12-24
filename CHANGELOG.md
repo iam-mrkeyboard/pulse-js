@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **`bind:value` on a `<select>` keeps numbers** ([#167](https://github.com/iam-mrkeyboard/pulse-js/issues/167)). Choosing `<option value={3}>` put the text `'3'` in the signal, so `size() === 3` was false. Options with text, such as `value="3"`, still give text.
+
 ## [0.20.1] - 2026-12-24
 
 One fix, for pages written as a complete HTML document. Nothing to change when you upgrade, and pages without these tags build to the same files as with v0.20.0.
