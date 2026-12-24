@@ -71,7 +71,7 @@ Requirements are numbered `CLI-FR-n`.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| CLI-FR-20 | `bun create sokudo my-app` works for anyone, from npm. | Gap: not published, [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) |
+| CLI-FR-20 | `bun create sokudo my-app` works for anyone, from npm. | Met (v0.20) |
 | CLI-FR-21 | The scaffolder prints the next steps, `--help` and `--version`, and leaves nothing behind when it fails. If only the packages could not be installed, the app stays, and `bun install` is one of the next steps. | Met (v0.20). One template. More come with TypeScript ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) and routing ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)). |
 | CLI-FR-22 | A newly scaffolded app builds and runs with the published packages. | Met for the packed packages, checked by hand. `tests/create-sokudo.test.ts` builds a new app with the code of this repository. |
 

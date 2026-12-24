@@ -43,7 +43,7 @@ It is not responsible for what an app does with its own data, its server, or how
 | **Source maps.** Off by default in production builds. | In place (v0.19) |
 | **Dev server exposure.** The development server serves only what pages need, and the developer controls which network interfaces it listens on. | In place (v0.19): it listens on `localhost` unless `--host` is given, answers only for known host names, and sends only source files and what they import ([specs 07](../specs/07-dev-server.md#what-it-answers)). |
 | **Dependencies.** The package has one runtime dependency, lightningcss. acorn, estree-walker, picocolors and happy-dom are bundled into `dist`, with their licenses in `dist/THIRD-PARTY-LICENSES.txt`. A security fix in a bundled library reaches users with the next Sokudo release. | In place. Review each new dependency (see below). |
-| **CI and releases.** Least-privilege workflow tokens, actions pinned by SHA, a pinned Bun version, npm two-factor authentication, and provenance on publish. | CI is in place (v0.20). npm: gap until the first publish, [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) |
+| **CI and releases.** Least-privilege workflow tokens, actions pinned by SHA, a pinned Bun version, npm two-factor authentication, and provenance on publish. | In place (v0.20). The first beta was published by hand. Versions after it come from [`publish.yml`](../../.github/workflows/publish.yml) |
 
 ## Trust boundaries
 

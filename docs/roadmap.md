@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2026-12-23.** v0.20.0 is ready to release: components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)). It is the first version for npm.
+**2026-12-24.** v0.20.0 is released, and is the first version on npm: `bun create sokudo my-app`. Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
 
 - **What works today:**
   - `.pulse` components with signals, List and Show
@@ -14,8 +14,10 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
   - per-page stylesheets
   - a dev server with live reload
 - **What blocks real use:**
-  - not being on npm ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49))
-- **Next:** publish v0.20 to npm, then v0.21, Developer experience. `sokudo check` and TypeScript in `.pulse` files ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) come first.
+  - no TypeScript in `.pulse` files ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68))
+  - npm packages imported by name fail in `sokudo dev` ([#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118))
+  - no dynamic routes or layouts ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44))
+- **Next:** v0.21, Developer experience. `sokudo check` and TypeScript in `.pulse` files ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) come first.
 
 ## Milestones
 
@@ -49,11 +51,9 @@ Compare the speed of two rows only when they were measured in the same run: Chro
 
 The milestone of every open issue. GitHub milestones mirror this list; when they differ, GitHub is updated to match this file.
 
-### v0.20 Published as Sokudo (1)
+### v0.20 Published as Sokudo (0)
 
-22 issues are fixed ([review](reviews/0.20.0.md)). What is left is publishing.
-
-- [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) sokudo / create-sokudo are not published to npm — documented 'bun create sokudo' fails; names unclaimed
+Every issue is fixed ([review](reviews/0.20.0.md)).
 
 ### v0.21 Developer experience (17)
 
@@ -145,7 +145,6 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 | Building SSR on happy-dom hides bugs (fake globals, foster parenting) | Server and client disagree | Decide string SSR vs DOM SSR before v0.22 ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75)) | v0.22 |
 | Bun-only toolchain limits adoption | Node teams cannot try Sokudo | Keep compiler and runtime Bun-free; Vite plugin after 1.0 ([decision 0014](decisions/0014-bun-now-vite-plugin-later.md)) | After 1.0 |
 | A breaking Bun release | Builds fail for users | CI runs on the minimum and on one pinned version. Moving to a new Bun is a pull request of its own | In place |
-| npm names `sokudo` and `create-sokudo` taken before publishing | Rename again | Claim both names early in v0.20 ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)) | v0.20 |
 | Islands add JS and complexity per page | Larger pages, harder hydration | Islands only where interactive; measure page JS before and after on the docs site | 1.0 |
 | One maintainer | Slow reviews, single point of failure | Specs, decisions and tests make the work transferable; CONTRIBUTING points to them | Ongoing |
 | Scope growth | 1.0 never ships | Features outside the [1.0 scope](specs/00-overview.md#10-scope) wait until after 1.0 | Ongoing |
