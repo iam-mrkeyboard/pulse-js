@@ -52,6 +52,33 @@ test('inlineCSS takes true or its own options', () => {
   expect(warningsFor({ optimization: { inlineCSS: { maxSize: 10 } } })).toMatchObject({ warnings: [], config: { optimization: { inlineCSS: { maxSize: 10 } } } });
 });
 
+test('names a value that an option cannot have, and uses the default', () => {
+  const { config, warnings } = warningsFor({ optimization: { compress: 'zstd' }, build: { ssrErrors: 'ignore' } });
+  expect(warnings).toEqual([
+    "⚠ Config: optimization.compress must be 'gzip', 'brotli', 'both' or false, not 'zstd'. The default is used.",
+    "⚠ Config: build.ssrErrors must be 'error' or 'warn', not 'ignore'. The default is used.",
+  ]);
+  expect(config).toEqual(createDefaultConfig());
+  for (const compress of ['gzip', 'brotli', 'both', false]) expect(warningsFor({ optimization: { compress } })).toMatchObject({ warnings: [], config: { optimization: { compress } } });
+  for (const ssrErrors of ['error', 'warn']) expect(warningsFor({ build: { ssrErrors } })).toMatchObject({ warnings: [], config: { build: { ssrErrors } } });
+  expect(warningsFor({ optimization: { compress: true } }).warnings).toEqual(["⚠ Config: optimization.compress must be 'gzip', 'brotli', 'both' or false, not true. The default is used."]);
+});
+
+test('checks the options of inlineCSS', () => {
+  const inline = (inlineCSS: unknown) => {
+    const { config, warnings } = warningsFor({ optimization: { inlineCSS } });
+    return [config.optimization.inlineCSS, warnings.map((w) => w.replace('⚠ Config: optimization.', ''))];
+  };
+  expect(inline({ bogus: 1, maxSize: 5 })).toEqual([{ maxSize: 5 }, ['inlineCSS.bogus is not an option, so it does nothing. The options in optimization.inlineCSS are maxSize, csp.']]);
+  expect(inline({ maxSize: '10kb' })).toEqual([{}, ['inlineCSS.maxSize must be of type number, not string. The default is used.']]);
+  expect(inline({ csp: true })).toEqual([{}, ['inlineCSS.csp must be a policy or false, not true. The default is used.']]);
+  // Kept: another policy than the one written could be too strict for the site.
+  expect(inline({ csp: 'nonce' })).toEqual([{ csp: 'nonce' }, ["inlineCSS.csp is 'nonce', which is not a Content-Security-Policy, so browsers ignore it. An example: \"default-src 'self'\"."]]);
+  for (const csp of [false, "default-src 'self'", "script-src 'self'; style-src 'self'", 'upgrade-insecure-requests', 'frame-ancestors https://a.example', undefined]) expect(inline({ csp })).toEqual([csp === undefined ? {} : { csp }, []]);
+  expect(inline([])).toEqual([false, ['inlineCSS must be true, false or an object with maxSize and csp, not array. The default is used.']]);
+  expect(inline(null)).toEqual([false, ['inlineCSS must be true, false or an object with maxSize and csp, not null. The default is used.']]);
+});
+
 /** Runs a command in an empty project with this sokudo.config.ts. */
 const run = (config: string | null, ...args: string[]) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-config-'));

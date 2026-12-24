@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **A wrong value in `sokudo.config.ts` gives a warning** ([#164](https://github.com/iam-mrkeyboard/pulse-js/issues/164)) that names the allowed ones. `compress: 'zstd'` turned compression off without a word, and now the default is used. Unknown options in `inlineCSS`, and a `csp` that is not a policy, are named too.
+
 ## [0.20.1] - 2026-12-24
 
 One fix, for pages written as a complete HTML document. Nothing to change when you upgrade, and pages without these tags build to the same files as with v0.20.0.
