@@ -39,7 +39,7 @@ The owner chose three areas where Sokudo must be clearly ahead of the frameworks
 | Data loading per page and `<head>` management | [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71), [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) |
 | Hot module replacement that keeps component state | [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) |
 | Islands: per-component hydration on interactive pages | [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
-| Published on npm as `sokudo` and `create-sokudo` | [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49) |
+| Published on npm as `sokudo` and `create-sokudo` | Done in v0.20 ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)) |
 
 Milestones and exit checks are in the [roadmap](../roadmap.md).
 

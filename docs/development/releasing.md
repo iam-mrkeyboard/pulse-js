@@ -72,30 +72,25 @@ All of these change together, in one commit:
 
 ## Publishing to npm
 
-`sokudo` and `create-sokudo` have never been published ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)). Both names were free on 2026-12-23. npm does not allow publishing a package [only to reserve its name](https://docs.npmjs.com/policies/disputes), so the first version must work. A beta of v0.20 is enough.
-
-**The first time, by hand.** npm sets up trusted publishing in the settings of a package, so the package has to exist first.
-
-1. Make an npm account and turn on two-factor authentication.
-2. Set the version to `0.20.0-beta.1` (every file [above](#where-the-version-lives)), then run steps 6 and 7 of the checklist.
-3. Publish `sokudo` first, because a new app depends on it:
-
-   ```bash
-   npm login
-   cd packages/sokudo && npm publish --access public --tag beta
-   cd ../create-sokudo && npm publish --access public --tag beta
-   ```
-
-4. Check it as a user, in an empty folder: `bun create sokudo@beta my-app`.
-5. For both packages, open Settings on npmjs.com, add a trusted publisher (GitHub Actions, this repository, workflow `publish.yml`, environment `npm`), and disallow tokens. npm deletes a trusted publisher that has not published within two days, so do this just before the next release.
-
-**After that, from GitHub.** Tag the release, then start [`publish.yml`](../../.github/workflows/publish.yml):
+`sokudo` and `create-sokudo` are published from GitHub ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)). No npm token is stored anywhere. Tag the release, then start [`publish.yml`](../../.github/workflows/publish.yml):
 
 ```bash
-gh workflow run publish.yml -f tag=v0.20.0
+gh workflow run publish.yml -f tag=v0.21.0
 ```
 
-It runs every check again on the tag, and publishes both packages. A version with a `-` in it goes to the `beta` channel, so `bun create sokudo` keeps installing the last finished version. No npm token is stored anywhere. npm shows which commit and workflow built a package (provenance), but only [when the repository is public](https://docs.npmjs.com/trusted-publishers).
+It runs every check again on the tag, and publishes both packages. A version with a `-` in it goes to the `beta` channel, so `bun create sokudo` keeps installing the last finished version. npm shows which commit and workflow built a package (provenance), as long as [the repository is public](https://docs.npmjs.com/trusted-publishers).
+
+**Then wait.** npm says "Your package is being processed", and shows the version a few minutes later. Its answers are cached for up to five more minutes. Do not publish again. Then check it as a user, in an empty folder: `bun create sokudo my-app`.
+
+**If the last step fails with `404 Not Found - PUT`**, npm does not trust the workflow. Nothing was published, so fix it and run the workflow again. Both packages need this once, by an owner of the packages with two-factor authentication:
+
+```bash
+npm trust list sokudo     # what npm has saved
+npm trust github sokudo --repo iam-mrkeyboard/pulse-js --file publish.yml --env npm --allow-publish
+npm trust github create-sokudo --repo iam-mrkeyboard/pulse-js --file publish.yml --env npm --allow-publish
+```
+
+npm drops a new connection that has not published within two days. Renaming the repository, the workflow or its environment breaks it, so add it again after that.
 
 ## Security releases
 

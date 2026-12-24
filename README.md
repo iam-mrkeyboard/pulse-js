@@ -9,7 +9,7 @@
 
 ## Status
 
-Sokudo is **pre-1.0**. A minor release may break APIs, always with a migration note in the [CHANGELOG](CHANGELOG.md). The packages are **not on npm yet** ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49)), so for now work from this repository. Plans are in the [roadmap](docs/roadmap.md).
+Sokudo is **pre-1.0**. A minor release may break APIs, always with a migration note in the [CHANGELOG](CHANGELOG.md). Plans are in the [roadmap](docs/roadmap.md).
 
 ## Features
 
@@ -34,15 +34,15 @@ Measured 2026-12-23 with Bun 1.5.0, gzip level 9 ([method](docs/research/benchma
 
 ## Quick start
 
+You need [Bun](https://bun.sh) 1.4 or newer.
+
 ```bash
-git clone https://github.com/iam-mrkeyboard/pulse-js.git
-cd pulse-js
-bun install
-bun run build:sokudo     # build the framework
-bun run dev              # docs site on http://localhost:3000
+bun create sokudo my-app
+cd my-app
+bun run dev              # http://localhost:3000
 ```
 
-To start an app, copy [`examples/counter`](examples/counter), keep `"sokudo": "workspace:*"` while inside this repository, and run `bun run dev` or `bun run build`. Once published, `bun create sokudo my-app` will do this for you.
+`bun run build` writes the finished site to `dist/`, and `bun run preview` shows it. To work on Sokudo itself, see [setup](docs/development/setup.md).
 
 ## A component
 
