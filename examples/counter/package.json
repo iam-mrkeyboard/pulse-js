@@ -1,6 +1,6 @@
 {
   "name": "@sokudo/example-counter",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "private": true,
   "description": "Minimal Sokudo app: one static page and one interactive counter page.",
   "type": "module",

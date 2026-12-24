@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2026-12-24.** v0.20 is on npm: `bun create sokudo my-app`. v0.20.1 fixes pages with their own `<html>` or `<body>` ([review](reviews/0.20.1.md)). Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
+**2026-12-24.** v0.20 is on npm: `bun create sokudo my-app`. v0.20.1 and v0.20.2 fix what testing the beta found ([review](reviews/0.20.2.md)). Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
 
 - **What works today:**
   - `.pulse` components with signals, List and Show
@@ -45,7 +45,7 @@ Where we come from and where we are going, on the same benchmark. Every release 
 | v0.21 and v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.pulse` component |
 | **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.pulse` component |
 
-v0.20.1 has no row: its browser code is the same as in v0.20, byte for byte.
+v0.20.1 and v0.20.2 have no row: the code of the benchmark is the same as in v0.20. In v0.20.2 all runtime modules together are 5,629 B.
 
 Compare the speed of two rows only when they were measured in the same run: Chrome and the machine's state change the ratios. v0.18 and v0.19 were, and so were v0.19 and v0.20. The results per test are in [benchmarks](research/benchmarks.md#js-framework-benchmark).
 
@@ -61,18 +61,9 @@ Every issue is fixed ([review](reviews/0.20.0.md)).
 
 One bug that v0.20.0 introduced: [#162](https://github.com/iam-mrkeyboard/pulse-js/issues/162), fixed ([review](reviews/0.20.1.md)).
 
-### v0.20.2 No silent losses (8)
+### v0.20.2 No silent losses (0)
 
-Bugs that lose files, crash or give a wrong result, mostly without an error. Testing the beta of v0.20 found them.
-
-- [#148](https://github.com/iam-mrkeyboard/pulse-js/issues/148) Whitespace next to `<output>` and other inline elements is dropped, so words run together
-- [#151](https://github.com/iam-mrkeyboard/pulse-js/issues/151) Build and dev server keep every rendered page in memory: Bun crashes at ~4,800 pages, dev grows ~0.4 MB per request
-- [#153](https://github.com/iam-mrkeyboard/pulse-js/issues/153) onCleanup at the top of a component prints "will not run" on every server render
-- [#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158) Two pages with the same route (`docs.pulse` and `docs/index.pulse`) both build, and one silently replaces the other
-- [#163](https://github.com/iam-mrkeyboard/pulse-js/issues/163) A prop without a value (`<Card featured />`) is an empty string, so it reads as false
-- [#164](https://github.com/iam-mrkeyboard/pulse-js/issues/164) Config check misses wrong values and nested keys: compress: 'zstd' silently turns compression off
-- [#167](https://github.com/iam-mrkeyboard/pulse-js/issues/167) bind:value on a `<select>` turns a number signal into a string when the user picks an option
-- [#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168) sokudo build writes the site into srcDir when outDir points there; clean refuses it but build does not
+Eight bugs that lost files, used too much memory or gave a wrong result, mostly without an error, all fixed ([review](reviews/0.20.2.md)): [#148](https://github.com/iam-mrkeyboard/pulse-js/issues/148), [#151](https://github.com/iam-mrkeyboard/pulse-js/issues/151), [#153](https://github.com/iam-mrkeyboard/pulse-js/issues/153), [#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158), [#163](https://github.com/iam-mrkeyboard/pulse-js/issues/163), [#164](https://github.com/iam-mrkeyboard/pulse-js/issues/164), [#167](https://github.com/iam-mrkeyboard/pulse-js/issues/167), [#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168).
 
 ### v0.21 Developer experience (17)
 
