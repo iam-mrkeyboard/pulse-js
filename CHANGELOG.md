@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two page files with one address give a warning** ([#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158)), such as `docs.pulse` and `docs/index.pulse`. Both were built, and one replaced the other without a word. The build now names both and builds `docs/index.pulse`, the one that `sokudo dev` shows, whatever order the files are found in.
+
 ## [0.20.1] - 2026-12-24
 
 One fix, for pages written as a complete HTML document. Nothing to change when you upgrade, and pages without these tags build to the same files as with v0.20.0.
