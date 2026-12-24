@@ -85,7 +85,17 @@ export class SokudoBundler {
         this.ctx.config.root,
         this.ctx.config.pages.dir,
       );
-      const pageFiles = await this.findPulseFiles(pagesDir);
+      const allPages = await this.findPulseFiles(pagesDir);
+      // docs.pulse and docs/index.pulse are both /docs. The dev server shows the second.
+      const pageFiles = allPages.filter((file) => {
+        const other = path.join(file.replace(/\.pulse$/, ''), 'index.pulse');
+        if (!allPages.includes(other)) return true;
+        // index.pulse is /, and index/index.pulse is /index.
+        if (this.routeFor(pagesDir, file) !== this.routeFor(pagesDir, other)) return true;
+        const [from, to] = [file, other].map((name) => path.relative(this.ctx.config.root, name));
+        warnings.push({ file: from, message: `this page is not built, because ${to} has the same address, /${this.routeFor(pagesDir, file)}. Rename one of them.` });
+        return false;
+      });
 
       for (const pageFile of pageFiles) {
         this.ctx.graph = await analyzer.analyze(pageFile);
