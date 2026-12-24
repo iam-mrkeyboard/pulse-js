@@ -275,22 +275,53 @@ export function createDefaultConfig(user: UserConfig = {}): SokudoConfig {
   return config;
 }
 
-/** Options that also take a value of another type than their default. */
-const ALSO: Record<string, (value: unknown) => boolean> = {
-  'optimization.inlineCSS': (value) => typeof value === 'object',
-  'optimization.compress': (value) => value === false,
+/** Options with a fixed set of values. */
+const VALUES: Record<string, unknown[]> = {
+  'optimization.compress': ['gzip', 'brotli', 'both', false],
+  'build.ssrErrors': ['error', 'warn'],
 };
+/** What every Content-Security-Policy has at least one of. */
+const DIRECTIVE = /(?:^|;)\s*(?:[a-z-]+-src(?:-elem|-attr)?|base-uri|form-action|frame-ancestors|sandbox|report-uri|report-to|trusted-types|require-trusted-types-for|upgrade-insecure-requests|block-all-mixed-content)(?=[\s;]|$)/i;
+
+/**
+ * Policies already named. The command reads what createDefaultConfig in the config file returned,
+ * and the two have their own copy of this module.
+ */
+const notPolicies: Set<string> = ((globalThis as any)[Symbol.for('sokudo.notPolicies')] ||= new Set());
+
 const typeName = (value: unknown) => (Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value);
+const shown = (value: unknown) => (typeof value === 'string' ? `'${value}'` : typeof value === 'object' ? typeName(value) : String(value));
+const warn = (message: string) => console.warn(`⚠ Config: ${message}`);
+const mustBe = (name: string, what: string, got: string) => warn(`${name} must be ${what}, not ${got}. The default is used.`);
+const noOption = (name: string, section: string, options: string[]) =>
+  warn(`${name} is not an option, so it does nothing. ${section ? `The options in ${section}` : 'The options'} are ${options.join(', ')}.`);
 
 function setOptions(config: Record<string, any>, user: Record<string, any>, section: string) {
   for (const [key, value] of Object.entries(user)) {
     if (value === undefined) continue;
-    const name = section + key, expected = typeName(config[key]);
-    if (!Object.hasOwn(config, key)) {
-      console.warn(`⚠ Config: ${name} is not an option, so it does nothing. ${section ? `The options in ${section.slice(0, -1)}` : 'The options'} are ${Object.keys(config).join(', ')}.`);
-    } else if (typeName(value) !== expected && !ALSO[name]?.(value)) {
-      console.warn(`⚠ Config: ${name} must be of type ${expected}, not ${typeName(value)}. The default is used.`);
-    } else if (expected === 'object') setOptions(config[key], value, `${name}.`);
+    const name = section + key, expected = typeName(config[key]), values = VALUES[name];
+    if (!Object.hasOwn(config, key)) noOption(name, section.slice(0, -1), Object.keys(config));
+    else if (name === 'optimization.inlineCSS') config[key] = inlineCss(name, value) ?? config[key];
+    else if (values) {
+      if (values.includes(value)) config[key] = value;
+      else mustBe(name, values.map(shown).join(', ').replace(/, ([^,]+)$/, ' or $1'), shown(value));
+    } else if (typeName(value) !== expected) mustBe(name, `of type ${expected}`, typeName(value));
+    else if (expected === 'object') setOptions(config[key], value, `${name}.`);
     else config[key] = value;
   }
+}
+
+/** The value of optimization.inlineCSS without its mistakes. Nothing if none of it can be used. */
+function inlineCss(name: string, value: any): SokudoConfig['optimization']['inlineCSS'] | undefined {
+  if (typeof value === 'boolean') return value;
+  if (typeName(value) !== 'object') return void mustBe(name, 'true, false or an object with maxSize and csp', shown(value));
+  const { maxSize, csp, ...others } = value, options: { maxSize?: number; csp?: string | false } = {};
+  for (const key of Object.keys(others)) noOption(`${name}.${key}`, name, ['maxSize', 'csp']);
+  if (typeof maxSize === 'number') options.maxSize = maxSize;
+  else if (maxSize !== undefined) mustBe(`${name}.maxSize`, 'of type number', typeName(maxSize));
+  if (typeof csp === 'string' || csp === false) options.csp = csp;
+  else if (csp !== undefined) mustBe(`${name}.csp`, 'a policy or false', shown(csp));
+  // It is used as it is: the default can be stricter than what the site needs.
+  if (typeof csp === 'string' && !DIRECTIVE.test(csp) && !notPolicies.has(csp) && notPolicies.add(csp)) warn(`${name}.csp is ${shown(csp)}, which is not a Content-Security-Policy, so browsers ignore it. An example: "default-src 'self'".`);
+  return options;
 }

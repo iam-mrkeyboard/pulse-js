@@ -45,7 +45,7 @@ Requirements are numbered `CLI-FR-n`.
 | --- | --- | --- |
 | `root` | current directory | |
 | `srcDir` | `./src` | |
-| `outDir` | `./dist` | |
+| `outDir` | `./dist` | A folder of its own: it cannot hold the project or its sources |
 | `publicDir` | `./public` | Copied as it is |
 | `pages.dir` | `./src/pages` | |
 | `build.minify` | `true` | |
