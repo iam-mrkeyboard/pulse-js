@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2026-12-24.** v0.20.0 is released, and is the first version on npm: `bun create sokudo my-app`. Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
+**2026-12-24.** v0.20 is on npm: `bun create sokudo my-app`. v0.20.1 fixes pages with their own `<html>` or `<body>` ([review](reviews/0.20.1.md)). Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
 
 - **What works today:**
   - `.pulse` components with signals, List and Show
@@ -45,6 +45,8 @@ Where we come from and where we are going, on the same benchmark. Every release 
 | v0.21 and v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.pulse` component |
 | **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.pulse` component |
 
+v0.20.1 has no row: its browser code is the same as in v0.20, byte for byte.
+
 Compare the speed of two rows only when they were measured in the same run: Chrome and the machine's state change the ratios. v0.18 and v0.19 were, and so were v0.19 and v0.20. The results per test are in [benchmarks](research/benchmarks.md#js-framework-benchmark).
 
 ## Issue plan
@@ -54,6 +56,10 @@ The milestone of every open issue. GitHub milestones mirror this list; when they
 ### v0.20 Published as Sokudo (0)
 
 Every issue is fixed ([review](reviews/0.20.0.md)).
+
+### v0.20.1 Fix for full-page HTML (0)
+
+One bug that v0.20.0 introduced: [#162](https://github.com/iam-mrkeyboard/pulse-js/issues/162), fixed ([review](reviews/0.20.1.md)).
 
 ### v0.21 Developer experience (17)
 
