@@ -61,32 +61,50 @@ Every issue is fixed ([review](reviews/0.20.0.md)).
 
 One bug that v0.20.0 introduced: [#162](https://github.com/iam-mrkeyboard/pulse-js/issues/162), fixed ([review](reviews/0.20.1.md)).
 
+### v0.20.2 No silent losses (8)
+
+Bugs that lose files, crash or give a wrong result, mostly without an error. Testing the beta of v0.20 found them.
+
+- [#148](https://github.com/iam-mrkeyboard/pulse-js/issues/148) Whitespace next to `<output>` and other inline elements is dropped, so words run together
+- [#151](https://github.com/iam-mrkeyboard/pulse-js/issues/151) Build and dev server keep every rendered page in memory: Bun crashes at ~4,800 pages, dev grows ~0.4 MB per request
+- [#153](https://github.com/iam-mrkeyboard/pulse-js/issues/153) onCleanup at the top of a component prints "will not run" on every server render
+- [#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158) Two pages with the same route (`docs.pulse` and `docs/index.pulse`) both build, and one silently replaces the other
+- [#163](https://github.com/iam-mrkeyboard/pulse-js/issues/163) A prop without a value (`<Card featured />`) is an empty string, so it reads as false
+- [#164](https://github.com/iam-mrkeyboard/pulse-js/issues/164) Config check misses wrong values and nested keys: compress: 'zstd' silently turns compression off
+- [#167](https://github.com/iam-mrkeyboard/pulse-js/issues/167) bind:value on a `<select>` turns a number signal into a string when the user picks an option
+- [#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168) sokudo build writes the site into srcDir when outDir points there; clean refuses it but build does not
+
 ### v0.21 Developer experience (17)
 
 - [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
-- [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
-- [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
 - [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) Dev: page compile errors return HTTP 200 with "SSR Error: Bundle failed" instead of the error overlay
-- [#55](https://github.com/iam-mrkeyboard/pulse-js/issues/55) VS Code extension: tree-sitter-html.wasm is not copied to server/out — language server fails to start (ENOENT)
-- [#56](https://github.com/iam-mrkeyboard/pulse-js/issues/56) VS Code extension: all contributed settings (diagnostics.enabled, autocomplete.*, …) are ignored
-- [#57](https://github.com/iam-mrkeyboard/pulse-js/issues/57) VS Code extension offers nonexistent APIs (createResource, onMount, For/Switch/Match) and misses real ones (List, batch, untrack…)
-- [#58](https://github.com/iam-mrkeyboard/pulse-js/issues/58) VS Code validator: false 'not defined' errors for template literals in expressions
-- [#59](https://github.com/iam-mrkeyboard/pulse-js/issues/59) VS Code extension manifest: placeholder repo URL, old Pulse naming, broken test/lint scripts, not in workspace/CI
 - [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) TypeScript in .pulse <script> (annotations, lang="ts") fails the build
 - [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) Dynamic class/style: attribute interpolation (class="a {x}") is literal, style={{…}} is dropped, class={{…}} renders [object Object]
 - [#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73) Show fallback with markup (as documented: fallback={<p>…</p>}) fails the build — only text fallbacks work
 - [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) "HMR" is a full page reload for every .pulse edit (even style-only); hot-update client path is dead code
-- [#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87) VS Code extension still Pulse-branded throughout (language id, settings pulse.*, grammar scopes, diagnostics source, classes)
+- [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
+- [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
 - [#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118) Dev server: importing an npm package by name stops the page from hydrating
 - [#119](https://github.com/iam-mrkeyboard/pulse-js/issues/119) Compiler: `&quot;` and other character references in a quoted handler are not decoded
 - [#134](https://github.com/iam-mrkeyboard/pulse-js/issues/134) A recursive component runs handlers of the children it passes to itself in the wrong copy
+- [#149](https://github.com/iam-mrkeyboard/pulse-js/issues/149) Build prints raw parser errors with stack traces when a `<script>` has a syntax error
+- [#152](https://github.com/iam-mrkeyboard/pulse-js/issues/152) Importing a .css file from a component: interactive pages fail to build, static pages drop it, dev page never hydrates
+- [#156](https://github.com/iam-mrkeyboard/pulse-js/issues/156) Some build errors name no file or line (missing import, `<div>` in `<p>`, CSS parse errors)
+- [#159](https://github.com/iam-mrkeyboard/pulse-js/issues/159) build.ssrErrors: 'warn' is ignored by sokudo dev, which shows the red SSR Error box instead
+- [#160](https://github.com/iam-mrkeyboard/pulse-js/issues/160) Unknown event names (onDoubleClick) compile to handlers that never run, and handler errors are logged as effect errors
+- [#166](https://github.com/iam-mrkeyboard/pulse-js/issues/166) tsconfig path aliases (@/components/...) fail the build with ENOENT and break hydration in dev
 
-### v0.22 App features (4)
+### v0.22 App features (9)
 
 - [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) No head management: page <title>/<meta> can't be set; <head> in a page lands inside <body>
 - [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) Routing: dynamic routes, 404 page, _-prefixed non-page files, base path, layouts
 - [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71) No async data loading: top-level await in a page script fails SSR silently; no build-time loader API
 - [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) SSR runs page code with fake browser globals (window, localStorage, navigator) — typeof window guards fail; HappyDOM UA / 1024px baked into HTML
+- [#154](https://github.com/iam-mrkeyboard/pulse-js/issues/154) A component in a hidden `<Show>` keeps running: timers fire, effects rerun, onCleanup never runs
+- [#155](https://github.com/iam-mrkeyboard/pulse-js/issues/155) Spreading props onto an element (`<dt {...rest}>`) is not supported, and the error doesn't say so
+- [#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157) Static pages keep hydration markers (`<!--[-->`, `<!---->`, data-p-key) though they ship no JavaScript
+- [#161](https://github.com/iam-mrkeyboard/pulse-js/issues/161) Values from .env render on the server, then vanish when the page hydrates; no documented way to use public env values
+- [#165](https://github.com/iam-mrkeyboard/pulse-js/issues/165) Named slots: `<slot name>` is written out as a literal element and named content lands in the default slot, with no error
 
 ### 1.0 (4)
 
@@ -94,6 +112,17 @@ One bug that v0.20.0 introduced: [#162](https://github.com/iam-mrkeyboard/pulse-
 - [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
 - [#26](https://github.com/iam-mrkeyboard/pulse-js/issues/26) Project docs: ARCHITECTURE.md, versioning/release policy, browser support matrix, RFC process, governance, 1.0 criteria
 - [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) "Islands architecture" claim: a page with one interactive component ships & hydrates the entire page (static markup duplicated in JS)
+
+### VS Code extension (6)
+
+It has its own version, so it does not hold up a release of the framework.
+
+- [#55](https://github.com/iam-mrkeyboard/pulse-js/issues/55) VS Code extension: tree-sitter-html.wasm is not copied to server/out — language server fails to start (ENOENT)
+- [#56](https://github.com/iam-mrkeyboard/pulse-js/issues/56) VS Code extension: all contributed settings (diagnostics.enabled, autocomplete.*, …) are ignored
+- [#57](https://github.com/iam-mrkeyboard/pulse-js/issues/57) VS Code extension offers nonexistent APIs (createResource, onMount, For/Switch/Match) and misses real ones (List, batch, untrack…)
+- [#58](https://github.com/iam-mrkeyboard/pulse-js/issues/58) VS Code validator: false 'not defined' errors for template literals in expressions
+- [#59](https://github.com/iam-mrkeyboard/pulse-js/issues/59) VS Code extension manifest: placeholder repo URL, old Pulse naming, broken test/lint scripts, not in workspace/CI
+- [#87](https://github.com/iam-mrkeyboard/pulse-js/issues/87) VS Code extension still Pulse-branded throughout (language id, settings pulse.*, grammar scopes, diagnostics source, classes)
 
 ## Release review gate
 
