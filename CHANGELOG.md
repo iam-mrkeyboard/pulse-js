@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **A page with its own `<html>`, `<head>` or `<body>` keeps its content** ([#162](https://github.com/iam-mrkeyboard/pulse-js/issues/162)). In v0.20.0 such a page lost part of its content without an error, and a button inside `<body>` stayed blank and did nothing. Sokudo writes those three tags itself, so it leaves out the page's own ones and keeps what is in them. A warning names the file, the line and the attributes that are left out, such as `lang`. Pages with a script, which v0.19 refused to build, now work too.
+
 ## [0.20.0] - 2026-12-23
 
 Components work wherever HTML does, their CSS stays inside them, and pages are smaller. This is the first version for npm: `bun create sokudo my-app`.

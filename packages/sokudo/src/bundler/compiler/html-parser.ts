@@ -37,6 +37,9 @@ const OPTIONAL_END: Record<string, string[]> = {
   thead: TABLE_PARTS, tbody: TABLE_PARTS, tfoot: TABLE_PARTS,
 };
 
+/** The tags around a page, which Sokudo writes. `Body` can be a component. */
+const PAGE_TAG = /^(?:html|head|body|HTML|HEAD|BODY)$/;
+
 /** Attribute that keeps an element's children literal (like Astro `is:raw` / Vue `v-pre`). */
 export const RAW_ATTRIBUTE = 'is:raw';
 
@@ -99,12 +102,15 @@ export class HTMLParser {
   private preserveWs = 0;
   /** The elements around the current position, in lower case. */
   private open: string[] = [];
+  /** The <html>, <head> and <body> tags of the last parsed text, which are not in the result. */
+  pageTags: ParsedNode[] = [];
 
   parse(html: string): ParsedNode {
     this.input = html.trim();
     this.indent = html.length - html.trimStart().length;
     this.pos = 0;
     this.open = [];
+    this.pageTags = [];
     return { type: 'element', tag: 'root', children: normalizeChildren(this.parseChildren()) };
   }
 
@@ -124,7 +130,12 @@ export class HTMLParser {
         this.fail(`</${name}> closes nothing: there is no open <${name}> here`);
       }
       if (tag && OPTIONAL_END[current]?.includes(tag)) break;
-      children.push(this.parseNode());
+      const node = this.parseNode();
+      if (PAGE_TAG.test(node.tag ?? '')) {
+        // As in a browser, which ignores these tags inside a page and keeps what is in them.
+        this.pageTags.push(node);
+        children.push(...node.children!);
+      } else children.push(node);
     }
     return children;
   }

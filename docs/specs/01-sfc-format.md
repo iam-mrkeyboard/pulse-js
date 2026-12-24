@@ -29,6 +29,7 @@ A `.pulse` file has up to three parts, in any order:
 | SFC-FR-3 | A file under `src/pages/` is a page. Any other `.pulse` file is a component, used by importing it. | Met |
 | SFC-FR-4 | Whitespace collapses the way HTML does, keeping one space next to inline content. `<pre>` and `<textarea>` keep it verbatim. | Met (v0.17) |
 | SFC-FR-5 | A malformed file (an unclosed tag, quote or `{`, a closing tag too many) fails the build with the file, line, column and reason. Closing tags that HTML lets you leave out, such as `</li>`, stay optional. | Met (v0.19) |
+| SFC-FR-6 | Sokudo writes `<html>`, `<head>` and `<body>`. A component's own ones are left out, and what is in them stays where it was, as in a browser. A warning names the file, the line and the attributes that are lost. | Met (v0.20.1), [#162](https://github.com/iam-mrkeyboard/pulse-js/issues/162) |
 
 ## Script block
 
