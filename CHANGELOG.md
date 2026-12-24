@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-24
+
+One fix, for pages written as a complete HTML document. Nothing to change when you upgrade, and pages without these tags build to the same files as with v0.20.0.
+
 ### Fixed
 
 - **A page with its own `<html>`, `<head>` or `<body>` keeps its content** ([#162](https://github.com/iam-mrkeyboard/pulse-js/issues/162)). In v0.20.0 such a page lost part of its content without an error, and a button inside `<body>` stayed blank and did nothing. Sokudo writes those three tags itself, so it leaves out the page's own ones and keeps what is in them. A warning names the file, the line and the attributes that are left out, such as `lang`. Pages with a script, which v0.19 refused to build, now work too.
@@ -539,7 +543,8 @@ Reconstructed from blog post *Sokudo v0.6 Initial*.
 Only **v0.16.0** is expected to receive a Git tag when this release is cut.
 Older versions (**v0.6.0–v0.15.0**) were never tagged on this repository; compare links for them are omitted.
 
-[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.17.0...v0.18.0

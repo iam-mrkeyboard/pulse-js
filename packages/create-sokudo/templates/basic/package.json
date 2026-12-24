@@ -9,7 +9,7 @@
     "preview": "sokudo preview"
   },
   "dependencies": {
-    "sokudo": "^0.20.0"
+    "sokudo": "^0.20.1"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",
