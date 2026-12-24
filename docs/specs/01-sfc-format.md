@@ -73,7 +73,7 @@ The script runs once per component instance. The template reads its top-level na
 | --- | --- | --- |
 | SFC-FR-40 | `onEvent={handler}` (any case, for example `onClick`, `onclick`, `onKeydown`) attaches a handler for that DOM event. The handler gets the event. `this` in the handler's own code is the element, as in plain HTML. Inside a `<List>` row it also gets the row item, the index and the parent rows. | Met (`this`: unreleased) |
 | SFC-FR-41 | A handler sees the same propagation as a native listener: `stopPropagation()` works, handlers on ancestors run, `event.currentTarget` is the element with the handler. | Met (v0.19) |
-| SFC-FR-42 | `bind:value={signal}` and `bind:checked={signal}` keep a form control and a signal in sync both ways, in rows and Show branches too. `type="number"` and `type="range"` give a number, or `null` when empty. What the visitor typed before the script ran is kept. | Met (v0.19) |
+| SFC-FR-42 | `bind:value={signal}` and `bind:checked={signal}` keep a form control and a signal in sync both ways, in rows and Show branches too. `type="number"` and `type="range"` give a number, or `null` when empty. A `<select>` gives a number when the chosen option has one (`<option value={2}>`, v0.20.2). What the visitor typed before the script ran is kept. | Met (v0.19) |
 | SFC-FR-43 | `bind:` on something that is not a signal, or on a field or property it cannot work with, fails the build and says what to use instead. | Met (v0.19) |
 
 ## Primitives: `<List>` and `<Show>`

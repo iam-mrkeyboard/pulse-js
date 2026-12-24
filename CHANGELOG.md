@@ -12,6 +12,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Fixed
 
+- **`bind:value` on a `<select>` keeps numbers** ([#167](https://github.com/iam-mrkeyboard/pulse-js/issues/167)). Choosing `<option value={3}>` put the text `'3'` in the signal, so `size() === 3` was false. Options with text, such as `value="3"`, still give text.
 - **Spaces next to every inline element are kept** ([#148](https://github.com/iam-mrkeyboard/pulse-js/issues/148)). `<output>1</output> left` showed as "1left". The compiler knew `<span>`, `<b>` and others, and now also `<output>`, `<del>`, `<ins>`, `<progress>`, `<meter>`, `<video>`, `<picture>`, `<iframe>`, custom elements and the rest of them.
 - **A prop without a value is `true`** ([#163](https://github.com/iam-mrkeyboard/pulse-js/issues/163)). `<Card featured />` gave the component an empty string, which counts as false. **If a component of yours relies on that** (`props.featured === ''`), check for `true`. `featured=""` is still an empty string.
 - **A wrong value in `sokudo.config.ts` gives a warning** ([#164](https://github.com/iam-mrkeyboard/pulse-js/issues/164)) that names the allowed ones. `compress: 'zstd'` turned compression off without a word, and now the default is used. Unknown options in `inlineCSS`, and a `csp` that is not a policy, are named too.

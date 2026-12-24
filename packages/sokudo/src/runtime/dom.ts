@@ -150,10 +150,16 @@ export function setField(el: any, name: string, value: any, server?: Node | null
   if (el[name] !== value) el[name] = value;
 }
 
+/** The `value={…}` of an <option>. The attribute is text, and `bind:value` on the <select> gives a number back as one. */
+export function setOption(el: any, _name: string, value: any) {
+  el.$number = typeof value === 'number' ? value : undefined;
+  setAttr(el, 'value', value);
+}
+
 /** `bind:value` and `bind:checked`: the field and a signal follow each other. */
 export function bindField(el: any, name: 'value' | 'checked', get: () => any, set: (value: any) => void, server?: Node | null) {
   const read = () => {
-    if (name === 'checked' || !/^(number|range)$/.test(el.type)) return el[name];
+    if (name === 'checked' || !/^(number|range)$/.test(el.type)) return el.options?.[el.selectedIndex]?.$number ?? el[name];
     return Number.isNaN(el.valueAsNumber) ? null : el.valueAsNumber;
   };
   // Changed while the page's code was still loading.
