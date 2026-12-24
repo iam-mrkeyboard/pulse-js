@@ -46,18 +46,20 @@ export const RAW_ATTRIBUTE = 'is:raw';
 /** Elements whose whitespace is significant. */
 const PRESERVE_WS_ELEMENTS = new Set(['pre', 'textarea']);
 
-/** Inline-level elements: whitespace next to them is rendered, so it is kept (collapsed). */
+/** Elements in a line of text: whitespace next to them is rendered, so it is kept (collapsed). */
 const INLINE_ELEMENTS = new Set([
-  'a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'button', 'cite', 'code', 'data', 'dfn', 'em', 'i',
-  'img', 'input', 'kbd', 'label', 'mark', 'q', 's', 'samp', 'select', 'small', 'span',
-  'strong', 'sub', 'sup', 'textarea', 'time', 'u', 'var', 'wbr', 'svg',
+  'a', 'abbr', 'acronym', 'audio', 'b', 'bdi', 'bdo', 'big', 'br', 'button', 'canvas', 'cite', 'code', 'data', 'del', 'dfn',
+  'em', 'embed', 'font', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'map', 'mark', 'math', 'meter', 'nobr', 'object',
+  'output', 'picture', 'progress', 'q', 'ruby', 's', 'samp', 'select', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'svg',
+  'textarea', 'time', 'tt', 'u', 'var', 'video', 'wbr',
 ]);
 
 function isInlineNode(node: ParsedNode | undefined): boolean {
   if (!node) return false;
   if (node.type === 'text' || node.type === 'expression') return true;
   // What a component, List, Show or slot shows is not known here, and it can be a word in a sentence.
-  if (node.type === 'element' && node.tag) return INLINE_ELEMENTS.has(node.tag) || /^[A-Z]|^slot$/.test(node.tag);
+  // Neither is what a custom element shows. Without CSS it is in the line.
+  if (node.type === 'element' && node.tag) return INLINE_ELEMENTS.has(node.tag) || /^[A-Z]|^slot$|-/.test(node.tag);
   return false;
 }
 

@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **Spaces next to every inline element are kept** ([#148](https://github.com/iam-mrkeyboard/pulse-js/issues/148)). `<output>1</output> left` showed as "1left". The compiler knew `<span>`, `<b>` and others, and now also `<output>`, `<del>`, `<ins>`, `<progress>`, `<meter>`, `<video>`, `<picture>`, `<iframe>`, custom elements and the rest of them.
+
 ## [0.20.1] - 2026-12-24
 
 One fix, for pages written as a complete HTML document. Nothing to change when you upgrade, and pages without these tags build to the same files as with v0.20.0.
