@@ -452,7 +452,8 @@ export const disposeRow: (row: Row) => void = dispose;
 /** Runs `fn` before the current effect or memo reruns, and when its owner is disposed. */
 export function onCleanup(fn: () => void) {
   if (owner) (owner.cleanups ||= []).push(fn);
-  else if (process.env.NODE_ENV !== 'production') {
+  else if (process.env.NODE_ENV !== 'production' && !(globalThis as any).__SOKUDO_SSR__) {
+    // The server renders once and keeps nothing, so there a component has nothing to clean up.
     console.warn('[Sokudo] onCleanup called outside a root or effect. The cleanup will not run.');
   }
 }

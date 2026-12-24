@@ -10,6 +10,8 @@ export interface ParsedNode {
   type: 'element' | 'text' | 'comment' | 'expression';
   tag?: string;
   attributes?: Map<string, string | ParsedExpression>;
+  /** Attributes without a value, as in <input disabled>. In `attributes` they are ''. */
+  bare?: Set<string>;
   children?: ParsedNode[];
   content?: string;
   raw?: string;
@@ -46,18 +48,20 @@ export const RAW_ATTRIBUTE = 'is:raw';
 /** Elements whose whitespace is significant. */
 const PRESERVE_WS_ELEMENTS = new Set(['pre', 'textarea']);
 
-/** Inline-level elements: whitespace next to them is rendered, so it is kept (collapsed). */
+/** Elements in a line of text: whitespace next to them is rendered, so it is kept (collapsed). */
 const INLINE_ELEMENTS = new Set([
-  'a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'button', 'cite', 'code', 'data', 'dfn', 'em', 'i',
-  'img', 'input', 'kbd', 'label', 'mark', 'q', 's', 'samp', 'select', 'small', 'span',
-  'strong', 'sub', 'sup', 'textarea', 'time', 'u', 'var', 'wbr', 'svg',
+  'a', 'abbr', 'acronym', 'audio', 'b', 'bdi', 'bdo', 'big', 'br', 'button', 'canvas', 'cite', 'code', 'data', 'del', 'dfn',
+  'em', 'embed', 'font', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'map', 'mark', 'math', 'meter', 'nobr', 'object',
+  'output', 'picture', 'progress', 'q', 'ruby', 's', 'samp', 'select', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'svg',
+  'textarea', 'time', 'tt', 'u', 'var', 'video', 'wbr',
 ]);
 
 function isInlineNode(node: ParsedNode | undefined): boolean {
   if (!node) return false;
   if (node.type === 'text' || node.type === 'expression') return true;
   // What a component, List, Show or slot shows is not known here, and it can be a word in a sentence.
-  if (node.type === 'element' && node.tag) return INLINE_ELEMENTS.has(node.tag) || /^[A-Z]|^slot$/.test(node.tag);
+  // Neither is what a custom element shows. Without CSS it is in the line.
+  if (node.type === 'element' && node.tag) return INLINE_ELEMENTS.has(node.tag) || /^[A-Z]|^slot$|-/.test(node.tag);
   return false;
 }
 
@@ -157,8 +161,8 @@ export class HTMLParser {
     const start = this.pos, at = this.indent + start;
     const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = tag.toLowerCase();
     this.pos += tag.length + 1;
-    const attributes = this.parseAttributes(tag, start);
-    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, children });
+    const bare = new Set<string>(), attributes = this.parseAttributes(tag, start, bare);
+    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, children });
     if (this.peek(2) === '/>') {
       this.pos += 2;
       return element([]);
@@ -198,7 +202,7 @@ export class HTMLParser {
   }
 
   /** Attributes up to the `>` or `/>` of a tag that begins at `start`. */
-  private parseAttributes(tag: string, start: number): Map<string, string | ParsedExpression> {
+  private parseAttributes(tag: string, start: number, bare: Set<string>): Map<string, string | ParsedExpression> {
     const attributes = new Map<string, string | ParsedExpression>();
     for (;;) {
       this.skipWhitespace();
@@ -217,11 +221,13 @@ export class HTMLParser {
       this.skipWhitespace();
       if (this.peek(1) !== '=') {
         attributes.set(name, '');
+        bare.add(name);
         continue;
       }
       this.pos++;
       this.skipWhitespace();
       attributes.set(name, this.parseAttributeValue(name));
+      bare.delete(name);
     }
   }
 

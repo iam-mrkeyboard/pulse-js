@@ -31,6 +31,7 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$attr: ['setAttr', 'sokudo/runtime/dom'],
   _$url: ['safeUrl', 'sokudo/runtime/dom'],
   _$field: ['setField', 'sokudo/runtime/dom'],
+  _$option: ['setOption', 'sokudo/runtime/dom'],
   _$bindField: ['bindField', 'sokudo/runtime/dom'],
   _$component: ['component', 'sokudo/runtime/dom'],
   _$slot: ['slot', 'sokudo/runtime/dom'],
@@ -255,7 +256,7 @@ export class TemplateCodegen {
       const name = JSON.stringify(op.name);
       set = (v) => (op.as === 'property' ? `${target}.${op.name} = ${v}`
         : op.as === 'field' ? `${this.use('_$field')}(${target}, ${name}, ${v}, ${server})`
-          : `${this.use('_$attr')}(${target}, ${name}, ${v})`);
+          : `${this.use(op.as === 'option' ? '_$option' : '_$attr')}(${target}, ${name}, ${v})`);
     }
     if (!seen) return { code: `${set(value)};`, last: '' };
     const last = this.id('p');
