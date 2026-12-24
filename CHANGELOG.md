@@ -10,6 +10,11 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **`onCleanup` in a component no longer prints a false warning** ([#153](https://github.com/iam-mrkeyboard/pulse-js/issues/153)), "onCleanup called outside a root or effect", for every page the server renders. It appeared on Bun 1.4.
+- **`process.env.NODE_ENV` is the same on the server and in the browser**: `production` in a build, `development` in `sokudo dev`. The server's value depended on the version of Bun. On Bun 1.5, `sokudo dev` shows the server's warnings again, such as a duplicate `key` in a `<List>`.
+
 ## [0.20.1] - 2026-12-24
 
 One fix, for pages written as a complete HTML document. Nothing to change when you upgrade, and pages without these tags build to the same files as with v0.20.0.

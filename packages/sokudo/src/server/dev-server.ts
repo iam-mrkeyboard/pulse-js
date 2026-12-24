@@ -49,7 +49,7 @@ export class DevServer {
     this.watcher = new FileWatcher();
     this.compiler = new ComponentCompiler(config);
     // SSR needs compiler
-    this.ssr = new SSRRenderer(config, this.compiler);
+    this.ssr = new SSRRenderer(config, this.compiler, 'development');
     this.safeCompiler = new SafeCompiler(this.compiler);
   }
 
