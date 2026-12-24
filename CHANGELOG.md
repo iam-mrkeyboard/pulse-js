@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **`sokudo build` and `sokudo dev` no longer keep the code of every page they rendered** ([#151](https://github.com/iam-mrkeyboard/pulse-js/issues/151)). A build of 4,801 pages needs at most 463 MB instead of 974 MB, and the dev server stays at 125 MB after 600 requests instead of growing to 268 MB. The built files are the same.
+
 ## [0.20.1] - 2026-12-24
 
 One fix, for pages written as a complete HTML document. Nothing to change when you upgrade, and pages without these tags build to the same files as with v0.20.0.
