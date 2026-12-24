@@ -10,17 +10,23 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-24
+
+Fixes for what lost files, used too much memory or gave a wrong result, mostly without an error. Testing the beta of v0.20 found them.
+
+**Before you upgrade.** Two fixes can need a change in your app: an `outDir` that holds your project or its sources (such as `.`) now stops the build, and a prop without a value is `true` instead of an empty string. The first two items say what to do.
+
 ### Fixed
 
+- **`sokudo build` never writes over your sources** ([#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168)). With an `outDir` that is or holds the project, `srcDir` or the pages, such as `./src` or `.`, it wrote the site between your files, and replaced an `index.html` or `manifest.json` of yours. It now stops before it writes anything, as `sokudo clean` did. **If you build into the project folder on purpose**, set `outDir` to a folder of its own and publish that one. When `outDir` and `publicDir` are the same folder, a warning says so, and the files in it are no longer reported as "not copied".
+- **A prop without a value is `true`** ([#163](https://github.com/iam-mrkeyboard/pulse-js/issues/163)). `<Card featured />` gave the component an empty string, which counts as false. **If a component of yours relies on that** (`props.featured === ''`), check for `true`. `featured=""` is still an empty string.
+- **Two page files with one address give a warning** ([#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158)), such as `docs.pulse` and `docs/index.pulse`. Both were built, and one replaced the other without a word. The build now names both and builds `docs/index.pulse`, the one that `sokudo dev` shows, whatever order the files are found in.
 - **`sokudo build` and `sokudo dev` no longer keep the code of every page they rendered** ([#151](https://github.com/iam-mrkeyboard/pulse-js/issues/151)). A build of 4,801 pages needs at most 463 MB instead of 974 MB, and the dev server stays at 125 MB after 600 requests instead of growing to 268 MB. The built files are the same.
 - **`bind:value` on a `<select>` keeps numbers** ([#167](https://github.com/iam-mrkeyboard/pulse-js/issues/167)). Choosing `<option value={3}>` put the text `'3'` in the signal, so `size() === 3` was false. Options with text, such as `value="3"`, still give text.
 - **Spaces next to every inline element are kept** ([#148](https://github.com/iam-mrkeyboard/pulse-js/issues/148)). `<output>1</output> left` showed as "1left". The compiler knew `<span>`, `<b>` and others, and now also `<output>`, `<del>`, `<ins>`, `<progress>`, `<meter>`, `<video>`, `<picture>`, `<iframe>`, custom elements and the rest of them.
-- **A prop without a value is `true`** ([#163](https://github.com/iam-mrkeyboard/pulse-js/issues/163)). `<Card featured />` gave the component an empty string, which counts as false. **If a component of yours relies on that** (`props.featured === ''`), check for `true`. `featured=""` is still an empty string.
 - **A wrong value in `sokudo.config.ts` gives a warning** ([#164](https://github.com/iam-mrkeyboard/pulse-js/issues/164)) that names the allowed ones. `compress: 'zstd'` turned compression off without a word, and now the default is used. Unknown options in `inlineCSS`, and a `csp` that is not a policy, are named too.
 - **`onCleanup` in a component no longer prints a false warning** ([#153](https://github.com/iam-mrkeyboard/pulse-js/issues/153)), "onCleanup called outside a root or effect", for every page the server renders. It appeared on Bun 1.4.
 - **`process.env.NODE_ENV` is the same on the server and in the browser**: `production` in a build, `development` in `sokudo dev`. The server's value depended on the version of Bun. On Bun 1.5, `sokudo dev` shows the server's warnings again, such as a duplicate `key` in a `<List>`.
-- **Two page files with one address give a warning** ([#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158)), such as `docs.pulse` and `docs/index.pulse`. Both were built, and one replaced the other without a word. The build now names both and builds `docs/index.pulse`, the one that `sokudo dev` shows, whatever order the files are found in.
-- **`sokudo build` never writes over your sources** ([#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168)). With an `outDir` that is or holds the project, `srcDir` or the pages, such as `./src` or `.`, it wrote the site between your files, and replaced an `index.html` or `manifest.json` of yours. It now stops before it writes anything, as `sokudo clean` did. **If you build into the project folder on purpose**, set `outDir` to a folder of its own and publish that one. When `outDir` and `publicDir` are the same folder, a warning says so, and the files in it are no longer reported as "not copied".
 
 ## [0.20.1] - 2026-12-24
 
@@ -555,7 +561,8 @@ Reconstructed from blog post *Sokudo v0.6 Initial*.
 Only **v0.16.0** is expected to receive a Git tag when this release is cut.
 Older versions (**v0.6.0–v0.15.0**) were never tagged on this repository; compare links for them are omitted.
 
-[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.2...HEAD
+[0.20.2]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.18.0...v0.19.0

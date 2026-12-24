@@ -1,6 +1,6 @@
 {
   "name": "create-sokudo",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "description": "Scaffold a new Sokudo app (`bun create sokudo my-app`).",
   "type": "module",
   "license": "MIT",
