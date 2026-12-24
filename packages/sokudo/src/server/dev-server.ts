@@ -49,7 +49,7 @@ export class DevServer {
     this.watcher = new FileWatcher();
     this.compiler = new ComponentCompiler(config);
     // SSR needs compiler
-    this.ssr = new SSRRenderer(config, this.compiler);
+    this.ssr = new SSRRenderer(config, this.compiler, 'development');
     this.safeCompiler = new SafeCompiler(this.compiler);
   }
 
@@ -169,6 +169,10 @@ export class DevServer {
         const indexPath = path.join(pagesDir, cleanPath, 'index.pulse');
         const indexFile = Bun.file(indexPath);
         if (await indexFile.exists()) {
+          if (await Bun.file(pagePath).exists()) {
+            const [hidden, shown] = [pagePath, indexPath].map((name) => path.relative(this.config.root, name));
+            logEvent(pathname, `${hidden} is not shown, because ${shown} has the same address. Rename one of them.`, 'error');
+          }
           pagePath = indexPath;
         }
       }
