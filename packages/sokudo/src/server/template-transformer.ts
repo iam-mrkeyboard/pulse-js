@@ -273,7 +273,10 @@ export class TemplateTransformer {
         }
         // The child puts the class on an element of its own, where rules of this component must reach it.
         const suffix = key === 'class' && scopeClass ? ` ${scopeClass}` : '';
-        if (typeof val !== 'string' || isBraced(val)) {
+        if (node.bare?.has(key) && key !== 'class') {
+          // <Card featured /> is <Card featured={true} />.
+          props.push({ name: key, code: 'true' });
+        } else if (typeof val !== 'string' || isBraced(val)) {
           const code = compile(expressionIn(val, node)!, scope, /^on[A-Z]/.test(key) ? 'callback' : 'value');
           props.push({ name: key, code: suffix ? `((name) => name && name + "${suffix}")(${code})` : code });
         } else {

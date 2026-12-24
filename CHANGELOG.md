@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **A prop without a value is `true`** ([#163](https://github.com/iam-mrkeyboard/pulse-js/issues/163)). `<Card featured />` gave the component an empty string, which counts as false. **If a component of yours relies on that** (`props.featured === ''`), check for `true`. `featured=""` is still an empty string.
+
 ## [0.20.1] - 2026-12-24
 
 One fix, for pages written as a complete HTML document. Nothing to change when you upgrade, and pages without these tags build to the same files as with v0.20.0.
