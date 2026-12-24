@@ -1,6 +1,6 @@
 # 0020 State is plain JavaScript, without signals
 
-**Status** Proposed (2026-12-24). The owner decides after the official benchmark, see [before accepting](#before-accepting). It would replace [0002](0002-signals-and-direct-dom-updates.md) and [0015](0015-reactive-core.md), and the parts of [0018](0018-scripts-as-javascript.md) about signals.
+**Status** Proposed (2026-12-24). Not ready to accept: in the official benchmark, updating rows is 7% slower than v0.20.2, and the limit is 5%. See [before accepting](#before-accepting). It would replace [0002](0002-signals-and-direct-dom-updates.md) and [0015](0015-reactive-core.md), and the parts of [0018](0018-scripts-as-javascript.md) about signals.
 
 ## Context
 
@@ -36,25 +36,44 @@ All eight reactive functions of Sokudo have Solid 1 names, and a component reads
 
 ## Measured
 
-A prototype of the compiler and the runtime, against v0.20.2. 2026-12-24, laptop on battery, Chrome headless, medians, both versions in turn. The prototype is not in the repository.
+A prototype of the compiler and the runtime. It is not in the repository.
+
+**The official benchmark.** 2026-12-24, Intel i5-5300U on mains power, Linux, Chrome 159.0.8154.112 headless, [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) at `b1b9f73`, set up as in [release testing](../development/release-testing.md). Three rounds of 5 runs per test (15 for select). The range says where the real difference is with 95% certainty.
+
+| Test, median ms | Vanilla JS | v0.20.2 | Prototype | Solid 2.0.6 | Prototype against v0.20.2 | Range |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Create 1,000 rows | 122.8 | 130.5 | 129.8 | 130.2 | −0.5% | −2.0 to 1.1% |
+| Replace all rows | 132.5 | 141.8 | 140.3 | 148.8 | −1.1% | −2.9 to 0.6% |
+| Update every 10th row | 64.5 | 67.3 | 72.1 | 72.1 | **+7.1%** | 2.8 to 8.9% |
+| Select a row | 15.5 | 16.1 | 16.9 | 17.0 | **+5.0%** | 1.9 to 8.8% |
+| Swap two rows | 74.4 | 78.6 | 81.7 | 80.9 | +3.9% | 1.8 to 6.4% |
+| Remove a row | 63.1 | 67.5 | 68.5 | 68.4 | +1.5% | −1.0 to 5.1% |
+| Create 10,000 rows | 1266.5 | 1366.4 | 1335.8 | 1359.6 | −2.2% | −4.1 to −1.0% |
+| Append 1,000 rows | 133.6 | 148.0 | 139.3 | 147.2 | −5.9% | −8.5 to −4.0% |
+| Clear all rows | 42.7 | 44.0 | 46.8 | 48.8 | **+6.4%** | −1.9 to 9.1% |
+| **Geometric mean** | **1.00×** | **1.06×** | **1.08×** | **1.10×** | **+1.5%** | 0.2 to 2.3% |
+
+| | Vanilla JS | v0.20.2 | Prototype | Solid 2.0.6 |
+| --- | ---: | ---: | ---: | ---: |
+| Memory, page ready | 0.57 MB | 0.60 MB | 0.59 MB | 0.68 MB |
+| Memory, 1,000 rows | 1.86 MB | 2.50 MB | 2.08 MB | 2.88 MB |
+| Memory, rows cleared | 0.65 MB | 0.78 MB | 0.72 MB | 1.17 MB |
+| Script, compressed | 2.5 KB | 4.8 KB | 4.3 KB | 19.8 KB |
+
+- **Creating rows costs less.** Our own code takes 13 to 26% less time, because there are no signals to make.
+- **Small changes cost more,** because the page looks for what changed. In the update test our own code goes from 3.8 to 6.1 ms, for 16 updates.
+- **Still ahead of Solid 2** by 1.9% (0.8 to 2.8%).
+
+**Our own tests.** Same day and laptop, on battery, 4× slower processor, script only, medians.
 
 | | v0.20.2 | Prototype |
 | --- | --- | --- |
-| Memory per row | 814 B | 367 B |
-| Create 1,000 rows, script | 9.5 ms | 9.0 ms |
-| Add 1,000 rows, script | 10.1 ms | 8.7 ms |
-| Remove a row, script | 0.7 ms | 0.4 ms |
-| Swap two rows, script | 0.5 ms | 0.4 ms |
-| Clear 1,000 rows, script | 13.3 ms | 13.7 ms |
-| Update every 10th of 1,000 rows, script | 0.6 ms | **0.8 ms** |
-| Select a row, script | 0.1 ms | **0.2 ms** |
-| Select one of 10,000 rows, 4× slower processor | 0.2 ms | **1.1 ms** |
-| Change a counter next to 10,000 rows, 4× slower processor | 0.2 ms | **0.5 ms** |
-| Start a page with 1,000 server rows, 4× slower processor | 67 ms | 63 ms |
-| Benchmark app, gzip | 5,165 B | 4,593 B |
+| Select one of 10,000 rows | 0.2 ms | **1.1 ms** |
+| Change a counter next to 10,000 rows | 0.2 ms | **0.5 ms** |
+| Start a page with 1,000 server rows | 67 ms | 63 ms |
 | Docs site scripts, gzip | 20,226 B | 18,215 B |
 
-Rows in bold are slower. Without the skipping, the counter next to 10,000 rows took 8 ms.
+Without the skipping, the counter next to 10,000 rows took 8 ms.
 
 **Correctness.**
 
@@ -71,6 +90,10 @@ Rows in bold are slower. Without the skipping, the counter next to 10,000 rows t
 | [Marko 6](https://unpkg.com/marko@6.3.31/cheatsheet.md) | Its `<const>` follows too. State must never be changed in place. |
 | [Gea](https://geajs.com/) | Changing in place works, through a [Proxy](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy), and the Proxy is not the same object as the one in it. |
 | [Angular](https://angular.dev/guide/zoneless) | It moved away from checking the page after everything, because its library patches browser functions and checks too often. Here the compiler places the checks. |
+
+## Alternative: the same syntax on signals
+
+`let` and a `const` that follows can also compile to the signals of today. A first prototype did that. It was about as fast as v0.20 in a short test on battery, and the docs site behaved the same, with scripts of 18,334 B. But `homes.push(home)` and `home.saved = true` do not update the page there, as in Svelte 4. So the syntax can be decided apart from what runs underneath, except for changes in place.
 
 ## Limits
 
@@ -89,6 +112,6 @@ Rows in bold are slower. Without the skipping, the counter next to 10,000 rows t
 
 ## Before accepting
 
-1. The official js-framework-benchmark on mains power, against v0.20.2 and Solid 2. If a test is more than 5% slower than v0.20.2, fix it or keep signals.
+1. Updating every 10th row, selecting a row and clearing rows are at most 5% slower than v0.20.2 in the official benchmark. If that does not work, use the alternative above.
 2. Shared state and effects work in the prototype, with the same random test.
 3. TypeScript types a component without extra annotations.
