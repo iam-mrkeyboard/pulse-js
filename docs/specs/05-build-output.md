@@ -47,6 +47,7 @@ dist/
 | BLD-FR-8 | A page with dynamic segments (`[slug].pulse`) produces one HTML file per path its `paths()` returns. | Planned for 1.0: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
 | BLD-FR-9 | Interactive pages load only the code of their islands. | Planned for 1.0: [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
 | BLD-FR-11 | When two page files have the same address (`docs.pulse` and `docs/index.pulse`), the one in the folder is built and shown in development, and a warning names both. | Met (v0.20.2), [#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158) |
+| BLD-FR-10 | A build whose `outDir` is or holds the project, `srcDir` or the pages stops before it writes anything. When it is also `publicDir`, the build works and warns. | Met (v0.20.2), [#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168) |
 
 ## Options
 

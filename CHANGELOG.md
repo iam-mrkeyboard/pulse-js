@@ -13,6 +13,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 ### Fixed
 
 - **Two page files with one address give a warning** ([#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158)), such as `docs.pulse` and `docs/index.pulse`. Both were built, and one replaced the other without a word. The build now names both and builds `docs/index.pulse`, the one that `sokudo dev` shows, whatever order the files are found in.
+- **`sokudo build` never writes over your sources** ([#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168)). With an `outDir` that is or holds the project, `srcDir` or the pages, such as `./src` or `.`, it wrote the site between your files, and replaced an `index.html` or `manifest.json` of yours. It now stops before it writes anything, as `sokudo clean` did. **If you build into the project folder on purpose**, set `outDir` to a folder of its own and publish that one. When `outDir` and `publicDir` are the same folder, a warning says so, and the files in it are no longer reported as "not copied".
 
 ## [0.20.1] - 2026-12-24
 

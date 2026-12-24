@@ -22,6 +22,7 @@ import type {
   CompilationContext,
   PageManifest,
 } from './types';
+import { isPublicDir, ownFilesIn } from './out-dir';
 import { VERSION } from '../version';
 
 /** A page's CSS: a linked file, or text for a <style> element and its CSP hash. */
@@ -66,6 +67,15 @@ export class SokudoBundler {
     const startTime = Date.now();
     const errors: any[] = [];
     const warnings: any[] = [];
+
+    const { outDir } = this.ctx.config, own = ownFilesIn(this.ctx.config);
+    if (own) {
+      errors.push({ file: 'Config', message: `outDir is ${this.outDir()}, which holds ${own}, so nothing was built. Use a folder of its own, such as ./dist.` });
+      return { success: false, manifest: this.ctx.output, errors, warnings, notes: this.notes, duration: 0 };
+    }
+    if (isPublicDir(this.ctx.config)) {
+      warnings.push({ file: 'Config', message: `outDir and publicDir are both ${outDir}, so the build can overwrite your files there. Set publicDir to another folder, such as ./static.` });
+    }
 
     try {
       this.progress.start('Reading components');
@@ -328,6 +338,7 @@ export class SokudoBundler {
 
   /** Copy public/ to the root of the output. Returns a warning for each file the build has its own version of. */
   private copyPublicFiles(): string[] {
+    if (isPublicDir(this.ctx.config)) return [];
     const from = path.resolve(this.ctx.config.root, this.ctx.config.publicDir), warnings: string[] = [];
     for (const name of publicFiles(from)) {
       const to = path.join(this.outDir(), name);
@@ -376,6 +387,8 @@ export class SokudoBundler {
         const abs = path.resolve(out, rel);
         // Never leave outDir, whatever the record says.
         if (!abs.startsWith(out + path.sep)) continue;
+        // In a folder that is also publicDir, these are the user's own.
+        if (copied.includes(rel) && isPublicDir(this.ctx.config)) continue;
         // A _headers file the user took over is theirs, even if an older build wrote it. Not a copy from public/.
         if (rel === '_headers' && !copied.includes(rel) && !this.ownsHeaders(abs)) continue;
         candidates.push(abs);
