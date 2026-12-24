@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
+import { holds, ownFilesIn } from '../bundler/out-dir';
 import { createDefaultConfig, type SokudoConfig } from '../bundler/types';
 import { title } from '../terminal';
 import { VERSION } from '../version';
@@ -47,9 +48,8 @@ async function loadConfig(configPath?: string): Promise<SokudoConfig> {
 
 function cleanCommand(config: SokudoConfig) {
   const outDir = path.resolve(config.root, config.outDir);
-  for (const [folder, what] of [[config.root, 'the whole project'], [config.srcDir, 'srcDir'], [config.pages.dir, 'the pages'], [config.publicDir, 'publicDir']]) {
-    if (!path.relative(outDir, path.resolve(config.root, folder)).startsWith('..')) throw new UsageError(`outDir is ${outDir}, which holds ${what}, so it was not deleted.`);
-  }
+  const own = ownFilesIn(config) ?? (holds(outDir, path.resolve(config.root, config.publicDir)) ? 'publicDir' : undefined);
+  if (own) throw new UsageError(`outDir is ${outDir}, which holds ${own}, so it was not deleted.`);
   for (const folder of [config.outDir, '.sokudo']) fs.rmSync(path.resolve(config.root, folder), { recursive: true, force: true });
   console.log(`  ${pc.green('✓')} Deleted ${config.outDir} and .sokudo`);
 }
