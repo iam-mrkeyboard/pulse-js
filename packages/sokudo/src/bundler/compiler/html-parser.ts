@@ -10,6 +10,8 @@ export interface ParsedNode {
   type: 'element' | 'text' | 'comment' | 'expression';
   tag?: string;
   attributes?: Map<string, string | ParsedExpression>;
+  /** Attributes without a value, as in <input disabled>. In `attributes` they are ''. */
+  bare?: Set<string>;
   children?: ParsedNode[];
   content?: string;
   raw?: string;
@@ -159,8 +161,8 @@ export class HTMLParser {
     const start = this.pos, at = this.indent + start;
     const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = tag.toLowerCase();
     this.pos += tag.length + 1;
-    const attributes = this.parseAttributes(tag, start);
-    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, children });
+    const bare = new Set<string>(), attributes = this.parseAttributes(tag, start, bare);
+    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, children });
     if (this.peek(2) === '/>') {
       this.pos += 2;
       return element([]);
@@ -200,7 +202,7 @@ export class HTMLParser {
   }
 
   /** Attributes up to the `>` or `/>` of a tag that begins at `start`. */
-  private parseAttributes(tag: string, start: number): Map<string, string | ParsedExpression> {
+  private parseAttributes(tag: string, start: number, bare: Set<string>): Map<string, string | ParsedExpression> {
     const attributes = new Map<string, string | ParsedExpression>();
     for (;;) {
       this.skipWhitespace();
@@ -219,11 +221,13 @@ export class HTMLParser {
       this.skipWhitespace();
       if (this.peek(1) !== '=') {
         attributes.set(name, '');
+        bare.add(name);
         continue;
       }
       this.pos++;
       this.skipWhitespace();
       attributes.set(name, this.parseAttributeValue(name));
+      bare.delete(name);
     }
   }
 
