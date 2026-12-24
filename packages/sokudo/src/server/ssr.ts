@@ -142,7 +142,8 @@ export interface RenderedPage {
 }
 
 export class SSRRenderer {
-  constructor(private config: SokudoConfig, private compiler: ComponentCompiler) { }
+  /** `mode` is what a page reads from process.env.NODE_ENV, as in the browser. Bun's own choice depends on its version. */
+  constructor(private config: SokudoConfig, private compiler: ComponentCompiler, private mode: 'development' | 'production' = 'production') { }
 
   /**
    * Strict style-src CSP: move style attributes the render produced (style
@@ -172,6 +173,7 @@ export class SSRRenderer {
         format: 'esm',
         external: ['bun:test', 'lightningcss', 'acorn', 'estree-walker'],
         sourcemap: 'none',
+        define: { 'process.env.NODE_ENV': JSON.stringify(this.mode) },
         metafile: true,
         plugins: [sokudoPlugin(this.compiler)],
       });

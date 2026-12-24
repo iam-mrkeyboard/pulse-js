@@ -73,7 +73,7 @@ The script runs once per component instance. The template reads its top-level na
 | --- | --- | --- |
 | SFC-FR-40 | `onEvent={handler}` (any case, for example `onClick`, `onclick`, `onKeydown`) attaches a handler for that DOM event. The handler gets the event. `this` in the handler's own code is the element, as in plain HTML. Inside a `<List>` row it also gets the row item, the index and the parent rows. | Met (`this`: unreleased) |
 | SFC-FR-41 | A handler sees the same propagation as a native listener: `stopPropagation()` works, handlers on ancestors run, `event.currentTarget` is the element with the handler. | Met (v0.19) |
-| SFC-FR-42 | `bind:value={signal}` and `bind:checked={signal}` keep a form control and a signal in sync both ways, in rows and Show branches too. `type="number"` and `type="range"` give a number, or `null` when empty. What the visitor typed before the script ran is kept. | Met (v0.19) |
+| SFC-FR-42 | `bind:value={signal}` and `bind:checked={signal}` keep a form control and a signal in sync both ways, in rows and Show branches too. `type="number"` and `type="range"` give a number, or `null` when empty. A `<select>` gives a number when the chosen option has one (`<option value={2}>`, v0.20.2). What the visitor typed before the script ran is kept. | Met (v0.19) |
 | SFC-FR-43 | `bind:` on something that is not a signal, or on a field or property it cannot work with, fails the build and says what to use instead. | Met (v0.19) |
 
 ## Primitives: `<List>` and `<Show>`
@@ -108,6 +108,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-63 | Children passed between a component's tags render where the component puts `<slot />`. Named slots are supported. | Partly met: one `<slot />`, or `{props.children}`, works (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)). Named slots are missing |
 | SFC-FR-64 | Props destructured with `const` stay reactive, with defaults, renames, nested patterns and `...rest`. With `let` they are copies. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-65 | A component works inside `<table>`, `<ul>`, `<select>` and other elements with restricted content. A component in a place where a browser would move its elements fails the build. | Met (v0.20, [0019](../decisions/0019-no-wrapper-elements.md)) |
+| SFC-FR-68 | A prop without a value is `true`: `<Card featured />` is `<Card featured={true} />`. `featured=""` is an empty string, and `class` without a value adds no class. | Met (v0.20.2), [#163](https://github.com/iam-mrkeyboard/pulse-js/issues/163) |
 | SFC-FR-67 | A component is the markup in its template. No element is added around it, and it can have any number of elements at the top, text, or nothing. | Met (v0.20, [0019](../decisions/0019-no-wrapper-elements.md)) |
 | SFC-FR-66 | Props are declared once, with types in TypeScript components (`defineProps<Props>()`, proposal). The object form (`const props = { label: { type: String } }`) keeps working until a decision record retires it. | Proposed for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 
