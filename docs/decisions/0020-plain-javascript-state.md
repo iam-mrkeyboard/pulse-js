@@ -59,8 +59,9 @@ The question is what is best in some years, not what is quickest to build. Two p
 | Memory, 1,000 rows | 2.50 MB | 2.08 MB | 2.08 MB |
 | Memory, rows cleared | 0.78 MB | 0.77 MB | 0.72 MB |
 | Benchmark app, brotli | 4.6 KB | **5.6 KB** | 4.1 KB |
-| Docs site scripts, gzip | 20.2 KB | 20.1 KB | 18.2 KB |
-| Counter page, gzip | 2,914 B | **3,139 B** | not measured |
+| Docs site scripts, gzip | 20.2 KB | 20.0 KB | 18.2 KB |
+| Counter page, gzip | 2,914 B | 2,946 B | not measured |
+| Whole runtime, gzip | 5,580 B | **7,556 B** | not measured |
 
 Script time of one click, median of 9 page loads with 200 clicks each, on mains. The times of one version differ from one page load to the next (12 to 17 µs for the counter today, 15 to 32 µs with hidden signals). Memory comes from [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) at `b1b9f73`. All on 2026-12-26, except the docs site without signals (2026-12-24), Intel i5-5300U, Linux, Chrome 159. Part of the memory gain is the app itself: today's makes a signal for every row label, and the new one does not need to.
 
@@ -85,6 +86,8 @@ No signals wins on size. That is its real advantage, and the price of keeping si
 
 Total time, four rounds of 5 runs each (15 for select), with a 95% range by resampling. The two versions ran on the same laptop, each in turn with vanilla JavaScript, v0.20.2 on 2026-12-25 and hidden signals on 2026-12-26. They were not in one run, so small differences between them mean little. No signals, on an earlier day, was 1.5% slower than v0.20.2 (0.2 to 2.3%).
 
+The benchmark ran before the last changes, which made the counter page smaller. A short test of four of its clicks showed no difference in speed after them.
+
 What made the difference helps every long list:
 
 - An empty list is moved to where it already is before it is filled, with `moveBefore`. Chrome then keeps the rows in memory in the order of the page, and what it does with them later is faster. Focus, scroll position, animations and open popovers stay. Browsers without `moveBefore` skip it.
@@ -94,14 +97,14 @@ What made the difference helps every long list:
 
 **Correctness of hidden signals.** Everything ran on the last version of the prototype, which is not in the repository.
 
-- Random pages in Chrome, where the template, the state and the handlers are all random, with shared state, `if`, `else`, lists and `when`: 60 pages and 4,200 clicks on the last version, with no mistake. In the 19,011 times `when` ran, it never ran without a change, missed one or saw an old value.
-- Random changes to objects that point at each other: 52,240, and `when` never missed one. It ran once too often when two changes in one event cancelled each other out.
-- One page with everything on it, and random actions: 31 programs and 4,650 steps, no mistake.
+- Random pages in Chrome, where the template, the state and the handlers are all random, with shared state, `if`, `else`, lists and `when`: 60 pages and 4,440 clicks on the last version, with no mistake. In the 19,244 times `when` ran, it never ran without a change, missed one or saw an old value.
+- Random changes to objects that point at each other: 31,520, and `when` never missed one. In longer runs it ran once too often, when two changes in one event cancelled each other out.
+- One page with everything on it, and random actions: 29 programs and 4,350 steps, no mistake.
 - One list of up to 1,000 rows against a plain model: 2,500 random clicks, no mistake.
-- Random scripts against the same code as plain JavaScript: 4,089 programs, no difference.
+- Random scripts against the same code as plain JavaScript: 5,427 programs, no difference.
 - The docs site: 59 actions on 8 pages, all the same as before.
 - Versions broken on purpose were caught. One of them, where a list is built and shown in the same loop, only by a test written for it and not by the random ones.
-- Our own tests: 400 of 403 pass. One expects the "not a signal" warning, which has nothing left to warn about. One is the size limit of the counter page. One loads two copies of the runtime in one document, where the page follows a moment after the click, still before it is painted.
+- Our own tests: 400 of 403 pass. One expects the "not a signal" warning, which has nothing left to warn about. One is the size of the runtime: the counter page is within its limit, and the whole runtime is not, 7,556 B with a limit of 5,750 B. One loads two copies of the runtime in one document, where the page follows a moment after the click, still before it is painted.
 
 ## What Svelte learned
 
@@ -143,6 +146,6 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 ## Before accepting
 
 1. No test of the official benchmark is more than 5% slower than v0.20.2. This holds now, measured through vanilla JavaScript: the largest differences are 2.2% (clear) and 1.6% (select).
-2. Shared state on a real server, where pages wait for data, keeps visitors apart. So far this is tested with three visits at once in one process, and not in the server itself.
+2. ~~Shared state keeps visitors apart on the server.~~ Done: the build and the dev server start each page with fresh code. 160 requests to four pages that change shared state, 40 at a time, got only their own. There is no server yet that renders for each visitor in production. When there is one, this must be tested on it.
 3. TypeScript types a component without extra annotations.
-4. The counter page is back under its size limit, or the limit is raised for a reason.
+4. The limit of the whole runtime is raised for a reason, or the runtime gets smaller. A page gets only the parts it uses. `when` with what it needs is the largest new part, and the list code grew.
