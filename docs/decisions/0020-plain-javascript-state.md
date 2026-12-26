@@ -104,7 +104,7 @@ What made the difference helps every long list:
 - Random scripts against the same code as plain JavaScript: 5,427 programs, no difference.
 - The docs site: 59 actions on 8 pages, all the same as before.
 - Versions broken on purpose were caught. One of them, where a list is built and shown in the same loop, only by a test written for it and not by the random ones.
-- Our own tests: 401 of 403 pass. One expects the "not a signal" warning, which has nothing left to warn about. One loads two copies of the runtime in one document, where the page follows a moment after the click, still before it is painted.
+- Our own tests: 469 of 471 pass, 68 of them new for TypeScript. One expects the "not a signal" warning, which has nothing left to warn about. One loads two copies of the runtime in one document, where the page follows a moment after the click, still before it is painted.
 
 ## What Svelte learned
 
@@ -115,7 +115,7 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 | What a function reads is not seen, so a value stays old | Solved. The first prototype had this bug too. It is in the random test now. |
 | It is hard to tell what is reactive | Better. There is one rule for every `let`, and `push` works. |
 | `let` works only at the top of a component, and `.js` files need stores | Mostly solved. The same `let` works in a `.pulse` file that other files import. In a `.js` file, a change is seen when an event of the page causes it, and not when it comes later by itself. |
-| It does not fit TypeScript | Should fit, because `count` is a number. Not tested. |
+| It does not fit TypeScript | Solved. `count` is a number, and types work in the template too: see [TypeScript](#typescript). |
 
 ## How it compares to others
 
