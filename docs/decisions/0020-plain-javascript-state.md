@@ -1,0 +1,165 @@
+# 0020 State is plain JavaScript, and signals are hidden
+
+**Status** Proposed (2026-12-24). Ready to decide: see [before accepting](#before-accepting). It would change what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
+
+## Context
+
+All eight reactive functions of Sokudo have Solid 1 names, and a component reads like a Solid component. The project is not meant to copy another framework, and writing signals by hand brings problems of its own:
+
+- State needs special functions: `createSignal`, `createMemo`, `createSelector`, `batch`.
+- Changing data in place does nothing. `todos.push(todo)` needs `setTodos([...todos, todo])`.
+- `count * 2` is a type error in TypeScript, because the type of `count` is a function. So this must be settled before TypeScript support ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)).
+
+## Decision
+
+```html
+<script>
+  import { user } from '../state/session.pulse';
+  let query = '';
+  let homes = [];
+  const saved = homes.filter((home) => home.saved).length;
+
+  when(query, async (text, signal) => {
+    homes = await search(text, signal);
+  });
+</script>
+
+<input bind:value={query} />
+<p if={homes.length === 0}>No homes found</p>
+<p else>{user.name} saved {saved}</p>
+<List each={homes} as="home" key={home.id}>
+  <button onClick={() => home.saved = !home.saved}>{home.title}</button>
+</List>
+```
+
+- **State is a `let`.** Assign to it, or change what is in it: `home.saved = true`, `homes.push(home)`.
+- **A `const` made from state follows it,** also when a function it calls reads the state. For a copy that stays as it is, write `let original = name`.
+- **`when(value, …)` does something after a change.** It names what it watches, and runs only when that is really different. It does not run at the start. What it reads inside is not followed. Its second argument is the browser's own `AbortSignal`, so a slow old answer cannot replace a new one.
+- **`if={…}`, `else if={…}` and `else` go on the element itself.** They replace `<Show when>`, which is Solid's tag.
+- **A `.pulse` file with only a `<script>` shares state.** It exports `let`, `const` and functions, and other components import, read and change them. On a server each page gets its own copy, so one visitor never sees the state of another.
+- **One event is one change.** The page follows when the handler ends, or right after a timer or `await`. So `a = 1; b = 2` draws once.
+- **One promise.** The script does what the same plain JavaScript does, and the page shows the newest data.
+- **Signals do the work, and nobody writes them.** The compiler turns a `let` that the page shows into a signal. After a change in place it adds a call that says which object changed. A list then updates only that row. There is no Proxy, so an object stays the same object.
+- **When the compiler is not sure, everything that reads objects is checked.** A mistake may cost time, but it must never show old data.
+
+## Why signals stay underneath
+
+The question is what is best in some years, not what is quickest to build. Two prototypes ran **the same source files**, one without any signals and one with hidden signals.
+
+- **A change costs what it changes, not what the page holds.** Without signals the page has to look for the change, and that grows with the page.
+- **What a function reads is known when it runs.** Without signals the compiler must find it by reading the code.
+- **The syntax is the promise, and the engine is not.** Because the same files ran on both, the engine can be replaced later without changing anyone's component. The syntax cannot.
+
+| | Today, v0.20.2 | Hidden signals | No signals |
+| --- | ---: | ---: | ---: |
+| Select one of 1,000 rows | 45 µs | 41 µs | 45 µs |
+| Select one of 10,000 rows | 19 µs | 20 µs | **130 µs** |
+| Change a counter next to 10,000 rows | 14 µs | 16 µs | 20 µs |
+| Memory, page ready | 0.60 MB | 0.55 MB | 0.59 MB |
+| Memory, 1,000 rows | 2.50 MB | 2.08 MB | 2.08 MB |
+| Memory, rows cleared | 0.78 MB | 0.77 MB | 0.72 MB |
+| Benchmark app, brotli | 4.6 KB | **5.6 KB** | 4.1 KB |
+| Docs site scripts, gzip | 20.2 KB | 20.0 KB | 18.2 KB |
+| Counter page, gzip | 2,914 B | 2,946 B | not measured |
+| Whole runtime, gzip | 5,580 B | **7,556 B** | not measured |
+
+Script time of one click, median of 9 page loads with 200 clicks each, on mains. The times of one version differ from one page load to the next (12 to 17 µs for the counter today, 15 to 32 µs with hidden signals). Memory comes from [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) at `b1b9f73`. All on 2026-12-26, except the docs site without signals (2026-12-24), Intel i5-5300U, Linux, Chrome 159. Part of the memory gain is the app itself: today's makes a signal for every row label, and the new one does not need to.
+
+No signals wins on size. That is its real advantage, and the price of keeping signals.
+
+## Measured
+
+**Hidden signals are 2.2% behind vanilla JavaScript** in js-framework-benchmark (1.7 to 2.8%). v0.20.2 is 6.3% behind (5.7 to 6.9%).
+
+| Behind vanilla JavaScript | v0.20.2 | Hidden signals | Range |
+| --- | ---: | ---: | ---: |
+| Create 1,000 rows | 6.5% | 0.5% | −0.9 to 2.5% |
+| Replace 1,000 rows | 8.2% | 2.4% | 1.6 to 3.2% |
+| Update every 10th row | 6.2% | **7.3%** | 4.6 to 9.0% |
+| Select a row | 3.9% | **5.6%** | 2.9 to 7.3% |
+| Swap two rows | 7.0% | 1.1% | −0.6 to 2.2% |
+| Remove a row | 4.9% | −2.7% | −3.8 to −0.2% |
+| Create 10,000 rows | 7.9% | 1.8% | 1.4 to 2.6% |
+| Append 1,000 rows | 11.9% | 1.1% | −0.2 to 3.2% |
+| Clear 1,000 rows | 0.6% | 2.8% | 1.3 to 6.0% |
+| All nine, geometric mean | **6.3%** | **2.2%** | 1.7 to 2.8% |
+
+Total time, four rounds of 5 runs each (15 for select), with a 95% range by resampling. The two versions ran on the same laptop, each in turn with vanilla JavaScript, v0.20.2 on 2026-12-25 and hidden signals on 2026-12-26. They were not in one run, so small differences between them mean little. No signals, on an earlier day, was 1.5% slower than v0.20.2 (0.2 to 2.3%).
+
+The benchmark ran before the last changes, which made the counter page smaller. A short test of four of its clicks showed no difference in speed after them.
+
+What made the difference helps every long list:
+
+- An empty list is moved to where it already is before it is filled, with `moveBefore`. Chrome then keeps the rows in memory in the order of the page, and what it does with them later is faster. Focus, scroll position, animations and open popovers stay. Browsers without `moveBefore` skip it.
+- Rows go straight into the page, not into a fragment first. They have no empty `class=""`, and no subscription each for `row.id === selected`.
+- A click writes the page once, when it ends. Before, reading a computed value in the middle of a handler wrote it too early, and `when` could run twice.
+- Changes to a list that a function has just made, and that nothing else can see yet, are not marked.
+
+**Correctness of hidden signals.** Everything ran on the last version of the prototype, which is not in the repository.
+
+- Random pages in Chrome, where the template, the state and the handlers are all random, with shared state, `if`, `else`, lists and `when`: 60 pages and 4,440 clicks on the last version, with no mistake. In the 19,244 times `when` ran, it never ran without a change, missed one or saw an old value.
+- Random changes to objects that point at each other: 31,520, and `when` never missed one. In longer runs it ran once too often, when two changes in one event cancelled each other out.
+- One page with everything on it, and random actions: 29 programs and 4,350 steps, no mistake.
+- One list of up to 1,000 rows against a plain model: 2,500 random clicks, no mistake.
+- Random scripts against the same code as plain JavaScript: 5,427 programs, no difference.
+- The docs site: 59 actions on 8 pages, all the same as before.
+- Versions broken on purpose were caught. One of them, where a list is built and shown in the same loop, only by a test written for it and not by the random ones.
+- Our own tests: 469 of 471 pass, 68 of them new for TypeScript. One expects the "not a signal" warning, which has nothing left to warn about. One loads two copies of the runtime in one document, where the page follows a moment after the click, still before it is painted.
+
+## What Svelte learned
+
+Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). This is the strongest argument against this proposal, so each of [its reasons](https://svelte.dev/docs/svelte/v5-migration-guide) needs an answer.
+
+| Their reason | Here |
+| --- | --- |
+| What a function reads is not seen, so a value stays old | Solved. The first prototype had this bug too. It is in the random test now. |
+| It is hard to tell what is reactive | Better. There is one rule for every `let`, and `push` works. |
+| `let` works only at the top of a component, and `.js` files need stores | Mostly solved. The same `let` works in a `.pulse` file that other files import. In a `.js` file, a change is seen when an event of the page causes it, and not when it comes later by itself. |
+| It does not fit TypeScript | Solved. `count` is a number, and types work in the template too: see [TypeScript](#typescript). |
+
+## How it compares to others
+
+| | What is different here |
+| --- | --- |
+| [Imba](https://imba.io/guides/rendering.md) | It renders everything again after an event, and async changes need `imba.commit`. |
+| [Marko 6](https://unpkg.com/marko@6.3.31/cheatsheet.md) | Its `<const>` follows too. State must never be changed in place. |
+| [Gea](https://geajs.com/) | Changing in place works, through a [Proxy](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy), and the Proxy is not the same object as the one in it. |
+| Solid, Vue, Angular | Signals or refs are part of what people write. |
+
+## Limits
+
+- **`createEffect` stays for what must follow everything it reads.** It should be needed rarely. In it, `log.push(text)` leaves the page old, and in `when` it works.
+- **`when` compares.** For one list that it watches directly, only the changed object is looked at: 0.05 ms with 10,000 rows. For a value that is made anew each time, such as `homes.filter(…)`, everything is compared: 6.7 ms with 10,000 rows in Bun.
+- **Selecting in a long list is slower at first.** With 10,000 rows, the first 40 selections after the list changed take 0.3 to 0.5 ms each, and 0.1 to 0.2 ms in v0.20.2. After that there is an index, and both take 20 µs. Making the index costs as much as looking through the rows about 40 times.
+- **What is started does not follow.** `const timer = setInterval(save, delay)` runs once. It is a rule for `setTimeout`, `setInterval`, `requestAnimationFrame`, `fetch` and most `new`, and not for a function of your own that starts something.
+- **The words are not new.** Vue has `watch` and `v-if`, and MobX has a `when` that works differently. The names can still change.
+- **One changed object wakes everything that reads objects.** A sorted copy of 10,000 items is made again after any change in place. Following each object by itself would solve this, and can come later without a change of syntax.
+- **Not faster to load.** First paint depends on CSS, images and the server, which are in v0.22 and v0.23.
+
+## Consequence
+
+- Every component changes. A script converted the docs site, the examples and the template, and can ship as a command.
+- It is a breaking change, so it needs a minor release with a migration note ([0013](0013-versioning-before-1-0.md)). Old components keep working on the same runtime, so both can work for one release.
+- It belongs before #68 in v0.21. That milestone already has 17 issues, so others must move out.
+- `<List>` and `bind:` stay as they are. `<Show>` keeps working for one release.
+
+## TypeScript
+
+`<script lang="ts">` accepts types in the script and in the template. With plain state, TypeScript already knows most of it: `let count = 0` is a number, and `count * 2` is right.
+
+- **The build takes the types out and moves nothing.** Types become spaces, so errors keep their line and column. The parser is acorn, which the compiler already uses, with one plugin (MIT) that is bundled. `enum`, `namespace` and other TypeScript that makes code of its own fail the build, with what to write instead.
+- **`sokudo check` finds type errors, also in the template.** It runs [tsrs](https://github.com/oxc-project/tsrs), the TypeScript 7 checker in Rust, on a copy of each component. After `if={user}`, `user` is not null in that element, and in its event handlers too.
+- **`interface Props` types `props`.** Nothing else is needed. `<Card>` is then checked where it is used.
+- **A file without `lang="ts"` is not checked.**
+- **tsrs and not `tsc`.** Its output was the same byte for byte in five projects, one with 3,830 errors. It is 2 to 3 times faster (0.08 s and 0.21 s for the 40 mistakes below) and uses less memory (43 and 62 MB). It is a project of the Oxc team, stable since 2026-12-18, so it is young. It takes the same options as `tsc`, so going back is a change of one line. An app installs it as a development dependency (43 MB). It is not needed to build. [ts-rust](https://github.com/pingdotgg/ts-rust) gave the same output and is a little faster, but calls itself an early release.
+
+Measured on 2026-12-26: 1,074 TypeScript files of other packages lose their types exactly as with Bun's own transpiler. All 110 `.pulse` files compile to the same code with and without `lang="ts"`. A small app with shared state, a list, conditions and components has no errors, and each of 40 mistakes planted in it is reported at its place. Types cost 0.7 ms for each file in a build.
+
+Not covered: the values of an element's attributes (`<a href={5}>`), a number field that is empty, which gives `null`, and types while typing in an editor.
+
+## Before accepting
+
+1. No test of the official benchmark is more than 5% slower than v0.20.2. This holds now, measured through vanilla JavaScript: the largest differences are 2.2% (clear) and 1.6% (select).
+2. ~~Shared state keeps visitors apart on the server.~~ Done: the build and the dev server start each page with fresh code. 160 requests to four pages that change shared state, 40 at a time, got only their own. There is no server yet that renders for each visitor in production. When there is one, this must be tested on it.
+3. ~~TypeScript types a component without extra annotations.~~ Done, see [TypeScript](#typescript).
+4. ~~The limit of the whole runtime is raised for a reason, or the runtime gets smaller.~~ Decided on 2026-12-26: 7,600 B instead of 5,750 B, for `when`, changes in place and the faster lists. A page gets only the parts it uses, so the limit of the counter page stays at 2,950 B.

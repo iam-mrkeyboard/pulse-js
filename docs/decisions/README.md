@@ -23,6 +23,7 @@ These records explain why Sokudo is built the way it is. Progress on the work th
 | [0017 List updates rows in place](0017-list-updates-in-place.md) | Proposed (2026-12-22) | A changed item updates its row's values. One reactive node per row runs its simple bindings together. |
 | [0018 Scripts are JavaScript, and a signal's name is its value](0018-scripts-as-javascript.md) | Proposed (2026-12-22) | Every statement of a script runs. Scripts and templates share one rule for reading state, and what cannot work fails the build with its place. |
 | [0019 Nothing is added around a component](0019-no-wrapper-elements.md) | Proposed (2026-12-23) | A component that is one element is that element. Everything else is a range of nodes between two comments. |
+| [0020 State is plain JavaScript, and signals are hidden](0020-plain-javascript-state.md) | Proposed (2026-12-24), ready to decide | `let` is state and a `const` made from it follows. The compiler turns them into signals. `when`, `if={…}` and shared `.pulse` scripts replace effects, `<Show>` and stores. |
 
 ## Writing a record
 
