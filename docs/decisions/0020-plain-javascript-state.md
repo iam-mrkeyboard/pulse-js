@@ -52,32 +52,55 @@ The question is what is best in some years, not what is quickest to build. Two p
 
 | | Today, v0.20.2 | Hidden signals | No signals |
 | --- | ---: | ---: | ---: |
-| Select one of 1,000 rows | 43 µs | 43 µs | 41 µs |
-| Select one of 10,000 rows | 18 µs | 18 µs | **126 µs** |
-| Change a counter next to 10,000 rows | 14 µs | 21 µs | 21 µs |
+| Select one of 1,000 rows | 45 µs | 41 µs | 45 µs |
+| Select one of 10,000 rows | 19 µs | 20 µs | **130 µs** |
+| Change a counter next to 10,000 rows | 14 µs | 16 µs | 20 µs |
 | Memory, page ready | 0.60 MB | 0.55 MB | 0.59 MB |
-| Memory, 1,000 rows | 2.50 MB | 2.15 MB | 2.08 MB |
+| Memory, 1,000 rows | 2.50 MB | 2.08 MB | 2.08 MB |
 | Memory, rows cleared | 0.78 MB | 0.77 MB | 0.72 MB |
-| Benchmark app, compressed | 4.8 KB | **5.3 KB** | 4.3 KB |
-| Docs site scripts, gzip | 20,226 B | 19,484 B | 18,215 B |
-| Counter page, gzip | 2,914 B | **3,093 B** | not measured |
+| Benchmark app, brotli | 4.6 KB | **5.6 KB** | 4.1 KB |
+| Docs site scripts, gzip | 20.2 KB | 20.1 KB | 18.2 KB |
+| Counter page, gzip | 2,914 B | **3,139 B** | not measured |
 
-Script time of one click, median of 9 page loads with 200 clicks each, on battery. The counter times overlap from one page load to the next (13 to 22 and 15 to 23 µs). Memory and the benchmark app come from [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) at `b1b9f73`. All on 2026-12-24, sizes on 2026-12-25, Intel i5-5300U, Linux, Chrome 159. Part of the memory gain is the app itself: today's makes a signal for every row label, and the new one does not need to.
+Script time of one click, median of 9 page loads with 200 clicks each, on mains. The times of one version differ from one page load to the next (12 to 17 µs for the counter today, 15 to 32 µs with hidden signals). Memory comes from [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) at `b1b9f73`. All on 2026-12-26, except the docs site without signals (2026-12-24), Intel i5-5300U, Linux, Chrome 159. Part of the memory gain is the app itself: today's makes a signal for every row label, and the new one does not need to.
 
 No signals wins on size. That is its real advantage, and the price of keeping signals.
 
 ## Measured
 
-**The official speed benchmark is not finished on this version.** On an earlier one, two clean rounds were 1.3% faster than v0.20.2 overall (2.2% faster to 0.7% slower), and no test was more than 3.3% slower. That is too little to accept it on. The version without signals did run, in three rounds of 5 runs: 1.5% slower than v0.20.2 overall (0.2 to 2.3%), and 7.1% slower when updating every 10th row (2.8 to 8.9%). The limit for one test is 5%.
+**Hidden signals are 2.2% behind vanilla JavaScript** in js-framework-benchmark (1.7 to 2.8%). v0.20.2 is 6.3% behind (5.7 to 6.9%).
+
+| Behind vanilla JavaScript | v0.20.2 | Hidden signals | Range |
+| --- | ---: | ---: | ---: |
+| Create 1,000 rows | 6.5% | 0.5% | −0.9 to 2.5% |
+| Replace 1,000 rows | 8.2% | 2.4% | 1.6 to 3.2% |
+| Update every 10th row | 6.2% | **7.3%** | 4.6 to 9.0% |
+| Select a row | 3.9% | **5.6%** | 2.9 to 7.3% |
+| Swap two rows | 7.0% | 1.1% | −0.6 to 2.2% |
+| Remove a row | 4.9% | −2.7% | −3.8 to −0.2% |
+| Create 10,000 rows | 7.9% | 1.8% | 1.4 to 2.6% |
+| Append 1,000 rows | 11.9% | 1.1% | −0.2 to 3.2% |
+| Clear 1,000 rows | 0.6% | 2.8% | 1.3 to 6.0% |
+| All nine, geometric mean | **6.3%** | **2.2%** | 1.7 to 2.8% |
+
+Total time, four rounds of 5 runs each (15 for select), with a 95% range by resampling. The two versions ran on the same laptop, each in turn with vanilla JavaScript, v0.20.2 on 2026-12-25 and hidden signals on 2026-12-26. They were not in one run, so small differences between them mean little. No signals, on an earlier day, was 1.5% slower than v0.20.2 (0.2 to 2.3%).
+
+What made the difference helps every long list:
+
+- An empty list is moved to where it already is before it is filled, with `moveBefore`. Chrome then keeps the rows in memory in the order of the page, and what it does with them later is faster. Focus, scroll position, animations and open popovers stay. Browsers without `moveBefore` skip it.
+- Rows go straight into the page, not into a fragment first. They have no empty `class=""`, and no subscription each for `row.id === selected`.
+- A click writes the page once, when it ends. Before, reading a computed value in the middle of a handler wrote it too early, and `when` could run twice.
+- Changes to a list that a function has just made, and that nothing else can see yet, are not marked.
 
 **Correctness of hidden signals.** Everything ran on the last version of the prototype, which is not in the repository.
 
-- Random pages in Chrome, where the template, the state and the handlers are all random, with shared state, `if`, `else`, lists and `when`: 120 pages and 8,760 clicks, with no mistake. In the 26,727 times `when` ran, it never ran without a change, missed one or saw an old value.
-- Random changes to objects that point at each other: 49,920, and `when` never missed one. It ran once too often when two changes in one event cancelled each other out.
-- One page with everything on it, and random actions: 42 programs and 6,300 steps, no mistake.
-- Random scripts against the same code as plain JavaScript: 3,475 programs, no difference.
+- Random pages in Chrome, where the template, the state and the handlers are all random, with shared state, `if`, `else`, lists and `when`: 60 pages and 4,200 clicks on the last version, with no mistake. In the 19,011 times `when` ran, it never ran without a change, missed one or saw an old value.
+- Random changes to objects that point at each other: 52,240, and `when` never missed one. It ran once too often when two changes in one event cancelled each other out.
+- One page with everything on it, and random actions: 31 programs and 4,650 steps, no mistake.
+- One list of up to 1,000 rows against a plain model: 2,500 random clicks, no mistake.
+- Random scripts against the same code as plain JavaScript: 4,089 programs, no difference.
 - The docs site: 59 actions on 8 pages, all the same as before.
-- Versions broken on purpose were caught by each of the random tests.
+- Versions broken on purpose were caught. One of them, where a list is built and shown in the same loop, only by a test written for it and not by the random ones.
 - Our own tests: 400 of 403 pass. One expects the "not a signal" warning, which has nothing left to warn about. One is the size limit of the counter page. One loads two copies of the runtime in one document, where the page follows a moment after the click, still before it is painted.
 
 ## What Svelte learned
@@ -104,6 +127,7 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 
 - **`createEffect` stays for what must follow everything it reads.** It should be needed rarely. In it, `log.push(text)` leaves the page old, and in `when` it works.
 - **`when` compares.** For one list that it watches directly, only the changed object is looked at: 0.05 ms with 10,000 rows. For a value that is made anew each time, such as `homes.filter(…)`, everything is compared: 6.7 ms with 10,000 rows in Bun.
+- **Selecting in a long list is slower at first.** With 10,000 rows, the first 40 selections after the list changed take 0.3 to 0.5 ms each, and 0.1 to 0.2 ms in v0.20.2. After that there is an index, and both take 20 µs. Making the index costs as much as looking through the rows about 40 times.
 - **What is started does not follow.** `const timer = setInterval(save, delay)` runs once. It is a rule for `setTimeout`, `setInterval`, `requestAnimationFrame`, `fetch` and most `new`, and not for a function of your own that starts something.
 - **The words are not new.** Vue has `watch` and `v-if`, and MobX has a `when` that works differently. The names can still change.
 - **One changed object wakes everything that reads objects.** A sorted copy of 10,000 items is made again after any change in place. Following each object by itself would solve this, and can come later without a change of syntax.
@@ -118,7 +142,7 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 
 ## Before accepting
 
-1. No test of the official benchmark is more than 5% slower than v0.20.2.
+1. No test of the official benchmark is more than 5% slower than v0.20.2. This holds now, measured through vanilla JavaScript: the largest differences are 2.2% (clear) and 1.6% (select).
 2. Shared state on a real server, where pages wait for data, keeps visitors apart. So far this is tested with three visits at once in one process, and not in the server itself.
 3. TypeScript types a component without extra annotations.
 4. The counter page is back under its size limit, or the limit is raised for a reason.
