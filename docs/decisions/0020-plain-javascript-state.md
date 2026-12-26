@@ -1,6 +1,6 @@
 # 0020 State is plain JavaScript, and signals are hidden
 
-**Status** Proposed (2026-12-24). Not ready to accept: see [before accepting](#before-accepting). It would change what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
+**Status** Proposed (2026-12-24). Ready to decide: see [before accepting](#before-accepting). It would change what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
 
 ## Context
 
@@ -104,7 +104,7 @@ What made the difference helps every long list:
 - Random scripts against the same code as plain JavaScript: 5,427 programs, no difference.
 - The docs site: 59 actions on 8 pages, all the same as before.
 - Versions broken on purpose were caught. One of them, where a list is built and shown in the same loop, only by a test written for it and not by the random ones.
-- Our own tests: 400 of 403 pass. One expects the "not a signal" warning, which has nothing left to warn about. One is the size of the runtime: the counter page is within its limit, and the whole runtime is not, 7,556 B with a limit of 5,750 B. One loads two copies of the runtime in one document, where the page follows a moment after the click, still before it is painted.
+- Our own tests: 401 of 403 pass. One expects the "not a signal" warning, which has nothing left to warn about. One loads two copies of the runtime in one document, where the page follows a moment after the click, still before it is painted.
 
 ## What Svelte learned
 
@@ -143,9 +143,23 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 - It belongs before #68 in v0.21. That milestone already has 17 issues, so others must move out.
 - `<List>` and `bind:` stay as they are. `<Show>` keeps working for one release.
 
+## TypeScript
+
+`<script lang="ts">` accepts types in the script and in the template. With plain state, TypeScript already knows most of it: `let count = 0` is a number, and `count * 2` is right.
+
+- **The build takes the types out and moves nothing.** Types become spaces, so errors keep their line and column. The parser is acorn, which the compiler already uses, with one plugin (MIT) that is bundled. `enum`, `namespace` and other TypeScript that makes code of its own fail the build, with what to write instead.
+- **`sokudo check` finds type errors, also in the template.** It runs [tsrs](https://github.com/oxc-project/tsrs), the TypeScript 7 checker in Rust, on a copy of each component. After `if={user}`, `user` is not null in that element, and in its event handlers too.
+- **`interface Props` types `props`.** Nothing else is needed. `<Card>` is then checked where it is used.
+- **A file without `lang="ts"` is not checked.**
+- **tsrs and not `tsc`.** Its output was the same byte for byte in five projects, one with 3,830 errors. It is 2 to 3 times faster (0.08 s and 0.21 s for the 40 mistakes below) and uses less memory (43 and 62 MB). It is a project of the Oxc team, stable since 2026-12-18, so it is young. It takes the same options as `tsc`, so going back is a change of one line. An app installs it as a development dependency (43 MB). It is not needed to build. [ts-rust](https://github.com/pingdotgg/ts-rust) gave the same output and is a little faster, but calls itself an early release.
+
+Measured on 2026-12-26: 1,074 TypeScript files of other packages lose their types exactly as with Bun's own transpiler. All 110 `.pulse` files compile to the same code with and without `lang="ts"`. A small app with shared state, a list, conditions and components has no errors, and each of 40 mistakes planted in it is reported at its place. Types cost 0.7 ms for each file in a build.
+
+Not covered: the values of an element's attributes (`<a href={5}>`), a number field that is empty, which gives `null`, and types while typing in an editor.
+
 ## Before accepting
 
 1. No test of the official benchmark is more than 5% slower than v0.20.2. This holds now, measured through vanilla JavaScript: the largest differences are 2.2% (clear) and 1.6% (select).
 2. ~~Shared state keeps visitors apart on the server.~~ Done: the build and the dev server start each page with fresh code. 160 requests to four pages that change shared state, 40 at a time, got only their own. There is no server yet that renders for each visitor in production. When there is one, this must be tested on it.
-3. TypeScript types a component without extra annotations.
-4. The limit of the whole runtime is raised for a reason, or the runtime gets smaller. A page gets only the parts it uses. `when` with what it needs is the largest new part, and the list code grew.
+3. ~~TypeScript types a component without extra annotations.~~ Done, see [TypeScript](#typescript).
+4. ~~The limit of the whole runtime is raised for a reason, or the runtime gets smaller.~~ Decided on 2026-12-26: 7,600 B instead of 5,750 B, for `when`, changes in place and the faster lists. A page gets only the parts it uses, so the limit of the counter page stays at 2,950 B.
