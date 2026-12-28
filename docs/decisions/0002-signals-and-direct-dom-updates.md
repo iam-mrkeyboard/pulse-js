@@ -1,6 +1,6 @@
 # 0002 Signals and direct DOM updates, no virtual DOM
 
-**Status** Accepted since v0.6.0 (2025-01-15). Confirmed by measurement in v0.16.0 (2026-09-24).
+**Status** Accepted since v0.6.0 (2025-01-15). Confirmed by measurement in v0.16.0 (2026-09-24). From v0.21, people write plain variables and not signals ([0020](0020-plain-javascript-state.md)).
 
 **Context.** A UI framework either re-renders a component and diffs the result (a virtual DOM, as in React and Preact without signals) or tracks which values each DOM node depends on and updates only those nodes (fine-grained reactivity, as in Solid and Svelte 5). Fine-grained updates do the least work per change and need no diffing code in the runtime, which matters for Sokudo's speed and size targets ([product overview](../specs/00-overview.md#where-sokudo-must-lead)).
 
