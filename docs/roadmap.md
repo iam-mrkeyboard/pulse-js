@@ -80,7 +80,7 @@ Bugs that need no change in anyone's code.
 - [#160](https://github.com/iam-mrkeyboard/pulse-js/issues/160) Unknown event names (onDoubleClick) compile to handlers that never run, and handler errors are logged as effect errors
 - [#166](https://github.com/iam-mrkeyboard/pulse-js/issues/166) tsconfig path aliases (@/components/...) fail the build with ENOENT and break hydration in dev
 
-### v0.21 Developer experience (7)
+### v0.21 Developer experience (8)
 
 Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it.
 
@@ -91,6 +91,7 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 - [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) "HMR" is a full page reload for every .pulse edit (even style-only); hot-update client path is dead code
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
+- [#185](https://github.com/iam-mrkeyboard/pulse-js/issues/185) Build: a component imported through an index.ts (re-export) gets no script, so its buttons do nothing
 
 ### v0.22 App features (9)
 

@@ -24,7 +24,7 @@ import { serve404, generateSuggestion } from './html-wrapper';
 import { fileFor, isFile, isHidden } from './public-files';
 import { addresses, listen, refusal, refused } from './hosts';
 import { ComponentCompiler } from './component-compiler';
-import { Packages, isPackage, resolve, rewriteRuntimeImports } from './packages';
+import { Packages, isPackage, resolveFile, rewriteRuntimeImports } from './packages';
 import { runtimeFile } from './sokudo-plugin';
 import { Spinner, formatTime, logError, logEvent, title } from '../terminal';
 
@@ -366,13 +366,11 @@ export class DevServer {
 
   /** The files of the project that `code` imports, by path or by an alias in tsconfig.json. */
   private importedFiles(code: string, from: string): { name: string; file: string }[] {
-    const folder = path.dirname(from), root = path.resolve(this.config.root), realRoot = fs.realpathSync(root);
+    const folder = path.dirname(from), root = path.resolve(this.config.root);
     return new Bun.Transpiler({ loader: 'js' }).scanImports(code).flatMap(({ path: name }) => {
       const byPath = /^\.\.?\//.test(name);
       if (!byPath && (/^(?:\/|[a-z]+:|sokudo\/runtime)/.test(name) || isPackage(name, folder))) return [];
-      const found = byPath ? path.resolve(folder, name) : resolve(name, folder);
-      // The resolver gives the real path, and the project can be behind a link.
-      const target = found && !byPath && found.startsWith(realRoot + path.sep) ? path.join(root, path.relative(realRoot, found)) : found;
+      const target = byPath ? path.resolve(folder, name) : resolveFile(name, folder, root);
       const file = target && withExtension(target);
       return file ? [{ name, file }] : [];
     });

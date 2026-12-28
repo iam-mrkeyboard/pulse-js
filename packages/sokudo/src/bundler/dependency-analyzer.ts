@@ -5,7 +5,7 @@
 import path from 'node:path';
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
-// fs import removed
+import { existsSync } from 'node:fs';
 import type {
   DependencyGraph,
   ComponentNode,
@@ -16,6 +16,7 @@ import type {
 
 import { PropsAnalyzer } from './compiler/props-analyzer';
 import { splitSections } from './compiler/sections';
+import { resolveFile } from '../server/packages';
 
 /** Reactive / client-only APIs: calling any of them means the component must hydrate. */
 const REACTIVE_CALLS = new Set([
@@ -133,8 +134,8 @@ export class DependencyAnalyzer {
       this.visited.add(absPath);
 
       for (const imp of node.imports) {
-        if (imp.isComponent) {
-          const depPath = this.resolveImport(absPath, imp.source);
+        const depPath = this.componentFile(absPath, imp);
+        if (depPath) {
           const depNode = await this.analyzeFile(depPath);
 
           if (!this.graph.edges.has(absPath)) {
@@ -395,11 +396,14 @@ export class DependencyAnalyzer {
     }
   }
 
-  private resolveImport(from: string, to: string): string {
-    if (to.startsWith('.')) {
-      return path.resolve(path.dirname(from), to);
-    }
-    return path.resolve(this.config.root, 'node_modules', to);
+  /** The file of an imported component. Its name does not have to end in .pulse when it is an alias or from a package. */
+  private componentFile(from: string, { source, isComponent, isRuntime }: ImportDeclaration): string | undefined {
+    if (isRuntime) return;
+    const folder = path.dirname(from), root = path.resolve(this.config.root);
+    const file = /^\.\.?\//.test(source) ? path.resolve(folder, source) : resolveFile(source, folder, root);
+    if (!isComponent) return file?.endsWith('.pulse') ? file : undefined;
+    if (file && existsSync(file)) return file;
+    throw Object.assign(new Error(`there is no ${source}`), { file: path.relative(root, from) });
   }
 
   private generateId(filePath: string): string {

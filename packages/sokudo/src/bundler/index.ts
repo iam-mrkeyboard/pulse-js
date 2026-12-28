@@ -213,7 +213,7 @@ export class SokudoBundler {
     } catch (error: any) {
       // Bun.build reports "Bundle failed" and has the reasons inside.
       const reasons = error instanceof AggregateError && error.errors.length ? error.errors : [error];
-      for (const { message, stack } of reasons) errors.push({ file: 'build', message, stack });
+      for (const { file = 'build', message, stack } of reasons) errors.push({ file, message, stack });
 
       return {
         success: false,

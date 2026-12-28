@@ -74,6 +74,10 @@
   }
 &lt;/style&gt;</code></pre>
       </div>
+      <p>
+        For shorter imports, add an alias to <code>tsconfig.json</code>: with <code>"paths": &#123; "@/*": ["./src/*"] &#125;</code>
+        in <code>compilerOptions</code>, <code>@/components/Card.pulse</code> works from every file.
+      </p>
     </section>
 
     <section id="props">
