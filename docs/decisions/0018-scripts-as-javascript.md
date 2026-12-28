@@ -1,6 +1,6 @@
 # 0018 Scripts are JavaScript, and a signal's name is its value
 
-**Status** Proposed (2026-12-22). Builds on [0003](0003-pulse-single-file-components.md) and [0016](0016-templates-as-dom-code.md).
+**Status** Proposed (2026-12-22). Builds on [0003](0003-pulse-single-file-components.md) and [0016](0016-templates-as-dom-code.md). From v0.21, people write plain variables and not signals ([0020](0020-plain-javascript-state.md)).
 
 **Context.** The script was read with regular expressions that knew a few kinds of declaration. Everything else was dropped without a word: top-level `createEffect(…)`, `if`, `promise.then(setPosts)`, object patterns, some imports ([#80](https://github.com/iam-mrkeyboard/pulse-js/issues/80), [#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51), [#69](https://github.com/iam-mrkeyboard/pulse-js/issues/69)). Scripts and templates each had their own rules for turning `count` into `count()`, and both got parameters and shorthand properties wrong ([#17](https://github.com/iam-mrkeyboard/pulse-js/issues/17)). A template showed `{helper()}` and `{1 + 1}` as text ([#52](https://github.com/iam-mrkeyboard/pulse-js/issues/52), [#37](https://github.com/iam-mrkeyboard/pulse-js/issues/37)).
 

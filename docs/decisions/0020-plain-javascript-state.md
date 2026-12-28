@@ -1,6 +1,6 @@
 # 0020 State is plain JavaScript, and signals are hidden
 
-**Status** Proposed (2026-12-24). Ready to decide: see [before accepting](#before-accepting). It would change what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
+**Status** Accepted (owner, 2026-12-28), planned for v0.21. Not built yet. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
 
 ## Context
 
@@ -140,7 +140,7 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 
 - Every component changes. A script converted the docs site, the examples and the template, and can ship as a command.
 - It is a breaking change, so it needs a minor release with a migration note ([0013](0013-versioning-before-1-0.md)). Old components keep working on the same runtime, so both can work for one release.
-- It belongs before #68 in v0.21. That milestone already has 17 issues, so others must move out.
+- It comes before #68 in v0.21. Ten bugs moved from there to v0.20.3 to make room.
 - `<List>` and `bind:` stay as they are. `<Show>` keeps working for one release.
 
 ## TypeScript
