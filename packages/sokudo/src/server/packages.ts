@@ -251,6 +251,13 @@ export function resolve(name: string, folder: string): string | undefined {
   }
 }
 
+/** A file that is not imported by a path: by an alias in tsconfig.json, or from a package. */
+export function resolveFile(name: string, folder: string, root: string): string | undefined {
+  const found = resolve(name, folder), realRoot = fs.realpathSync(root);
+  // The resolver gives the real path, and the project can be behind a link.
+  return found?.startsWith(realRoot + path.sep) ? path.join(root, path.relative(realRoot, found)) : found;
+}
+
 /** The imports in JavaScript, and how to change each. */
 function importsIn(code: string): Import[] {
   let ast: any;

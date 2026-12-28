@@ -49,6 +49,7 @@ dist/
 | BLD-FR-10 | A build whose `outDir` is or holds the project, `srcDir` or the pages stops before it writes anything. When it is also `publicDir`, the build works and warns. | Met (v0.20.2), [#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168) |
 | BLD-FR-11 | When two page files have the same address (`docs.pulse` and `docs/index.pulse`), the one in the folder is built and shown in development, and a warning names both. | Met (v0.20.2), [#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158) |
 | BLD-FR-12 | The code of a page is let go after its server render, in a build and in `sokudo dev`, so memory does not grow with every page rendered. Each render runs fresh code. | Met (v0.20.2), [#151](https://github.com/iam-mrkeyboard/pulse-js/issues/151) |
+| BLD-FR-13 | Components and files can be imported by an alias from `paths` in `tsconfig.json` (`@/components/Card.pulse`), and from a package in a `node_modules` folder higher up. A build and `sokudo dev` find them in the same way. | Met (v0.20.3), [#166](https://github.com/iam-mrkeyboard/pulse-js/issues/166): `tests/tsconfig-aliases.test.ts` |
 
 ## Options
 
