@@ -156,6 +156,21 @@
   }
 &lt;/style&gt;</code></pre>
       </div>
+
+      <h3>Import a CSS File</h3>
+      <p>
+        A CSS file you import is for the whole page. It goes into the page's stylesheet, with the fonts and images it uses.
+        Packages work the same way.
+      </p>
+      <div class="code-block">
+        <pre><code is:raw>&lt;script&gt;
+  import 'normalize.css';
+  import '../styles.css';
+&lt;/script&gt;</code></pre>
+      </div>
+      <p>
+        CSS modules (<code>.module.css</code>) are not supported. Use <code>&lt;style&gt;</code>, which is only for its own component.
+      </p>
     </section>
 
     <section id="dynamic">

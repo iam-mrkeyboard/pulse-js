@@ -26,7 +26,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | --- | --- | --- |
 | DEV-FR-1 | Pages served in development work under `default-src 'self'`, plus a `connect-src` for the reload connection: no inline scripts or styles, no import map. | Met (v0.20) |
 | DEV-FR-2 | A page in development renders the same HTML and behaves the same as in production, apart from minification and source maps. | Partial: public files are served under `/public/` in development and not copied at all in production ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)) |
-| DEV-FR-3 | Saving a `.css` file updates styles without a reload. | Met |
+| DEV-FR-3 | Saving a `.css` file updates styles without a reload, also one that another `.css` file imports. While it has a mistake, the page keeps its styles and the terminal names the file and line. | Met (v0.20.3), [#152](https://github.com/iam-mrkeyboard/pulse-js/issues/152) |
 | DEV-FR-4 | Saving a `.pulse` file replaces only the changed component, and signals keep their values. A change the runtime cannot apply in place falls back to a full reload, with a console message saying why. | Gap: every save is a full reload, [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78). Planned for 1.0. Design input: [Bun's `import.meta.hot`](../research/bun-vs-vite.md#option-c-recommended-bun-now-plus-a-vite-plugin-after-10). |
 | DEV-FR-5 | A compile or render error shows an overlay in the browser with the file, line, a code frame and a suggestion. Fixing the file clears it. | Partial: an overlay exists, but most errors show a bare page, [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) |
 | DEV-FR-6 | The terminal shows a correct startup time, and one line for each page rendered, each change and each error. | Met (v0.20) |
@@ -38,7 +38,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| DEV-FR-11 | Packages a component or a file imports by name (`import { chunk } from 'lodash-es'`), and files by an alias in `tsconfig.json`, work in the browser as they do in a build. Packages are bundled together, so one that several others use is there once. A package that cannot be bundled is named in the terminal and the console, and does not stop other pages. | Met (v0.20.3), [#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118). A `.css` file from a package is not loaded, [#152](https://github.com/iam-mrkeyboard/pulse-js/issues/152) |
+| DEV-FR-11 | Packages a component or a file imports by name (`import { chunk } from 'lodash-es'`), and files by an alias in `tsconfig.json`, work in the browser as they do in a build. Packages are bundled together, so one that several others use is there once. A package that cannot be bundled is named in the terminal and the console, and does not stop other pages. | Met (v0.20.3), [#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118). |
 | DEV-FR-20 | `sokudo dev` and `sokudo preview` listen on `localhost`. `--host` or `devServer.host` opens them to other computers. | Met (v0.19) |
 | DEV-FR-21 | A module URL gives code in `srcDir` or the pages folder, and files that such code imports. Any other file of the project, and names that start with a dot, give 404. | Met (v0.19) |
 | DEV-FR-22 | A request for a host name that is not `localhost`, an IP address, `devServer.host` or in `devServer.allowedHosts` gets 403, and so does a reload connection from a page of another site. | Met (v0.19) |
@@ -52,5 +52,5 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | Click the counter to 5, then edit the counter's markup | The new markup shows and the count is still 5 | None yet ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)) |
 | Import packages in every form, ESM and CommonJS, two that share a third, and one that is broken | The same values as in a build, one copy of the shared package, and an error only for the page with the broken one | `tests/dev-packages.test.ts` |
 | Ask for a file no page imports, or with an unknown host name | 404, and 403 | `tests/dev-host.test.ts` |
-| Edit a component's `.css` import | Styles change without a reload | None yet |
+| Edit a `.css` file that a component imports | Styles change without a reload | `tests/css-imports.test.ts` (the stylesheet); by hand in Chrome on 2026-12-28 that the page does not reload |
 | Save a component with `{a +}` | The overlay names the file and line; fixing it clears the overlay without a manual reload | None yet ([#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46)) |

@@ -43,6 +43,11 @@ export function sokudoPlugin(compiler: ComponentCompiler): BunPlugin {
         const file = runtimeFile(args.path);
         return file ? { path: file } : undefined;
       });
+      // The page's stylesheet has the CSS (see css-files.ts), so a script has nothing to do with it.
+      build.onLoad({ filter: /\.css$/ }, ({ path: file }) => {
+        if (file.endsWith('.module.css')) throw new Error(`${path.basename(file)} is a CSS module, which Sokudo does not support. Write the CSS in the component's <style>, which is only for that component`);
+        return { contents: '', loader: 'js' };
+      });
       build.onLoad({ filter: /\.pulse$/ }, async (args) => {
         const content = await Bun.file(args.path).text();
         const contents = await compiler.compile(args.path, content);

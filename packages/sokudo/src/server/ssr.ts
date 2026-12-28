@@ -7,6 +7,7 @@ import { type SokudoConfig } from '../bundler/types';
 import fs from 'node:fs';
 import path from 'node:path';
 import { type ComponentCompiler } from './component-compiler';
+import { CssFiles, joinCss } from './css-files';
 import { misplacedIn, rejectsText } from './html-nesting';
 import { sokudoPlugin } from './sokudo-plugin';
 import { styleClass } from './template-transformer';
@@ -135,6 +136,8 @@ export interface RenderedPage {
    * both say something about an element.
    */
   css: string;
+  /** The stylesheet again, when the page has imported CSS files, which can change. */
+  restyle?: () => Promise<string>;
   /** Elements that a browser would put elsewhere, so the page's script would not find them. */
   misplaced?: string[];
   /** Why there is only a message instead of the page (`renderPage`). */
@@ -142,8 +145,20 @@ export interface RenderedPage {
 }
 
 export class SSRRenderer {
-  /** `mode` is what a page reads from process.env.NODE_ENV, as in the browser. Bun's own choice depends on its version. */
-  constructor(private config: SokudoConfig, private compiler: ComponentCompiler, private mode: 'development' | 'production' = 'production') { }
+  /**
+   * `mode` is what a page reads from process.env.NODE_ENV, as in the browser. Bun's own choice
+   * depends on its version. `asset` gives the URL of a file that imported CSS uses.
+   */
+  constructor(private config: SokudoConfig, private compiler: ComponentCompiler, private mode: 'development' | 'production' = 'production', asset: (file: string) => string = (file) => file) {
+    this.cssFiles = new CssFiles(path.resolve(config.root), asset, (message) => {
+      if (this.warned.has(message)) return;
+      this.warned.add(message);
+      console.warn(`⚠ ${message}`);
+    });
+  }
+
+  private cssFiles: CssFiles;
+  private warned = new Set<string>();
 
   /**
    * Strict style-src CSP: move style attributes the render produced (style
@@ -187,10 +202,14 @@ export class SSRRenderer {
       throw new PageBuildError(buildResult.logs.map((l) => l.message));
     }
 
-    const files = importOrder(buildResult.metafile!, pagePath).filter((file) => file.endsWith('.pulse'));
-    const rules = files.map((file) => this.compiler.cssByFile.get(file));
-    const stylesheet = () => [...new Set(rules)].filter(Boolean).map((css) => `${css}\n`).join('');
-    page.css = stylesheet();
+    const files = importOrder(buildResult.metafile!, pagePath).filter((file) => /\.(pulse|css)$/.test(file));
+    const rules = files.map((file) => this.compiler.cssByFile.get(file) ?? '');
+    const stylesheet = async () => {
+      const read = await Promise.all(files.map((file) => (file.endsWith('.css') ? this.cssFiles.read(file) : ''))).catch((error) => { throw new PageBuildError([error.message]); });
+      return joinCss(rules.map((css, i) => css || read[i] || ''));
+    };
+    if (files.some((file) => file.endsWith('.css'))) page.restyle = stylesheet;
+    page.css = await stylesheet();
 
     // 2. Write to a per-page cache file (hash of the path avoids basename collisions)
     const cacheDir = path.join(this.config.root, '.sokudo/cache/ssr');
@@ -221,13 +240,13 @@ export class SSRRenderer {
       holder.appendChild(withoutLater(() => Component(props)));
       writeFields(holder);
       rules.push(...this.extractInlineStyles(holder));
-      page.css = stylesheet();
       page.html = holder.innerHTML;
       page.misplaced = misplaced(holder);
-      return page;
     } finally {
       g.__SOKUDO_SSR__ = prevFlag;
     }
+    page.css = await stylesheet();
+    return page;
   }
 
   async renderPage(pagePath: string, props: Record<string, any> = {}): Promise<RenderedPage> {

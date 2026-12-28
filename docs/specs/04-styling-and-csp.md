@@ -32,6 +32,8 @@ Lightning CSS reads the CSS, so all of CSS works, including nesting. Rules to kn
 | ST-FR-11 | Production HTML has no `<style>` elements and no `style` attributes, unless `optimization.inlineCSS` is on. | Met (v0.18) |
 | ST-FR-13 | With `optimization.inlineCSS` (off by default), page CSS up to `maxSize` (20,480 bytes) goes in one `<style>` in the `<head>` instead of a file. CSS with a relative URL, `@import`, `image-set()` or `</style` stays linked. | Met (v0.19) |
 | ST-FR-12 | In development a page has the same stylesheet as in production, not minified, at `/__sokudo/page.css`. | Met (v0.20) |
+| ST-FR-14 | `import './styles.css'` in a component or a file puts that CSS in the page's stylesheet, for the whole page, also from a package (`import 'normalize.css'`). What it `@import`s is part of it. Fonts and images it uses with a relative URL are copied to `assets/` with a hash. An `@import` from the web stays, and goes first. | Met (v0.20.3), [#152](https://github.com/iam-mrkeyboard/pulse-js/issues/152) |
+| ST-FR-15 | A mistake in an imported CSS file stops the build and names the file and line. In a package, the rule is left out with a warning. CSS modules (`.module.css`) are refused, because `<style>` already does that. | Met (v0.20.3) |
 
 ## Static and bound inline styles
 
@@ -63,6 +65,7 @@ Lightning CSS reads the CSS, so all of CSS works, including nesting. Rules to kn
 | Dev page HTML | Only external scripts, no import map, no inline styles | `tests/dev-csp.test.ts` |
 | Parent styles `p { color: red }`; a child component renders a `<p>` | The child's `p` is not red | `tests/scope-css.test.ts` |
 | Two components each define `@keyframes spin` differently | Each component animates with its own keyframes | `tests/scope-css.test.ts` |
+| Import CSS from a page, a component, a `.ts` file and a package, with fonts, images and `@import` | One stylesheet with everything in the order of the imports, in dev and production; the files are there | `tests/css-imports.test.ts` |
 | A mistake in a component's CSS | The build stops and names the file, line and column. For a selector no browser knows, it warns. | `tests/scope-css.test.ts` |
 | `style="color: blue"` on an element whose component CSS sets `color: red` with higher specificity | Blue, in dev and production | `tests/dev-csp.test.ts` (same stylesheet); every docs page has the same pixels in both, checked in CI |
 | Two components named `Card.pulse` in different folders | Different scope ids; no style leaks between them | `tests/scope-id.test.ts` |

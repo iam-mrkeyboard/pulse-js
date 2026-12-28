@@ -126,7 +126,7 @@ export class SokudoBundler {
       this.progress.done(interactive.length ? `Bundled the scripts of ${count(interactive.length, 'page')}` : 'No page needs a script');
 
       this.progress.start('Rendering pages');
-      const ssr = new SSRRenderer(this.ctx.config, compiler);
+      const ssr = new SSRRenderer(this.ctx.config, compiler, 'production', (file) => this.asset(file));
 
       // Every page, before any is written: a build that fails leaves the old pages alone.
       const rendered: { page: (typeof pages)[number]; body: string; css: string }[] = [];
@@ -163,6 +163,12 @@ export class SokudoBundler {
       this.progress.done(`Rendered ${count(pages.length, 'page')}`);
 
       this.progress.start('Writing files');
+      for (const [name, file] of this.assets) {
+        const to = path.join(this.outDir(), 'assets', name);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(file, to);
+        this.track(to);
+      }
       for (const { page, body, css: source } of rendered) {
         const css = await this.writePageCss(page.route, source);
         const pageManifest = await this.generatePage(
@@ -353,6 +359,16 @@ export class SokudoBundler {
     }
     if (this.copied.length) this.notes.push(`${count(this.copied.length, 'file')} copied from ${this.ctx.config.publicDir}`);
     return warnings;
+  }
+
+  /** Fonts and images that imported CSS uses: the name in assets/, and the file. */
+  private assets = new Map<string, string>();
+
+  private asset(file: string): string {
+    const hash = new Bun.CryptoHasher('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 8), { name, ext } = path.parse(file);
+    const asset = `${name.replace(/[^\w-]+/g, '_')}-${hash}${ext}`;
+    this.assets.set(asset, file);
+    return `/assets/${asset}`;
   }
 
   /** Files from public/, relative to outDir. */
