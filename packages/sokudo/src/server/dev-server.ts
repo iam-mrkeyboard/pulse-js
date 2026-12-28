@@ -2,6 +2,7 @@
 // FILE: src/server/dev-server.ts - MERGED WITH COMPONENT COMPILATION
 // ============================================================================
 
+import fs from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
@@ -23,6 +24,7 @@ import { serve404, generateSuggestion } from './html-wrapper';
 import { fileFor, isFile, isHidden } from './public-files';
 import { addresses, listen, refusal, refused } from './hosts';
 import { ComponentCompiler } from './component-compiler';
+import { Packages, isPackage, resolve, rewriteRuntimeImports } from './packages';
 import { runtimeFile } from './sokudo-plugin';
 import { Spinner, formatTime, logError, logEvent, title } from '../terminal';
 
@@ -37,6 +39,10 @@ export class DevServer {
   private lastError?: DevError;
   /** Files that code this server sent imports. */
   private imported = new Set<string>();
+  /** What code imports by name. */
+  private packages: Packages;
+  /** The code of files that were looked through for packages, and when they last changed. */
+  private scanned = new Map<string, { time: number; code: string }>();
   /** The stylesheet of each page sent, by the page's path. */
   private styles = new Map<string, string>();
   /** The pages that are being rendered, for the spinner. */
@@ -51,6 +57,7 @@ export class DevServer {
     // SSR needs compiler
     this.ssr = new SSRRenderer(config, this.compiler, 'development');
     this.safeCompiler = new SafeCompiler(this.compiler);
+    this.packages = new Packages(this.compiler, (name, problem) => logEvent(name, problem, 'error'));
   }
 
   /** Without `exactPort`, a port that is taken becomes the next free one. */
@@ -94,6 +101,12 @@ export class DevServer {
         // Serve runtime files
         if (url.pathname.startsWith('/runtime/')) {
           return await this.serveRuntime(url.pathname);
+        }
+
+        // Packages that code imports by name. The URL changes with the code.
+        if (url.pathname.startsWith('/__sokudo/npm/')) {
+          const code = this.packages.serve(url.pathname);
+          return new Response(code ?? 'console.error("Package not found")', { status: code === undefined ? 404 : 200, headers: { 'Content-Type': 'application/javascript', 'Cache-Control': code === undefined ? 'no-store' : 'public, max-age=31536000, immutable' } });
         }
 
         // Serve compiled modules
@@ -183,7 +196,8 @@ export class DevServer {
         return asset ? new Response(Bun.file(asset), { headers: { 'Cache-Control': 'no-cache' } }) : serve404(pathname);
       }
 
-      const { html: ssrHtml, css, misplaced = [] } = await this.render(pathname, pagePath);
+      // Before the browser asks for the first module: one that is found later would change the URL of all.
+      const [{ html: ssrHtml, css, misplaced = [] }] = await Promise.all([this.render(pathname, pagePath), this.findPackages(pagePath)]);
       for (const problem of misplaced) logEvent(pathname, `${problem}. Browsers move or drop it, and a build of a page with a script fails.`, 'error');
 
       // Client Hydration Script
@@ -296,21 +310,55 @@ export class DevServer {
   private async serveModule(pathname: string): Promise<Response> {
     const srcPath = this.sourceFile(pathname.slice('/__modules/'.length));
     if (!srcPath) return new Response('console.error("Module not found")', { status: 404, headers: { 'Content-Type': 'application/javascript' } });
-    const content = await Bun.file(srcPath).text();
+    const { code, problem } = await this.moduleCode(srcPath);
+    if (problem === undefined) return this.javascript(code, srcPath);
+    logEvent(path.relative(this.config.root, srcPath), problem, 'error');
+    return new Response(`console.error(${JSON.stringify(`Module compilation error: ${problem}`)})`, {
+      status: 500,
+      headers: { 'Content-Type': 'application/javascript' }
+    });
+  }
 
-    if (srcPath.endsWith('.pulse')) {
-      const result = await this.safeCompiler!.compile(content, srcPath);
-      if (result.isOk()) return this.javascript(result.value.code, srcPath);
-      const err = result.error as CompilationError;
-      logEvent(path.relative(this.config.root, srcPath), err.message, 'error');
-      return new Response(`console.error(${JSON.stringify(`Module compilation error: ${err.message}`)})`, {
-        status: 500,
-        headers: { 'Content-Type': 'application/javascript' }
-      });
+  private async moduleCode(file: string): Promise<{ code: string; problem?: string }> {
+    const content = await Bun.file(file).text();
+    if (file.endsWith('.pulse')) {
+      const result = await this.safeCompiler!.compile(content, file);
+      return result.isOk() ? { code: result.value.code } : { code: '', problem: (result.error as CompilationError).message };
     }
-    if (srcPath.endsWith('.json')) return this.javascript(`export default ${content};`);
+    if (file.endsWith('.json')) return { code: `export default ${content};` };
     const transpiler = new Bun.Transpiler({ loader: 'ts', define: { 'process.env.NODE_ENV': '"development"' } });
-    return this.javascript(await transpiler.transform(content), srcPath);
+    return { code: await transpiler.transform(content) };
+  }
+
+  /** Find the packages of a page, in it and in every file of the project that it imports. */
+  private async findPackages(page: string): Promise<void> {
+    this.packages.refresh();
+    const files = new Set([page]);
+    for (const file of files) {
+      if (file.endsWith('.json')) continue;
+      try {
+        const time = fs.statSync(file).mtimeMs;
+        let known = this.scanned.get(file);
+        if (known?.time !== time) this.scanned.set(file, known = { time, code: (await this.moduleCode(file)).code });
+        const { code } = known;
+        this.packages.add(code, file);
+        for (const { file: next } of this.importedFiles(code, file)) files.add(next);
+      } catch { /* Shown when the browser asks for it. */ }
+    }
+  }
+
+  /** The files of the project that `code` imports, by path or by an alias in tsconfig.json. */
+  private importedFiles(code: string, from: string): { name: string; file: string }[] {
+    const folder = path.dirname(from), root = path.resolve(this.config.root), realRoot = fs.realpathSync(root);
+    return new Bun.Transpiler({ loader: 'js' }).scanImports(code).flatMap(({ path: name }) => {
+      const byPath = /^\.\.?\//.test(name);
+      if (!byPath && (/^(?:\/|[a-z]+:|sokudo\/runtime)/.test(name) || isPackage(name, folder))) return [];
+      const found = byPath ? path.resolve(folder, name) : resolve(name, folder);
+      // The resolver gives the real path, and the project can be behind a link.
+      const target = found && !byPath && found.startsWith(realRoot + path.sep) ? path.join(root, path.relative(realRoot, found)) : found;
+      const file = target && withExtension(target);
+      return file ? [{ name, file }] : [];
+    });
   }
 
   /** The file a module URL names: code in srcDir or the pages folder, or a file that such code imports. */
@@ -327,14 +375,17 @@ export class DevServer {
     return inSource && !file.endsWith('.json') && !names.some(isHidden) ? file : undefined;
   }
 
-  /** Send code. What the file `from` imports by path can be asked for next. */
-  private javascript(code: string, from?: string): Response {
-    if (from) {
-      for (const { path: name } of new Bun.Transpiler({ loader: 'js' }).scanImports(code)) {
-        const file = /^\.\.?\//.test(name) && withExtension(path.resolve(path.dirname(from), name));
-        if (file) this.imported.add(file);
+  /** Send the code of the file `from`. What it imports from the project can be asked for next. */
+  private async javascript(code: string, from: string): Promise<Response> {
+    if (!from.endsWith('.json')) {
+      const root = path.resolve(this.config.root);
+      // One URL for each file: with './format' in one place and './format.ts' in another, it would run twice.
+      const urls = new Map<string, string>();
+      for (const { name, file } of this.importedFiles(code, from)) {
+        this.imported.add(file);
+        if (file.startsWith(root + path.sep)) urls.set(name, DevServer.moduleUrl(path.relative(root, file)));
       }
-      code = rewriteRuntimeImports(code);
+      code = rewriteRuntimeImports(await this.packages.rewrite(code, from, urls));
     }
     return new Response(code, { headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-cache, no-store, must-revalidate' } });
   }
@@ -384,25 +435,4 @@ export class DevServer {
 function withExtension(file: string): string | undefined {
   const ends = ['', '.ts', '.js', '.mjs', '.json', '/index.ts', '/index.js'];
   return ends.map((end) => path.normalize(file + end)).find((name) => /\.(pulse|json|[mc]?[jt]s)$/.test(name) && isFile(name));
-}
-
-const RUNTIME_URLS: Record<string, string> = {
-  '': '/runtime/core.js',
-  '/dom': '/runtime/dom.js',
-  '/list': '/runtime/primitives/list.js',
-  '/show': '/runtime/primitives/show.js',
-  '/hydration': '/runtime/hydration.js',
-};
-
-/**
- * Point `sokudo/runtime*` imports of a compiled module at the dev server's /runtime/ URLs.
- */
-export function rewriteRuntimeImports(code: string): string {
-  return code.replace(
-    /(\bfrom\s*|\bimport\s*\(?\s*)(['"])sokudo\/runtime(\/(?:dom|list|show|hydration))?\2/g,
-    (m, lead: string, q: string, sub: string | undefined) => {
-      const url = RUNTIME_URLS[sub || ''];
-      return url ? `${lead}${q}${url}${q}` : m;
-    },
-  );
 }

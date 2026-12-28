@@ -57,7 +57,7 @@ afterAll(() => {
 test('files a page imports arrive as JavaScript the browser can load (#52)', async () => {
   // A browser asks for the page's module first.
   expect(await status('/__modules/package.json')).toBe(404);
-  expect(await get('/__modules/src/pages/index.pulse')).toEqual([200, 'application/javascript', expect.stringContaining('../lib/format')]);
+  expect(await get('/__modules/src/pages/index.pulse')).toEqual([200, 'application/javascript', expect.stringContaining('"/__modules/src/lib/format.ts"')]);
 
   const format = await get('/__modules/src/lib/format.ts');
   expect(format).toEqual([200, 'application/javascript', expect.stringContaining('from "/runtime/core.js"')]);
