@@ -13,6 +13,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 ### Fixed
 
 - **npm packages work in `sokudo dev`** ([#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118)). A page that imported a package by name, such as `import dayjs from 'dayjs'`, showed its HTML and then did not react to anything. It worked only in a build. ES modules and CommonJS both work now, and a package that several others use, such as `react`, is loaded once. Aliases from `tsconfig.json`, such as `@/lib/format`, work in `sokudo dev` too. In a build they do not yet ([#166](https://github.com/iam-mrkeyboard/pulse-js/issues/166)).
+- **Importing a CSS file works** ([#152](https://github.com/iam-mrkeyboard/pulse-js/issues/152)). `import '../styles.css'` stopped the build of a page with a script, was ignored on a page without one, and in `sokudo dev` the page did not react to anything. The CSS is now in the page's stylesheet, together with what it `@import`s and the fonts and images it uses. It also works for packages, such as `import 'normalize.css'`. Saving the file updates the page without a reload.
 - **A file runs once in `sokudo dev`**, also when one file imports it as `./format` and another as `./format.ts`. Before, the browser loaded it twice, each with its own state.
 
 ## [0.20.2] - 2026-12-24

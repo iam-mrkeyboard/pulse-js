@@ -43,8 +43,10 @@ export class DevServer {
   private packages: Packages;
   /** The code of files that were looked through for packages, and when they last changed. */
   private scanned = new Map<string, { time: number; code: string }>();
-  /** The stylesheet of each page sent, by the page's path. */
-  private styles = new Map<string, string>();
+  /** The stylesheet of each page sent, by the page's path. `restyle` makes it again from changed files. */
+  private styles = new Map<string, { css: string; restyle?: () => Promise<string> }>();
+  /** Fonts and images that imported CSS uses, by URL. No other file has one. */
+  private assets = new Map<string, string>();
   /** The pages that are being rendered, for the spinner. */
   private rendering: string[] = [];
   private spinner = new Spinner();
@@ -55,7 +57,7 @@ export class DevServer {
     this.watcher = new FileWatcher();
     this.compiler = new ComponentCompiler(config);
     // SSR needs compiler
-    this.ssr = new SSRRenderer(config, this.compiler, 'development');
+    this.ssr = new SSRRenderer(config, this.compiler, 'development', (file) => this.asset(file));
     this.safeCompiler = new SafeCompiler(this.compiler);
     this.packages = new Packages(this.compiler, (name, problem) => logEvent(name, problem, 'error'));
   }
@@ -94,8 +96,17 @@ export class DevServer {
 
         // Stylesheet of a page, as in a build: the page works under a strict style-src CSP too
         if (url.pathname === '/__sokudo/page.css') {
-          const css = this.styles.get(url.searchParams.get('page') ?? '');
+          const page = this.styles.get(url.searchParams.get('page') ?? '');
+          // With a mistake in a file, the page keeps the styles it has.
+          if (page?.restyle) await page.restyle().then((css) => { page.css = css; }, (error) => logEvent('page.css', error.message, 'error'));
+          const css = page?.css;
           return new Response(css, { status: css === undefined ? 404 : 200, headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' } });
+        }
+
+        // Fonts and images of imported CSS
+        if (url.pathname.startsWith('/__sokudo/asset/')) {
+          const file = this.assets.get(url.pathname);
+          return file && isFile(file) ? new Response(Bun.file(file), { headers: { 'Cache-Control': 'no-cache' } }) : new Response('Not found', { status: 404 });
         }
 
         // Serve runtime files
@@ -197,7 +208,7 @@ export class DevServer {
       }
 
       // Before the browser asks for the first module: one that is found later would change the URL of all.
-      const [{ html: ssrHtml, css, misplaced = [] }] = await Promise.all([this.render(pathname, pagePath), this.findPackages(pagePath)]);
+      const [{ html: ssrHtml, css, restyle, misplaced = [] }] = await Promise.all([this.render(pathname, pagePath), this.findPackages(pagePath)]);
       for (const problem of misplaced) logEvent(pathname, `${problem}. Browsers move or drop it, and a build of a page with a script fails.`, 'error');
 
       // Client Hydration Script
@@ -222,8 +233,8 @@ export class DevServer {
       const clientScript = `<script type="module" src="${DevServer.hydrateEntryUrl(relativePath)}"></script>`;
       // Both are imported by the entry above. Named here, they load at the same time as it.
       const imported = [DevServer.moduleUrl(relativePath), '/runtime/hydration.js'];
-      this.styles.set(relativePath, css);
-      const head = (css && `<link rel="stylesheet" href="/__sokudo/page.css?page=${encodeURIComponent(relativePath)}">\n`)
+      this.styles.set(relativePath, { css, restyle });
+      const head = ((css || restyle) ? `<link rel="stylesheet" href="/__sokudo/page.css?page=${encodeURIComponent(relativePath)}">\n` : '')
         + imported.map((url) => `<link rel="modulepreload" href="${url}">\n`).join('') + getHMRScript(this.config);
 
       const fullHtml = this.ssr.wrapHTML(`
@@ -262,6 +273,12 @@ export class DevServer {
         headers: { 'Content-Type': 'text/html; charset=utf-8' },
       });
     }
+  }
+
+  private asset(file: string): string {
+    const url = `/__sokudo/asset/${Bun.hash(file).toString(36)}/${encodeURIComponent(path.basename(file))}`;
+    this.assets.set(url, file);
+    return url;
   }
 
   /** URL of the external hydration entry for a page (path relative to the project root). */

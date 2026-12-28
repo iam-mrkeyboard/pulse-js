@@ -17,7 +17,7 @@ const URL_START = '/__sokudo/npm/';
 const WHOLE = '_$whole';
 
 /** An import in a module: where it is, and which names it asks for. */
-interface Import { name: string; at: { start: number; end: number }; asks: string[]; edit(url: string): Edit[] }
+interface Import { name: string; at: { start: number; end: number }; asks: string[]; edit(url: string): Edit[]; without(): Edit }
 
 interface Entry {
   /** The path without its folder, such as `react.1x2y.js`. */
@@ -90,9 +90,11 @@ export class Packages {
       const url = this.bundle.urls.get(key);
       return url ? edit(url) : [];
     });
-    for (const { name, at } of others.size ? importsIn(code) : []) {
+    for (const { name, at, without } of importsIn(code)) {
       const url = others.get(name);
       if (url) edits.push({ ...at, text: JSON.stringify(url) });
+      // CSS is in the page's stylesheet.
+      else if (name.endsWith('.css') || (isPackage(name, path.dirname(file)) && resolve(name, path.dirname(file))?.endsWith('.css'))) edits.push(without());
     }
     return edits.length ? applyEdits(code, edits) : code;
   }
@@ -101,7 +103,6 @@ export class Packages {
     const folder = path.dirname(file), node = isNodeModule(file);
     return importsIn(code).flatMap((found) => {
       const target = isPackage(found.name, folder) ? resolve(found.name, folder) : undefined;
-      // Styles are not code.
       if (!target || target.endsWith('.css')) return [];
       const key = keyOf(found.name, target, node), id = Bun.hash(key).toString(36);
       const entry: Entry = { file: `${found.name.replace(/[^\w.-]+/g, '_')}.${id}.js`, name: found.name, folder, node, asks: new Set() };
@@ -265,16 +266,17 @@ function importsIn(code: string): Import[] {
     if (Array.isArray(node)) return node.forEach(visit);
     if (node.source?.type === 'Literal' && typeof node.source.value === 'string') {
       const { source } = node, name = source.value, at = { start: source.start, end: source.end };
+      const without = () => ({ start: node.start, end: node.end, text: node.type === 'ImportExpression' ? 'Promise.resolve({})' : '' });
       const replace = (text: string) => ({ ...at, text });
       if (node.type === 'ImportExpression') {
-        found.push({ name, at, asks: [WHOLE], edit: (url) => [replace(JSON.stringify(url)), { start: node.end, end: node.end, text: `.then((m) => m.${WHOLE})` }] });
+        found.push({ name, at, without, asks: [WHOLE], edit: (url) => [replace(JSON.stringify(url)), { start: node.end, end: node.end, text: `.then((m) => m.${WHOLE})` }] });
       } else if (node.type === 'ExportAllDeclaration') {
-        found.push({ name, at, asks: [node.exported ? WHOLE : '*'], edit: (url) => [replace(JSON.stringify(url)), ...(node.exported ? [{ start: node.start, end: source.start, text: `export { ${WHOLE} as ${nameOf(node.exported)} } from ` }] : [])] });
+        found.push({ name, at, without, asks: [node.exported ? WHOLE : '*'], edit: (url) => [replace(JSON.stringify(url)), ...(node.exported ? [{ start: node.start, end: source.start, text: `export { ${WHOLE} as ${nameOf(node.exported)} } from ` }] : [])] });
       } else {
         const asks = node.specifiers.map((s: any) => (s.type === 'ImportNamespaceSpecifier' ? WHOLE : s.type === 'ImportDefaultSpecifier' ? 'default' : nameOf(s.imported ?? s.local)));
         const whole = node.specifiers.some((s: any) => s.type === 'ImportNamespaceSpecifier');
         const list = () => node.specifiers.map((s: any, i: number) => `${asks[i]} as ${s.local.name}`).join(', ');
-        found.push({ name, at, asks, edit: (url) => [replace(JSON.stringify(url)), ...(whole ? [{ start: node.start, end: source.start, text: `import { ${list()} } from ` }] : [])] });
+        found.push({ name, at, without, asks, edit: (url) => [replace(JSON.stringify(url)), ...(whole ? [{ start: node.start, end: source.start, text: `import { ${list()} } from ` }] : [])] });
       }
     }
     for (const key in node) if (key !== 'type') visit(node[key]);
