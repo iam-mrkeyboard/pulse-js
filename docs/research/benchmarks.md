@@ -1,6 +1,6 @@
 # Benchmarks: method and results
 
-**Updated** 2026-12-23. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
+**Updated** 2026-12-29. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
 
 ## Rules
 
@@ -101,6 +101,31 @@ The structural fix (compile only the paths a page uses) is larger and is describ
 ## js-framework-benchmark
 
 Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark).
+
+### v0.20.3 against v0.20.2, Solid 2, Svelte 5 and Astro
+
+**Setup.** 2026-12-29, the same machine, browser, harness and entries as [below](#v020-against-v019-solid-2-svelte-5-and-astro), on mains power. Three rounds of 5 runs per test (15 for select), in an order that changes with every test and round. One other program used about a third of a processor core all the time. No run failed. Memory was not measured again.
+
+| Test, median ms | Vanilla JS | Sokudo v0.20.3 | Sokudo v0.20.2 | Solid 2.0.6 | Svelte 5.63.0 | Astro 7.5.3, script by hand |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 rows | 126.9 | 132.1 (1.04×) | 135.2 (1.07×) | 137.9 (1.09×) | 145.4 (1.15×) | 133.7 (1.05×) |
+| Replace all rows | 136.6 | 149.4 (1.09×) | 147.5 (1.08×) | 154.2 (1.13×) | 159.4 (1.17×) | 139.8 (1.02×) |
+| Update every 10th row | 68.3 | 73.6 (1.08×) | 71.6 (1.05×) | 74.8 (1.10×) | 78.6 (1.15×) | 71.4 (1.05×) |
+| Select a row | 16.6 | 17.5 (1.05×) | 16.9 (1.02×) | 18.1 (1.09×) | 29.5 (1.78×) | 15.2 (0.92×) |
+| Swap two rows | 79.0 | 83.4 (1.06×) | 82.3 (1.04×) | 86.4 (1.09×) | 89.7 (1.14×) | 76.1 (0.96×) |
+| Remove a row | 67.1 | 71.6 (1.07×) | 73.3 (1.09×) | 72.0 (1.07×) | 73.6 (1.10×) | 67.4 (1.00×) |
+| Create 10,000 rows | 1329.1 | 1451.3 (1.09×) | 1453.7 (1.09×) | 1428.2 (1.07×) | 1494.9 (1.12×) | 1349.9 (1.02×) |
+| Append 1,000 rows | 140.1 | 152.6 (1.09×) | 155.1 (1.11×) | 152.3 (1.09×) | 162.8 (1.16×) | 141.7 (1.01×) |
+| Clear all rows | 46.1 | 45.9 (1.00×) | 46.5 (1.01×) | 52.0 (1.13×) | 52.6 (1.14×) | 46.1 (1.00×) |
+| **Geometric mean** | **1.00×** | **1.06×** | **1.06×** | **1.10×** | **1.20×** | **1.00×** |
+| Each round alone | 1.00× | 1.09, 1.06, 1.06× | 1.07, 1.05, 1.07× | 1.11, 1.09, 1.11× | 1.23, 1.19, 1.21× | 1.00, 1.01, 1.01× |
+
+**What it shows.**
+
+- **v0.20.3 is as fast as v0.20.2.** Their file for this benchmark is the same, byte for byte, so this also shows how exact the run is: 0.1% apart overall, and up to 4% in one test.
+- **Sokudo is a little ahead of Solid 2**, by 3% (95% range: 1.7 to 4.6%), and in every round. Creating 10,000 rows is 1.6% faster in Solid.
+- **Svelte takes 13% more time than Sokudo** (95% range: 11 to 14%).
+- **1.05× in v0.20 and 1.06× here is not a difference.** The code is the same, and Solid moved in the same way, from 1.08× to 1.10×.
 
 ### v0.20 against v0.19, Solid 2, Svelte 5 and Astro
 

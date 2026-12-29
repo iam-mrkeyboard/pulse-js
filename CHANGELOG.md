@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-12-29
+
+npm packages, CSS files and `tsconfig.json` aliases can now be imported in `sokudo dev` and in a build. Nothing to change when you upgrade.
+
 ### Fixed
 
 - **npm packages work in `sokudo dev`** ([#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118)). A page that imported a package by name, such as `import dayjs from 'dayjs'`, showed its HTML and then did not react to anything. It worked only in a build. ES modules and CommonJS both work now, and a package that several others use, such as `react`, is loaded once.
