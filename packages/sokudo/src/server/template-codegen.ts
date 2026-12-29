@@ -13,7 +13,7 @@
 // Nested code is not indented: that would change multi-line strings in expressions.
 // ============================================================================
 
-import { inspectExpression } from './expression';
+import { givesText, inspectExpression } from './expression';
 import { IDENT_RE, type Block, type Op, type Row, type Unit } from './template-transformer';
 
 /** Runtime helpers by the name the generated code calls them. */
@@ -29,6 +29,8 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$fail: ['fail', 'sokudo/runtime/dom'],
   _$follow: ['follow', 'sokudo/runtime'],
   _$attr: ['setAttr', 'sokudo/runtime/dom'],
+  _$style: ['setStyle', 'sokudo/runtime/dom'],
+  _$class: ['classText', 'sokudo/runtime/dom'],
   _$url: ['safeUrl', 'sokudo/runtime/dom'],
   _$field: ['setField', 'sokudo/runtime/dom'],
   _$option: ['setOption', 'sokudo/runtime/dom'],
@@ -213,8 +215,8 @@ export class TemplateCodegen {
             op.fallback ? `  fallback: ${this.fallback(op.fallback)},\n` : ''}});\n`;
           break;
         case 'component': {
-          const props = op.props.map(({ name, code, text }) => (code === undefined ? `${JSON.stringify(name)}: ${JSON.stringify(text)}`
-            : `get ${JSON.stringify(name)}() { return ${this.following(code)}; }`));
+          const props = op.props.map(({ name, code, text, also, scope }) => (code === undefined ? `${JSON.stringify(name)}: ${JSON.stringify(text)}`
+            : `get ${JSON.stringify(name)}() { return ${this.following(also ? this.classOf(code, also) : scope ? `((_$c) => _$c && ${this.classOf('_$c', scope, givesText(code))})(${code})` : code)}; }`));
           if (op.children) props.push(`children: ${this.fragment(op.children)}`);
           const call = `${this.use('_$component')}(${target}, ${op.name}, {${props.length ? ` ${props.join(', ')} ` : ''}}, ${server}${op.path.length ? '' : `, ${row}`});\n`;
           if (op.path.length) mounts += call;
@@ -249,9 +251,12 @@ export class TemplateCodegen {
       value = op.joined ? op.code : `${str}(${op.code})`;
       set = (v) => `${target}.data = ${v}`;
     } else if (op.name === 'class') {
-      value = `(${op.code}) || ''`;
+      value = this.classOf(op.code, op.also);
       // An SVG element's className is read-only.
       set = (v) => (op.svg ? `${this.use('_$attr')}(${target}, "class", ${v})` : `${target}.className = ${v}`);
+    } else if (op.name === 'style') {
+      value = `(${op.code})`;
+      set = (v) => `${this.use('_$style')}(${target}, ${v})`;
     } else {
       value = op.as === 'url' ? `${this.use('_$url')}(${op.code})` : `(${op.code})`;
       const name = JSON.stringify(op.name);
@@ -263,6 +268,12 @@ export class TemplateCodegen {
     const last = this.id('p');
     seen.push(last);
     return { code: `(_$v = ${value}) !== ${last} && (${set(`${last} = _$v`)});`, last };
+  }
+
+  /** Code that gives the text of a class, with the classes in `also`, which are always there. */
+  private classOf(code: string, also = '', isText = givesText(code)): string {
+    if (isText) return also ? `((${code}) || '') + ${JSON.stringify(` ${also}`)}` : `(${code}) || ''`;
+    return `${this.use('_$class')}(${also ? `[${code}, ${JSON.stringify(also)}]` : code})`;
   }
 
   /** Where a List or Show goes. */

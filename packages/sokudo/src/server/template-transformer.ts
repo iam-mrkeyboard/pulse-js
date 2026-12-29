@@ -300,13 +300,13 @@ export class TemplateTransformer {
         }
         // The child puts the class on an element of its own, where rules of this component must reach it.
         const suffix = key === 'class' && scopeClass ? ` ${scopeClass}` : '';
-        const also = key === 'class' && node.classText ? decodeEntities(plain(key, node.classText, node, scope)) + suffix : '';
         if (node.bare?.has(key) && key !== 'class') {
           // <Card featured /> is <Card featured={true} />.
           props.push({ name: key, code: 'true' });
         } else if (isExpression(val)) {
           const code = compile(expressionIn(val, node)!, scope, /^on[A-Z]/.test(key) ? 'callback' : 'value');
-          props.push({ name: key, code: also ? `[${JSON.stringify(also)}, ${code}].filter(Boolean).join(' ')` : suffix ? `((name) => name && name + "${suffix}")(${code})` : code });
+          const always = key === 'class' && node.classText ? decodeEntities(plain(key, node.classText, node, scope)) + suffix : '';
+          props.push({ name: key, code, ...(always ? { also: always } : suffix && { scope: scopeClass }) });
         } else {
           props.push({ name: key, text: decodeEntities(plain(key, val as string, node, scope)) + suffix });
         }
@@ -366,10 +366,9 @@ export class TemplateTransformer {
           return;
         }
         if (expression) {
-          let code = compile(expression, scope);
-          const fixed = key !== 'class' ? '' : [node.classText && decodeEntities(plain(key, node.classText, node, scope)), added].filter(Boolean).join(' ');
-          if (fixed) code = `((${code}) || '') + ${JSON.stringify(` ${fixed}`)}`;
-          scope.ops.push({ type: 'attribute', path, name: key, code, svg: ns !== '', as: writtenAs(tagName, key) });
+          const code = compile(expression, scope);
+          const also = key !== 'class' ? '' : [node.classText && decodeEntities(plain(key, node.classText, node, scope)), added].filter(Boolean).join(' ');
+          scope.ops.push({ type: 'attribute', path, name: key, code, ...(also && { also }), svg: ns !== '', as: writtenAs(tagName, key) });
           return;
         }
         plain(key, val as string, node, scope);
@@ -427,13 +426,17 @@ export interface Row extends Unit {
 /** As an attribute, a URL that must not be `javascript:`, a form field's state, a property, or an option's value. */
 export type WrittenAs = 'attribute' | 'url' | 'field' | 'property' | 'option';
 
-/** A component's prop: an expression, or literal text. */
-export type Prop = { name: string; code: string; text?: undefined } | { name: string; code?: undefined; text: string };
+/**
+ * A component's prop: an expression, or literal text. For `class`, `also` are classes that are
+ * always there, and `scope` is one that only goes with others: without any, the prop stays empty.
+ */
+export type Prop = { name: string; code: string; also?: string; scope?: string; text?: undefined } | { name: string; text: string; code?: undefined; also?: undefined; scope?: undefined };
 
 export type Op =
   /** `joined`: several parts, which gives a string. */
   | { type: 'text'; path: number[]; code: string; joined?: boolean }
-  | { type: 'attribute'; path: number[]; name: string; code: string; svg: boolean; as: WrittenAs }
+  /** `also`: classes that are always there. */
+  | { type: 'attribute'; path: number[]; name: string; code: string; also?: string; svg: boolean; as: WrittenAs }
   | { type: 'bind'; path: number[]; name: 'value' | 'checked'; get: string; set: string }
   | { type: 'list'; path: number[]; each: string; key?: string; row: Row }
   | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block }
@@ -518,6 +521,20 @@ export function splitDeclarations(css: string): string[] {
   }
   if (cur.trim()) out.push(cur.trim());
   return out;
+}
+
+/** Whether a browser would read a declaration as one, whatever its value means: it cannot reach what is after it. */
+export function isDeclaration(text: string): boolean {
+  if (!/^(--[-\w]|-?[a-z_])[-\w]*\s*:\s*[^\s!]/i.test(text)) return false;
+  const open: string[] = [];
+  // Strings, escaped characters and comments, then brackets, and what is left of a string or comment that does not end.
+  for (const [part] of text.matchAll(/"(?:[^"\\\n]|\\[^])*"|'(?:[^'\\\n]|\\[^])*'|\\[^]|\/\*[^]*?\*\/|\/\*|[\\"'()[\]{};]/g)) {
+    if (part === '(' || part === '[' || part === '{') open.push(part);
+    else if (part === ')' || part === ']' || part === '}') {
+      if (open.pop() !== { ')': '(', ']': '[', '}': '{' }[part]) return false;
+    } else if (part.length === 1 ? part !== ';' || !open.length : part === '/*') return false;
+  }
+  return !open.length;
 }
 
 /** Matches every element, and counts as three ids. */

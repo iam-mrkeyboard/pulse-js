@@ -67,7 +67,7 @@ test('styles are in a stylesheet, as in a build', async () => {
   const css = await sheet.text(), scope = css.match(/button\.(s-\w+) \{/)![1];
   expect(html).toMatch(new RegExp(`<button class="ps-\\w+ ${scope}"`));
   expect(css).toContain(':not(#_#_#_){margin: 1px}');
-  expect(css).toContain(':not(#_#_#_){top: 1px}');
+  expect(css).toContain(':not(#_#_#_){top:1px}');
   expect((await fetch(base + '/__sokudo/page.css?page=nope')).status).toBe(404);
 });
 

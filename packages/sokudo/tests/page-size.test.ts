@@ -35,7 +35,7 @@ test('size: the counter page and the whole runtime stay small', async () => {
   expect(counter.gzip).toBeLessThan(2_950);
   const files = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show'];
   const runtime = await bundle(files.map((file) => `export * from ${JSON.stringify(path.join(runtimeDir(), `${file}.ts`))};`).join('\n'));
-  expect(runtime.gzip).toBeLessThan(5_750);
+  expect(runtime.gzip).toBeLessThan(5_850);
 });
 
 /** Text that only this part of the runtime has. */
