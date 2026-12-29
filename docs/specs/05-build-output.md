@@ -37,7 +37,7 @@ dist/
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| BLD-FR-1 | Each page `src/pages/<path>.pulse` becomes `dist/<path>/index.html` (`index.pulse` becomes the folder's `index.html`). | Met |
+| BLD-FR-1 | Each page `src/pages/<path>.pulse` becomes `dist/<path>/index.html` (`index.pulse` becomes the folder's `index.html`). A name can have spaces, accents and letters of any alphabet, and `sokudo dev` shows the page at the same address. | Met. Tests: `tests/page-names.test.ts` |
 | BLD-FR-2 | A static page's HTML references no JavaScript file. | Met (v0.17) |
 | BLD-FR-3 | Asset file names carry a content hash, so they can be cached forever. HTML file names do not. | Met |
 | BLD-FR-4 | Files from the previous build that this build did not write are deleted. Files the build never wrote (a `dist/CNAME` you added) are never touched. | Met (v0.18) |

@@ -22,7 +22,7 @@ import type {
   CompilationContext,
   PageManifest,
 } from './types';
-import { OUTPUT_RECORD, copiedFiles, isPublicDir, ownFilesIn } from './out-dir';
+import { OUTPUT_RECORD, copiedFiles, isPublicDir, noPages, ownFilesIn } from './out-dir';
 import { VERSION } from '../version';
 
 /** A page's CSS: a linked file, or text for a <style> element and its CSP hash. */
@@ -76,6 +76,8 @@ export class SokudoBundler {
       errors.push({ file: 'Config', message: `outDir is ${this.outDir()}, which holds ${own}, so nothing was built. Use a folder of its own, such as ./dist.` });
       return { success: false, manifest: this.ctx.output, errors, warnings, notes: this.notes, duration: 0 };
     }
+    const missing = noPages(this.ctx.config);
+    if (missing) return { success: false, manifest: this.ctx.output, errors: [{ file: 'Config', message: missing }], warnings, notes: this.notes, duration: 0 };
     if (isPublicDir(this.ctx.config)) {
       warnings.push({ file: 'Config', message: `outDir and publicDir are both ${outDir}, so the build can overwrite your files there. Set publicDir to another folder, such as ./static.` });
     }
@@ -277,8 +279,12 @@ export class SokudoBundler {
     const entryNameToPage = new Map<string, string>();
     const entrypoints: string[] = [];
 
+    const plainName = (route: string) => 'page-' + (route || 'index').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const used = pages.map(({ route }) => plainName(route));
     for (const page of pages) {
-      const name = 'page-' + (page.route || 'index').replace(/[^a-zA-Z0-9_-]/g, '_');
+      let name = plainName(page.route);
+      // blog/post and blog_post, or two names in another alphabet.
+      if (used.indexOf(name) !== used.lastIndexOf(name)) name += `_${Bun.hash(page.route).toString(36)}`;
       const entryFile = path.join(entryDir, `${name}.js`);
       await Bun.write(
         entryFile,

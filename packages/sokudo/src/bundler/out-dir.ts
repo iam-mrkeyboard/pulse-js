@@ -15,6 +15,12 @@ export function ownFilesIn({ root, outDir, srcDir, pages }: SokudoConfig): strin
   return [[root, 'the whole project'], [srcDir, 'srcDir'], [pages.dir, 'the pages']].find(([folder]) => holds(out, path.resolve(root, folder)))?.[1];
 }
 
+/** What is wrong when there is no folder for the pages. */
+export function noPages({ root, pages }: SokudoConfig): string | undefined {
+  const folder = path.resolve(root, pages.dir);
+  return fs.existsSync(folder) ? undefined : `There is no folder ${path.relative(root, folder) || folder}, where the pages belong. For another place, set pages.dir in sokudo.config.ts.`;
+}
+
 export const isPublicDir = ({ root, outDir, publicDir }: SokudoConfig) => path.resolve(root, outDir) === path.resolve(root, publicDir);
 
 /** What a build writes about itself: every file it made, and which of those it copied from public/. */

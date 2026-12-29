@@ -222,10 +222,10 @@ export class SSRRenderer {
     if (files.some((file) => file.endsWith('.css'))) page.restyle = stylesheet;
     page.css = await stylesheet();
 
-    // 2. Write to a per-page cache file (hash of the path avoids basename collisions)
+    // 2. Write to a file for this page. The hash is of its path. A ? in its name would start a query.
     const cacheDir = path.join(this.config.root, '.sokudo/cache/ssr');
     const key = Bun.hash(pagePath).toString(36);
-    const outFile = path.join(cacheDir, `${path.basename(pagePath)}.${key}.mjs`);
+    const outFile = path.join(cacheDir, `${path.basename(pagePath).replace(/[^\w.-]/g, '_')}.${key}.mjs`);
     for (const output of buildResult.outputs) {
       if (output.kind === 'asset') this.assets.add(path.basename(output.path), output);
       else await Bun.write(outFile, output);

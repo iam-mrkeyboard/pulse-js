@@ -272,6 +272,8 @@ export function createDefaultConfig(user: UserConfig = {}): SokudoConfig {
     debug: false,
   };
   setOptions(config, user, '');
+  // The pages move with the rest of the source.
+  if (typeof user.pages?.dir !== 'string') config.pages.dir = `${config.srcDir.replace(/\/+$/, '')}/pages`;
   return config;
 }
 

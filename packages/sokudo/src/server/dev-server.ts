@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
+import { noPages } from '../bundler/out-dir';
 import { HMRManager } from './hmr';
 import { SSRRenderer, type Assets, type RenderedPage } from './ssr';
 import { ErrorOverlay, OVERLAY_CLIENT_JS, type DevError } from './error-overlay';
@@ -160,6 +161,8 @@ export class DevServer {
     const { host, hmr } = this.config.devServer;
     console.log(`${title(`dev      ${pc.dim('Ready in')} ${formatTime(process.uptime() * 1000)}`)}\n${addresses(host, this.server.port!)}`);
     console.log(`\n  ${pc.dim(`${hmr ? '' : 'Pages do not reload by themselves (devServer.hmr). '}Press Ctrl+C to stop`)}\n`);
+    const missing = noPages(this.config);
+    if (missing) logEvent('Config', missing, 'error');
   }
 
   /** Render a page. The terminal shows which one while it takes long, and how long it took. */
@@ -179,7 +182,11 @@ export class DevServer {
     }
   }
 
-  private async servePage(pathname: string): Promise<Response> {
+  private async servePage(url: string): Promise<Response> {
+    // As in a build, the page of /caf%C3%A9 is café.pulse.
+    let pathname: string;
+    try { pathname = decodeURIComponent(url); } catch { return serve404(url); }
+    if (pathname.split(/[\\/]/).some((name) => isHidden(name) || name.includes('\0'))) return serve404(url);
     try {
       // Clear previous error
       if (this.lastError) {
@@ -214,7 +221,7 @@ export class DevServer {
 
       const file = Bun.file(pagePath);
       if (!(await file.exists())) {
-        const asset = fileFor(path.resolve(this.config.root, this.config.publicDir), pathname);
+        const asset = fileFor(path.resolve(this.config.root, this.config.publicDir), url);
         return asset ? new Response(Bun.file(asset), { headers: { 'Cache-Control': 'no-cache' } }) : serve404(pathname);
       }
 
@@ -256,7 +263,7 @@ export class DevServer {
       return new Response(fullHtml, {
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
-          'X-Sokudo-Page': pageBasename,
+          'X-Sokudo-Page': encodeURIComponent(pageBasename),
           'Cache-Control': 'no-cache, no-store, must-revalidate',
         },
       });
