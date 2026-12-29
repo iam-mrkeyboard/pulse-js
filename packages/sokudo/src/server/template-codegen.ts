@@ -214,7 +214,7 @@ export class TemplateCodegen {
         }
         case 'show':
           mounts += `${this.use('_$Show')}({\n  ${this.place(target)},\n  when: () => ${this.following(op.when)},\n  children: ${this.fragment(op.branch)},\n${
-            op.fallback ? `  fallback: ${this.fallback(op.fallback)},\n` : ''}});\n`;
+            op.otherwise ? `  fallback: ${this.fragment(op.otherwise)},\n` : op.fallback ? `  fallback: ${this.fallback(op.fallback)},\n` : ''}});\n`;
           break;
         case 'component': {
           const props = op.props.map(({ name, code, text, also, scope }) => (code === undefined ? `${JSON.stringify(name)}: ${JSON.stringify(text)}`

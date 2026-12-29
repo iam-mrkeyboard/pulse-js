@@ -1,7 +1,8 @@
 /**
  * Random components: a page rendered on the server and hydrated must look the same as one
  * rendered in the browser, at first and after every click and update. After each update it
- * must also look like a page rendered from scratch with the same data.
+ * must also look like a page rendered from scratch with the same data, and like the same page with
+ * every if and else written as a <Show> of its own.
  */
 import { test, expect } from 'bun:test';
 import fs from 'node:fs';
@@ -41,7 +42,7 @@ function random(seed: number) {
   };
 }
 
-function component(next: () => number): string {
+function component(next: () => number, conditions: 'else' | 'show'): string {
   const pick = <T>(list: T[]) => list[Math.floor(next() * list.length)];
   const chance = (p: number) => next() < p;
   type Vars = ('row' | 'tag')[];
@@ -52,16 +53,26 @@ function component(next: () => number): string {
     ...v.map((x) => (x === 'row' ? '() => setPick(row.id)' : "() => setS(row.label + tag + index)"))]);
   const attrs = (v: Vars) => (chance(0.4) ? ` class={${text(v)}}` : '') + (chance(0.3) ? ` title={${text(v)}}` : '')
     + (chance(0.2) ? ` ${pick(['hidden', 'aria-busy', 'lang'])}={${pick(['b()', 'null', 'n() > 1 && s()'])}}` : '') + (chance(0.3) ? ` onClick={${act(v)}}` : '');
+  /** One to three elements with if, else if and else. `make` writes one, with those attributes. */
+  const chain = (v: Vars, make: (attributes: string) => string) => {
+    const tests = Array.from({ length: 1 + Math.floor(next() * 3) }, () => when(v)), last = tests.length - 1;
+    const endsWithElse = last > 0 && chance(0.6), gap = pick(['', ' ', '\n', '<!-- or -->']);
+    return tests.map((test, i) => {
+      const isElse = i === last && endsWithElse;
+      if (conditions === 'else') return make(`${i ? ' else' : ''}${isElse ? '' : ` if={${test}}`}`);
+      return `<Show when={${[...tests.slice(0, i).map((t) => `!(${t})`), ...(isElse ? [] : [`(${test})`])].join(' && ')}}>${make('')}</Show>`;
+    }).join(conditions === 'else' ? gap : '');
+  };
   const many = (depth: number, v: Vars) => Array.from({ length: 1 + Math.floor(next() * 3) }, () => node(depth, v)).join('');
-  const box = (depth: number, v: Vars) => `<div${attrs(v)}>${many(depth - 1, v)}</div>`;
-  const cell = (v: Vars) => (chance(0.3) ? `<Show when={${when(v)}}><td>{${text(v)}}</td></Show>` : `<td${attrs(v)}>{${text(v)}}</td>`);
+  const box = (depth: number, v: Vars, condition = '') => `<div${condition}${attrs(v)}>${many(depth - 1, v)}</div>`;
+  const cell = (v: Vars) => (chance(0.2) ? chain(v, (condition) => `<td${condition}${attrs(v)}>{${text(v)}}</td>`) : chance(0.3) ? `<Show when={${when(v)}}><td>{${text(v)}}</td></Show>` : `<td${attrs(v)}>{${text(v)}}</td>`);
   const line = (v: Vars) => (chance(0.5) ? `<tr${attrs(v)}>${cell(v)}${chance(0.3) ? `<Cells text={${text(v)}} />` : cell(v)}</tr>`
     : chance(0.5) ? `<Line text={${text(v)}}>${cell(v)}</Line>` : `<Lines text={${text(v)}} />`);
   const table = () => `<table><tbody>${chance(0.5) ? `<tr${attrs([])}>${cell([])}</tr>` : ''}<Show when={${when([])}}><List each={rows} as="row"${
-    chance(0.7) ? ' key="id"' : ''}>${line(['row'])}${chance(0.3) ? line(['row']) : ''}</List></Show>${chance(0.5) ? '<tr><td>{s}</td></tr>' : ''}</tbody></table>`;
+    chance(0.7) ? ' key="id"' : ''}>${line(['row'])}${chance(0.3) ? line(['row']) : ''}${chance(0.3) ? chain(['row'], (condition) => `<tr${condition}>${cell(['row'])}</tr>`) : ''}</List></Show>${chance(0.5) ? '<tr><td>{s}</td></tr>' : ''}</tbody></table>`;
 
   const shape = (v: Vars) => (chance(0.7) ? `<g${attrs(v)}><text>{${text(v)}}</text><circle r={n() + 1}/></g>` : '<Dots r={n() + 1} />');
-  const svg = () => `<svg>${shape([])}<List each={rows} as="row" key="id">${chance(0.5) ? shape(['row']) : `<Show when={${when(['row'])}}>${shape(['row'])}</Show>`}</List><Show when={${
+  const svg = () => `<svg>${shape([])}${chance(0.4) ? chain([], (condition) => `<circle${condition} r={n() + 1}/>`) : ''}<List each={rows} as="row" key="id">${chance(0.5) ? shape(['row']) : `<Show when={${when(['row'])}}>${shape(['row'])}</Show>`}</List><Show when={${
     when([])}}>${shape([])}<path d="M0 0"/></Show><foreignObject>${node(1, [])}</foreignObject></svg>`;
 
   function node(depth: number, v: Vars): string {
@@ -69,7 +80,8 @@ function component(next: () => number): string {
     if (depth <= 0 || x < 0.15) return pick(['alpha', ' beta ', 'x &amp; y']);
     if (x < 0.4) return `{${text(v)}}`;
     if (x < 0.55) return box(depth, v);
-    if (x < 0.7) return `<Show when={${when(v)}}${chance(0.5) ? ` fallback={${text(v)}}` : ''}>${many(depth - 1, v)}</Show>`;
+    if (x < 0.62) return chain(v, (condition) => (chance(0.7) ? box(depth, v, condition) : `<${pick(['Leaf', 'Pair', 'Only'])}${condition} text={${text(v)}} />`));
+    if (x < 0.72) return `<Show when={${when(v)}}${chance(0.5) ? ` fallback={${text(v)}}` : ''}>${many(depth - 1, v)}</Show>`;
     if (x < 0.85 && !v.includes('tag')) {
       return v.includes('row') ? `<List each={row.tags} as="tag">${box(depth - 1, [...v, 'tag'])}</List>`
         : `<List each={rows} as="row"${chance(0.7) ? ' key="id"' : ''}>${chance(0.5) ? box(depth, ['row']) : many(depth, ['row'])}</List>`;
@@ -112,19 +124,22 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
   for (const [name, source] of Object.entries(COMPONENTS)) fs.writeFileSync(`${dir}/${name}.pulse`, source);
   const g = globalThis as any, { error, warn } = console;
   // A part that fails looks the same everywhere, so what is reported counts too.
-  let reported: string[] = [];
+  let reported: string[] = [], chains = 0;
   console.error = console.warn = (...args: any[]) => { reported.push(args.map((a) => a?.stack || String(a)).join(' ').slice(0, 400)); };
   try {
     for (let seed = 1; seed <= PROGRAMS; seed++) {
-      const next = random(seed), source = component(next);
-      fs.writeFileSync(`${dir}/Page.pulse`, source);
-      const compiler = new ComponentCompiler(createDefaultConfig({ root: dir }));
-      const built = await Bun.build({ entrypoints: [`${dir}/Page.pulse`], target: 'bun', plugins: [sokudoPlugin(compiler)] });
-      fs.writeFileSync(`${dir}/${seed}.mjs`, await built.outputs[0].text());
-      const Page = (await import(`${dir}/${seed}.mjs`)).default;
+      const next = random(seed), source = component(next, 'else'), shows = component(random(seed), 'show');
+      const load = async (code: string, name: string) => {
+        fs.writeFileSync(`${dir}/${name}.pulse`, code);
+        const compiler = new ComponentCompiler(createDefaultConfig({ root: dir }));
+        const built = await Bun.build({ entrypoints: [`${dir}/${name}.pulse`], target: 'bun', plugins: [sokudoPlugin(compiler)] });
+        fs.writeFileSync(`${dir}/${name}.mjs`, await built.outputs[0].text());
+        return (await import(`${dir}/${name}.mjs`)).default;
+      };
+      const Page = await load(source, `Page${seed}`);
       const steps = Array.from({ length: 8 }, () => [pickStep(next()), Math.floor(next() * 1000)] as const);
 
-      const run = (hydrate: boolean) => {
+      const run = (hydrate: boolean, Page: any) => {
         const app = document.createElement('div');
         document.body.replaceChildren(app);
         if (hydrate) {
@@ -165,9 +180,17 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
         return seen;
       };
       reported = [];
-      expect({ seed, source, seen: run(true) }).toEqual({ seed, source, seen: run(false) });
+      const seen = run(true, Page);
+      expect({ seed, source, seen }).toEqual({ seed, source, seen: run(false, Page) });
+      if (shows !== source) {
+        // A <Show> can be a word in a sentence, so a space next to it stays. Next to a <div if> it goes.
+        const written = (pages: string[]) => pages.map((page) => page.replace(/\s+/g, ''));
+        expect({ seed, source, seen: written(seen) }).toEqual({ seed, source, seen: written(run(false, await load(shows, `Shows${seed}`))) });
+        chains++;
+      }
       expect({ seed, source, reported }).toEqual({ seed, source, reported: [] });
     }
+    if (PROGRAMS >= 100) expect(chains).toBeGreaterThan(PROGRAMS / 4);
   } finally {
     Object.assign(console, { error, warn });
     document.body.innerHTML = '';

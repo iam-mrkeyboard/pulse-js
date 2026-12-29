@@ -117,7 +117,7 @@ Handlers cost nothing until an event fires, so they are not attached. The markup
 | `<!--[-->` … `<!--]-->` | Around what is not exactly one element: a List, a Show, the children a component received, and a component or row with several nodes, text or nothing. They nest. |
 | `<!---->` | Between static text and `{expr}`, so each stays its own text node. Also the place of a component before it renders. |
 
-Nothing else is added. A component whose template is one List or Show shares that range. One that renders only another component has its own, so both can have a table.
+Nothing else is added. A component whose template is one List or Show shares that range. An element with `if` is a Show, and what `else` is on is its fallback, so each `else if` has a range inside the one before. One that renders only another component has its own, so both can have a table.
 
 Comments that a template has itself are not written, because one like `<!--[if …]>` would look like a range.
 

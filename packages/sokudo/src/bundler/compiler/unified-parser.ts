@@ -114,10 +114,11 @@ export class UnifiedParser {
 
     const visit = (node: any) => {
       if (node.type === 'element') {
-        if (node.tag && /^[A-Z]/.test(node.tag)) {
+        if (node.tag && /^[A-Z]/.test(node.tag) && !node.builtIn) {
           components.push({ name: node.tag, props: {}, children: [] });
         }
-        if (node.children) node.children.forEach(visit);
+        node.children?.forEach(visit);
+        node.otherwise?.forEach(visit);
       }
     };
     if (ast.children) ast.children.forEach(visit);

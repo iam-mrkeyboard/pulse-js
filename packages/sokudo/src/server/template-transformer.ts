@@ -293,8 +293,8 @@ export class TemplateTransformer {
       // fallback={expr} is an expression; fallback="text" a string literal.
       const fallback = attr === undefined ? undefined
         : isExpression(attr) ? compile(expressionIn(attr, node)!, scope) : JSON.stringify(plain('fallback', attr as string, node, scope));
-      const branch = block(children, scope);
-      if (when) scope.ops.push({ type: 'show', path, when: compile(when, scope), fallback, branch });
+      const branch = block(children, scope), otherwise = node.otherwise && block(node.otherwise, scope);
+      if (when) scope.ops.push({ type: 'show', path, when: compile(when, scope), fallback, branch, otherwise });
       return RANGE;
     };
 
@@ -399,8 +399,10 @@ export class TemplateTransformer {
     // <List> and <Show> are Sokudo's, also under another name, unless the script imports a component of that name.
     const markBuiltIn = (node: ParsedNode) => {
       const binding = bindings.get(node.tag!), name = binding?.kind === 'runtime' ? binding.api : binding?.kind !== 'import' && node.tag;
-      node.builtIn = name === 'List' || name === 'Show' ? name : undefined;
+      // An `if` is always Sokudo's.
+      node.builtIn ??= name === 'List' || name === 'Show' ? name : undefined;
       node.children?.forEach(markBuiltIn);
+      node.otherwise?.forEach(markBuiltIn);
     };
     markBuiltIn(templateNode);
     const children = templateNode.children || [];
@@ -453,7 +455,7 @@ export type Op =
   | { type: 'attribute'; path: number[]; name: string; code: string; also?: string; svg: boolean; as: WrittenAs }
   | { type: 'bind'; path: number[]; name: 'value' | 'checked'; get: string; set: string }
   | { type: 'list'; path: number[]; each: string; key?: string; row: Row }
-  | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block }
+  | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block; otherwise?: Block }
   | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block }
   | { type: 'slot'; path: number[]; fallback?: Block }
   /** An element with handlers, passed to another component: it says whose they are. */
