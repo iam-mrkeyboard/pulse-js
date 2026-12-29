@@ -76,7 +76,7 @@ import Card from '@/components/Card.pulse';</code></pre>
       written by hand. Sokudo is about 3% ahead of Solid 2, and Svelte takes 13% more time than Sokudo.
     </p>
     <p class="note">
-      Measured on 28 December 2026 on one laptop (Intel i5-5300U, Linux, Chrome 159), with 15 runs per test and 45 for
+      Measured on 29 December 2026 on one laptop (Intel i5-5300U, Linux, Chrome 159), with 15 runs per test and 45 for
       selecting a row. These are our own measurements, not the official leaderboard.
     </p>
 

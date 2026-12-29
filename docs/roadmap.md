@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2026-12-28.** v0.20 is on npm: `bun create sokudo my-app`. v0.20.1 and v0.20.2 fix what testing the beta found, and with v0.20.3 npm packages, CSS files and aliases can be imported everywhere ([review](reviews/0.20.3.md)). Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
+**2026-12-29.** v0.20 is on npm: `bun create sokudo my-app`. v0.20.1 and v0.20.2 fix what testing the beta found, and with v0.20.3 npm packages, CSS files and aliases can be imported everywhere ([review](reviews/0.20.3.md)). Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
 
 - **What works today:**
   - `.pulse` components with signals, List and Show
@@ -41,7 +41,7 @@ Where we come from and where we are going, on the same benchmark. Every release 
 | v0.18 (2026-12-23) | 1.17× | 1.10× (2.0.0-rc.18) | 7,041 B | 4,657 B | By hand: its compiler could not put rows in a table |
 | **v0.19** (2026-12-23) | **1.08×** | 1.10× (2.0.0-rc.18) | 8,660 B | 3,432 B | **A normal `.pulse` component**. The code written by hand for v0.18: 1.12× |
 | **v0.20** (2026-12-23) | **1.05×**, v0.19 in the same run 1.07× | 1.08× (2.0.6) | 5,580 B | 2,913 B | **A normal `.pulse` component** |
-| **v0.20.3** (2026-12-28) | **1.06×**, v0.20.2 in the same run 1.06× | 1.10× (2.0.6) | 5,629 B | 2,913 B | **A normal `.pulse` component** |
+| **v0.20.3** (2026-12-29) | **1.06×**, v0.20.2 in the same run 1.06× | 1.10× (2.0.6) | 5,629 B | 2,913 B | **A normal `.pulse` component** |
 | v0.21 and v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.pulse` component |
 | **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.pulse` component |
 

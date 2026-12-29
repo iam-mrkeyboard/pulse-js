@@ -10,7 +10,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
-## [0.20.3] - 2026-12-28
+## [0.20.3] - 2026-12-29
 
 npm packages, CSS files and `tsconfig.json` aliases can now be imported in `sokudo dev` and in a build. Nothing to change when you upgrade.
 

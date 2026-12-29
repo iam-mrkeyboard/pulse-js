@@ -1,6 +1,6 @@
 # Benchmarks: method and results
 
-**Updated** 2026-12-23. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
+**Updated** 2026-12-29. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
 
 ## Rules
 
@@ -104,7 +104,7 @@ Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js
 
 ### v0.20.3 against v0.20.2, Solid 2, Svelte 5 and Astro
 
-**Setup.** 2026-12-28, the same machine, browser, harness and entries as [below](#v020-against-v019-solid-2-svelte-5-and-astro), on mains power. Three rounds of 5 runs per test (15 for select), in an order that changes with every test and round. One other program used about a third of a processor core all the time. No run failed. Memory was not measured again.
+**Setup.** 2026-12-29, the same machine, browser, harness and entries as [below](#v020-against-v019-solid-2-svelte-5-and-astro), on mains power. Three rounds of 5 runs per test (15 for select), in an order that changes with every test and round. One other program used about a third of a processor core all the time. No run failed. Memory was not measured again.
 
 | Test, median ms | Vanilla JS | Sokudo v0.20.3 | Sokudo v0.20.2 | Solid 2.0.6 | Svelte 5.63.0 | Astro 7.5.3, script by hand |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
