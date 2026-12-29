@@ -453,6 +453,11 @@ export class DevServer {
   }
 
 
+  /** The port it listens on, which is not the one in the config when that was in use, or 0 for any free one. */
+  get port(): number {
+    return this.server?.port ?? this.config.devServer.port;
+  }
+
   stop(): void {
     this.watcher.close();
     this.server?.stop();

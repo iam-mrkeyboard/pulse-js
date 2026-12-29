@@ -97,10 +97,9 @@ beforeAll(async () => {
   console.log = console.error = (...args) => { printed.push(Bun.stripANSI(args.join(' '))); };
   const { ensureSSRDom } = await import('../src/server/ssr');
   ensureSSRDom();
-  const port = 40000 + Math.floor(Math.random() * 20000);
-  dev = new DevServer(createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port, hmr: false } }));
+  dev = new DevServer(createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port: 0, hmr: false } }));
   await dev.start();
-  base = `http://localhost:${port}`;
+  base = `http://localhost:${dev.port}`;
 });
 afterAll(() => {
   dev?.stop();

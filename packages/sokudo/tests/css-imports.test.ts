@@ -122,10 +122,9 @@ describe('sokudo dev', () => {
   beforeAll(async () => {
     root = project();
     console.log = console.error = (...args) => { printed.push(Bun.stripANSI(args.join(' '))); };
-    const port = 40000 + Math.floor(Math.random() * 20000);
-    dev = new DevServer(config(root, { devServer: { port, hmr: true } }));
+    dev = new DevServer(config(root, { devServer: { port: 0, hmr: true } }));
     await dev.start();
-    base = `http://localhost:${port}`;
+    base = `http://localhost:${dev.port}`;
   });
   afterAll(() => { dev?.stop(); Object.assign(console, saved); });
   const get = async (url: string) => (await fetch(base + url)).text();
