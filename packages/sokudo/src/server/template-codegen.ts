@@ -245,7 +245,8 @@ export class TemplateCodegen {
   private write(op: Extract<Op, { type: 'text' | 'attribute' }>, target: string, seen: string[] | null, server: string): { code: string; last: string } {
     let value: string, set: (value: string) => string;
     if (op.type === 'text') {
-      value = `${this.use('_$str')}(${op.code})`;
+      const str = this.use('_$str');
+      value = op.joined ? op.code : `${str}(${op.code})`;
       set = (v) => `${target}.data = ${v}`;
     } else if (op.name === 'class') {
       value = `(${op.code}) || ''`;
