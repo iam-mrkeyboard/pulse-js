@@ -13,6 +13,8 @@ import { scopeCss, scopeDeclarations, type ScopedCss } from '../bundler/compiler
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
 import { twinProblem, withoutEnding } from '../bundler/component-files';
 import { SourceError } from '../bundler/compiler/errors';
+import { findState } from './plain-state';
+import { OLD, TARGETS } from './scope';
 import type { ComponentAST } from '../bundler/types/ast';
 import * as acorn from 'acorn';
 
@@ -53,9 +55,8 @@ export class ComponentCompiler {
 
   private generate(filePath: string, content: string, ast: ComponentAST, wrap?: (name: string) => string): string {
     const baseName = withoutEnding(path.basename(filePath)).replace(/[^a-zA-Z0-9_$]/g, '_').replace(/^(?=\d)/, '_');
-    const script: CompiledScript = ast.script.type === 'valid' ? compileScript(ast.script.code, ast.script.ast)
-      : { imports: [], components: [], bindings: new Map(), body: '', runtime: new Set(), functions: new Map() };
-    const { bindings } = script;
+    const source = ast.script.type === 'valid' ? ast.script : { code: '', ast: { type: 'Program', start: 0, end: 0, body: [] } };
+    let script = compileScript(source.code, source.ast);
     // Names the component in handlers and CSS: unique for same-named files in different
     // folders, and the same in every build of the same source.
     const tag = ComponentCompiler.scopeHash(filePath, content, this.config?.root);
@@ -63,13 +64,21 @@ export class ComponentCompiler {
     const styles: ScopedCss = ast.styles.type === 'valid' ? scopeCss(ast.styles.code, scope) : { css: '', usesScope: false, keyframes: new Set(), warnings: [] };
     for (const warning of styles.warnings) this.warn(ast.metadata.locate(warning) as Error);
 
-    const compiled = this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
-      bindings, tag, components: script.components,
+    const template = ({ bindings, components, usesSignals }: CompiledScript) => this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
+      bindings, tag, components, usesSignals,
       scope: styles.usesScope ? scope : '',
       declarations: (css) => scopeDeclarations(css, styles.keyframes, scope),
       // {title} means {props.title} in a component whose script declares nothing. Nothing passes props to a page.
       namesAreProps: !this.isPage(filePath) && [...bindings.values()].every(({ kind }) => kind === 'import' || kind === 'runtime'),
     });
+    let compiled = template(script);
+    // Which plain variables are state depends on what the template does with them.
+    const plain = script.usesSignals ? null : findState(source.ast, script.references, script.bindings, script.declarations, compiled.uses);
+    if (plain?.state.size || plain?.follows.size) {
+      script = compileScript(source.code, source.ast, plain);
+      compiled = template(script);
+    }
+    const { bindings } = script;
     const { handlers, events, eventsInRanges, styleRules } = compiled;
     this.warnAboutStaleNames(ast, script, compiled);
     this.warnAboutPageTags(ast);
@@ -83,6 +92,7 @@ export class ComponentCompiler {
     const root = codegen.root(compiled, '_$h');
     if (script.body.includes('_$prop(')) codegen.use('_$prop');
     if (script.body.includes('_$memo(')) codegen.use('_$memo');
+    if (script.body.includes('_$const(')) codegen.use('_$const');
 
     // The page listens for these. Those that do not bubble are listed apart.
     const [bubbling, others] = [false, true].map((other) => JSON.stringify([...events].filter((event) => NOT_BUBBLING.has(event) === other)));
@@ -96,6 +106,10 @@ export class ComponentCompiler {
 
     // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
     const table = handlers.length ? `const _$x = { t: '${tag}', x: [${handlers.join(', ')}] };\n` : '';
+    // What assignments to state inside a pattern or a larger expression need.
+    const written = `${script.body}${table}${root.code}${codegen.templates.join('')}`;
+    const targets = new Set(Array.from(written.matchAll(/_\$to\.([\w$]+)/g), (match) => match[1]));
+    const helpers = `${written.includes(OLD) ? `let ${OLD};\n` : ''}${targets.size ? `const ${TARGETS} = { ${[...targets].map((target) => `set ${target}(_$v) { ${(bindings.get(target) as { setter: string }).setter}(_$v); }`).join(', ')} };\n` : ''}`;
     const onRoot = table && `${root.node}.__px = _$x;\n`;
     return `${imports.join('\n')}
 ${codegen.imports()}
@@ -103,7 +117,7 @@ ${codegen.templates.join('')}${delegate}
 ${wrap ? '' : 'export default '}function ${name}(props) {
   props = props || {};
   const _$h = props._hydrationNode;
-${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  return ${root.result};
+${helpers}${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  return ${root.result};
 }
 ${wrap ? `export default ${wrap(name)};\n` : ''}`;
   }
@@ -113,8 +127,9 @@ ${wrap ? `export default ${wrap(name)};\n` : ''}`;
     return !!pages?.dir && path.resolve(filePath).startsWith(path.resolve(root || '.', pages.dir) + path.sep);
   }
 
-  /** `{count}` with `let count = 0` and a button that does `count++` keeps showing 0. */
+  /** `{count}` that keeps showing the first value: what changes is not state. */
   private warnAboutStaleNames(ast: ComponentAST, script: CompiledScript, template: TransformedTemplate) {
+    const { bindings } = script;
     const stale: [name: string, at: number, section: 'script' | 'template'][] = [...template.changed].map(([name, at]) => [name, at, 'template']);
     // The functions that event handlers call, and what those call. The set grows while it is read.
     const called = new Set(template.handlerNames);
@@ -125,7 +140,10 @@ ${wrap ? `export default ${wrap(name)};\n` : ''}`;
     }
     for (const [name, at, section] of stale) {
       if (!template.shown.has(name)) continue;
-      const message = `${name} changes here, but it is not a signal, so the page keeps showing the first value. Use const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…)`;
+      const { from } = bindings.get(name) as { from?: string };
+      const message = script.usesSignals ? `${name} changes here, but it is not a signal, so the page keeps showing the first value. Use const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…), or write the whole component without createSignal, createMemo and createSelector: then every let is state`
+        : from === 'var' ? `${name} changes here, but it is declared with var, so the page keeps showing the first value. Use let`
+        : `something in ${name} changes here, and the page follows only a new value. Use let, and assign one: ${name} = …`;
       this.warn(ast.metadata.locate(new SourceError(message, at, section)) as Error);
     }
   }

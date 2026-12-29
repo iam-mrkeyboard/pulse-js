@@ -8,7 +8,8 @@ import { meantEvent } from './events';
 import { HTML_INSIDE, misplacedIn, namespaceOf, rejectsText, withTableBody } from './html-nesting';
 import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
-import { GLOBALS, RUNTIME, applyEdits, outerReferences, parseExpression, readEdits, type Bindings, type Edit } from './scope';
+import type { TemplateUse } from './plain-state';
+import { GLOBALS, RUNTIME, applyEdits, isFunction, outerReferences, parseExpression, readEdits, type Bindings, type Edit } from './scope';
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
 import { createHash } from 'node:crypto';
@@ -20,6 +21,8 @@ export interface TemplateOptions {
   components?: string[];
   /** Names a script would have to declare are props: `{title}` means `{props.title}`. */
   namesAreProps?: boolean;
+  /** See `CompiledScript`. */
+  usesSignals?: boolean;
   /** Prefix of event handler references. */
   tag?: string;
   /** Class for every element, which the component's CSS asks for. */
@@ -33,7 +36,7 @@ export class TemplateTransformer {
    * Turn a parsed template into blocks: markup, plus what to do with its nodes.
    * `template-codegen.ts` prints them as JavaScript.
    */
-  public transform(templateNode: ParsedNode, { bindings = new Map(), components = [], namesAreProps = false, tag = 'p', scope: scopeClass = '', declarations = (css) => css }: TemplateOptions = {}): TransformedTemplate {
+  public transform(templateNode: ParsedNode, { bindings = new Map(), components = [], namesAreProps = false, usesSignals = false, tag = 'p', scope: scopeClass = '', declarations = (css) => css }: TemplateOptions = {}): TransformedTemplate {
     // Event handlers, compiled to closures. The markup references them as
     // "<tag>:<index>", so the page never evaluates code from strings (CSP without
     // 'unsafe-eval') and a handler costs nothing until its event fires.
@@ -51,7 +54,7 @@ export class TemplateTransformer {
     /** Runtime functions the template calls. */
     const runtime = new Set<string>();
     /** Script names whose value the page shows, names that handlers use, and plain ones they change. */
-    const shown = new Set<string>(), handlerNames = new Set<string>(), changed = new Map<string, number>();
+    const shown = new Set<string>(), handlerNames = new Set<string>(), changed = new Map<string, number>(), uses: TemplateUse[] = [];
 
     /**
      * The code of a template expression. Reads of state become calls, and a name that is
@@ -80,12 +83,18 @@ export class TemplateTransformer {
       const rows = scope.rows.map((r) => r.as);
       const inRow = (name: string) => rows.includes(name) || (rows.length > 0 && name === 'index');
       const given = (name: string) => use === 'handler' && (name === 'e' || name === 'event' || (name === 'row' && rows.length > 0));
-      const names = outerReferences(node).filter((r) => !inRow(r.name));
+      /** What an event of an element runs. What it returns is not used. */
+      const run = isBody ? node.expression : use === 'handler' && isFunction(node) ? node : null;
+      const references = outerReferences(node, run?.type === 'ArrowFunctionExpression' ? run.body : undefined).filter((r) => !inRow(r.name));
       const edits: Edit[] = [];
-      for (const { name, node: id, parent, write, changesLater } of names) {
+      for (const { name, node: id, parent, write, changesLater, around } of references) {
         const kind = bindings.get(name)?.kind;
         if (kind) {
           (handler ? handlerNames : shown).add(name);
+          // Itself, or a function that it calls. One that it passes on can be used for anything.
+          const isDirect = !around.length || (around.length === 1 && around[0] === run);
+          const isValue = kind === 'function' && id !== node && !(parent?.type === 'CallExpression' && parent.callee === id);
+          uses.push({ name, seen: use !== 'handler' || !isDirect || isValue, write });
           if (handler && kind === 'value' && (changesLater || write) && !changed.has(name)) changed.set(name, near ?? start + id.start);
           continue;
         }
@@ -103,7 +112,7 @@ export class TemplateTransformer {
           fail(`{${shorten(source)}} uses ${name}, which the script does not declare. For a prop, write props.${name}, and for a global, window.${name}. For the text itself, write {'{${name}}'}, or put is:raw on the element`, id.start);
         }
       }
-      edits.push(...readEdits(names, bindings, 'template', start));
+      edits.push(...readEdits(references, bindings, 'template', code, start));
       if (use === 'handler') edits.push(...elementReads(isBody ? node.expression.body : node));
       const result = applyEdits(code, edits, node.start, node.end);
       return isBody ? result.slice(before.length, -3).trim() : result;
@@ -361,10 +370,13 @@ export class TemplateTransformer {
         if (key.startsWith('bind:')) {
           const signal = (expression?.code ?? val as string).trim(), name = key.slice(5);
           const binding = scope.rows.some((r) => r.as === signal) ? undefined : bindings.get(signal);
+          // Which variables are state is found out from uses such as this one.
+          const isLet = !usesSignals && (binding?.kind === 'value' || binding?.kind === 'function') && binding.from === 'let';
           const problem = bindProblem(tagName, key, node.attributes!)
-            || (binding?.kind !== 'signal' && `it needs a signal from createSignal, and got {${signal}}. For anything else, set ${name}={…} and write it back in on${name === 'value' ? 'Input' : 'Change'}`);
+            || (binding?.kind !== 'signal' && !isLet && `it needs ${usesSignals ? 'a signal from createSignal' : 'a variable declared with let'}, and got {${signal}}. For anything else, set ${name}={…} and write it back in on${name === 'value' ? 'Input' : 'Change'}`);
           if (problem) throw new SourceError(`${key} on <${node.tag}>: ${problem}.`, expression?.at ?? node.at);
           shown.add(signal);
+          uses.push({ name: signal, seen: true, write: true });
           bound = { type: 'bind', path, name: name as 'value' | 'checked', get: signal, set: (binding as { setter: string }).setter };
           if (tagName !== 'select') scope.ops.push(bound);
           return;
@@ -415,7 +427,7 @@ export class TemplateTransformer {
       if (root.ops.length) throw new SourceError(`${message}, so the page would not match this component`, misplaced.at);
       warnings.push(new SourceError(message, misplaced.at));
     }
-    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed };
+    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed, uses };
   }
 }
 
@@ -480,6 +492,8 @@ export interface TransformedTemplate extends Unit {
   changed: Map<string, number>;
   /** What is allowed, and probably a mistake. */
   warnings: SourceError[];
+  /** Every use of a name of the script. */
+  uses: TemplateUse[];
 }
 
 interface Scope {

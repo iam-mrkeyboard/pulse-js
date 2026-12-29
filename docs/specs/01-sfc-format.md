@@ -12,10 +12,10 @@ A component is a file that ends in `.soku`, or in the older `.pulse` ([0021](../
 
 ```html
 <script>
-  const [count, setCount] = createSignal(0);
+  let count = 0;
 </script>
 
-<button onClick={() => setCount(count() + 1)}>Clicked {count} times</button>
+<button onClick={() => count++}>Clicked {count} times</button>
 
 <style>
   button { font-weight: 600; }
@@ -41,6 +41,9 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-11 | The runtime functions `createSignal`, `createEffect`, `createMemo`, `batch`, `onCleanup`, `untrack`, `createSelector` and `createRoot` are available without an import. Importing them from `sokudo` or `sokudo/runtime` also works. | Met |
 | SFC-FR-12 | `const [value, setValue] = createSignal(initial)` declares state. The name is its value: `value` and `value()` mean the same in the script and in the template. Assigning to it fails the build and names the setter. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-13 | `const name = createMemo(() => …)` declares derived state, read in the same two ways. | Met |
+| SFC-FR-21 | A top-level `let` that changes after the script ran is state: what shows it follows. The script does what the same plain JavaScript does, with any way to declare (patterns too) and to assign (`+=`, `++`, `[a, b] = [b, a]`, `for (a of …)`). A `let` that only event handlers use, or only one effect changes, stays an ordinary variable. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)) for assignments. Changes inside an object are not seen yet: assign a new one, and a warning says so |
+| SFC-FR-22 | A top-level `const` made from state, props or another such `const` follows them, also when it reads them through functions and objects. It is made at once and in its place, and again only when what it read changed. What it changes itself it does not follow, so `const id = nextId++` stays. `setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`, `fetch` and `new` of anything that is not a plain value start something, so those run once. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)) |
+| SFC-FR-23 | A component that calls `createSignal`, `createMemo` or `createSelector` works as before, the whole file: nothing plain in it is state or follows. | Met (unreleased) for one release, [0020](../decisions/0020-plain-javascript-state.md) |
 | SFC-FR-14 | Everything the script declares or imports is available to the template and to handlers: functions, constants, classes, JSON. | Met (v0.19) |
 | SFC-FR-15 | Every top-level statement runs in source order, including bare calls (`createEffect(…)`, `console.log(…)`, `if` blocks). | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-16 | Any valid name works for state, including names that start with `set` (`settings`). | Met (v0.19) |
@@ -74,7 +77,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-40 | `onEvent={handler}` (any case, for example `onClick`, `onclick`, `onKeydown`) attaches a handler for that DOM event. The handler gets the event. `this` in the handler's own code is the element, as in plain HTML. Inside a `<List>` row it also gets the row item, the index and the parent rows. | Met (v0.19) |
 | SFC-FR-41 | A handler sees the same propagation as a native listener: `stopPropagation()` works, handlers on ancestors run, `event.currentTarget` is the element with the handler. | Met (v0.19) |
 | SFC-FR-42 | `bind:value={signal}` and `bind:checked={signal}` keep a form control and a signal in sync both ways, in rows and Show branches too. `type="number"` and `type="range"` give a number, or `null` when empty. A `<select>` gives a number when the chosen option has one (`<option value={2}>`, v0.20.2). What the visitor typed before the script ran is kept. | Met (v0.19) |
-| SFC-FR-43 | `bind:` on something that is not a signal, or on a field or property it cannot work with, fails the build and says what to use instead. | Met (v0.19) |
+| SFC-FR-43 | `bind:` on something that is not a `let` or a signal, or on a field or property it cannot work with, fails the build and says what to use instead. | Met (v0.19) |
 | SFC-FR-44 | An expression in quotes (`onclick="save(&quot;a&quot;)"`, `title="{…}"`) is HTML text: its character references are decoded first. In `{…}` without quotes they are code. | Met (v0.20.4). Tests: `tests/handler-mistakes.test.ts` |
 | SFC-FR-45 | `on…` with a name that is almost a browser event (`onChnage`, `onDoubleClick`, `on:click`) gives a warning with the right name and its file, line and column. Other names are for events of your own. Custom elements get no warning. | Met (v0.20.4). Tests: `tests/handler-mistakes.test.ts` |
 
@@ -125,6 +128,8 @@ The script runs once per component instance. The template reads its top-level na
 | `const base = 5; const [n, setN] = createSignal(base)`, and signals that start from a memo or a function | The server renders the right values, and the page hydrates | `tests/script-order.test.ts` |
 | JSON-LD in the markup, with and without setup code | It is in the page unchanged | `tests/sections.test.ts` |
 | A script with `createEffect(() => …)`, `if`, loops and calls at top level | They run in order, and the effect reruns on change | `tests/script.test.ts` |
+| Random scripts with plain `let` and `const`, functions, patterns, effects and handlers | The page always shows what the same plain JavaScript gives, from the server and in the browser | `tests/plain-state-fuzz.test.ts` |
+| `const id = nextId++`, `const get = make()`, `[a, b] = [b, a]`, `old = text++` | As in JavaScript, and the page follows | `tests/plain-state.test.ts` |
 | State named `settings`, and locals named like state | Each reads its own value | `tests/script.test.ts`, `tests/scope-fuzz.test.ts` (random code compared with plain JavaScript) |
 | `const { label, variant = 'primary' } = props` with a signal passed in | The default shows, and a new value replaces it | `tests/script.test.ts` |
 | `<List each={rows} key="id">` reordered | Row DOM nodes are moved, not recreated; `{index}` shows the new position | `tests/list.test.ts`, `tests/list-rows.test.ts` |

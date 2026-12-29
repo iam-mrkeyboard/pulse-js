@@ -6,6 +6,7 @@
 
 import { walk } from 'estree-walker';
 import { SourceError } from '../bundler/compiler/errors';
+import type { Declaration, PlainState } from './plain-state';
 import { isRuntime } from './sokudo-plugin';
 import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, varNames, type Binding, type Bindings, type Edit, type Reference } from './scope';
 
@@ -22,6 +23,11 @@ export interface CompiledScript {
   runtime: Set<string>;
   /** The top-level functions. */
   functions: Map<string, ScriptFunction>;
+  /** It calls createSignal, createMemo or createSelector itself. Then it works as before v0.21, and nothing plain in it is state. */
+  usesSignals: boolean;
+  /** What `findState` needs. */
+  references: Reference[];
+  declarations: Declaration[];
 }
 
 export interface ScriptFunction {
@@ -37,7 +43,8 @@ const MISSING = new Set(['onMount', 'createStore', 'createResource', 'createDeri
 /** const props = { label: { type: String, default: 'x' } } */
 const declaresProps = ({ id, init }: any) => id.name === 'props' && init?.type === 'ObjectExpression';
 
-export function compileScript(code: string, ast: any): CompiledScript {
+/** `plain` says which plain variables are state. Without it, none are. */
+export function compileScript(code: string, ast: any, plain?: PlainState): CompiledScript {
   const imports: string[] = [], components: string[] = [], edits: Edit[] = [];
   const bindings: Bindings = new Map();
   const fail = (message: string, node: any): never => { throw new SourceError(message, node.start, 'script'); };
@@ -47,7 +54,7 @@ export function compileScript(code: string, ast: any): CompiledScript {
   };
 
   // Names first: a function can use what is declared below it.
-  const declarations: { declaration: any; kind: string }[] = [];
+  const declarations: Declaration[] = [];
   for (const statement of ast.body) {
     if (statement.type === 'ImportDeclaration') {
       imports.push(code.slice(statement.start, statement.end));
@@ -69,13 +76,13 @@ export function compileScript(code: string, ast: any): CompiledScript {
     if (node.type === 'VariableDeclaration') {
       for (const declaration of node.declarations) {
         declarations.push({ declaration, kind: node.kind });
-        if (!declaresProps(declaration)) declaredIn(declaration.id).forEach((id) => declare(id));
+        if (!declaresProps(declaration)) declaredIn(declaration.id).forEach((id) => declare(id, { kind: 'value', from: node.kind }));
       }
     } else if (node.type === 'FunctionDeclaration') declare(node.id, { kind: 'function' });
     else if (node.type === 'ClassDeclaration') declare(node.id);
   }
   // A var in an if or a loop belongs to the whole script.
-  for (const id of varNames(ast)) if (!bindings.has(id.name) && id.name !== 'props') declare(id);
+  for (const id of varNames(ast)) if (!bindings.has(id.name) && id.name !== 'props') declare(id, { kind: 'value', from: 'var' });
 
   // Then what they are. `runtimeApi` needs to know which names the script declares itself.
   const fromProps: any[] = [];
@@ -94,7 +101,10 @@ export function compileScript(code: string, ast: any): CompiledScript {
       }
       continue;
     }
-    if (id.type === 'Identifier' && isFunctionNode(init)) declare(id, { kind: 'function' });
+    if (kind === 'let') for (const { name } of declaredIn(id)) if (plain?.state.has(name)) bindings.set(name, { kind: 'signal', setter: `_$set_${name}`, plain: true });
+    if (plain?.follows.has(declaration)) for (const { name } of declaredIn(id)) bindings.set(name, { kind: 'memo', plain: true });
+    if (declaredIn(id).some(({ name }) => (bindings.get(name) as { plain?: boolean }).plain)) continue;
+    if (id.type === 'Identifier' && isFunctionNode(init)) declare(id, { kind: 'function', from: kind as 'let' });
     const api = init?.type === 'CallExpression' ? runtimeApi(init.callee, bindings) : null;
     if (api === 'createSignal' && id.type === 'ArrayPattern' && id.elements[0]?.type === 'Identifier') {
       const [value, setter] = id.elements;
@@ -112,26 +122,65 @@ export function compileScript(code: string, ast: any): CompiledScript {
   const missing = references.find((r) => MISSING.has(r.name) && !bindings.has(r.name));
   if (missing) fail(`${missing.name} does not exist. Sokudo has ${[...RUNTIME].join(', ')}, and runs the script once, when the component starts`, missing.node);
   const runtime = new Set(references.map((r) => r.name).filter((name) => RUNTIME.has(name) && !bindings.has(name)));
-  edits.push(...readEdits(references, bindings, 'script'));
+  /** Uses of a name in the pattern that declares it, as in `{ a, b = a }`. There it is an ordinary variable. */
+  const inPattern = new Set<Reference>();
+  declarations.forEach(({ declaration }, i) => {
+    const { id, init, start, end } = declaration, names = declaredIn(id), add = (at: number, text: string) => edits.push({ start: at, end: at, text });
+    const own = () => references.filter((r) => r.node.start >= id.start && r.node.end <= id.end && names.some(({ name }) => name === r.name));
+    const now = plain?.follows.get(declaration);
+    if (now) {
+      if (id.type === 'Identifier') {
+        add(init.start, '_$const(() => (');
+        add(end, `))${now.now ? `, _$now${i} = ${id.name}()` : ''}`);
+        return;
+      }
+      own().forEach((r) => inPattern.add(r));
+      add(start, `_$all${i} = _$const(() => { const `);
+      add(end, `; return { ${names.map(({ name }) => name).join(', ')} }; })${names.map(({ name }) => `, ${name} = _$const(() => _$all${i}().${name})`).join('')}${now.now ? `, _$now${i} = _$all${i}()` : ''}`);
+    }
+    const state = names.filter(({ name }) => plain?.state.has(name) && bindings.get(name)?.kind === 'signal');
+    if (!state.length) return;
+    runtime.add('createState as _$state');
+    if (id.type === 'Identifier') {
+      edits.push({ start, end: id.end, text: `[${id.name}, _$set_${id.name}]${init ? '' : ' = _$state(undefined)'}` });
+      if (init) {
+        // `let a = (1, 2)` has one value.
+        const several = init.type === 'SequenceExpression';
+        add(init.start, several ? '_$state((' : '_$state(');
+        add(end, several ? '))' : ')');
+      }
+      return;
+    }
+    // `[a, b] = pair` with a as state: `[_$a, b] = pair, [a, _$set_a] = _$state(_$a)`.
+    const isState = (name: string) => state.some((s) => s.name === name), shorthand = shorthandIn(id);
+    for (const { name, start: at, end: to } of state) edits.push({ start: at, end: to, text: `${shorthand.has(at) ? `${name}: ` : ''}_$${name}` });
+    for (const r of own()) {
+      inPattern.add(r);
+      if (isState(r.name)) edits.push({ start: r.node.start, end: r.node.end, text: `${r.shorthand ? `${r.name}: ` : ''}_$${r.name}` });
+    }
+    add(end, state.map(({ name }) => `, [${name}, _$set_${name}] = _$state(_$${name})`).join(''));
+  });
+  edits.push(...readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code));
+  const usesSignals = references.some(({ node }) => /^create(Signal|Memo|Selector)$/.test(runtimeApi(node, bindings) ?? ''));
   for (const declaration of fromProps) {
     /** Code inside the declaration. The names in `inside` are ordinary variables there. */
     const source = (node: any, inside: string[] = []) => applyEdits(code, edits.filter((e) => !inside.includes(code.slice(e.start, e.end))), node.start, node.end);
-    edits.push({ start: declaration.start, end: declaration.end, text: liveProps(declaration, source) || '_$none = 0' });
+    edits.push({ start: declaration.start, end: declaration.end, text: liveProps(declaration, source, usesSignals ? '_$memo' : '_$const') || '_$none = 0' });
   }
   noTopLevelAwait(ast);
-  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings) };
+  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings), references, declarations, usesSignals };
 }
 
 /**
  * Destructured props as functions, so they stay live: `{ label, size = 1 } = props` becomes
  * `label = () => props["label"], size = _$prop(props, "size", () => (1))`.
  */
-function liveProps({ id, init }: any, source: (node: any, inside?: string[]) => string): string {
+function liveProps({ id, init }: any, source: (node: any, inside?: string[]) => string, memo: string): string {
   const live = (name: string, key: string, fallback?: any) => {
     if (!fallback) return `${name} = () => props[${JSON.stringify(key)}]`;
     const get = `() => (${source(fallback)})`;
     // A new array or object each time would look like a change.
-    return `${name} = _$prop(props, ${JSON.stringify(key)}, ${fallback.type === 'Literal' ? get : `_$memo(${get})`})`;
+    return `${name} = _$prop(props, ${JSON.stringify(key)}, ${fallback.type === 'Literal' ? get : `${memo}(${get})`})`;
   };
   if (id.type === 'Identifier') {
     return init.properties.filter((p: any) => p.type === 'Property' && !p.computed).map((p: any) => {
@@ -153,6 +202,15 @@ function liveProps({ id, init }: any, source: (node: any, inside?: string[]) => 
     const names = declaredIn(p.value).map((inside) => inside.name);
     return names.map((name) => `${name} = () => { const { ${source(p, names)} } = props; return ${name}; }`).join(', ');
   }).filter(Boolean).join(', ');
+}
+
+/** Where names stand for a property and a variable at once: `{ a, b: { c = 1 } }` has a and c. */
+function shorthandIn(pattern: any): Set<number> {
+  const found = new Set<number>();
+  walk(pattern, { enter(node: any) {
+    if (node.type === 'Property' && node.shorthand) found.add(node.start);
+  } });
+  return found;
 }
 
 const keyOf = (property: any) => String(property.key.name ?? property.key.value);

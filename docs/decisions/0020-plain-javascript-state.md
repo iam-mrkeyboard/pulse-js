@@ -1,6 +1,6 @@
 # 0020 State is plain JavaScript, and signals are hidden
 
-**Status** Accepted (owner, 2026-12-28), planned for v0.21. Not built yet. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
+**Status** Accepted (owner, 2026-12-28), for v0.21, partly built: `if` and `else`, and `let` and `const`. Still to come: changes inside objects, `when`, and shared state files. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
 
 ## Context
 

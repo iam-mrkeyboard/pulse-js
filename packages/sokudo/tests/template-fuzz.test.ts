@@ -11,6 +11,7 @@ import path from 'node:path';
 import { ComponentCompiler } from '../src/server/component-compiler';
 import { sokudoPlugin } from '../src/server/sokudo-plugin';
 import { createDefaultConfig } from '../src/bundler/types';
+import { random } from './helpers/random';
 
 const PROGRAMS = Number(process.env.FUZZ) || 120;
 
@@ -30,17 +31,6 @@ const COMPONENTS: Record<string, string> = {
   Lines: "<script>import Line from './Line.pulse';</script><Line text={props.text} /><Show when={props.text}><Line text={props.text}><td>+</td></Line></Show>",
   Dots: `${counter}<circle r={props.r} ${own}/><text>{props.r}{k}</text>`,
 };
-
-/** mulberry32: the same seed gives the same program. */
-function random(seed: number) {
-  let a = Math.imul(seed, 2654435761) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function component(next: () => number, conditions: 'else' | 'show'): string {
   const pick = <T>(list: T[]) => list[Math.floor(next() * list.length)];

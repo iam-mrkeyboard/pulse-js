@@ -7,7 +7,7 @@
 // 'unsafe-eval'.
 // ============================================================================
 
-import { attempt, createEffect, logError, report, untrack } from './core.js';
+import { attempt, createEffect, flush, logError, report, untrack } from './core.js';
 import { around, isRendered, moveRange, rangeEnd } from './ranges.js';
 
 export { around, rangeEnd };
@@ -248,7 +248,8 @@ function handleEvent(event: Event) {
     }
     if (event.cancelBubble) break; // stopPropagation() was called.
   }
-  if (found.length) delete (event as any).currentTarget;
+  delete (event as any).currentTarget; // Ours. The browser's own is not on the event itself.
+  flush(); // One event is one change.
 }
 
 /**

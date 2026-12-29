@@ -274,8 +274,8 @@ function refreshFrom(node: Owner): Owner | null | undefined {
   }
 }
 
-/** Run the waiting effects, unless something up the stack will. */
-function flush() {
+/** @internal Run the waiting effects, unless something up the stack will. */
+export function flush() {
   if (depth || !queue.length) return;
   depth++;
   try {
@@ -365,6 +365,35 @@ export function createSignal<T>(initialValue: T): Signal<T> {
   ];
 }
 
+/** Changes to plain state wait for the end of the event. After other code, for a microtask. */
+const soon = () => { if (queue.length) queueMicrotask(flush); };
+
+/**
+ * @internal A plain `let` that is state. One event is one change: the page follows when the handler
+ * ends, or right after other code. The setter gives the new value, as an assignment does. With
+ * `update` it gets a function of the old value, which is then not followed: `count++`.
+ */
+export function createState<T>(value: T): [Accessor<T>, (next: any, update?: 1) => T] {
+  const node: Source = { readers: null, lastReader: null };
+  return [
+    () => {
+      if (reader) track(node);
+      return value;
+    },
+    (next, update) => {
+      if (update) next = next(value);
+      if (value !== next) {
+        value = next;
+        const isFirst = !queue.length, writer = reader || {} as Owner, { state } = writer;
+        notify(node);
+        writer.state = state; // What changes it does not run again for that.
+        if (isFirst) soon();
+      }
+      return value;
+    },
+  ];
+}
+
 /** Runs `fn` now, and again after a signal or memo it read changes. */
 export function createEffect(fn: () => void | (() => void)) {
   start(createComputation(fn, Kind.Effect));
@@ -378,6 +407,21 @@ export function createMemo<T>(fn: () => T): Accessor<T> {
     if (node.state) {
       refresh(node);
       flush();
+    }
+    if (reader) track(node);
+    if (node.state === State.Failed) throw node.value;
+    return node.value;
+  };
+}
+
+/** @internal A plain `const` that follows state. Reading it in a handler is not the end of the event. */
+export function createConst<T>(fn: () => T): Accessor<T> {
+  const node = createComputation(fn, Kind.Memo);
+  adopt(node);
+  return () => {
+    if (node.state) {
+      refresh(node);
+      soon(); // It can call code that sets a signal.
     }
     if (reader) track(node);
     if (node.state === State.Failed) throw node.value;

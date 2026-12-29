@@ -12,8 +12,13 @@ import { SourceError, type Section } from '../bundler/compiler/errors';
 /** What a name declared at the top of a component's script is. */
 export type Binding =
   /** `named` when the script gave the setter its name, and not the compiler. */
-  | { kind: 'signal'; setter: string; named: boolean }
-  | { kind: 'memo' | 'selector' | 'function' | 'value' | 'import' }
+  | { kind: 'signal'; setter: string; named: boolean; plain?: false }
+  /** A `let` that is state, and a `const` that follows state. Nobody writes these as calls. */
+  | { kind: 'signal'; setter: string; plain: true }
+  | { kind: 'memo'; plain?: boolean }
+  /** `from` is how a plain variable is declared. */
+  | { kind: 'function' | 'value'; from?: 'let' | 'const' | 'var' }
+  | { kind: 'selector' | 'import' }
   /** From `const { label } = props`. */
   | { kind: 'prop'; prop: string }
   /** Imported from sokudo/runtime. */
@@ -50,6 +55,12 @@ export interface Reference {
   write: boolean;
   /** Assigned to, or something in it is: `x.count++`. In a function, so after the component is set up. */
   changesLater: boolean;
+  /** The functions around it, outermost first. */
+  around: any[];
+  /** Nobody uses the value of the assignment or update it is in. */
+  unused: boolean;
+  /** Short for `name: name`, also with a default. */
+  shorthand: boolean;
 }
 
 /** The identifiers a pattern declares: `{ a, b: [c], ...d }` declares a, c and d. */
@@ -64,7 +75,7 @@ export function declaredIn(pattern: any): any[] {
   }
 }
 
-const isFunction = (node: any) => /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(node.type);
+export const isFunction = (node: any) => /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(node.type);
 
 /** What the statements of one block declare in it. */
 function blockNames(statements: any[]): any[] {
@@ -100,9 +111,12 @@ function namesInside(node: any): any[] | null {
   }
 }
 
-/** Uses of names that `ast` does not declare in an inner scope. For a program, that includes its own top-level names. */
-export function outerReferences(ast: any): Reference[] {
-  const found: Reference[] = [];
+/**
+ * Uses of names that `ast` does not declare in an inner scope. For a program, that includes its own
+ * top-level names. `result` is an expression in it whose value nobody uses.
+ */
+export function outerReferences(ast: any, result?: any): Reference[] {
+  const found: Reference[] = [], unused = new Set<any>([result]), parents: any[] = [];
   const scopes: Set<string>[] = [], opened = new Set<any>();
   const declarations = new Set<any>(), written = new Set<any>(), changed = new Set<any>();
   /** `list` in `list[0].done = true`. */
@@ -111,17 +125,21 @@ export function outerReferences(ast: any): Reference[] {
     while (target.type === 'MemberExpression') target = target.object;
     changed.add(target);
   };
-  let functions = 0;
+  let around: any[] = [];
   walk(ast, {
     enter(node: any, parent: any, key: any) {
       if (node.type === 'ImportDeclaration') return this.skip();
+      parents.push(node);
       if (node.type === 'VariableDeclarator') declaredIn(node.id).forEach((id) => declarations.add(id));
       if ((isFunction(node) || /^Class/.test(node.type)) && node.id) declarations.add(node.id);
       if (isFunction(node)) {
-        functions++;
+        around = [...around, node];
         node.params.flatMap(declaredIn).forEach((id: any) => declarations.add(id));
       }
       if (node.type === 'CatchClause') declaredIn(node.param).forEach((id) => declarations.add(id));
+      if (node.type === 'ExpressionStatement') unused.add(node.expression);
+      if (node.type === 'ForStatement') unused.add(node.init).add(node.update);
+      if (node.type === 'SequenceExpression') node.expressions.forEach((e: any, i: number) => { if (i < node.expressions.length - 1 || unused.has(node)) unused.add(e); });
       if (node.type === 'AssignmentExpression') {
         declaredIn(node.left).forEach((id) => written.add(id));
         change(node.left);
@@ -143,22 +161,31 @@ export function outerReferences(ast: any): Reference[] {
       if (key === 'label' || parent?.type === 'MetaProperty') return;
       if (scopes.some((scope) => scope.has(node.name))) return;
       const write = written.has(node);
-      found.push({ name: node.name, node, parent, write, changesLater: functions > 0 && (write || changed.has(node)) });
+      const property = parent?.type === 'AssignmentPattern' && key === 'left' ? parents.at(-3) : parent;
+      found.push({
+        name: node.name, node, parent, write, around, unused: unused.has(parent),
+        changesLater: around.length > 0 && (write || changed.has(node)), shorthand: property?.type === 'Property' && property.shorthand,
+      });
     },
     leave(node: any) {
-      if (isFunction(node)) functions--;
+      parents.pop();
+      if (isFunction(node)) around = around.slice(0, -1);
       if (opened.has(node)) scopes.pop();
     },
   });
   return found;
 }
 
-export interface Edit { start: number; end: number; text: string }
+/** `from`: it closes what opened there. Where several close together, the inner one goes first. */
+export interface Edit { start: number; end: number; text: string; from?: number }
+
+/** What is only added goes before what is replaced at the same place. */
+const byPlace = (a: Edit, b: Edit) => a.start - b.start || Number(a.end > a.start) - Number(b.end > b.start) || (b.from ?? 0) - (a.from ?? 0) || b.end - a.end;
 
 /** `code` from `start` to `end`, with the edits in that range. An edit inside a larger one is dropped. */
 export function applyEdits(code: string, edits: Edit[], start = 0, end = code.length): string {
   let out = '', at = start;
-  for (const edit of edits.filter((e) => e.start >= start && e.end <= end).sort((a, b) => a.start - b.start || b.end - a.end)) {
+  for (const edit of edits.filter((e) => e.start >= start && e.end <= end).sort(byPlace)) {
     if (edit.start < at) continue;
     out += code.slice(at, edit.start) + edit.text;
     at = edit.end;
@@ -175,30 +202,69 @@ export function runtimeApi(callee: any, bindings: Bindings): string | null {
 
 /** How to change a signal, memo or prop, for an error about assigning to it. */
 function howToWrite(name: string, binding: Binding): string {
-  if (binding.kind === 'signal') {
+  if (binding.kind === 'memo' && binding.plain) return `${name} is a const, so it cannot be assigned. For a value that can change, use let`;
+  if (binding.kind === 'signal' && !binding.plain) {
     return `${name} is a signal. Change it with ${binding.named ? `${binding.setter}(…)` : `its setter: const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…)`}`;
   }
   if (binding.kind === 'memo') return `${name} is computed by createMemo, so it cannot be assigned`;
   return `${name} is a prop, so it cannot be assigned. For a copy that can change, use let instead of const`;
 }
 
+/** Holds the old value of `count++` where that is used. */
+export const OLD = '_$old';
+/** Assigning to a property of it sets the state with that name, in patterns such as `[a, b] = [b, a]`. */
+export const TARGETS = '_$to';
+
+/** Whether it stops for a promise, outside of functions in it. */
+function waits(node: any): boolean {
+  let found = false;
+  walk(node, { enter(n: any) {
+    if (isFunction(n)) this.skip();
+    else if (/^(Await|Yield)Expression$/.test(n.type)) found = true;
+  } });
+  return found;
+}
+
+/** `count = 1`, `count += 2` and `count++` for a plain `let` that is state. */
+function assignEdits({ name, node, parent, unused, shorthand }: Reference, setter: string, code: string): Edit[] {
+  if (parent?.type === 'UpdateExpression') {
+    const change = parent.prefix || unused ? `${setter}((_$v) => ${parent.operator}_$v, 1)` : `(${setter}((_$v) => (${OLD} = _$v${parent.operator}, _$v), 1), ${OLD})`;
+    return [{ start: parent.start, end: parent.end, text: change }];
+  }
+  if (parent?.type !== 'AssignmentExpression' || parent.left !== node) {
+    return [{ start: node.start, end: node.end, text: `${shorthand ? `${name}: ` : ''}${TARGETS}.${name}` }];
+  }
+  const operator = parent.operator.slice(0, -1);
+  const [before, after] = !operator ? ['', ')'] : waits(parent.right) ? [`${name}() ${operator} (`, '))'] : [`(_$v) => _$v ${operator} (`, '), 1)'];
+  // Up to the operator: what follows can start with a parenthesis.
+  const between = code.slice(node.end, parent.right.start).replace(/\/\*[^]*?\*\/|\/\/.*/g, (comment) => ' '.repeat(comment.length));
+  return [
+    { start: parent.start, end: node.end + between.indexOf(parent.operator) + parent.operator.length, text: `${setter}(${before}` },
+    { start: parent.end, end: parent.end, text: after, from: parent.start },
+  ];
+}
+
 /**
- * Turn reads of signals, memos and destructured props into calls: `count + 1` becomes
- * `count() + 1`. A call the author wrote (`count()`) stays.
+ * Turn reads of state, signals, memos and destructured props into calls: `count + 1` becomes
+ * `count() + 1`. A call the author wrote (`count()`) stays, except on a plain variable: that calls
+ * the function in it. Assignments to state call its setter.
  */
-export function readEdits(references: Reference[], bindings: Bindings, section: Section, offset = 0): Edit[] {
+export function readEdits(references: Reference[], bindings: Bindings, section: Section, code: string, offset = 0): Edit[] {
   const outer = new Set(references.map((r) => r.node));
   const edits: Edit[] = [];
-  for (const { name, node, parent, write } of references) {
-    const binding = bindings.get(name);
+  for (const reference of references) {
+    const { name, node, parent, write, shorthand } = reference, binding = bindings.get(name);
     if (binding?.kind !== 'signal' && binding?.kind !== 'memo' && binding?.kind !== 'prop') continue;
+    if (write && binding.kind === 'signal' && binding.plain) {
+      edits.push(...assignEdits(reference, binding.setter, code));
+      continue;
+    }
     if (write) throw new SourceError(howToWrite(name, binding), offset + node.start, section);
     if (parent?.type === 'CallExpression') {
       // A prop's value can be a function: onPick(id) calls it.
-      if (parent.callee === node && binding.kind !== 'prop') continue;
+      if (parent.callee === node && binding.kind !== 'prop' && !binding.plain) continue;
       if (parent.arguments[0] === node && outer.has(parent.callee) && TAKES_SIGNAL.has(runtimeApi(parent.callee, bindings)!)) continue;
     }
-    const shorthand = parent?.type === 'Property' && parent.shorthand;
     edits.push({ start: node.start, end: node.end, text: shorthand ? `${name}: ${name}()` : `${name}()` });
   }
   return edits;

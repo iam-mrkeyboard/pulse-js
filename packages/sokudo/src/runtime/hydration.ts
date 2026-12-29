@@ -3,7 +3,7 @@
 // Take over a page the server rendered. Its nodes stay: components bind them.
 // ============================================================================
 
-import { createRoot } from './core.js';
+import { createRoot, flush } from './core.js';
 import { component } from './dom.js';
 import { isRendered } from './ranges.js';
 
@@ -31,6 +31,7 @@ export function renderToString(
   g.__SOKUDO_SSR__ = true;
   try {
     holder.appendChild(Component(props));
+    flush();
     return holder.innerHTML;
   } finally {
     g.__SOKUDO_SSR__ = wasServer;

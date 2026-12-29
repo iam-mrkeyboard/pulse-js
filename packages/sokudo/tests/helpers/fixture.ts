@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { SokudoBundler } from '../../src/bundler/index';
 import { createDefaultConfig, type SokudoConfig } from '../../src/bundler/types';
+import { forgetEvents } from './events';
 
 export interface Fixture {
   root: string;
@@ -39,6 +40,7 @@ export async function buildFixture(files: Record<string, string>, prefix = 'soku
   const build = async () => {
     const result = await new SokudoBundler(config).build();
     if (result.errors?.length) throw new Error('build failed: ' + JSON.stringify(result.errors));
+    forgetEvents();
     return result;
   };
   const result = await build().catch((error) => {

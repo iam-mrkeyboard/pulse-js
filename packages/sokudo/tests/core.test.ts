@@ -1,5 +1,6 @@
-import { describe, test, expect } from 'bun:test';
-import { createSignal, createEffect, createMemo, createRoot, onCleanup, batch, createSelector } from '../src/runtime/core';
+import { describe, test, expect, spyOn } from 'bun:test';
+import { createSignal, createEffect, createConst, createMemo, createRoot, createState, flush, onCleanup, batch, createSelector } from '../src/runtime/core';
+import { renderToString } from '../src/runtime/hydration';
 
 describe('Sokudo Core Reactivity', () => {
   test('createSignal should track values', () => {
@@ -147,5 +148,81 @@ describe('onCleanup', () => {
       console.warn = warn;
       process.env.NODE_ENV = env;
     }
+  });
+});
+
+describe('createState, for a plain let', () => {
+  test('the setter gives the new value, and the page follows when the code is done', async () => {
+    const [count, setCount] = createState(1), log: string[] = [];
+    const double = createConst(() => count() * 2);
+    createEffect(() => { log.push(`${count()} ${double()}`); });
+    expect(setCount(5)).toBe(5);
+    expect(setCount((old: number) => ++old, 1)).toBe(6);
+    expect([count(), double()]).toEqual([6, 12]);
+    expect(log).toEqual(['1 2']);
+    await Promise.resolve();
+    expect(log).toEqual(['1 2', '6 12']);
+    // Twice: the first time leaves nothing behind.
+    setCount(7);
+    setCount(7);
+    await Promise.resolve();
+    expect(log).toEqual(['1 2', '6 12', '7 14']);
+    setCount(7);
+    flush();
+    expect(log).toHaveLength(3);
+  });
+
+  test('many changes ask for one microtask, and a change that nobody follows for none', async () => {
+    const [seen, setSeen] = createState(0), [, setOther] = createState(0), log: number[] = [], ask = spyOn(globalThis, 'queueMicrotask');
+    createEffect(() => { log.push(seen()); });
+    for (let i = 1; i < 9; i++) { setOther(i); setSeen(i); }
+    const asked = ask.mock.calls.length;
+    ask.mockRestore();
+    await Promise.resolve();
+    expect([asked, log]).toEqual([1, [0, 8]]);
+  });
+
+  test('a const that sets a signal, read after an await', async () => {
+    const [n, setN] = createState(1), [last, setLast] = createSignal(0), log: number[] = [];
+    const double = createConst(() => { setLast(n()); return n() * 2; });
+    createEffect(() => { log.push(last()); });
+    setN(3);
+    await Promise.resolve();
+    expect([double(), log]).toEqual([6, [0]]);
+    await Promise.resolve();
+    expect(log).toEqual([0, 3]);
+  });
+
+  test('a function is a value like any other', () => {
+    const one = () => 1, [get, set] = createState<() => number>(() => 0);
+    expect(set(one)).toBe(one);
+    expect(get()).toBe(one);
+  });
+
+  test('an effect follows what it changes only when others change it, and a signal as before', async () => {
+    const [total, setTotal] = createState(0), [add, setAdd] = createState(1), [signal, setSignal] = createSignal(0);
+    let runs = 0;
+    createEffect(() => {
+      runs++;
+      setTotal(total() + add());
+      if (signal() < 3) setSignal(signal() + 1);
+    });
+    expect([total(), signal(), runs]).toEqual([4, 3, 4]);
+    setAdd(2);
+    await Promise.resolve();
+    expect([total(), runs]).toEqual([6, 5]);
+    setTotal(0);
+    await Promise.resolve();
+    expect([total(), runs]).toEqual([2, 6]);
+  });
+
+  test('renderToString has the changes', () => {
+    const [text, setText] = createState('old');
+    expect(renderToString(() => {
+      const p = document.createElement('p');
+      createEffect(() => { p.textContent = text(); });
+      setText('new');
+      return p;
+    })).toBe('<p>new</p>');
   });
 });

@@ -111,16 +111,24 @@ function valueOf(attributes: string[], input: Element): string {
  */
 const LATER = ['setTimeout', 'setInterval', 'setImmediate', 'requestAnimationFrame', 'requestIdleCallback'];
 
-/** Run `render` with timers that never fire and requests that never answer. */
+/**
+ * Run `render` with timers that never fire and requests that never answer. Microtasks run before it
+ * returns: what the script changed after something was rendered belongs in the HTML.
+ */
 function withoutLater<T>(render: () => T): T {
-  const g = globalThis as any, saved: Record<string, unknown> = {};
+  const g = globalThis as any, saved: Record<string, unknown> = { queueMicrotask: g.queueMicrotask }, tasks: (() => void)[] = [];
+  g.queueMicrotask = (task: () => void) => { tasks.push(task); };
   for (const name of [...LATER, 'fetch']) {
     if (!(name in g)) continue;
     saved[name] = g[name];
     g[name] = name === 'fetch' ? () => new Promise(() => {}) : () => 0;
   }
   try {
-    return render();
+    const result = render();
+    for (const task of tasks) {
+      try { task(); } catch (error) { console.error(error); }
+    }
+    return result;
   } finally {
     Object.assign(g, saved);
   }
