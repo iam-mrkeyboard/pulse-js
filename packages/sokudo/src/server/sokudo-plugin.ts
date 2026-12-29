@@ -1,6 +1,6 @@
 // ============================================================================
 // FILE: src/server/sokudo-plugin.ts
-// Shared Bun.build plugin: compiles .pulse files and resolves sokudo/runtime.
+// Shared Bun.build plugin: compiles .pulse files and resolves the runtime.
 // Used by SSR (dev + production build) and by the production client bundles.
 // ============================================================================
 
@@ -18,6 +18,7 @@ export function runtimeDir(): string {
 }
 
 const SPECIFIER_TO_FILE: Record<string, string> = {
+  sokudo: 'index',
   'sokudo/runtime': 'core',
   'sokudo/runtime/core': 'core',
   'sokudo/runtime/dom': 'dom',
@@ -25,6 +26,12 @@ const SPECIFIER_TO_FILE: Record<string, string> = {
   'sokudo/runtime/show': 'primitives/show',
   'sokudo/runtime/hydration': 'hydration',
 };
+
+/** Whether an import gives the runtime. In a page, `sokudo` is that too: the build and the server cannot run in a browser. */
+export const isRuntime = (specifier: string) => Object.hasOwn(SPECIFIER_TO_FILE, specifier);
+
+/** Where the dev server has it. */
+export const runtimeUrl = (specifier: string) => `/runtime/${SPECIFIER_TO_FILE[specifier]}.js`;
 
 export function runtimeFile(specifier: string): string | null {
   const name = SPECIFIER_TO_FILE[specifier] ?? /^\/runtime\/([a-z-]+(?:\/[a-z-]+)*)\.js$/.exec(specifier)?.[1];
@@ -35,7 +42,7 @@ export function sokudoPlugin(compiler: ComponentCompiler): BunPlugin {
   return {
     name: 'sokudo',
     setup(build) {
-      build.onResolve({ filter: /^sokudo\/runtime(\/[a-z]+)?$/ }, (args) => {
+      build.onResolve({ filter: /^sokudo(\/runtime(\/[a-z]+)?)?$/ }, (args) => {
         const file = runtimeFile(args.path);
         return file ? { path: file } : undefined;
       });

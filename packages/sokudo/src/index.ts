@@ -30,19 +30,7 @@ export type {
 export { createDefaultConfig } from './bundler/types';
 
 // Runtime exports (for user code)
-export {
-  createSignal,
-  createEffect,
-  createMemo,
-  createSelector,
-  createRoot,
-  batch,
-  untrack,
-  onCleanup,
-} from './runtime/core';
-export { List } from './runtime/primitives/list';
-export { Show } from './runtime/primitives/show';
-export { hydrate, renderToString } from './runtime/hydration';
+export * from './runtime/index';
 
 // Server exports
 export { DevServer } from './server/dev-server';

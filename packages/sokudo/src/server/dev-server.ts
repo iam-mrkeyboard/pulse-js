@@ -26,7 +26,7 @@ import { addresses, listen, refusal, refused } from './hosts';
 import { ComponentCompiler } from './component-compiler';
 import { fileModule, isCode, isType, toJavaScript } from './file-imports';
 import { Packages, isPackage, resolveFile, rewriteRuntimeImports } from './packages';
-import { runtimeFile } from './sokudo-plugin';
+import { isRuntime, runtimeFile } from './sokudo-plugin';
 import { Spinner, formatTime, logError, logEvent, title } from '../terminal';
 
 export class DevServer {
@@ -375,7 +375,7 @@ export class DevServer {
     const folder = path.dirname(from), root = path.resolve(this.config.root);
     return new Bun.Transpiler({ loader: 'js' }).scanImports(code).flatMap(({ path: name }) => {
       const byPath = /^\.\.?\//.test(name);
-      if (!byPath && (/^(?:\/|[a-z]+:|sokudo\/runtime)/.test(name) || isPackage(name, folder))) return [];
+      if (!byPath && (/^(?:\/|[a-z]+:)/.test(name) || isRuntime(name) || isPackage(name, folder))) return [];
       const target = byPath ? path.resolve(folder, name) : resolveFile(name, folder, root);
       const file = target && withExtension(target);
       return file ? [{ name, file }] : [];
