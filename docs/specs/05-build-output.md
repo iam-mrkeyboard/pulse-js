@@ -50,6 +50,7 @@ dist/
 | BLD-FR-11 | When two page files have the same address (`docs.pulse` and `docs/index.pulse`), the one in the folder is built and shown in development, and a warning names both. | Met (v0.20.2), [#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158) |
 | BLD-FR-12 | The code of a page is let go after its server render, in a build and in `sokudo dev`, so memory does not grow with every page rendered. Each render runs fresh code. | Met (v0.20.2), [#151](https://github.com/iam-mrkeyboard/pulse-js/issues/151) |
 | BLD-FR-13 | Components and files can be imported by an alias from `paths` in `tsconfig.json` (`@/components/Card.pulse`), and from a package in a `node_modules` folder higher up. A build and `sokudo dev` find them in the same way. | Met (v0.20.3), [#166](https://github.com/iam-mrkeyboard/pulse-js/issues/166): `tests/tsconfig-aliases.test.ts` |
+| BLD-FR-14 | An image or another file that code imports is copied to `assets/` with a hash in its name, and the import gives its URL from the root of the site, so pages in every folder find it. The server render and the page's script give the same URL. | Met (v0.20.4), [#193](https://github.com/iam-mrkeyboard/pulse-js/issues/193). Tests: `tests/file-imports.test.ts` |
 
 ## Options
 

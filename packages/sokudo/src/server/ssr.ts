@@ -144,13 +144,22 @@ export interface RenderedPage {
   error?: Error;
 }
 
+/** The images, fonts and other files that pages use. */
+export interface Assets {
+  /** Where the browser finds the ones that code imports. Bun gives each a name with a hash. */
+  folder: string;
+  add(name: string, content: Blob): void;
+  /** The URL of a file that imported CSS uses. */
+  urlOf(file: string): string;
+}
+
 export class SSRRenderer {
   /**
    * `mode` is what a page reads from process.env.NODE_ENV, as in the browser. Bun's own choice
-   * depends on its version. `asset` gives the URL of a file that imported CSS uses.
+   * depends on its version.
    */
-  constructor(private config: SokudoConfig, private compiler: ComponentCompiler, private mode: 'development' | 'production' = 'production', asset: (file: string) => string = (file) => file) {
-    this.cssFiles = new CssFiles(path.resolve(config.root), asset, (message) => {
+  constructor(private config: SokudoConfig, private compiler: ComponentCompiler, private mode: 'development' | 'production' = 'production', private assets: Assets = { folder: '/assets/', add() {}, urlOf: (file) => file }) {
+    this.cssFiles = new CssFiles(path.resolve(config.root), (file) => assets.urlOf(file), (message) => {
       if (this.warned.has(message)) return;
       this.warned.add(message);
       console.warn(`⚠ ${message}`);
@@ -188,6 +197,8 @@ export class SSRRenderer {
         format: 'esm',
         external: ['bun:test', 'lightningcss', 'acorn', 'estree-walker'],
         sourcemap: 'none',
+        // The same URLs as in the page's script.
+        publicPath: this.assets.folder,
         define: { 'process.env.NODE_ENV': JSON.stringify(this.mode) },
         metafile: true,
         plugins: [sokudoPlugin(this.compiler)],
@@ -215,7 +226,10 @@ export class SSRRenderer {
     const cacheDir = path.join(this.config.root, '.sokudo/cache/ssr');
     const key = Bun.hash(pagePath).toString(36);
     const outFile = path.join(cacheDir, `${path.basename(pagePath)}.${key}.mjs`);
-    await Bun.write(outFile, buildResult.outputs[0]);
+    for (const output of buildResult.outputs) {
+      if (output.kind === 'asset') this.assets.add(path.basename(output.path), output);
+      else await Bun.write(outFile, output);
+    }
 
     // 3. Import. Each render needs fresh code, as each visit in a browser has, and Bun keeps
     // every module it imports: a big build would run out of memory.

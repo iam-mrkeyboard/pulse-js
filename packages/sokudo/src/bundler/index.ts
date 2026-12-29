@@ -22,13 +22,16 @@ import type {
   CompilationContext,
   PageManifest,
 } from './types';
-import { isPublicDir, ownFilesIn } from './out-dir';
+import { OUTPUT_RECORD, copiedFiles, isPublicDir, ownFilesIn } from './out-dir';
 import { VERSION } from '../version';
 
 /** A page's CSS: a linked file, or text for a <style> element and its CSP hash. */
 type PageCss = { url: string; inline?: undefined; hash?: undefined } | { url?: undefined; inline: string; hash: string }
   /** The page has no CSS. */
   | { url?: undefined; inline?: undefined; hash?: undefined };
+
+/** The URL of the folder for everything that has a hash in its name. */
+const ASSETS = '/assets/';
 
 const SILENT: Progress = { start() {}, update() {}, done() {} };
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
@@ -126,7 +129,7 @@ export class SokudoBundler {
       this.progress.done(interactive.length ? `Bundled the scripts of ${count(interactive.length, 'page')}` : 'No page needs a script');
 
       this.progress.start('Rendering pages');
-      const ssr = new SSRRenderer(this.ctx.config, compiler, 'production', (file) => this.asset(file));
+      const ssr = new SSRRenderer(this.ctx.config, compiler, 'production', { folder: ASSETS, add: (name, content) => this.assets.set(name, content), urlOf: (file) => this.asset(file) });
 
       // Every page, before any is written: a build that fails leaves the old pages alone.
       const rendered: { page: (typeof pages)[number]; body: string; css: string }[] = [];
@@ -165,8 +168,7 @@ export class SokudoBundler {
       this.progress.start('Writing files');
       for (const [name, file] of this.assets) {
         const to = path.join(this.outDir(), 'assets', name);
-        fs.mkdirSync(path.dirname(to), { recursive: true });
-        fs.copyFileSync(file, to);
+        await Bun.write(to, typeof file === 'string' ? Bun.file(file) : file);
         this.track(to);
       }
       for (const { page, body, css: source } of rendered) {
@@ -302,6 +304,8 @@ export class SokudoBundler {
       // Removes the runtime's development checks and warnings.
       define: { 'process.env.NODE_ENV': '"production"' },
       naming: { entry: '[name]-[hash].[ext]', chunk: 'chunk-[hash].[ext]' },
+      // An image is shown by pages in any folder, so its URL cannot be relative.
+      publicPath: ASSETS,
       plugins: [sokudoPlugin(compiler)],
     });
 
@@ -316,15 +320,15 @@ export class SokudoBundler {
     const needs = new Map<string, string[]>();
     for (const output of result.outputs) {
       this.track(output.path);
-      if (output.kind === 'sourcemap') continue; // written by Bun.build; not compressed or counted
+      if (output.kind === 'sourcemap' || output.kind === 'asset') continue; // written by Bun.build; not compressed or counted
       const code = await output.text();
       const size = Buffer.byteLength(code);
-      this.ctx.output.scripts.push({ path: '/assets/' + path.basename(output.path), size });
+      this.ctx.output.scripts.push({ path: ASSETS + path.basename(output.path), size });
       await this.compressFile(output.path, code);
 
       const base = path.basename(output.path);
       needs.set(base, transpiler.scanImports(code)
-        .filter((i) => i.kind === 'import-statement' && i.path.startsWith('./')).map((i) => path.basename(i.path)));
+        .filter((i) => i.kind === 'import-statement' && i.path.startsWith(ASSETS)).map((i) => path.basename(i.path)));
       if (output.kind !== 'entry-point') continue;
       const entryName = base.replace(/-[a-z0-9]+\.js$/, '');
       const pageFile = entryNameToPage.get(entryName);
@@ -337,7 +341,7 @@ export class SokudoBundler {
       for (const file of files) {
         for (const name of needs.get(file) ?? []) if (!files.includes(name)) files.push(name);
       }
-      entries.set(pageFile, files.map((name) => '/assets/' + name));
+      entries.set(pageFile, files.map((name) => ASSETS + name));
     }
     return entries;
   }
@@ -361,14 +365,14 @@ export class SokudoBundler {
     return warnings;
   }
 
-  /** Fonts and images that imported CSS uses: the name in assets/, and the file. */
-  private assets = new Map<string, string>();
+  /** Images, fonts and other files that code and CSS import: the name in assets/, and the file or what is in it. */
+  private assets = new Map<string, string | Blob>();
 
   private asset(file: string): string {
     const hash = new Bun.CryptoHasher('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 8), { name, ext } = path.parse(file);
     const asset = `${name.replace(/[^\w-]+/g, '_')}-${hash}${ext}`;
     this.assets.set(asset, file);
-    return `/assets/${asset}`;
+    return ASSETS + asset;
   }
 
   /** Files from public/, relative to outDir. */
@@ -381,18 +385,15 @@ export class SokudoBundler {
     this.written.add(path.resolve(filePath));
   }
 
-  /** Files earlier builds wrote, recorded relative to outDir. */
-  private static readonly OUTPUT_RECORD = '.sokudo-files.json';
   /** Hashed build assets (fallback when no record exists yet, e.g. dist from an older version). */
   private static readonly HASHED_ASSET = /^(page-[\w-]+|chunk)-[a-z0-9]{8}\.(js|css)(\.map)?(\.gz|\.br)?$/;
 
   private async removeStaleOutputs(): Promise<void> {
     const out = this.outDir();
-    const recordPath = path.join(out, SokudoBundler.OUTPUT_RECORD);
-    let previous: string[] | null = null, copied: unknown[] = [];
+    const recordPath = path.join(out, OUTPUT_RECORD), copied = copiedFiles(out);
+    let previous: string[] | null = null;
     try {
       const parsed = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
-      if (Array.isArray(parsed?.public)) copied = parsed.public;
       if (Array.isArray(parsed?.files)) previous = parsed.files.filter((f: unknown) => typeof f === 'string');
     } catch {
       previous = null;

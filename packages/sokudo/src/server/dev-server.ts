@@ -7,7 +7,7 @@ import path from 'node:path';
 import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
 import { HMRManager } from './hmr';
-import { SSRRenderer, type RenderedPage } from './ssr';
+import { SSRRenderer, type Assets, type RenderedPage } from './ssr';
 import { ErrorOverlay, OVERLAY_CLIENT_JS, type DevError } from './error-overlay';
 import { FileWatcher } from './file-watcher';
 
@@ -24,6 +24,7 @@ import { serve404, generateSuggestion } from './html-wrapper';
 import { fileFor, isFile, isHidden } from './public-files';
 import { addresses, listen, refusal, refused } from './hosts';
 import { ComponentCompiler } from './component-compiler';
+import { fileModule, isCode, isType, toJavaScript } from './file-imports';
 import { Packages, isPackage, resolveFile, rewriteRuntimeImports } from './packages';
 import { runtimeFile } from './sokudo-plugin';
 import { Spinner, formatTime, logError, logEvent, title } from '../terminal';
@@ -45,8 +46,17 @@ export class DevServer {
   private scanned = new Map<string, { time: number; code: string }>();
   /** The stylesheet of each page sent, by the page's path. `restyle` makes it again from changed files. */
   private styles = new Map<string, { css: string; restyle?: () => Promise<string> }>();
-  /** Fonts and images that imported CSS uses, by URL. No other file has one. */
-  private assets = new Map<string, string>();
+  /** Images, fonts and other files that code and CSS import, by URL: the file, or what is in it. No other file has one. */
+  private files = new Map<string, string | Blob>();
+  private assets: Assets = {
+    folder: '/__sokudo/asset/',
+    add: (name, content) => { this.files.set(this.assets.folder + name, content); },
+    urlOf: (file) => {
+      const url = `${this.assets.folder}${Bun.hash(file).toString(36)}/${encodeURIComponent(path.basename(file))}`;
+      this.files.set(url, file);
+      return url;
+    },
+  };
   /** The pages that are being rendered, for the spinner. */
   private rendering: string[] = [];
   private spinner = new Spinner();
@@ -57,9 +67,9 @@ export class DevServer {
     this.watcher = new FileWatcher();
     this.compiler = new ComponentCompiler(config);
     // SSR needs compiler
-    this.ssr = new SSRRenderer(config, this.compiler, 'development', (file) => this.asset(file));
+    this.ssr = new SSRRenderer(config, this.compiler, 'development', this.assets);
     this.safeCompiler = new SafeCompiler(this.compiler);
-    this.packages = new Packages(this.compiler, (name, problem) => logEvent(name, problem, 'error'));
+    this.packages = new Packages(this.compiler, this.assets, (name, problem) => logEvent(name, problem, 'error'));
   }
 
   /** Without `exactPort`, a port that is taken becomes the next free one. */
@@ -103,10 +113,10 @@ export class DevServer {
           return new Response(css, { status: css === undefined ? 404 : 200, headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' } });
         }
 
-        // Fonts and images of imported CSS
-        if (url.pathname.startsWith('/__sokudo/asset/')) {
-          const file = this.assets.get(url.pathname);
-          return file && isFile(file) ? new Response(Bun.file(file), { headers: { 'Cache-Control': 'no-cache' } }) : new Response('Not found', { status: 404 });
+        // Images, fonts and other files that code and CSS import
+        if (url.pathname.startsWith(this.assets.folder)) {
+          const file = this.files.get(url.pathname);
+          return file && (typeof file !== 'string' || isFile(file)) ? new Response(typeof file === 'string' ? Bun.file(file) : file, { headers: { 'Cache-Control': 'no-cache' } }) : new Response('Not found', { status: 404 });
         }
 
         // Serve runtime files
@@ -122,7 +132,8 @@ export class DevServer {
 
         // Serve compiled modules
         if (url.pathname.startsWith('/__modules/')) {
-          return await this.serveModule(url.pathname);
+          const type = url.searchParams.get('type');
+          return await this.serveModule(url.pathname, isType(type) ? type : undefined);
         }
 
         // Serve pages, then files from public/
@@ -275,12 +286,6 @@ export class DevServer {
     }
   }
 
-  private asset(file: string): string {
-    const url = `/__sokudo/asset/${Bun.hash(file).toString(36)}/${encodeURIComponent(path.basename(file))}`;
-    this.assets.set(url, file);
-    return url;
-  }
-
   /** URL of the external hydration entry for a page (path relative to the project root). */
   static hydrateEntryUrl(relativePagePath: string): string {
     return `/__sokudo/hydrate.js?page=${encodeURIComponent(relativePagePath.split(path.sep).join('/'))}`;
@@ -324,11 +329,11 @@ export class DevServer {
   }
 
   /** A source file as JavaScript. Other files of the project are not for the browser. */
-  private async serveModule(pathname: string): Promise<Response> {
+  private async serveModule(pathname: string, type?: string): Promise<Response> {
     const srcPath = this.sourceFile(pathname.slice('/__modules/'.length));
     if (!srcPath) return new Response('console.error("Module not found")', { status: 404, headers: { 'Content-Type': 'application/javascript' } });
-    const { code, problem } = await this.moduleCode(srcPath);
-    if (problem === undefined) return this.javascript(code, srcPath);
+    const { code, problem } = await this.moduleCode(srcPath, type);
+    if (problem === undefined) return this.javascript(code, !type && isCode(srcPath) ? srcPath : undefined);
     logEvent(path.relative(this.config.root, srcPath), problem, 'error');
     return new Response(`console.error(${JSON.stringify(`Module compilation error: ${problem}`)})`, {
       status: 500,
@@ -336,15 +341,16 @@ export class DevServer {
     });
   }
 
-  private async moduleCode(file: string): Promise<{ code: string; problem?: string }> {
+  private async moduleCode(file: string, type?: string): Promise<{ code: string; problem?: string }> {
+    if (type || !isCode(file)) {
+      return fileModule(file, type, this.assets).then((code) => ({ code }), (error) => ({ code: '', problem: error.message }));
+    }
     const content = await Bun.file(file).text();
     if (file.endsWith('.pulse')) {
       const result = await this.safeCompiler!.compile(content, file);
       return result.isOk() ? { code: result.value.code } : { code: '', problem: (result.error as CompilationError).message };
     }
-    if (file.endsWith('.json')) return { code: `export default ${content};` };
-    const transpiler = new Bun.Transpiler({ loader: 'ts', define: { 'process.env.NODE_ENV': '"development"' } });
-    return { code: await transpiler.transform(content) };
+    return { code: toJavaScript(content) };
   }
 
   /** Find the packages of a page, in it and in every file of the project that it imports. */
@@ -352,7 +358,7 @@ export class DevServer {
     this.packages.refresh();
     const files = new Set([page]);
     for (const file of files) {
-      if (file.endsWith('.json')) continue;
+      if (!isCode(file)) continue;
       try {
         const time = fs.statSync(file).mtimeMs;
         let known = this.scanned.get(file);
@@ -387,12 +393,12 @@ export class DevServer {
     if (this.imported.has(file)) return file;
     const inSource = [this.config.srcDir, this.config.pages.dir].some((dir) => file.startsWith(path.resolve(root, dir) + path.sep));
     // Data can be private. It is sent when code that runs in the browser imports it.
-    return inSource && !file.endsWith('.json') && !names.some(isHidden) ? file : undefined;
+    return inSource && isCode(file) && !names.some(isHidden) ? file : undefined;
   }
 
-  /** Send the code of the file `from`. What it imports from the project can be asked for next. */
-  private async javascript(code: string, from: string): Promise<Response> {
-    if (!from.endsWith('.json')) {
+  /** Send the code of the file `from`, if there is one. What it imports from the project can be asked for next. */
+  private async javascript(code: string, from?: string): Promise<Response> {
+    if (from) {
       const root = path.resolve(this.config.root);
       // One URL for each file: with './format' in one place and './format.ts' in another, it would run twice.
       const urls = new Map<string, string>();
@@ -414,7 +420,7 @@ export class DevServer {
       {
         recursive: true,
         ignored,
-        extensions: ['.pulse', '.ts', '.css', '.js']
+        wanted: (file) => /\.(?:pulse|ts|css|js)$/.test(file) || this.imported.has(path.resolve(this.config.root, file)),
       },
       (event) => {
         const filePath = event.file;
@@ -446,8 +452,8 @@ export class DevServer {
   }
 }
 
-/** The code file at a path: import './format' means format.ts, format.js or format/index.ts, as in a build. */
+/** The file at a path: import './format' means format.ts, format.js or format/index.ts, as in a build. CSS is in the page's stylesheet. */
 function withExtension(file: string): string | undefined {
   const ends = ['', '.ts', '.js', '.mjs', '.json', '/index.ts', '/index.js'];
-  return ends.map((end) => path.normalize(file + end)).find((name) => /\.(pulse|json|[mc]?[jt]s)$/.test(name) && isFile(name));
+  return ends.map((end) => path.normalize(file + end)).find((name) => !name.endsWith('.css') && isFile(name));
 }

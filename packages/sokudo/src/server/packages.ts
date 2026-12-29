@@ -9,15 +9,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as acorn from 'acorn';
 import type { ComponentCompiler } from './component-compiler';
+import { isType, saying } from './file-imports';
 import { applyEdits, type Edit } from './scope';
 import { sokudoPlugin } from './sokudo-plugin';
+import type { Assets } from './ssr';
 
 const URL_START = '/__sokudo/npm/';
 /** The name under which a bundle exports everything of its package. */
 const WHOLE = '_$whole';
 
 /** An import in a module: where it is, and which names it asks for. */
-interface Import { name: string; at: { start: number; end: number }; asks: string[]; edit(url: string): Edit[]; without(): Edit }
+interface Import {
+  name: string;
+  at: { start: number; end: number };
+  /** What it says after the name: `with { type: 'json' }`. */
+  type?: { is: string; start: number; end: number };
+  asks: string[];
+  edit(url: string): Edit[];
+  without(): Edit;
+}
 
 interface Entry {
   /** The path without its folder, such as `react.1x2y.js`. */
@@ -26,6 +36,8 @@ interface Entry {
   folder: string;
   /** See `isNodeModule`. */
   node: boolean;
+  /** What the import says it is. */
+  type?: string;
   asks: Set<string>;
 }
 
@@ -38,7 +50,7 @@ interface Bundle {
   sources: Map<string, number>;
 }
 
-const keyOf = (name: string, target: string, node: boolean) => `${name}\n${target}\n${node}`;
+const keyOf = (name: string, target: string, node: boolean, type = '') => `${name}\n${target}\n${node}\n${type}`;
 const changedAt = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
 
 export class Packages {
@@ -50,7 +62,7 @@ export class Packages {
   private building?: Promise<void>;
 
   /** `report` hears why a package cannot be bundled. */
-  constructor(private compiler: ComponentCompiler, private report: (name: string, problem: string) => void) {}
+  constructor(private compiler: ComponentCompiler, private assets: Assets, private report: (name: string, problem: string) => void) {}
 
   /** The code behind a URL. */
   serve(pathname: string): string | undefined {
@@ -65,7 +77,7 @@ export class Packages {
     this.entries.clear();
     for (const entry of known) {
       const target = resolve(entry.name, entry.folder);
-      if (target) this.entries.set(keyOf(entry.name, target, entry.node), entry);
+      if (target) this.entries.set(keyOf(entry.name, target, entry.node, entry.type), entry);
     }
     this.isOld = true;
   }
@@ -90,9 +102,11 @@ export class Packages {
       const url = this.bundle.urls.get(key);
       return url ? edit(url) : [];
     });
-    for (const { name, at, without } of importsIn(code)) {
+    for (const { name, at, type, without } of importsIn(code)) {
       const url = others.get(name);
-      if (url) edits.push({ ...at, text: JSON.stringify(url) });
+      // A browser knows few types, and every file is JavaScript here.
+      if (type) edits.push({ start: type.start, end: type.end, text: '' });
+      if (url) edits.push({ ...at, text: JSON.stringify(type ? `${url}?type=${type.is}` : url) });
       // CSS is in the page's stylesheet.
       else if (name.endsWith('.css') || (isPackage(name, path.dirname(file)) && resolve(name, path.dirname(file))?.endsWith('.css'))) edits.push(without());
     }
@@ -104,8 +118,8 @@ export class Packages {
     return importsIn(code).flatMap((found) => {
       const target = isPackage(found.name, folder) ? resolve(found.name, folder) : undefined;
       if (!target || target.endsWith('.css')) return [];
-      const key = keyOf(found.name, target, node), id = Bun.hash(key).toString(36);
-      const entry: Entry = { file: `${found.name.replace(/[^\w.-]+/g, '_')}.${id}.js`, name: found.name, folder, node, asks: new Set() };
+      const type = found.type?.is, key = keyOf(found.name, target, node, type), id = Bun.hash(key).toString(36);
+      const entry: Entry = { file: `${found.name.replace(/[^\w.-]+/g, '_')}.${id}.js`, name: found.name, folder, node, type, asks: new Set() };
       return [{ key, entry, asks: found.asks, edit: found.edit }];
     });
   }
@@ -158,10 +172,17 @@ export class Packages {
         metafile: true,
         define: { 'process.env.NODE_ENV': '"development"' },
         naming: { entry: '[name].[ext]', chunk: 'shared-[hash].[ext]' },
+        publicPath: this.assets.folder,
         plugins: [oneRuntime, sokudoPlugin(this.compiler)],
       });
       if (!result.success) return result.logs.map((log) => log.message).join('\n');
-      const outputs = await Promise.all(result.outputs.map(async (output): Promise<[string, string]> => [path.basename(output.path), rewriteRuntimeImports(await output.text())]));
+      const outputs: [string, string][] = [];
+      for (const output of result.outputs) {
+        const name = path.basename(output.path);
+        if (output.kind === 'asset') this.assets.add(name, output);
+        // Code is not in the folder of the images: it finds the other files next to it.
+        else outputs.push([name, rewriteRuntimeImports((await output.text()).replaceAll(`"${this.assets.folder}shared-`, '"./shared-'))]);
+      }
       const sources = Object.keys(result.metafile!.inputs).map((name) => path.resolve(name)).filter((file) => !(file in files) && fs.existsSync(file));
       return { outputs, sources: new Map(sources.map((file) => [file, changedAt(file)])) };
     } catch (error: any) {
@@ -200,8 +221,8 @@ export function rewriteRuntimeImports(code: string): string {
 }
 
 /** Export just what is asked for: the names a CommonJS package has are not known before it runs. */
-function entryCode({ name, asks }: { name: string; asks: string[] }): string {
-  const from = JSON.stringify(name), names = asks.filter((ask) => ask !== '*' && ask !== WHOLE);
+function entryCode({ name, type, asks }: { name: string; type?: string; asks: string[] }): string {
+  const from = JSON.stringify(name) + saying(type), names = asks.filter((ask) => ask !== '*' && ask !== WHOLE);
   return [
     `import ${from};`,
     names.length ? `export { ${names.join(', ')} } from ${from};` : '',
@@ -273,17 +294,21 @@ function importsIn(code: string): Import[] {
     if (Array.isArray(node)) return node.forEach(visit);
     if (node.source?.type === 'Literal' && typeof node.source.value === 'string') {
       const { source } = node, name = source.value, at = { start: source.start, end: source.end };
+      // `with { type: 'text' }`, and in import(): `{ with: { type: 'text' } }`.
+      const said = node.type === 'ImportExpression' ? node.options?.properties?.[0]?.value?.properties : node.attributes;
+      const is = said?.find(({ key }: any) => (key.name ?? key.value) === 'type')?.value.value;
+      const type = isType(is) ? { is, start: source.end, end: node.type === 'ImportExpression' ? node.options.end : code.indexOf('}', said.at(-1).end) + 1 } : undefined;
       const without = () => ({ start: node.start, end: node.end, text: node.type === 'ImportExpression' ? 'Promise.resolve({})' : '' });
       const replace = (text: string) => ({ ...at, text });
       if (node.type === 'ImportExpression') {
-        found.push({ name, at, without, asks: [WHOLE], edit: (url) => [replace(JSON.stringify(url)), { start: node.end, end: node.end, text: `.then((m) => m.${WHOLE})` }] });
+        found.push({ name, at, type, without, asks: [WHOLE], edit: (url) => [replace(JSON.stringify(url)), { start: node.end, end: node.end, text: `.then((m) => m.${WHOLE})` }] });
       } else if (node.type === 'ExportAllDeclaration') {
-        found.push({ name, at, without, asks: [node.exported ? WHOLE : '*'], edit: (url) => [replace(JSON.stringify(url)), ...(node.exported ? [{ start: node.start, end: source.start, text: `export { ${WHOLE} as ${nameOf(node.exported)} } from ` }] : [])] });
+        found.push({ name, at, type, without, asks: [node.exported ? WHOLE : '*'], edit: (url) => [replace(JSON.stringify(url)), ...(node.exported ? [{ start: node.start, end: source.start, text: `export { ${WHOLE} as ${nameOf(node.exported)} } from ` }] : [])] });
       } else {
         const asks = node.specifiers.map((s: any) => (s.type === 'ImportNamespaceSpecifier' ? WHOLE : s.type === 'ImportDefaultSpecifier' ? 'default' : nameOf(s.imported ?? s.local)));
         const whole = node.specifiers.some((s: any) => s.type === 'ImportNamespaceSpecifier');
         const list = () => node.specifiers.map((s: any, i: number) => `${asks[i]} as ${s.local.name}`).join(', ');
-        found.push({ name, at, without, asks, edit: (url) => [replace(JSON.stringify(url)), ...(whole ? [{ start: node.start, end: source.start, text: `import { ${list()} } from ` }] : [])] });
+        found.push({ name, at, type, without, asks, edit: (url) => [replace(JSON.stringify(url)), ...(whole ? [{ start: node.start, end: source.start, text: `import { ${list()} } from ` }] : [])] });
       }
     }
     for (const key in node) if (key !== 'type') visit(node[key]);

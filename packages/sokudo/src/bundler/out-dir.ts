@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import type { SokudoConfig } from './types';
 
@@ -15,3 +16,16 @@ export function ownFilesIn({ root, outDir, srcDir, pages }: SokudoConfig): strin
 }
 
 export const isPublicDir = ({ root, outDir, publicDir }: SokudoConfig) => path.resolve(root, outDir) === path.resolve(root, publicDir);
+
+/** What a build writes about itself: every file it made, and which of those it copied from public/. */
+export const OUTPUT_RECORD = '.sokudo-files.json';
+
+/** The files that a build copied from public/, relative to outDir. */
+export function copiedFiles(outDir: string): string[] {
+  try {
+    const { public: copied } = JSON.parse(fs.readFileSync(path.join(outDir, OUTPUT_RECORD), 'utf8'));
+    return Array.isArray(copied) ? copied : [];
+  } catch {
+    return [];
+  }
+}
