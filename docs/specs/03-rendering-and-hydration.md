@@ -30,6 +30,7 @@ Requirements are numbered `RN-FR-n`. The code the compiler prints and the marker
 | RN-FR-10 | A keyed `<List>` reconciles with prefix and suffix skipping, reuses rows by key, and moves only the rows outside the longest increasing subsequence. | Met (v0.16) |
 | RN-FR-11 | A row whose key is unchanged but whose item was replaced is updated in place: only values that differ are written, and typed text, focus and component state stay. | Met, in place (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
 | RN-FR-12 | `index` inside a row is live and updates when the row moves. | Met (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
+| RN-FR-17 | Filling an empty list, also by replacing all its rows, keeps focus, scroll position, animations and open dialogs and popovers around it. | Met: `list-filling.test.ts` |
 | RN-FR-13 | Duplicate keys warn in development only. Production code contains no development checks. | Met (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
 | RN-FR-14 | `if` and `<Show>` re-render only when the condition changes between truthy and falsy, not when it changes from one truthy value to another. | Met (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)) |
 | RN-FR-15 | Lists, Shows and components add no elements to the page. Comments mark where they start and end. | Met (v0.20, [0019](../decisions/0019-no-wrapper-elements.md)) |
