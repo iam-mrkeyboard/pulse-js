@@ -101,6 +101,6 @@ export function withTableBody(children: ParsedNode[]): ParsedNode[] {
 /** The element a node starts with, looking into List and Show. */
 function firstElement(node: ParsedNode | undefined): string | undefined {
   // What a component starts with is in another file.
-  if (node?.tag !== 'List' && node?.tag !== 'Show') return /^[A-Z]/.test(node?.tag ?? '') ? undefined : node?.tag?.toLowerCase();
+  if (!node?.builtIn) return /^[A-Z]/.test(node?.tag ?? '') ? undefined : node?.tag?.toLowerCase();
   return firstElement(node.children?.find((c) => c.type === 'element'));
 }
