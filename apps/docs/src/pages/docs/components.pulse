@@ -99,7 +99,7 @@
       <p>
         A build copies an imported image to <code>assets/</code> with a hash in its name, so browsers can keep it and still get a new version.
         SVG files, fonts, video and other files work in the same way. For the text of such a file, say so:
-        <code>import icon from '../icon.svg' with &#123; type: 'text' &#125;</code>.
+        <code>import icon from '../icon.svg' with &#123; type: 'text' &#125;</code>. It works for CSS too, which is then not part of the page's styles.
       </p>
       <p>Files that no code imports go in <code>public/</code>. They keep their name: <code>public/robots.txt</code> is <code>/robots.txt</code>.</p>
     </section>

@@ -26,7 +26,9 @@ import { serve404, generateSuggestion } from './html-wrapper';
 import { fileFor, isFile, isHidden } from './public-files';
 import { addresses, listen, refusal, refused } from './hosts';
 import { ComponentCompiler } from './component-compiler';
+import { isData } from './css-as-data';
 import { fileModule, isCode, isType, toJavaScript } from './file-imports';
+import { importsIn } from './imports';
 import { Packages, isPackage, resolveFile, rewriteRuntimeImports } from './packages';
 import { isRuntime, runtimeFile } from './sokudo-plugin';
 import { Spinner, formatTime, logError, logEvent, title } from '../terminal';
@@ -392,11 +394,13 @@ export class DevServer {
   /** The files of the project that `code` imports, by path or by an alias in tsconfig.json. */
   private importedFiles(code: string, from: string): { name: string; file: string }[] {
     const folder = path.dirname(from), root = path.resolve(this.config.root);
+    // Other CSS is in the page's stylesheet.
+    const css = code.includes('.css') ? importsIn(code).filter(({ type }) => isData(type?.is)).map(({ name }) => name) : [];
     return new Bun.Transpiler({ loader: 'js' }).scanImports(code).flatMap(({ path: name }) => {
       const byPath = /^\.\.?\//.test(name);
       if (!byPath && (/^(?:\/|[a-z]+:)/.test(name) || isRuntime(name) || isPackage(name, folder))) return [];
       const target = byPath ? path.resolve(folder, name) : resolveFile(name, folder, root);
-      const file = target && withExtension(target);
+      const file = target && withExtension(target, css.includes(name));
       return file ? [{ name, file }] : [];
     });
   }
@@ -407,7 +411,7 @@ export class DevServer {
     let names: string[];
     try { names = decodeURIComponent(url).split(/[\\/]/); } catch { return; } // malformed URL
     if (names.includes('..')) return;
-    const file = withExtension(path.join(root, ...names));
+    const file = withExtension(path.join(root, ...names), true);
     if (!file) return;
     if (this.imported.has(file)) return file;
     const inSource = [this.config.srcDir, this.config.pages.dir].some((dir) => file.startsWith(path.resolve(root, dir) + path.sep));
@@ -443,7 +447,7 @@ export class DevServer {
       },
       (event) => {
         const filePath = event.file;
-        const { hmr } = this.config.devServer, isCss = filePath.endsWith('.css');
+        const { hmr } = this.config.devServer, isCss = filePath.endsWith('.css') && !this.imported.has(path.resolve(this.config.root, filePath));
         logEvent(path.relative(this.config.root, filePath), !hmr ? 'changed' : isCss ? 'changed, the styles update' : 'changed, the page reloads', 'change');
 
         // Handle HMR
@@ -476,8 +480,8 @@ export class DevServer {
   }
 }
 
-/** The file at a path: import './format' means format.ts, format.js or format/index.ts, as in a build. CSS is in the page's stylesheet. */
-function withExtension(file: string): string | undefined {
+/** The file at a path: import './format' means format.ts, format.js or format/index.ts, as in a build. `css` is whether it can be CSS. */
+function withExtension(file: string, css = false): string | undefined {
   const ends = ['', '.ts', '.js', '.mjs', '.json', '/index.ts', '/index.js'];
-  return ends.map((end) => path.normalize(file + end)).find((name) => !name.endsWith('.css') && isFile(name));
+  return ends.map((end) => path.normalize(file + end)).find((name) => (css || !name.endsWith('.css')) && isFile(name));
 }

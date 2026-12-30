@@ -32,7 +32,7 @@ Requirements are numbered `DEV-FR-n`. Which files the server may serve, and on w
 | DEV-FR-6 | The terminal shows a correct startup time, and one line for each page rendered, each change and each error. | Met (v0.20) |
 | DEV-FR-7 | The legacy import specifiers `pulse/runtime*` and `pulse-framework/runtime*` do not resolve. | Met (v0.20). They worked in v0.19, the release of the rename |
 | DEV-FR-8 | A busy port is reported in one line, or the next free port is used. | Met (v0.20): [CLI-FR-3](06-cli-and-config.md#commands) |
-| DEV-FR-10 | Every file a component imports by path works in the browser as it does in a build: code, also without an extension, data (`.json`, `.jsonc`, `.toml`, `.yaml`), text, and images and other files, which give a URL. `with { type: 'text' }` works too. | Met (v0.20.4), [#194](https://github.com/iam-mrkeyboard/pulse-js/issues/194). Tests: `tests/file-imports.test.ts` |
+| DEV-FR-10 | Every file a component imports by path works in the browser as it does in a build: code, also without an extension, data (`.json`, `.jsonc`, `.toml`, `.yaml`), text, and images and other files, which give a URL. `with { type: 'text' }` works too, also for code and CSS. | Met (v0.20.4; CSS in v0.21), [#194](https://github.com/iam-mrkeyboard/pulse-js/issues/194), [#223](https://github.com/iam-mrkeyboard/pulse-js/issues/223). Tests: `tests/file-imports.test.ts`, `tests/css-as-data.test.ts` |
 
 ## What it answers
 

@@ -9,6 +9,7 @@ import { type SokudoConfig } from '../bundler/types';
 import fs from 'node:fs';
 import path from 'node:path';
 import { type ComponentCompiler } from './component-compiler';
+import { isDataName } from './css-as-data';
 import { CssFiles, joinCss } from './css-files';
 import type { DevError } from './error-overlay';
 import { misplacedIn, rejectsText } from './html-nesting';
@@ -189,7 +190,7 @@ const endless: string[] = [];
 
 /** The files a bundle was made of, each after the files it imports. */
 function importOrder(meta: { inputs: Record<string, { imports: { path: string }[] }> }, entry: string): string[] {
-  const inputs = new Map(Object.entries(meta.inputs).map(([file, { imports }]) => [path.resolve(file), imports]));
+  const inputs = new Map(Object.entries(meta.inputs).map(([file, { imports }]) => [path.resolve(file), imports.filter((found) => !isDataName(found.path))]));
   const order = new Set<string>(), seen = new Set<string>();
   const visit = (file: string) => {
     if (seen.has(file)) return;

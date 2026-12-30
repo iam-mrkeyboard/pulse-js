@@ -8,6 +8,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import type { BunPlugin } from 'bun';
 import type { ComponentCompiler } from './component-compiler';
+import { cssAsData } from './css-as-data';
 
 /** The runtime's TypeScript sources. The build and the dev server compile them into pages. */
 export function runtimeDir(): string {
@@ -38,11 +39,13 @@ export function runtimeFile(specifier: string): string | null {
   return name ? path.join(runtimeDir(), `${name}.ts`) : null;
 }
 
-/** `wrap` gives the expression to export for a component, which is the function `name`. */
-export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, file: string) => string): BunPlugin {
+/** `wrap` gives the expression to export for a component, which is the function `name`. `files` are entries that are not on the disk. */
+export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, file: string) => string, files: Record<string, string> = {}): BunPlugin {
   return {
     name: 'sokudo',
     setup(build) {
+      const compiled = new Map(Object.entries(files));
+      cssAsData((file) => compiled.get(file)).setup(build);
       build.onResolve({ filter: /^sokudo(\/runtime(\/[a-z]+)?)?$/ }, (args) => {
         const file = runtimeFile(args.path);
         return file ? { path: file } : undefined;
@@ -59,6 +62,7 @@ export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, 
       build.onLoad({ filter: /\.pulse$/ }, async (args) => {
         const content = await Bun.file(args.path).text();
         const contents = await compiler.compile(args.path, content, wrap && ((name) => wrap(name, args.path)));
+        if (contents.includes('.css')) compiled.set(args.path, contents);
         return { contents, loader: 'js' };
       });
     },
