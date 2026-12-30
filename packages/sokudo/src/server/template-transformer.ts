@@ -3,7 +3,7 @@
 // Extracted from dev-server.ts - Template transformation and SSR logic
 // ============================================================================
 
-import type { ParsedNode } from '../bundler/compiler/html-parser';
+import { isExpression, type ParsedNode } from '../bundler/compiler/html-parser';
 import { HTML_INSIDE, misplacedIn, namespaceOf, rejectsText, withTableBody } from './html-nesting';
 import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
@@ -144,7 +144,7 @@ export class TemplateTransformer {
       let prevText = false;
       for (const c of withConstants(children, scope)) {
         if (c.type === 'text' && !c.content) continue;
-        const isRange = c.tag === 'List' || c.tag === 'Show' || isSlotNode(c) || isSlot(c);
+        const isRange = !!c.builtIn || isSlotNode(c) || isSlot(c);
         const isText = c.type === 'text' || (c.type === 'expression' && !isRange);
         if (isText && prevText) {
           out += '<!---->';
@@ -188,7 +188,7 @@ export class TemplateTransformer {
       const content = children.filter((c) => c.type !== 'comment' && !(c.type === 'text' && !/\S/.test(c.content || '')));
       const only = content.length === 1 && content[0].type === 'element' ? content[0] : null;
       const isComponent = !!only && components.includes(only.tag!);
-      if (only && (only.tag === 'List' || only.tag === 'Show' || isSlotNode(only))) {
+      if (only && (only.builtIn || isSlotNode(only))) {
         // It is a range already.
         unit.html = serialize(only, scope, [0]);
       } else if (only && !(isComponent && !scope.nested)) {
@@ -221,8 +221,8 @@ export class TemplateTransformer {
 
       const tagName = node.tag!;
       const children = node.children || [];
-      if (tagName === 'List') return serializeList(node, children, scope, path);
-      if (tagName === 'Show') return serializeShow(node, children, scope, path);
+      if (node.builtIn === 'List') return serializeList(node, children, scope, path);
+      if (node.builtIn === 'Show') return serializeShow(node, children, scope, path);
       if (components.includes(tagName)) return serializeComponent(node, children, scope, path);
       if (isSlotNode(node)) {
         // <slot>fallback</slot>: the fallback is a block, used when the parent passes nothing.
@@ -242,7 +242,7 @@ export class TemplateTransformer {
       const keyAttr = node.attributes?.get('key');
       const key = expressionIn(keyAttr, node);
       // key="id" (plain identifier) is shorthand for key={item.id}.
-      if (key && typeof keyAttr === 'string' && !isBraced(keyAttr) && IDENTIFIER.test(key.code.trim())) {
+      if (key && !isExpression(keyAttr) && IDENTIFIER.test(key.code.trim())) {
         key.code = `${as}.${key.code.trim()}`;
       }
       const row: Row = { as, html: '', ops: [], root: 'range', context: false, outer: false, ns: scope.ns };
@@ -257,7 +257,7 @@ export class TemplateTransformer {
       const attr = node.attributes?.get('fallback');
       // fallback={expr} is an expression; fallback="text" a string literal.
       const fallback = attr === undefined ? undefined
-        : typeof attr !== 'string' || isBraced(attr) ? compile(expressionIn(attr, node)!, scope) : JSON.stringify(plain('fallback', attr, node, scope));
+        : isExpression(attr) ? compile(expressionIn(attr, node)!, scope) : JSON.stringify(plain('fallback', attr as string, node, scope));
       const branch = block(children, scope);
       if (when) scope.ops.push({ type: 'show', path, when: compile(when, scope), fallback, branch });
       return RANGE;
@@ -273,14 +273,15 @@ export class TemplateTransformer {
         }
         // The child puts the class on an element of its own, where rules of this component must reach it.
         const suffix = key === 'class' && scopeClass ? ` ${scopeClass}` : '';
+        const also = key === 'class' && node.classText ? decodeEntities(plain(key, node.classText, node, scope)) + suffix : '';
         if (node.bare?.has(key) && key !== 'class') {
           // <Card featured /> is <Card featured={true} />.
           props.push({ name: key, code: 'true' });
-        } else if (typeof val !== 'string' || isBraced(val)) {
+        } else if (isExpression(val)) {
           const code = compile(expressionIn(val, node)!, scope, /^on[A-Z]/.test(key) ? 'callback' : 'value');
-          props.push({ name: key, code: suffix ? `((name) => name && name + "${suffix}")(${code})` : code });
+          props.push({ name: key, code: also ? `[${JSON.stringify(also)}, ${code}].filter(Boolean).join(' ')` : suffix ? `((name) => name && name + "${suffix}")(${code})` : code });
         } else {
-          props.push({ name: key, text: decodeEntities(plain(key, val, node, scope)) + suffix });
+          props.push({ name: key, text: decodeEntities(plain(key, val as string, node, scope)) + suffix });
         }
       });
       scope.ops.push({
@@ -305,9 +306,9 @@ export class TemplateTransformer {
       // Classes besides the element's own: for a static style="…", and the component's scope.
       const extra: string[] = [];
       const styleAttr = node.attributes?.get('style');
-      const isStatic = typeof styleAttr === 'string' && !isBraced(styleAttr);
+      const isStatic = styleAttr !== undefined && !isExpression(styleAttr);
       if (isStatic) {
-        const sc = styleClass(declarations(decodeEntities(styleAttr)));
+        const sc = styleClass(declarations(decodeEntities(styleAttr as string)));
         if (sc) {
           extra.push(sc.cls);
           if (!styleRules.includes(sc.rule)) styleRules.push(sc.rule);
@@ -319,7 +320,7 @@ export class TemplateTransformer {
 
       node.attributes?.forEach((val, key) => {
         if (key === 'style' && isStatic) return;
-        const expression = typeof val !== 'string' || isBraced(val) ? expressionIn(val, node)! : null;
+        const expression = isExpression(val) ? expressionIn(val, node)! : null;
 
         if (key.startsWith('bind:')) {
           const signal = (expression?.code ?? val as string).trim(), name = key.slice(5);
@@ -339,7 +340,8 @@ export class TemplateTransformer {
         }
         if (expression) {
           let code = compile(expression, scope);
-          if (key === 'class' && added) code = `((${code}) || '') + " ${added}"`;
+          const fixed = key !== 'class' ? '' : [node.classText && decodeEntities(plain(key, node.classText, node, scope)), added].filter(Boolean).join(' ');
+          if (fixed) code = `((${code}) || '') + ${JSON.stringify(` ${fixed}`)}`;
           scope.ops.push({ type: 'attribute', path, name: key, code, svg: ns !== '', as: writtenAs(tagName, key) });
           return;
         }
@@ -357,6 +359,13 @@ export class TemplateTransformer {
       return `<${tagName}${attrs}>${inner}</${tagName}>`;
     };
 
+    // <List> and <Show> are Sokudo's, also under another name, unless the script imports a component of that name.
+    const markBuiltIn = (node: ParsedNode) => {
+      const binding = bindings.get(node.tag!), name = binding?.kind === 'runtime' ? binding.api : binding?.kind !== 'import' && node.tag;
+      node.builtIn = name === 'List' || name === 'Show' ? name : undefined;
+      node.children?.forEach(markBuiltIn);
+    };
+    markBuiltIn(templateNode);
     const children = templateNode.children || [];
     const root: Unit = { html: '', ops: [], root: 'range', ns: namespaceOf(children) };
     fill(root, children, { ops: root.ops, rows: [], nested: false, ns: root.ns, ancestors: [] });
@@ -440,7 +449,6 @@ const isSlotNode = (node: ParsedNode) => node.tag === 'slot' && !node.attributes
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
-const isBraced = (s: string) => /^\{[\s\S]*\}$/.test(s.trim());
 
 /** Decode the character references a static attribute value may contain (props are values, not markup). */
 function decodeEntities(s: string): string {
@@ -524,7 +532,7 @@ interface Source {
 function expressionIn(attr: string | { code: string; at?: number } | undefined, node: ParsedNode): Source | undefined {
   if (typeof attr !== 'string') return attr && { code: attr.code, at: attr.at };
   const text = attr.trim();
-  return { code: isBraced(text) ? text.slice(1, -1) : attr, near: node.at ?? 0 };
+  return { code: isExpression(text) ? text.slice(1, -1) : attr, near: node.at ?? 0 };
 }
 
 /** `name` used as an identifier: not a property (`x.name`), but a spread (`...name`) counts. */
@@ -557,7 +565,7 @@ function bindProblem(tag: string, directive: string, attributes: Map<string, any
     return '';
   }
   if (directive === 'bind:checked') {
-    if (!input || (typeof type === 'string' && !isBraced(type) && type !== 'checkbox')) {
+    if (!input || (type !== undefined && !isExpression(type) && type !== 'checkbox')) {
       return type === 'radio' ? 'a radio button is not told when another one is chosen. Set checked={…} and write the choice back in onChange'
         : 'it works on <input type="checkbox">';
     }

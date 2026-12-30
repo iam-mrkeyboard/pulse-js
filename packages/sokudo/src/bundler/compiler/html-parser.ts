@@ -12,6 +12,10 @@ export interface ParsedNode {
   attributes?: Map<string, string | ParsedExpression>;
   /** Attributes without a value, as in <input disabled>. In `attributes` they are ''. */
   bare?: Set<string>;
+  /** The text of `class="…"` on an element that has `class={…}` too. */
+  classText?: string;
+  /** The List or Show of Sokudo, and not a component of that name. */
+  builtIn?: 'List' | 'Show';
   children?: ParsedNode[];
   content?: string;
   raw?: string;
@@ -24,6 +28,9 @@ export interface ParsedExpression {
   code: string;
   at?: number;
 }
+
+/** `{…}` as the value of an attribute, also between quotes. */
+export const isExpression = (value: string | ParsedExpression | undefined) => typeof value === 'string' ? /^\{[\s\S]*\}$/.test(value.trim()) : value !== undefined;
 
 /** Elements whose text content is never parsed (HTML raw-text elements). */
 const RAW_TEXT_ELEMENTS = new Set(['script', 'style']);
@@ -161,8 +168,8 @@ export class HTMLParser {
     const start = this.pos, at = this.indent + start;
     const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = tag.toLowerCase();
     this.pos += tag.length + 1;
-    const bare = new Set<string>(), attributes = this.parseAttributes(tag, start, bare);
-    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, children });
+    const bare = new Set<string>(), { attributes, classText } = this.parseAttributes(tag, start, bare);
+    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, ...(classText && { classText }), children });
     if (this.peek(2) === '/>') {
       this.pos += 2;
       return element([]);
@@ -202,12 +209,17 @@ export class HTMLParser {
   }
 
   /** Attributes up to the `>` or `/>` of a tag that begins at `start`. */
-  private parseAttributes(tag: string, start: number, bare: Set<string>): Map<string, string | ParsedExpression> {
-    const attributes = new Map<string, string | ParsedExpression>();
+  private parseAttributes(tag: string, start: number, bare: Set<string>): { attributes: Map<string, string | ParsedExpression>; classText: string } {
+    const attributes = new Map<string, string | ParsedExpression>(), classes: string[] = [];
     for (;;) {
       this.skipWhitespace();
       if (this.pos >= this.input.length) this.fail(`the tag <${tag} has no >`, start);
-      if (this.peek(1) === '>' || this.peek(2) === '/>') return attributes;
+      if (this.peek(1) === '>' || this.peek(2) === '/>') {
+        const text = classes.join(' ');
+        if (isExpression(attributes.get('class'))) return { attributes, classText: text };
+        if (classes.length > 1) attributes.set('class', text);
+        return { attributes, classText: '' };
+      }
       if (this.peek(1) === '/') {
         this.pos++; // Alone it means nothing.
         continue;
@@ -226,7 +238,16 @@ export class HTMLParser {
       }
       this.pos++;
       this.skipWhitespace();
-      attributes.set(name, this.parseAttributeValue(name));
+      const value = this.parseAttributeValue(name);
+      if (name === 'class') {
+        // The two forms can be combined.
+        const other = isExpression(attributes.get(name));
+        if (!isExpression(value)) {
+          if ((value as string).trim()) classes.push((value as string).trim());
+          if (other) continue;
+        } else if (other) this.fail(`<${tag}> has two class={…}. Write one with both in it`, start);
+      }
+      attributes.set(name, value);
       bare.delete(name);
     }
   }

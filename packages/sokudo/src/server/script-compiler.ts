@@ -6,6 +6,7 @@
 
 import { walk } from 'estree-walker';
 import { SourceError } from '../bundler/compiler/errors';
+import { isRuntime } from './sokudo-plugin';
 import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, varNames, type Binding, type Bindings, type Edit, type Reference } from './scope';
 
 export interface CompiledScript {
@@ -30,7 +31,6 @@ export interface ScriptFunction {
   changes: Map<string, number>;
 }
 
-const RUNTIME_SOURCE = /^sokudo(\/runtime(\/core)?)?$/;
 const isFunctionNode = (node: any) => node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
 /** Known from other frameworks. */
 const MISSING = new Set(['onMount', 'createStore', 'createResource', 'createDerived']);
@@ -52,7 +52,7 @@ export function compileScript(code: string, ast: any): CompiledScript {
     if (statement.type === 'ImportDeclaration') {
       imports.push(code.slice(statement.start, statement.end));
       edits.push({ start: statement.start, end: statement.end, text: '' });
-      const fromRuntime = RUNTIME_SOURCE.test(statement.source.value);
+      const fromRuntime = isRuntime(statement.source.value);
       for (const s of statement.specifiers) {
         declare(s.local, fromRuntime && s.imported ? { kind: 'runtime', api: s.imported.name } : { kind: 'import' });
         if (/^[A-Z]/.test(s.local.name)) components.push(s.local.name);
