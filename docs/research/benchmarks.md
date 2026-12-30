@@ -1,6 +1,6 @@
 # Benchmarks: method and results
 
-**Updated** 2026-12-29. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
+**Updated** 2026-12-30. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
 
 ## Rules
 
@@ -58,17 +58,21 @@ The page of `examples/counter` (a heading, two buttons, the count and its double
 
 ## Size: the whole runtime, by release
 
-Every module and export in one bundle, measured on 2026-12-23 with Bun 1.5.0 (`bun benchmarks/runtime-size.ts`).
+Every module and export in one bundle, measured on 2026-12-23, and since v0.20.3 on 2026-12-30, with Bun 1.5.0 (`bun benchmarks/runtime-size.ts`).
 
 | Release | Minified | gzip |
 | --- | ---: | ---: |
 | v0.18.0 | 18,062 B | 7,041 B |
 | v0.19 | 22,121 B | 8,660 B |
-| v0.20 (not released) | 13,447 B | 5,580 B |
+| v0.20 | 13,447 B | 5,580 B |
+| v0.20.3 | 13,576 B | 5,629 B |
+| v0.20.4 | 14,242 B | 5,928 B |
 
 The new reactive core and List are larger. Pages load less, because they no longer carry code that interprets the markup: `examples/counter`'s page went from 4,657 to 3,432 B gzip.
 
 In v0.20 the islands loader, helpers and options that nothing used are gone, `hydrate` uses the same code as a component inside a page, warnings for developers stay in development, and a page listens only for its own events ([#96](https://github.com/iam-mrkeyboard/pulse-js/issues/96)). `examples/counter`'s page is 2,913 B gzip (6,958 B minified). Shorter names for internal properties and terser were measured again: 2.5% and 2% less, not worth another build step.
+
+v0.20.4 adds 299 B gzip, for objects and arrays in `class` and `style` ([#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70), [#198](https://github.com/iam-mrkeyboard/pulse-js/issues/198)) and for hidden parts that wait ([#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189)). `examples/counter`'s page uses neither, and is 2,934 B gzip (6,961 B minified), 21 B more.
 
 ## Size: runtime modules
 
@@ -101,6 +105,39 @@ The structural fix (compile only the paths a page uses) is larger and is describ
 ## js-framework-benchmark
 
 Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark).
+
+### v0.20.4 against v0.20.3, Solid 2, Svelte 5 and Astro
+
+**Setup.** 2026-12-30, the same machine, browser, harness and entries as [below](#v020-against-v019-solid-2-svelte-5-and-astro), with newer versions of Svelte and Astro, on mains power. Three rounds of 5 runs per test (15 for select), in an order that changes with every test and round. A second, identical copy of v0.20.4 ran along, to show how exact the run is. Other programs used about a third of a processor core all the time, and a web browser was open during parts of rounds 2 and 3. Round 1 and the first 11 tests of round 2 ran on battery at first. They are not used, and were repeated on mains: on battery, the two copies differed by up to 36% in one test.
+
+| Test, median ms | Vanilla JS | Sokudo v0.20.4 | v0.20.4, identical copy | Sokudo v0.20.3 | Solid 2.0.6 | Svelte 5.63.1 | Astro 7.5.5, script by hand |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 rows | 137.2 | 143.9 (1.05×) | 149.5 (1.09×) | 147.0 (1.07×) | 161.1 (1.17×) | 147.0 (1.07×) | 139.5 (1.02×) |
+| Replace all rows | 151.9 | 150.2 (0.99×) | 166.3 (1.09×) | 149.8 (0.99×) | 162.5 (1.07×) | 168.7 (1.11×) | 142.8 (0.94×) |
+| Update every 10th row | 72.2 | 75.8 (1.05×) | 76.1 (1.05×) | 78.3 (1.08×) | 79.5 (1.10×) | 82.8 (1.15×) | 74.9 (1.04×) |
+| Select a row | 17.4 | 17.8 (1.02×) | 17.8 (1.02×) | 18.4 (1.06×) | 19.2 (1.10×) | 32.6 (1.87×) | 16.3 (0.94×) |
+| Swap two rows | 82.0 | 96.4 (1.18×) | 88.8 (1.08×) | 93.0 (1.13×) | 90.8 (1.11×) | 99.5 (1.21×) | 100.4 (1.22×) |
+| Remove a row | 70.8 | 76.1 (1.07×) | 75.9 (1.07×) | 73.4 (1.04×) | 82.9 (1.17×) | 78.8 (1.11×) | 68.7 (0.97×) |
+| Create 10,000 rows | 1406.5 | 1602.1 (1.14×) | 1545.8 (1.10×) | 1538.9 (1.09×) | 1543.7 (1.10×) | 1616.8 (1.15×) | 1429.8 (1.02×) |
+| Append 1,000 rows | 140.5 | 161.2 (1.15×) | 168.6 (1.20×) | 155.1 (1.10×) | 165.9 (1.18×) | 171.0 (1.22×) | 154.6 (1.10×) |
+| Clear all rows | 50.3 | 48.3 (0.96×) | 50.9 (1.01×) | 48.5 (0.96×) | 54.4 (1.08×) | 53.1 (1.06×) | 47.0 (0.93×) |
+| **Geometric mean** | **1.00×** | **1.07×** | **1.08×** | **1.06×** | **1.12×** | **1.20×** | **1.02×** |
+| Each round alone | 1.00× | 1.06, 1.10, 1.09× | 1.06, 1.11, 1.09× | 1.05, 1.09, 1.11× | 1.07, 1.19, 1.13× | 1.18, 1.27, 1.19× | 1.04, 1.06, 0.99× |
+
+| Median of 3 runs | Vanilla JS | Sokudo v0.20.4 | Sokudo v0.20.3 |
+| --- | ---: | ---: | ---: |
+| Memory, page ready | 0.52 MB | 0.60 MB | 0.54 MB |
+| Memory, 1,000 rows | 1.86 MB | 2.50 MB | 2.50 MB |
+| Memory, rows cleared | 0.66 MB | 0.77 MB | 0.78 MB |
+
+**What it shows.**
+
+- **v0.20.4 is level with v0.20.3.** They are 0.7% apart (95% range: v0.20.3 is 4% faster to 3% slower), and the two identical copies are 1.4% apart.
+- **This run is less exact than the one of v0.20.3.** The identical copies differ by up to 11% in one test, for replacing all rows. Do not read a difference of a few percent in one row of the table as a result.
+- **A longer test of only the two versions is more exact.** Same day, same file, mains power, taking turns, 30 runs per test and 90 for selecting a row. v0.20.4 against v0.20.3: create −1.0%, update −0.5%, select −1.1%, swap +0.9%, remove 0.0%, create 10,000 0.0%, append −0.5%. Replacing (+5.3%) and clearing (+4.1%) looked slower at first, and were measured again with 90 runs each: +0.2% and −0.2%.
+- **Solid 2 takes 5% more time than Sokudo** (95% range: 1 to 8%), and more in every round. Against the identical copy it is 4%.
+- **Svelte takes 12% more time than Sokudo** (95% range: 9 to 16%).
+- **The script by hand of Astro's entry is ahead of Sokudo**, by about 5% (95% range: 1 to 8%).
 
 ### v0.20.3 against v0.20.2, Solid 2, Svelte 5 and Astro
 

@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2026-12-29.** v0.20 is on npm: `bun create sokudo my-app`. v0.20.1 and v0.20.2 fix what testing the beta found, and with v0.20.3 npm packages, CSS files and aliases can be imported everywhere ([review](reviews/0.20.3.md)). Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller ([review](reviews/0.20.0.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
+**2026-12-30.** v0.20 is on npm: `bun create sokudo my-app`. Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller than in v0.19 ([review](reviews/0.20.0.md)). Four releases with fixes followed. Since v0.20.3 npm packages, CSS files and aliases can be imported everywhere, and since v0.20.4 also images and other files, mistakes are named with their file and line, and the docs site describes the current version ([review](reviews/0.20.4.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
 
 - **What works today:**
   - `.pulse` components with signals, List and Show
@@ -16,7 +16,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 - **What blocks real use:**
   - no TypeScript in `.pulse` files ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68))
   - no dynamic routes or layouts ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44))
-- **Next:** v0.20.4, seven more bug fixes: clearer error messages, and event handlers. Then v0.21, Developer experience: state as plain variables ([0020](decisions/0020-plain-javascript-state.md)), and then TypeScript and `sokudo check` ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)).
+- **Next:** v0.21, Developer experience: state as plain variables ([0020](decisions/0020-plain-javascript-state.md)), and then TypeScript and `sokudo check` ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)).
 
 ## Milestones
 
@@ -42,10 +42,11 @@ Where we come from and where we are going, on the same benchmark. Every release 
 | **v0.19** (2026-12-23) | **1.08×** | 1.10× (2.0.0-rc.18) | 8,660 B | 3,432 B | **A normal `.pulse` component**. The code written by hand for v0.18: 1.12× |
 | **v0.20** (2026-12-23) | **1.05×**, v0.19 in the same run 1.07× | 1.08× (2.0.6) | 5,580 B | 2,913 B | **A normal `.pulse` component** |
 | **v0.20.3** (2026-12-29) | **1.06×**, v0.20.2 in the same run 1.06× | 1.10× (2.0.6) | 5,629 B | 2,913 B | **A normal `.pulse` component** |
+| **v0.20.4** (2026-12-30) | **1.07×**, v0.20.3 in the same run 1.06× | 1.12× (2.0.6) | 5,928 B | 2,934 B | **A normal `.pulse` component** |
 | v0.21 and v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.pulse` component |
 | **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.pulse` component |
 
-v0.20.1 and v0.20.2 have no row: the code of the benchmark is the same as in v0.20. It is the same in v0.20.3 too, so the step from 1.05× to 1.06× is chance.
+v0.20.1 and v0.20.2 have no row: the code of the benchmark is the same as in v0.20. It is the same in v0.20.3 too, so the step from 1.05× to 1.06× is chance. The step from 1.06× to 1.07× in v0.20.4 is smaller than the difference between two identical copies in that run, and a longer test of only the two versions found no test more than 1.1% apart.
 
 Compare the speed of two rows only when they were measured in the same run: Chrome and the machine's state change the ratios. v0.18 and v0.19 were, and so were v0.19 and v0.20. The results per test are in [benchmarks](research/benchmarks.md#js-framework-benchmark).
 
@@ -69,17 +70,9 @@ Eight bugs that lost files, used too much memory or gave a wrong result, mostly 
 
 Three bugs that stopped npm packages, CSS files and `tsconfig.json` aliases from working, all fixed ([review](reviews/0.20.3.md)): [#118](https://github.com/iam-mrkeyboard/pulse-js/issues/118), [#152](https://github.com/iam-mrkeyboard/pulse-js/issues/152), [#166](https://github.com/iam-mrkeyboard/pulse-js/issues/166).
 
-### v0.20.4 Fixes (7)
+### v0.20.4 Fixes (0)
 
-Bugs that need no change in anyone's code.
-
-- [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46) Dev: page compile errors return HTTP 200 with "SSR Error: Bundle failed" instead of the error overlay
-- [#119](https://github.com/iam-mrkeyboard/pulse-js/issues/119) Compiler: `&quot;` and other character references in a quoted handler are not decoded
-- [#134](https://github.com/iam-mrkeyboard/pulse-js/issues/134) A recursive component runs handlers of the children it passes to itself in the wrong copy
-- [#149](https://github.com/iam-mrkeyboard/pulse-js/issues/149) Build prints raw parser errors with stack traces when a `<script>` has a syntax error
-- [#156](https://github.com/iam-mrkeyboard/pulse-js/issues/156) Some build errors name no file or line (missing import, `<div>` in `<p>`, CSS parse errors)
-- [#159](https://github.com/iam-mrkeyboard/pulse-js/issues/159) build.ssrErrors: 'warn' is ignored by sokudo dev, which shows the red SSR Error box instead
-- [#160](https://github.com/iam-mrkeyboard/pulse-js/issues/160) Unknown event names (onDoubleClick) compile to handlers that never run, and handler errors are logged as effect errors
+Twenty issues, all fixed ([review](reviews/0.20.4.md)): [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46), [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70), [#119](https://github.com/iam-mrkeyboard/pulse-js/issues/119), [#134](https://github.com/iam-mrkeyboard/pulse-js/issues/134), [#149](https://github.com/iam-mrkeyboard/pulse-js/issues/149), [#156](https://github.com/iam-mrkeyboard/pulse-js/issues/156), [#159](https://github.com/iam-mrkeyboard/pulse-js/issues/159), [#160](https://github.com/iam-mrkeyboard/pulse-js/issues/160), [#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189), [#190](https://github.com/iam-mrkeyboard/pulse-js/issues/190), [#193](https://github.com/iam-mrkeyboard/pulse-js/issues/193), [#194](https://github.com/iam-mrkeyboard/pulse-js/issues/194), [#195](https://github.com/iam-mrkeyboard/pulse-js/issues/195), [#196](https://github.com/iam-mrkeyboard/pulse-js/issues/196), [#197](https://github.com/iam-mrkeyboard/pulse-js/issues/197), [#198](https://github.com/iam-mrkeyboard/pulse-js/issues/198), [#199](https://github.com/iam-mrkeyboard/pulse-js/issues/199), [#200](https://github.com/iam-mrkeyboard/pulse-js/issues/200), [#202](https://github.com/iam-mrkeyboard/pulse-js/issues/202), [#203](https://github.com/iam-mrkeyboard/pulse-js/issues/203).
 
 ### v0.21 Developer experience (8)
 
@@ -87,14 +80,14 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 
 - [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
 - [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) TypeScript in .pulse <script> (annotations, lang="ts") fails the build
-- [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) Dynamic class/style: attribute interpolation (class="a {x}") is literal, style={{…}} is dropped, class={{…}} renders [object Object]
 - [#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73) Show fallback with markup (as documented: fallback={<p>…</p>}) fails the build — only text fallbacks work
 - [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) "HMR" is a full page reload for every .pulse edit (even style-only); hot-update client path is dead code
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 - [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
 - [#185](https://github.com/iam-mrkeyboard/pulse-js/issues/185) Build: a component imported through an index.ts (re-export) gets no script, so its buttons do nothing
+- [#191](https://github.com/iam-mrkeyboard/pulse-js/issues/191) bind:value refuses a signal imported from another module (shared state such as the language)
 
-### v0.22 App features (9)
+### v0.22 App features (13)
 
 - [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) No head management: page <title>/<meta> can't be set; <head> in a page lands inside <body>
 - [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) Routing: dynamic routes, 404 page, _-prefixed non-page files, base path, layouts
@@ -105,6 +98,10 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 - [#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157) Static pages keep hydration markers (`<!--[-->`, `<!---->`, data-p-key) though they ship no JavaScript
 - [#161](https://github.com/iam-mrkeyboard/pulse-js/issues/161) Values from .env render on the server, then vanish when the page hydrates; no documented way to use public env values
 - [#165](https://github.com/iam-mrkeyboard/pulse-js/issues/165) Named slots: `<slot name>` is written out as a literal element and named content lands in the default slot, with no error
+- [#188](https://github.com/iam-mrkeyboard/pulse-js/issues/188) Large builds still run out of memory in 0.20.3: Bun crashes after about 4,300 pages (#151 is only fixed for dev)
+- [#192](https://github.com/iam-mrkeyboard/pulse-js/issues/192) Silent component mistakes: a lowercase import renders as an unknown element, and onClick on a component tag is dropped
+- [#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201) [enhancement] `<List>` silently ignores index="i" attribute (and nested lists shadow built-in index)
+- [#204](https://github.com/iam-mrkeyboard/pulse-js/issues/204) A `<List>` that is removed while it builds a row leaves that row's effects running
 
 ### 1.0 (4)
 
@@ -144,11 +141,11 @@ If the review fails, fix the failures and repeat the failed parts.
 
 | Budget | 1.0 target | Now | Measured |
 | --- | --- | --- | --- |
-| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.08× vanilla (Solid 2.0.0-rc.18: 1.10× in the same run) | 2026-12-23 |
-| All runtime modules, min + gzip | ≤ 6 KB | 5,580 B (13,447 B minified). v0.19: 8,660 B | 2026-12-23 |
-| JS on a static page | 0 bytes | 0 bytes (17 of 30 docs pages) | 2026-12-18 |
-| JS on `examples/counter`'s counter page | Tracked, no target | 6,958 B (2,913 B gzip) | 2026-12-23 |
-| Docs site build time, 30 pages | Tracked, no target | 1.6 s | 2026-12-18 |
+| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.07× vanilla (Solid 2.0.6: 1.12× in the same run) | 2026-12-30 |
+| All runtime modules, min + gzip | ≤ 6 KB | 5,928 B (14,242 B minified). v0.20.3: 5,629 B | 2026-12-30 |
+| JS on a static page | 0 bytes | 0 bytes (25 of 34 docs pages) | 2026-12-30 |
+| JS on `examples/counter`'s counter page | Tracked, no target | 6,961 B (2,934 B gzip) | 2026-12-30 |
+| Docs site build time, 34 pages | Tracked, no target | 2.0 s | 2026-12-30 |
 
 How each number is measured is in [benchmarks](research/benchmarks.md).
 

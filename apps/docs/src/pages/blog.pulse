@@ -2,6 +2,7 @@
   import Navbar from '../components/Navbar.pulse';
   
   const posts = [
+    { title: 'Sokudo v0.20.4: fewer surprises', date: '2026-12-30', excerpt: 'Images can be imported, styles can be objects, and a mistake says where it is. Twenty issues fixed, and nothing to change when you upgrade.', link: '/blog/v0.20.4' },
     { title: 'Sokudo v0.20.3: imports just work', date: '2026-12-29', excerpt: 'npm packages, CSS files and short paths from tsconfig.json now work in sokudo dev and in a build. Nothing to change when you upgrade.', link: '/blog/v0.20.3' },
     { title: 'Sokudo v0.20: components that fit anywhere', date: '2026-12-23', excerpt: 'Components work inside tables and lists, their CSS stays inside them, and pages load less JavaScript. The first version on npm, and a little ahead of Solid 2.', link: '/blog/v0.20' },
     { title: 'Sokudo v0.19: it does what you wrote', date: '2026-12-23', excerpt: 'Scripts are plain JavaScript, lists keep their rows, events work as in HTML, and Pulse has a new name. About 7% faster than v0.18, and level with Solid 2.', link: '/blog/v0.19' },
