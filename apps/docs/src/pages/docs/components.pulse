@@ -7,6 +7,7 @@
     ['props', 'Component Props'],
     ['composition', 'Component Composition'],
     ['children', 'Children'],
+    ['events', 'Events'],
     ['markup', 'A Component Is Its Markup'],
     ['braces', 'Expressions &amp; Literal Braces'],
     ['reference', 'Quick Reference'],
@@ -261,6 +262,40 @@ const {
   &lt;button onClick={() =&gt; setCount(0)}&gt;Empty&lt;/button&gt;
 &lt;/Panel&gt;</code></pre>
       </div>
+    </section>
+
+    <section id="events">
+      <h2>Events</h2>
+      <p>
+        <code>on</code> and the name of a browser event run code when it happens: <code>onClick</code>,
+        <code>onInput</code>, <code>onKeydown</code>, <code>onDblclick</code>. Capitals make no difference.
+        Give it a function, which gets the event, or one expression. For several steps, write a function.
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Two handlers</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  const [name, setName] = createSignal('');
+  function save(event) {
+    event.preventDefault();
+    console.log('Saved', name());
+  }
+&lt;/script&gt;
+
+&lt;form onSubmit={save}&gt;
+  &lt;input onInput={(event) =&gt; setName(event.currentTarget.value)} /&gt;
+  &lt;button&gt;Save&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+      </div>
+
+      <p>
+        A name that is almost one of a browser's, such as <code>onChnage</code> or <code>onDoubleClick</code>,
+        gives a warning with the right one. Other names are for events of your own, which
+        <code>new CustomEvent('saved')</code> makes.
+        On a component, <code>onClick</code> is a prop, and the component decides what to do with it.
+      </p>
     </section>
 
     <section id="markup">

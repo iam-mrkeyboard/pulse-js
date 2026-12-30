@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { holdsOnlyText, isExpression, type ParsedNode } from '../bundler/compiler/html-parser';
+import { meantEvent } from './events';
 import { HTML_INSIDE, misplacedIn, namespaceOf, rejectsText, withTableBody } from './html-nesting';
 import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
@@ -39,10 +40,13 @@ export class TemplateTransformer {
     const handlers: string[] = [];
     const events = new Set<string>();
     let eventsInRanges = false;
+    /** How often the markup refers to a handler. */
+    let references = 0;
     /** Rules for the classes that static `style` attributes become. A strict style-src CSP allows no attributes. */
     const styleRules: string[] = [];
     /** The first thing that a browser would move or drop. */
     let misplaced: SourceError | undefined;
+    const warnings: SourceError[] = [];
 
     /** Runtime functions the template calls. */
     const runtime = new Set<string>();
@@ -76,9 +80,9 @@ export class TemplateTransformer {
       const rows = scope.rows.map((r) => r.as);
       const inRow = (name: string) => rows.includes(name) || (rows.length > 0 && name === 'index');
       const given = (name: string) => use === 'handler' && (name === 'e' || name === 'event' || (name === 'row' && rows.length > 0));
-      const references = outerReferences(node).filter((r) => !inRow(r.name));
+      const names = outerReferences(node).filter((r) => !inRow(r.name));
       const edits: Edit[] = [];
-      for (const { name, node: id, parent, write, changesLater } of references) {
+      for (const { name, node: id, parent, write, changesLater } of names) {
         const kind = bindings.get(name)?.kind;
         if (kind) {
           (handler ? handlerNames : shown).add(name);
@@ -99,7 +103,7 @@ export class TemplateTransformer {
           fail(`{${shorten(source)}} uses ${name}, which the script does not declare. For a prop, write props.${name}, and for a global, window.${name}. For the text itself, write {'{${name}}'}, or put is:raw on the element`, id.start);
         }
       }
-      edits.push(...readEdits(references, bindings, 'template', start));
+      edits.push(...readEdits(names, bindings, 'template', start));
       if (use === 'handler') edits.push(...elementReads(isBody ? node.expression.body : node));
       const result = applyEdits(code, edits, node.start, node.end);
       return isBody ? result.slice(before.length, -3).trim() : result;
@@ -114,8 +118,10 @@ export class TemplateTransformer {
       let index = handlers.indexOf(closure.code);
       if (index < 0) index = handlers.push(closure.code) - 1;
       events.add(event);
+      references++;
       // What it needs is on the elements around it, unless that component or row is not an element.
-      const inRange = (row && closure.usesRow ? row : root).root !== 'element';
+      // What is passed to another component has it on an element of its own.
+      const inRange = row && closure.usesRow ? row.root !== 'element' : !scope.passed && root.root !== 'element';
       eventsInRanges ||= inRange;
       return ` data-on-${event}="${tag}:${index}${inRange ? '[' : ''}"`;
     };
@@ -315,13 +321,13 @@ export class TemplateTransformer {
       scope.ops.push({
         type: 'component', path, name: node.tag!, props,
         // Where the child puts them is unknown here.
-        children: children.length ? block(children, { ...scope, ancestors: [], ns: '' }) : undefined,
+        children: children.length ? block(children, { ...scope, ancestors: [], ns: '', passed: { outermost: true } }) : undefined,
       });
       return '<!---->';
     };
 
     const serializeElement = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
-      const tagName = node.tag!.toLowerCase();
+      const tagName = node.tag!.toLowerCase(), before = references;
       const ns = tagName === 'svg' || tagName === 'math' ? tagName : scope.ns;
       const parent = misplacedIn(tagName, scope.ancestors);
       if (parent) {
@@ -362,6 +368,8 @@ export class TemplateTransformer {
           return;
         }
         if (key.startsWith('on')) {
+          const meant = tagName.includes('-') ? undefined : meantEvent(key);
+          if (meant) warnings.push(new SourceError(`${key} on <${node.tag}> never runs, because browsers have no such event. Did you mean ${meant}?`, node.at));
           // onClick={fn}, onClick={() => …} and onclick="fn()" all compile to a closure.
           attrs += handler(key.slice(2).toLowerCase(), expressionIn(val, node)!, scope);
           return;
@@ -379,8 +387,9 @@ export class TemplateTransformer {
 
       if (tagName === 'table') children = withTableBody(children);
       const inner = holdsOnlyText(tagName, ns ? ['svg'] : []) ? serializeText(node, scope, path) : serializeChildren(children, {
-        ...scope, ns: HTML_INSIDE.has(tagName) ? '' : ns, ancestors: [...scope.ancestors, tagName],
+        ...scope, ns: HTML_INSIDE.has(tagName) ? '' : ns, ancestors: [...scope.ancestors, tagName], passed: scope.passed && { outermost: false },
       }, path);
+      if (scope.passed?.outermost && references > before) scope.ops.push({ type: 'owner', path });
       if (bound && tagName === 'select') scope.ops.push(bound);
       if (VOID_ELEMENTS.has(tagName) && children.length === 0) return `<${tagName}${attrs} />`;
       return `<${tagName}${attrs}>${inner}</${tagName}>`;
@@ -400,9 +409,9 @@ export class TemplateTransformer {
       const message = `${misplaced.message}. Browsers move or drop it`;
       // Without anything to fill in, the page only looks different.
       if (root.ops.length) throw new SourceError(`${message}, so the page would not match this component`, misplaced.at);
-      misplaced = new SourceError(message, misplaced.at);
+      warnings.push(new SourceError(message, misplaced.at));
     }
-    return { ...root, misplaced, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed };
+    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed };
   }
 }
 
@@ -445,7 +454,9 @@ export type Op =
   | { type: 'list'; path: number[]; each: string; key?: string; row: Row }
   | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block }
   | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block }
-  | { type: 'slot'; path: number[]; fallback?: Block };
+  | { type: 'slot'; path: number[]; fallback?: Block }
+  /** An element with handlers, passed to another component: it says whose they are. */
+  | { type: 'owner'; path: number[] };
 
 export interface TransformedTemplate extends Unit {
   /** Event handler closures; the markup refers to them by index. */
@@ -463,8 +474,8 @@ export interface TransformedTemplate extends Unit {
   handlerNames: Set<string>;
   /** Plain variables that a handler itself changes, with the place. */
   changed: Map<string, number>;
-  /** Markup that a browser rearranges, in a template with nothing to fill in. */
-  misplaced?: SourceError;
+  /** What is allowed, and probably a mistake. */
+  warnings: SourceError[];
 }
 
 interface Scope {
@@ -477,6 +488,8 @@ interface Scope {
   ns: string;
   /** Elements around, outermost first, through Lists and Shows. */
   ancestors: string[];
+  /** In what is passed to a component. `outermost`: no element of it is around. */
+  passed?: { outermost: boolean };
 }
 
 /** The place of a List, a Show or a component's children: its nodes come between two comments. */
@@ -588,7 +601,8 @@ interface Source {
 function expressionIn(attr: string | { code: string; at?: number } | undefined, node: ParsedNode): Source | undefined {
   if (typeof attr !== 'string') return attr && { code: attr.code, at: attr.at };
   const text = attr.trim();
-  return { code: isExpression(text) ? text.slice(1, -1) : attr, near: node.at ?? 0 };
+  // Between quotes it is HTML, where &quot; is a quote.
+  return { code: decodeEntities(isExpression(text) ? text.slice(1, -1) : attr), near: node.at ?? 0 };
 }
 
 /** `name` used as an identifier: not a property (`x.name`), but a spread (`...name`) counts. */

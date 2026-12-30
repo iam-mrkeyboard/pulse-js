@@ -295,11 +295,12 @@ function flush() {
 /** @internal An error that must not stop the rest of the page. */
 export const logError = (where: string, error: unknown) => console.error(`[Sokudo] Error in ${where}:`, error);
 
-/** @internal Errors in effects must not reach the code that wrote the signal, or stop other effects. */
+/** @internal Errors in effects must not reach the code that wrote the signal, or stop other effects. Those in handlers must not stop other handlers. */
 export function report(error: unknown) {
   // In a browser this is an ordinary uncaught error, so monitoring sees it. On a server it would end the process.
   if (typeof process === 'undefined' && typeof reportError === 'function') reportError(error);
-  else logError('an effect', error);
+  // Without a development build it is not known here whether this was an effect or a handler.
+  else logError(process.env.NODE_ENV === 'production' ? 'your code' : 'an effect', error);
 }
 
 /** Dispose `node` together with the current owner. */

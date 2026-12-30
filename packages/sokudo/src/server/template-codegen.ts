@@ -48,6 +48,8 @@ interface RowInScope {
   as: string;
   /** The variable that holds the row. */
   self: string;
+  /** Handlers find it on an element. */
+  context: boolean;
   /** Code outside the row's own bindings reads its variables. */
   followed: boolean;
   usesIndex: boolean;
@@ -120,7 +122,7 @@ export class TemplateCodegen {
   private row(row: Row): { code: string; usesIndex: boolean } {
     const server = this.id('s'), self = this.id('r');
     const index = row.as === 'index' ? this.id('i') : 'index';
-    const scope: RowInScope = { as: row.as, self, followed: false, usesIndex: false };
+    const scope: RowInScope = { as: row.as, self, context: row.context, followed: false, usesIndex: false };
     this.rows.push(scope);
     const { node, start, code: take } = this.take(row, server);
     const { code, root, shared } = this.body(row, node, server, true, start, self);
@@ -229,6 +231,13 @@ export class TemplateCodegen {
         }
         case 'slot':
           mounts += `${this.use('_$slot')}(${target}, ${this.rangeEnd(target)}, props.children${op.fallback ? ` || (${this.fragment(op.fallback)})` : ''}, ${server});\n`;
+          break;
+        case 'owner': {
+          const around = this.rows[this.rows.length - 1];
+          // The element of a row has it already.
+          if (!around?.context) mounts += `${target}.__px = _$x;\n`;
+          else if (!isRow || op.path.length) mounts += `${target}.__pctx = ${around.self};\n`;
+        }
       }
     }
     if (shared) {

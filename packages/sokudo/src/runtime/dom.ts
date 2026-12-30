@@ -234,7 +234,7 @@ function handleEvent(event: Event) {
     const ref = el.getAttribute(attribute);
     if (ref === null) continue;
     const handler = handlerOf(el, ref);
-    if (typeof handler === 'function') found.push([el, handler]);
+    if (handler) found.push([el, handler]);
     else if (process.env.NODE_ENV !== 'production') console.warn(`[Sokudo] No handler ${ref} for`, el);
   }
   for (const [element, handler] of found) {
@@ -242,7 +242,9 @@ function handleEvent(event: Event) {
     try {
       handler(event);
     } catch (error) {
-      report(error);
+      // A browser shows the error with its stack. Elsewhere, such as in a test, say whose it is.
+      if (process.env.NODE_ENV !== 'production' && typeof process !== 'undefined') logError(`an on${event.type[0]!.toUpperCase()}${event.type.slice(1)} handler on <${element.localName}>`, error);
+      else report(error);
     }
     if (event.cancelBubble) break; // stopPropagation() was called.
   }

@@ -46,6 +46,8 @@ Handlers are not attached per element. The runtime listens once per event type o
 | RN-FR-22 | `event.currentTarget` is the element that declared the handler. | Met (v0.19) |
 | RN-FR-23 | A non-bubbling event (`focus`, `blur`, `mouseenter`, …) runs only the handler on the element it happened to. | Met (v0.19) |
 | RN-FR-24 | A handler inside a List row receives the row item, the index and the enclosing rows, for rows rendered on the server and rows added later. | Met (v0.18) |
+| RN-FR-25 | A handler in children passed to a component runs in the copy of the component that wrote it, also when that component passes them to itself. | Met (v0.20.4) |
+| RN-FR-26 | A handler that throws does not stop the other handlers of the event. In a browser the error is an uncaught one, with its stack. Elsewhere it is logged, and a development build names the handler and its element. | Met (v0.20.4) |
 
 ## Server rendering
 
@@ -88,6 +90,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | Hydrate a page whose List has a different number of rows than the data | The page stays interactive, with a dev warning | `tests/hydration.test.ts` |
 | `onClick` on a `<li>` and on its `<ul>` | Clicking the `li` runs both, `li` first; `stopPropagation()` in the first stops the second | `tests/forms-events.test.ts` |
 | `onFocus` on a form and on an input in it | Focusing the input runs only the input's handler | `tests/forms-events.test.ts` |
+| A component renders itself and passes itself `<button onClick={…}>` | Clicking a button changes the copy that wrote it, and no other | `tests/passed-handlers.test.ts` |
 | `<a href={url}>` with `url = "javascript:alert(1)"` | The rendered link does not run script | `tests/forms-events.test.ts` |
 | Server-rendered text binding with value `''`, then updated | The new text appears | `tests/hydration-bindings.test.ts` |
 
