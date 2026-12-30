@@ -1,6 +1,7 @@
 /** A rendered page's code is let go, or a big build and a long `sokudo dev` run out of memory (#151). */
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { heapStats } from 'bun:jsc';
+import fs from 'node:fs';
 import { ComponentCompiler } from '../src/server/component-compiler';
 import { SSRRenderer } from '../src/server/ssr';
 import { buildFixture, type Fixture } from './helpers/fixture';
@@ -15,6 +16,7 @@ beforeAll(async () => {
   const id = nextId();
 </script>
 <main id={'m' + id}><List each={[1, 2, 3]} as="x"><b>{x}</b></List><button onClick={() => setN(n() + 1)}>{n}</button></main>`,
+    'src/pages/mode.pulse': '<p>{process.env.NODE_ENV}</p>',
     'src/fails.ts': "throw new Error('at the start');\nexport const x = 1;",
     'src/later/broken.pulse': "<script>import { x } from '../fails.ts';</script><p>{x}</p>",
   });
@@ -45,4 +47,26 @@ test('nor does a page that fails, or several at a time', async () => {
   const pages = await Promise.all(Array.from({ length: 5 }, () => ssr.renderPageStrict(`${fx.root}/src/pages/index.pulse`)));
   expect(new Set(pages.map(({ html }) => html)).size).toBe(1);
   expect(kept()).toEqual([]);
+});
+
+// Such as two tabs after a save, or a build next to sokudo dev. One loaded what the other had written, or half of it.
+test('renders that overlap each run their own code, and leave no file', async () => {
+  // Both have written their code before one of them loads it.
+  const write = Bun.write, both = Promise.withResolvers<void>();
+  let written = 0;
+  const spy = spyOn(Bun, 'write').mockImplementation((async (...args: Parameters<typeof write>) => {
+    const size = await write(...args);
+    if (++written === 2) both.resolve();
+    await both.promise;
+    return size;
+  }) as typeof write);
+  try {
+    const modes = ['development', 'production'] as const;
+    const pages = await Promise.all(modes.map((mode) => new SSRRenderer(fx.config, new ComponentCompiler(fx.config), mode).renderPageStrict(`${fx.root}/src/pages/mode.pulse`)));
+    expect(pages.map(({ html }) => html)).toEqual(['<p>development</p>', '<p>production</p>']);
+    expect(written).toBe(2);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(fs.readdirSync(`${fx.root}/.sokudo/cache/ssr`)).toEqual([]);
 });
