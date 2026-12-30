@@ -86,6 +86,14 @@ function stripRawContent(template: string): string {
   return template.replace(/<([A-Za-z][\w-]*)([^>]*\sis:raw\b[^>]*)>[\s\S]*?<\/\1>/g, '<$1$2></$1>');
 }
 
+/** A page needs a script if it or any component it imports is interactive. */
+export function isInteractive(graph: DependencyGraph, file: string, seen = new Set<string>()): boolean {
+  if (seen.has(file)) return false;
+  seen.add(file);
+  const node = graph.nodes.get(file);
+  return !!node && (!node.isStatic || [...node.dependencies].some((dep) => isInteractive(graph, dep, seen)));
+}
+
 export class DependencyAnalyzer {
   private graph: DependencyGraph;
   private visited = new Set<string>();

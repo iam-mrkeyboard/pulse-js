@@ -8,7 +8,8 @@ import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
 import { noPages } from '../bundler/out-dir';
 import { HMRManager } from './hmr';
-import { PageBuildError, SSRRenderer, type Assets, type RenderedPage } from './ssr';
+import { DependencyAnalyzer, isInteractive } from '../bundler/dependency-analyzer';
+import { PageBuildError, PageRenderError, SSRRenderer, type Assets, type RenderedPage } from './ssr';
 import { ErrorOverlay, OVERLAY_CLIENT_JS, type DevError } from './error-overlay';
 import { FileWatcher } from './file-watcher';
 
@@ -171,11 +172,16 @@ export class DevServer {
     this.rendering.push(url);
     this.spinner.show(`Rendering ${url}`);
     try {
-      const page = await this.ssr.renderPage(file);
-      // The browser cannot show it either. After another error it may: the page can need a real browser.
-      if (page.error instanceof PageBuildError) throw page.error;
-      if (page.error) logError(url, page.error);
-      else logEvent(url, `rendered in ${formatTime(performance.now() - since)}`);
+      const page: RenderedPage = { html: '', css: '' };
+      try {
+        await this.ssr.renderPageStrict(file, {}, page);
+        logEvent(url, `rendered in ${formatTime(performance.now() - since)}`);
+      } catch (error) {
+        if (error instanceof PageBuildError) throw error;
+        const problem = new PageRenderError(error, path.relative(this.config.root, file), isInteractive(await new DependencyAnalyzer(this.config).analyze(file), file), this.config);
+        if (!problem.accepted) throw problem;
+        logEvent(url, problem.message, 'warning');
+      }
       return page;
     } finally {
       this.rendering.splice(this.rendering.indexOf(url), 1);
@@ -277,6 +283,8 @@ export class DevServer {
         this.lastError = error.toDevError();
       } else if (error instanceof PageBuildError) {
         this.lastError = error.toDevError(path.resolve(this.config.root), pathname);
+      } else if (error instanceof PageRenderError) {
+        this.lastError = error.toDevError();
       } else {
         this.lastError = {
           type: 'compile',
