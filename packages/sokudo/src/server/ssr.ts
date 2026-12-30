@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type ComponentCompiler } from './component-compiler';
 import { CssFiles, joinCss } from './css-files';
+import type { DevError } from './error-overlay';
 import { misplacedIn, rejectsText } from './html-nesting';
 import { sokudoPlugin } from './sokudo-plugin';
 import { isDeclaration, splitDeclarations, styleClass } from './template-transformer';
@@ -126,6 +127,18 @@ function withoutLater<T>(render: () => T): T {
 export class PageBuildError extends Error {
   constructor(public reasons: string[]) {
     super(reasons.join('\n'));
+  }
+
+  /** For the error page: the first reason that names a place, with the code there. */
+  toDevError(root: string, page: string): DevError {
+    for (const reason of this.reasons) {
+      const [, message, name, line, column] = /^([^]*) \((.+?):(\d+):(\d+)\)$/.exec(reason) ?? [];
+      const file = name && [path.resolve(name), path.resolve(root, name)].find((found) => fs.existsSync(found));
+      if (!file) continue;
+      const others = this.reasons.filter((other) => other !== reason);
+      return { type: 'compile', message: [message, ...others].join('\n'), file: path.relative(root, file), line: Number(line), column: Number(column), code: fs.readFileSync(file, 'utf8') };
+    }
+    return { type: 'compile', message: this.message, file: page };
   }
 }
 

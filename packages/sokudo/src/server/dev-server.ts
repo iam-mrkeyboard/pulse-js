@@ -275,6 +275,8 @@ export class DevServer {
 
       if (error instanceof ComponentPropsError || error instanceof ComponentImportError) {
         this.lastError = error.toDevError();
+      } else if (error instanceof PageBuildError) {
+        this.lastError = error.toDevError(path.resolve(this.config.root), pathname);
       } else {
         this.lastError = {
           type: 'compile',
