@@ -18,6 +18,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 - An element inside braces, as in `{open && <b>…</b>}`, still stops the build, and the message now says how to write it.
 
+### Fixed
+
+- **`import css from './x.css' with { type: 'text' }` gives the text of the file** ([#223](https://github.com/iam-mrkeyboard/pulse-js/issues/223)), and `type: 'file'` its URL, in a build and in `sokudo dev`. It gave nothing, and the CSS went into the page's stylesheet.
+
 ## [0.20.4] - 2026-12-30
 
 Twenty issues: images can be imported, styles and classes can be objects, mistakes say where they are, and the docs match the release. Nothing in your code has to change when you upgrade.
