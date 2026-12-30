@@ -1,6 +1,6 @@
 # Development setup
 
-**Updated** 2026-12-19. This is the single description of the repository layout. Other files link here instead of copying the tree.
+**Updated** 2026-12-30. This is the single description of the repository layout. Other files link here instead of copying the tree.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ bun run dev              # docs site dev server on http://localhost:3000
 | `bun run bench` | Runs the micro benchmarks in headless Chrome |
 | `bun run clean` | Removes every `dist/` and `.sokudo/` cache |
 
-The apps depend on the framework with `workspace:*` and import its `dist/`. Run `bun run build:sokudo` after changing framework code and before building an app.
+The apps ask for the published version of `sokudo`, so you can copy an example out of the repository and it works. Inside the repository, Bun links that version to `packages/sokudo`, and they import its `dist/`. Run `bun run build:sokudo` after changing framework code and before building an app.
 
 ## Repository layout
 

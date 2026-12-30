@@ -13,7 +13,7 @@
     <span class="icon">📑</span>
     <div>
       <h1>Tabs Component</h1>
-      <p class="desc">Tab navigation with Show primitive for conditional rendering</p>
+      <p class="desc">Buttons that choose which part of the page shows</p>
     </div>
   </div>
 
@@ -115,12 +115,12 @@
     <h2>Features Used</h2>
     <div class="feature-list">
       <div class="feature">
-        <h3>Show Primitive</h3>
-        <p>Conditionally render content based on active tab</p>
+        <h3>Show</h3>
+        <p>Only the chosen part is on the page</p>
       </div>
       <div class="feature">
         <h3>Dynamic Classes</h3>
-        <p>Ternary expressions for active tab styling</p>
+        <p>The chosen button looks different</p>
       </div>
       <div class="feature">
         <h3>Event Handlers</h3>

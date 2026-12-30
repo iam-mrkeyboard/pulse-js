@@ -1,6 +1,6 @@
 # Specs 03: Rendering, events and hydration
 
-**Status** Describes v0.18.0 (`packages/sokudo/src/runtime/`, `server/ssr.ts`, `bundler/index.ts`). **Updated** 2026-12-18.
+**Status** Describes the code on `master` (`packages/sokudo/src/runtime/`, `server/ssr.ts`, `bundler/index.ts`). **Updated** 2026-12-30.
 
 **User story.** My page arrives as complete HTML, so it shows instantly and search engines read it. Then it becomes interactive without flashing, rebuilding or losing what the user already typed.
 
@@ -83,14 +83,14 @@ Handlers are not attached per element. The runtime listens once per event type o
 
 | Situation | Observable result | Test |
 | --- | --- | --- |
-| All 30 docs pages built, then loaded in a browser | Every page hydrates with 0 errors and 0 CSP violations | Manual today (run for the [December audit](../reviews/2026-12-audit.md)); to automate ([#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28)) |
+| Every page of the docs site, built, then loaded in a browser | Every page hydrates with 0 errors and 0 CSP violations | `bun run check:pages`, in CI |
 | Keyed List, two rows swap places | Both row nodes are reused, not recreated | `tests/list.test.ts` |
 | Hydrate a page whose List has a different number of rows than the data | The page stays interactive, with a dev warning | `tests/hydration.test.ts` |
-| `onClick` on a `<li>` and on its `<ul>` | Clicking the `li` runs both, `li` first; `stopPropagation()` in the first stops the second | None yet ([#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64)) |
-| `onFocus` on a form and on an input in it | Focusing the input runs only the input's handler | None yet ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11)) |
-| `<a href={url}>` with `url = "javascript:alert(1)"` | The rendered link does not run script | None yet ([#94](https://github.com/iam-mrkeyboard/pulse-js/issues/94)) |
+| `onClick` on a `<li>` and on its `<ul>` | Clicking the `li` runs both, `li` first; `stopPropagation()` in the first stops the second | `tests/forms-events.test.ts` |
+| `onFocus` on a form and on an input in it | Focusing the input runs only the input's handler | `tests/forms-events.test.ts` |
+| `<a href={url}>` with `url = "javascript:alert(1)"` | The rendered link does not run script | `tests/forms-events.test.ts` |
 | Server-rendered text binding with value `''`, then updated | The new text appears | `tests/hydration-bindings.test.ts` |
 
 ## Known gaps
 
-All listed above. The event gaps ([#11](https://github.com/iam-mrkeyboard/pulse-js/issues/11), [#64](https://github.com/iam-mrkeyboard/pulse-js/issues/64), [#65](https://github.com/iam-mrkeyboard/pulse-js/issues/65)) are one change to the delegation loop: walk all ancestors, set `currentTarget`, honor `stopPropagation`, and dispatch non-bubbling events only to their target. The [roadmap](../roadmap.md) puts it in v0.19.
+All listed above.

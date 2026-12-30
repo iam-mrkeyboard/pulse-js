@@ -1,7 +1,7 @@
 # @sokudo/docs
 
-The Sokudo documentation and showcase site (30 pages: docs, examples, feature demos,
-blog). It is built with Sokudo itself and doubles as the framework's end-to-end test
+The Sokudo documentation and showcase site: docs, examples, feature demos and
+blog. It is built with Sokudo itself and doubles as the framework's end-to-end test
 app.
 
 ```bash
@@ -13,4 +13,7 @@ bun run build:docs       # static output in apps/docs/dist
 ```
 
 Configuration lives in `sokudo.config.ts`; pages in `src/pages`, shared components in
-`src/components`, static files in `public/`.
+`src/components`, static files in `public/`. A page of the documentation starts with
+`<DocsPage>`, and its place in the menu is in `src/docs-pages.js`.
+
+`packages/sokudo/tests/docs-samples.test.ts` compiles every code sample on these pages.

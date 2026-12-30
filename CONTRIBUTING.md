@@ -15,10 +15,11 @@ Thanks for helping improve Sokudo. This file covers how to propose a change. How
 2. Keep the pull request focused on one issue. Say why the change is needed and how you verified it.
 3. **Bug fixes** add a test that fails before the fix.
 4. **Behavior changes** update the matching spec in `docs/specs/`: status, requirement and the test that checks it.
-5. **Design changes** add a decision record in `docs/decisions/`. This covers changes to the `.pulse` format, a public API, the [compiler–runtime contract](docs/architecture/compiler-runtime-contract.md), the security guarantees or the toolchain.
-6. **Performance claims** include before and after numbers ([benchmarks](docs/research/benchmarks.md)).
-7. Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md). Breaking changes include a migration note.
-8. Wait for CI to pass. Fill out the pull request template and link the issue.
+5. **Changes that a user can notice** update the user docs in the same pull request: the page in `apps/docs` that covers it (or a new page), the package's README when it mentions it, and the examples when they show it. If no page fits, say in the pull request which page should cover it.
+6. **Design changes** add a decision record in `docs/decisions/`. This covers changes to the `.pulse` format, a public API, the [compiler–runtime contract](docs/architecture/compiler-runtime-contract.md), the security guarantees or the toolchain.
+7. **Performance claims** include before and after numbers ([benchmarks](docs/research/benchmarks.md)).
+8. Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md). Breaking changes include a migration note.
+9. Wait for CI to pass. Fill out the pull request template and link the issue.
 
 Do not force-push shared branches (`master` or integration branches) without maintainer agreement.
 

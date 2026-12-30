@@ -19,7 +19,7 @@
     <span class="icon">🔢</span>
     <div>
       <h1>Interactive Counter</h1>
-      <p class="desc">Learn signals, effects, and memos with a classic counter example</p>
+      <p class="desc">Signals, memos and effects in one small component</p>
     </div>
   </div>
 
@@ -54,11 +54,11 @@
     <pre><code is:raw>&lt;script&gt;
   const [count, setCount] = createSignal(0);
   
-  // Derived values - only recompute when count changes
+  // Made from count, so they change with it
   const doubled = createMemo(() => count * 2);
   const tripled = createMemo(() => count * 3);
   
-  // Log changes (side effect)
+  // Runs now, and each time count changes
   createEffect(() => {
     console.log('Count changed to:', count);
   });
@@ -89,15 +89,15 @@
     <div class="feature-list">
       <div class="feature">
         <h3>createSignal</h3>
-        <p>Core reactive primitive for mutable state</p>
+        <p>Holds a value that can change</p>
       </div>
       <div class="feature">
         <h3>createMemo</h3>
-        <p>Derived values that cache and recompute efficiently</p>
+        <p>A value made from other values</p>
       </div>
       <div class="feature">
         <h3>createEffect</h3>
-        <p>Side effects that run when dependencies change</p>
+        <p>Code that runs again when a value changes</p>
       </div>
     </div>
   </div>

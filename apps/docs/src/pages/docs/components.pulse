@@ -1,30 +1,25 @@
 <script>
-  import Navbar from '../../components/Navbar.pulse';
+  import DocsPage from '../../components/DocsPage.pulse';
+
+  const sections = [
+    ['creating', 'Creating Components'],
+    ['files', 'Importing Files'],
+    ['props', 'Component Props'],
+    ['composition', 'Component Composition'],
+    ['children', 'Children'],
+    ['markup', 'A Component Is Its Markup'],
+    ['braces', 'Expressions &amp; Literal Braces'],
+    ['reference', 'Quick Reference'],
+  ];
 </script>
 
-<Navbar />
-
-<main class="docs-page">
-  <aside class="sidebar">
-    <h3>Components</h3>
-    <nav>
-      <a href="/docs/components" class="active">Overview</a>
-      <a href="/docs/components#creating">Creating</a>
-      <a href="/docs/components#files">Importing Files</a>
-      <a href="/docs/components#props">Props</a>
-      <a href="/docs/components#composition">Composition</a>
-      <a href="/docs/components#braces">Literal Braces</a>
-    </nav>
-    <a href="/docs" class="back">← All Docs</a>
-  </aside>
-  
-  <article class="content">
+<DocsPage path="/docs/components" sections={sections}>
     <h1>Components</h1>
     <p class="lead">Build reusable UI from components. Each component is a self-contained unit with its own logic, template, and styles.</p>
 
     <section id="creating">
       <h2>Creating Components</h2>
-      <p>Components are <code>.pulse</code> files in the <code>components/</code> directory.</p>
+      <p>A component is a <code>.pulse</code> file outside <code>src/pages/</code>, usually in <code>src/components/</code>. To use it, import it.</p>
       
       <div class="file-tree">
         <div class="file-header">📁 Project Structure</div>
@@ -76,8 +71,8 @@
 &lt;/style&gt;</code></pre>
       </div>
       <p>
-        For shorter imports, add an alias to <code>tsconfig.json</code>: with <code>"paths": &#123; "@/*": ["./src/*"] &#125;</code>
-        in <code>compilerOptions</code>, <code>@/components/Card.pulse</code> works from every file.
+        The name in a tag starts with a capital letter, as in <code>&lt;Button /&gt;</code>. For shorter imports, set
+        <a href="/docs/configuration#aliases">an alias</a>.
       </p>
     </section>
 
@@ -90,12 +85,12 @@
           <span class="label">Every kind of import</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  import dayjs from 'dayjs';                    // an npm package
-  import { price } from '../lib/price';         // price.ts or price.js
-  import logo from '../images/logo.png';        // the URL of the image
-  import terms from '../terms.txt';             // the text
-  import { title } from '../site.json';         // data: .json, .toml or .yaml
-  import '../styles.css';                       // styles for the whole page
+  import dayjs from 'dayjs';               // an npm package
+  import { price } from '../lib/price';    // price.ts or price.js
+  import logo from '../images/logo.png';   // the URL of the image
+  import terms from '../terms.txt';        // the text
+  import { title } from '../site.json';    // data: .json, .toml or .yaml
+  import '../styles.css';                  // styles for the whole page
 &lt;/script&gt;
 
 &lt;img src={logo} alt={title} /&gt;</code></pre>
@@ -117,27 +112,30 @@
           <span class="label">Passing Props</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  import Button from './components/Button.pulse';
-  import Card from './components/Card.pulse';
-  
+  import Button from '../components/Button.pulse';
+  import Card from '../components/Card.pulse';
+
+  const [clicks, setClicks] = createSignal(0);
+
   function handleClick() {
-    alert('Button clicked!');
+    setClicks(clicks() + 1);
   }
 &lt;/script&gt;
 
-&lt;!-- String props --&gt;
-&lt;Button label="Click Me" /&gt;
+&lt;!-- Text --&gt;
+&lt;Button label="Click me" /&gt;
 
-&lt;!-- Expression props --&gt;
-&lt;Button label={dynamicLabel} onClick={handleClick} /&gt;
+&lt;!-- Any JavaScript value, also a function --&gt;
+&lt;Button label={`Clicked ${clicks()} times`} onClick={handleClick} /&gt;
 
-&lt;!-- Multiple props --&gt;
-&lt;Card 
-  title="Welcome"
-  description="This is a card component"
-  image="/hero.jpg"
-/&gt;</code></pre>
+&lt;!-- Without a value: true --&gt;
+&lt;Card title="Welcome" featured /&gt;</code></pre>
       </div>
+
+      <p>
+        A prop without a value is <code>true</code>: <code>&lt;Card featured /&gt;</code> is the same as
+        <code is:raw>&lt;Card featured={true} /&gt;</code>. For empty text, write <code>featured=""</code>.
+      </p>
 
       <h3>Default Props</h3>
       <div class="code-block">
@@ -173,7 +171,7 @@ const {
         <pre><code is:raw>&lt;script&gt;
   import Button from './Button.pulse';
   
-  const { title, description, actions } = props;
+  const { title, description } = props;
 &lt;/script&gt;
 
 &lt;div class="card"&gt;
@@ -205,9 +203,9 @@ const {
       <h3>Page Using Components</h3>
       <div class="code-block">
         <pre><code is:raw>&lt;script&gt;
-  import Navbar from './components/Navbar.pulse';
-  import Card from './components/Card.pulse';
-  import Button from './components/Button.pulse';
+  import Navbar from '../components/Navbar.pulse';
+  import Card from '../components/Card.pulse';
+  import Button from '../components/Button.pulse';
 &lt;/script&gt;
 
 &lt;Navbar /&gt;
@@ -226,7 +224,7 @@ const {
     /&gt;
   &lt;/div&gt;
   
-  &lt;Button label="Get Started" onClick={goToSignup} /&gt;
+  &lt;Button label="Print this page" onClick={() =&gt; window.print()} /&gt;
 &lt;/main&gt;</code></pre>
       </div>
     </section>
@@ -236,7 +234,7 @@ const {
       <p>
         Put <code>&lt;slot&gt;</code> where a component should show the markup between its tags.
         That markup can use the signals and handlers of the page that wrote it.
-        Content inside <code>&lt;slot&gt;</code> shows when nothing is passed.
+        Content inside <code>&lt;slot&gt;</code> shows when nothing is passed. A component has one slot.
       </p>
 
       <div class="code-block">
@@ -253,7 +251,12 @@ const {
         <div class="code-header">
           <span class="label">Using it</span>
         </div>
-        <pre><code is:raw>&lt;Panel title="Cart"&gt;
+        <pre><code is:raw>&lt;script&gt;
+  import Panel from '../components/Panel.pulse';
+  const [count, setCount] = createSignal(2);
+&lt;/script&gt;
+
+&lt;Panel title="Cart"&gt;
   &lt;p&gt;{count} items&lt;/p&gt;
   &lt;button onClick={() =&gt; setCount(0)}&gt;Empty&lt;/button&gt;
 &lt;/Panel&gt;</code></pre>
@@ -281,7 +284,12 @@ const {
         <div class="code-header">
           <span class="label">Using it</span>
         </div>
-        <pre><code is:raw>&lt;table&gt;
+        <pre><code is:raw>&lt;script&gt;
+  import Row from '../components/Row.pulse';
+  import { products } from '../products.json';
+&lt;/script&gt;
+
+&lt;table&gt;
   &lt;tbody&gt;
     &lt;List each={products} as="product" key="id"&gt;
       &lt;Row name={product.name} price={product.price} class="item" /&gt;
@@ -316,8 +324,8 @@ const {
         For a single literal brace, use <code>&amp;#123;</code> and <code>&amp;#125;</code>.
       </p>
       <div class="code-block">
-        <pre><code is:raw>&lt;pre&gt;&lt;code&gt;{snippet}&lt;/code&gt;&lt;/pre&gt;          &lt;!-- renders the value of snippet --&gt;
-&lt;pre&gt;&lt;code is:raw&gt;{snippet}&lt;/code&gt;&lt;/pre&gt;   &lt;!-- renders the text {snippet} --&gt;</code></pre>
+        <pre><code is:raw>&lt;pre&gt;&lt;code&gt;{snippet}&lt;/code&gt;&lt;/pre&gt;         &lt;!-- the value --&gt;
+&lt;pre&gt;&lt;code is:raw&gt;{snippet}&lt;/code&gt;&lt;/pre&gt;  &lt;!-- the text {snippet} --&gt;</code></pre>
       </div>
     </section>
 
@@ -354,25 +362,10 @@ const {
         </tbody>
       </table>
     </section>
-  </article>
-</main>
+  
+</DocsPage>
 
 <style>
-  body { background: #f8fafc; font-family: system-ui, sans-serif; margin: 0; }
-  .docs-page { display: flex; min-height: 100vh; }
-  .sidebar { width: 220px; background: white; border-right: 1px solid #e5e7eb; padding: 30px 20px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
-  .sidebar h3 { color: #6b46c1; margin-bottom: 15px; font-size: 1.1rem; }
-  .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-  .sidebar a { color: #4b5563; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; transition: all 0.2s; }
-  .sidebar a:hover, .sidebar a.active { background: #f3e8ff; color: #6b46c1; }
-  .sidebar .back { margin-top: auto; color: #6b7280; font-size: 0.85rem; }
-  .content { flex: 1; padding: 40px 60px; max-width: 800px; }
-  h1 { color: #1f2937; font-size: 2.2rem; margin-bottom: 10px; }
-  h2 { color: #6b46c1; font-size: 1.6rem; margin-top: 50px; margin-bottom: 15px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
-  h3 { color: #374151; font-size: 1.2rem; margin-top: 30px; }
-  .lead { font-size: 1.15rem; color: #6b7280; line-height: 1.6; margin-bottom: 30px; }
-  p { color: #4b5563; line-height: 1.7; margin-bottom: 15px; }
-
   .file-tree { background: white; border: 2px solid #e5e7eb; border-radius: 12px; overflow: hidden; margin: 20px 0; }
   .file-header { background: #f3f4f6; padding: 12px 15px; font-weight: 600; color: #374151; border-bottom: 1px solid #e5e7eb; }
   .file-content { padding: 15px; font-family: 'Fira Code', monospace; font-size: 0.9rem; }
@@ -381,24 +374,4 @@ const {
   .file-item.file { color: #374151; }
   .file-item.indent { padding-left: 20px; }
   .file-item.indent-2 { padding-left: 40px; }
-
-  .code-block { background: #1f2937; border-radius: 10px; overflow: hidden; margin: 20px 0; }
-  .code-header { background: #374151; padding: 10px 15px; border-bottom: 1px solid #4b5563; }
-  .code-header .label { color: #d1d5db; font-size: 0.85rem; font-weight: 600; }
-  pre { margin: 0; padding: 20px; overflow-x: auto; }
-  code { font-family: 'Fira Code', monospace; font-size: 0.9rem; color: #e5e7eb; }
-  p code, li code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
-
-  .info-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 20px; margin: 25px 0; }
-  .info-box .box-title { color: #4338ca; margin: 0 0 10px; font-weight: 700; }
-  .info-box ul { margin: 0; padding-left: 20px; color: #4f46e5; }
-  .info-box li { margin-bottom: 5px; }
-
-  table { width: 100%; background: white; border-collapse: separate; border-spacing: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin: 20px 0; }
-  th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #f3f4f6; }
-  th { background: #6b46c1; color: white; font-weight: 600; }
-  tr:last-child td { border-bottom: none; }
-  td code { background: #f3e8ff; color: #6b46c1; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; }
-
-  section { scroll-margin-top: 20px; }
 </style>

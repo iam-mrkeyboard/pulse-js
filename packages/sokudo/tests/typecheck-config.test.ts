@@ -28,7 +28,7 @@ test('tsconfig.apps.json (used by `bun run typecheck`) resolves sokudo to source
   expect(files.some((f) => /packages[\\/]sokudo[\\/]dist[\\/]/.test(f))).toBe(false);
 }, 30000);
 
-for (const project of ['apps/docs', 'examples/counter']) {
+for (const project of ['apps/docs']) {
   test(`${project}/tsconfig.json maps sokudo to the package sources`, async () => {
     const cfg = await Bun.file(path.join(repo, project, 'tsconfig.json')).json();
     const target = cfg.compilerOptions.paths.sokudo[0];

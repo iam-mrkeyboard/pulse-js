@@ -7,22 +7,21 @@
 <main class="examples-page">
   <section class="hero">
     <h1>Examples</h1>
-    <p class="subtitle">Real-world examples showcasing Sokudo features. Click any example to see the full code and live demo.</p>
+    <p class="subtitle">Small things to try, and the code of some of them.</p>
   </section>
 
   <section class="examples-grid">
     <!-- Working Feature Demos -->
-    <div class="section-label">Live Feature Demos</div>
+    <div class="section-label">Demos</div>
     
     <a href="/features/list" class="example-card featured">
       <div class="card-icon">📋</div>
       <div class="card-content">
-        <h2>List Primitive</h2>
-        <p>Dynamic product list with add/delete functionality and two-way binding</p>
+        <h2>A List You Can Change</h2>
+        <p>Add products and delete them</p>
         <div class="tags">
           <span>List</span>
           <span>Forms</span>
-          <span>CRUD</span>
         </div>
       </div>
       <div class="card-arrow">→</div>
@@ -31,12 +30,11 @@
     <a href="/features/show" class="example-card featured">
       <div class="card-icon">👁️</div>
       <div class="card-content">
-        <h2>Show Primitive</h2>
-        <p>Conditional rendering with toggle and counter demonstration</p>
+        <h2>Show</h2>
+        <p>Lines that open and close</p>
         <div class="tags">
           <span>Show</span>
-          <span>Fallback</span>
-          <span>Toggle</span>
+          <span>List</span>
         </div>
       </div>
       <div class="card-arrow">→</div>
@@ -46,24 +44,23 @@
       <div class="card-icon">📝</div>
       <div class="card-content">
         <h2>Form Elements</h2>
-        <p>Complete form with inputs, selects, checkboxes, and live preview</p>
+        <p>Text, choices and a checkbox, with their values next to them</p>
         <div class="tags">
-          <span>Two-Way Binding</span>
-          <span>All Input Types</span>
-          <span>Validation</span>
+          <span>bind:value</span>
+          <span>bind:checked</span>
         </div>
       </div>
       <div class="card-arrow">→</div>
     </a>
 
     <!-- Code Examples -->
-    <div class="section-label">Code Examples</div>
+    <div class="section-label">Demos With Their Code</div>
 
     <a href="/examples/counter" class="example-card">
       <div class="card-icon">🔢</div>
       <div class="card-content">
         <h2>Interactive Counter</h2>
-        <p>Learn signals, effects, and memos with a classic counter example</p>
+        <p>Signals, memos and effects in one small component</p>
         <div class="tags">
           <span>createSignal</span>
           <span>createMemo</span>
@@ -77,11 +74,10 @@
       <div class="card-icon">✅</div>
       <div class="card-content">
         <h2>Todo Application</h2>
-        <p>Full CRUD app with List primitive, forms, and filtering</p>
+        <p>Add, finish and delete, with a list and a form</p>
         <div class="tags">
           <span>List</span>
           <span>Forms</span>
-          <span>CRUD</span>
         </div>
       </div>
       <div class="card-arrow">→</div>
@@ -91,7 +87,7 @@
       <div class="card-icon">📑</div>
       <div class="card-content">
         <h2>Tabs Component</h2>
-        <p>Tab navigation with Show primitive for conditional rendering</p>
+        <p>Buttons that choose which part of the page shows</p>
         <div class="tags">
           <span>Show</span>
           <span>Dynamic Classes</span>

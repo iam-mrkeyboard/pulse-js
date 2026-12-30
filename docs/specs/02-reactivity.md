@@ -1,6 +1,6 @@
 # Specs 02: Reactivity
 
-**Status** Describes `packages/sokudo/src/runtime/core.ts` on master, after v0.18.0. **Updated** 2026-12-22. The design is in [decision 0015](../decisions/0015-reactive-core.md).
+**Status** Describes `packages/sokudo/src/runtime/core.ts` on `master`. **Updated** 2026-12-30. The design is in [decision 0015](../decisions/0015-reactive-core.md).
 
 **User story.** I change a value, and exactly the parts of the page that show it update, once, in a consistent state. Nothing I removed keeps running.
 

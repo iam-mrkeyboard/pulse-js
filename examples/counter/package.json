@@ -10,6 +10,10 @@
     "preview": "sokudo preview"
   },
   "dependencies": {
-    "sokudo": "workspace:*"
+    "sokudo": "^0.20.3"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   }
 }

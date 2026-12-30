@@ -8,26 +8,22 @@
   ]);
   
   const [newName, setNewName] = createSignal('');
-  const [newPrice, setNewPrice] = createSignal('');
+  const [newPrice, setNewPrice] = createSignal(null);
   
   function addItem() {
-    console.log('[App] addItem called!');
     const name = newName.trim();
-    const price = parseFloat(newPrice) || 0;
-    console.log('[App] Adding:', name, price);
-    
+    const price = newPrice ?? 0;
     if (!name) {
       return;
     }
     
     const currentItems = items;
-    console.log('[App] Current items:', currentItems);
     const newId = Math.max(0, ...currentItems.map(i => i.id)) + 1;
     setItems([...currentItems, { id: newId, name, price }]);
     
     // Clear inputs
     setNewName('');
-    setNewPrice('');
+    setNewPrice(null);
   }
 
   function deleteItem(id) {
@@ -38,20 +34,18 @@
 <Navbar />
 
 <main class="page">
-  <h1>List Primitive Test</h1>
+  <h1>A List You Can Change</h1>
   
   <div class="add-form">
     <input 
       type="text" 
-      value={newName} 
-      onChange={(e) => setNewName(e.target.value)} 
+      bind:value={newName}
       placeholder="Item name..."
       aria-label="Item name"
     />
     <input 
       type="number" 
-      value={newPrice} 
-      onChange={(e) => setNewPrice(e.target.value)} 
+      bind:value={newPrice}
       placeholder="Price"
       aria-label="Price"
       step="0.01"
@@ -60,7 +54,7 @@
   </div>
   
   <ul class="list">
-    <List each={items} as="item" key={item.id}>
+    <List each={items} as="item" key="id">
       <li>
         <span class="name">{item.name}</span>
         <span class="price">${item.price.toFixed(2)}</span>
