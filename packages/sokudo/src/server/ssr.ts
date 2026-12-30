@@ -187,9 +187,6 @@ const endless: string[] = [];
   }
 }, 'name', { value: Component.name });
 
-/** Of all renderers. It is in the names of the modules they import. */
-let renders = 0;
-
 /** The files a bundle was made of, each after the files it imports. */
 function importOrder(meta: { inputs: Record<string, { imports: { path: string }[] }> }, entry: string): string[] {
   const inputs = new Map(Object.entries(meta.inputs).map(([file, { imports }]) => [path.resolve(file), imports]));
@@ -316,10 +313,10 @@ export class SSRRenderer {
     if (files.some((file) => file.endsWith('.css'))) page.restyle = stylesheet;
     page.css = await stylesheet();
 
-    // 2. Write to a file for this page. The hash is of its path. A ? in its name would start a query.
-    const cacheDir = path.join(this.config.root, '.sokudo/cache/ssr');
-    const key = Bun.hash(pagePath).toString(36);
-    const outFile = path.join(cacheDir, `${path.basename(pagePath).replace(/[^\w.-]/g, '_')}.${key}.mjs`);
+    // 2. Write to a file for this render only. Two renders of a page can overlap, such as those of two
+    // tabs after a save: one would read what the other is still writing. A ? in a name would start a query.
+    const name = `${path.basename(pagePath).replace(/[^\w.-]/g, '_')}.${crypto.randomUUID()}.mjs`;
+    const outFile = path.join(this.config.root, '.sokudo/cache/ssr', name);
     for (const output of buildResult.outputs) {
       if (output.kind === 'asset') this.assets.add(path.basename(output.path), output);
       else await Bun.write(outFile, output);
@@ -327,12 +324,13 @@ export class SSRRenderer {
 
     // 3. Import. Each render needs fresh code, as each visit in a browser has, and Bun keeps
     // every module it imports: a big build would run out of memory.
-    const name = `${fs.realpathSync(outFile)}?t=${++renders}`;
+    const file = fs.realpathSync(outFile);
     let Component;
     try {
-      Component = (await import(name)).default;
+      Component = (await import(file)).default;
     } finally {
-      delete require.cache[name];
+      delete require.cache[file];
+      fs.rmSync(file);
     }
     if (typeof Component !== 'function') {
       throw new Error(`Page ${pagePath} has no default component export`);
