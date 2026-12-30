@@ -21,6 +21,18 @@ test('sets one option of a section and keeps the other defaults', () => {
   expect(config.devServer).toEqual({ port: 4000, host: 'localhost', allowedHosts: [], hmr: true });
 });
 
+test('the pages are in srcDir, unless pages.dir says where', () => {
+  const pages = (config: unknown) => { const { config: { pages: { dir } }, warnings } = warningsFor(config); return [dir, warnings.length]; };
+  expect(pages({})).toEqual(['./src/pages', 0]);
+  expect(pages({ srcDir: 'app' })).toEqual(['app/pages', 0]);
+  expect(pages({ srcDir: './app/' })).toEqual(['./app/pages', 0]);
+  expect(pages({ srcDir: 'app', pages: { dir: 'site' } })).toEqual(['site', 0]);
+  expect(pages({ srcDir: 'app', pages: {} })).toEqual(['app/pages', 0]);
+  expect(pages({ srcDir: 'app', pages: { dir: 7 } })).toEqual(['app/pages', 1]);
+  // The command reads what the function returned in the config file.
+  expect(pages(createDefaultConfig({ srcDir: 'app' }))).toEqual(['app/pages', 0]);
+});
+
 test('false and undefined are not the same', () => {
   const { config, warnings } = warningsFor({ build: { minify: false, sourcemap: undefined }, optimization: { compress: false } });
   expect(warnings).toEqual([]);

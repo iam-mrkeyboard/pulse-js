@@ -47,7 +47,7 @@ Requirements are numbered `CLI-FR-n`.
 | `srcDir` | `./src` | |
 | `outDir` | `./dist` | A folder of its own: it cannot hold the project or its sources |
 | `publicDir` | `./public` | Copied as it is |
-| `pages.dir` | `./src/pages` | |
+| `pages.dir` | `pages` in `srcDir` | |
 | `build.minify` | `true` | |
 | `build.sourcemap` | `false` | Source maps publish your source |
 | `build.ssrErrors` | `'error'` | `'warn'` accepts interactive pages that can only run in a browser |
