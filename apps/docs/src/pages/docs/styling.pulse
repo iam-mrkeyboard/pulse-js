@@ -241,6 +241,10 @@
   aria-label="Width"
 /&gt;</code></pre>
       </div>
+      <p>
+        An element can have a fixed <code>style="…"</code> and a <code>style={'{…}'}</code>. When both set the same property, the
+        second one wins.
+      </p>
     </section>
 
     <section id="inline-css">

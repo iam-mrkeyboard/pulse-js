@@ -292,7 +292,7 @@ export class TemplateTransformer {
       const attr = node.attributes?.get('fallback');
       // fallback={expr} is an expression; fallback="text" a string literal.
       const fallback = attr === undefined ? undefined
-        : isExpression(attr) ? compile(expressionIn(attr, node)!, scope) : JSON.stringify(plain('fallback', attr as string, node, scope));
+        : isExpression(attr) ? compile(expressionIn(attr, node)!, scope) : JSON.stringify(decodeEntities(plain('fallback', attr as string, node, scope)));
       const branch = block(children, scope), otherwise = node.otherwise && block(node.otherwise, scope);
       if (when) scope.ops.push({ type: 'show', path, when: compile(when, scope), fallback, branch, otherwise });
       return RANGE;
@@ -341,9 +341,10 @@ export class TemplateTransformer {
       // Classes besides the element's own: for a static style="…", and the component's scope.
       const extra: string[] = [];
       const styleAttr = node.attributes?.get('style');
-      const isStatic = styleAttr !== undefined && !isExpression(styleAttr);
-      if (isStatic) {
-        const sc = styleClass(declarations(decodeEntities(styleAttr as string)));
+      const isStatic = styleAttr !== undefined && !isExpression(styleAttr), fixed = isStatic ? styleAttr as string : node.styleText;
+      if (fixed) {
+        // What style={…} sets goes before it.
+        const sc = styleClass(declarations(decodeEntities(fixed)));
         if (sc) {
           extra.push(sc.cls);
           if (!styleRules.includes(sc.rule)) styleRules.push(sc.rule);

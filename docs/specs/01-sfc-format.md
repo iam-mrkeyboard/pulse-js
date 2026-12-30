@@ -58,7 +58,7 @@ The script runs once per component instance. The template reads its top-level na
 | ID | Requirement | Status |
 | --- | --- | --- |
 | SFC-FR-30 | `{expr}` in text renders the value of any JavaScript expression and stays live when the signals it reads change. | Met |
-| SFC-FR-31 | `attr={expr}` sets an attribute from an expression and keeps it live. `class={…}` can be combined with a static class. Of two `class={…}` the last one is used, with a warning. | Met. Tests: `tests/own-names.test.ts` |
+| SFC-FR-31 | `attr={expr}` sets an attribute from an expression and keeps it live. `class={…}` can be combined with a static class, and `style={…}` with a static style. Of anything else that is written twice the last one is used, with a warning. | Met. Tests: `tests/own-names.test.ts` |
 | SFC-FR-32 | `null`, `undefined` and `false` in text render nothing. | Met (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)) |
 | SFC-FR-33 | Constant expressions (`{1 + 1}`, `{'hi'}`) render their value, written into the markup at build time. | Met (v0.19) |
 | SFC-FR-34 | A boolean attribute (`disabled={x}`, `hidden={x}`) is present when true and absent when false, `null` or `undefined`, both in server output and in the browser. `aria-*`, `data-*` and attributes whose values are words (`draggable`, `contenteditable`, `spellcheck`) get `"true"` or `"false"`. | Met (v0.19) |

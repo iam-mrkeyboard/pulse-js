@@ -15,6 +15,8 @@ export interface ParsedNode {
   bare?: Set<string>;
   /** The text of `class="…"` on an element that has `class={…}` too. */
   classText?: string;
+  /** The same for `style`. */
+  styleText?: string;
   /** The List or Show of Sokudo, and not a component of that name. */
   builtIn?: 'List' | 'Show';
   children?: ParsedNode[];
@@ -177,8 +179,8 @@ export class HTMLParser {
     const start = this.pos, at = this.indent + start;
     const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = tag.toLowerCase();
     this.pos += tag.length + 1;
-    const bare = new Set<string>(), { attributes, classText } = this.parseAttributes(tag, start, bare);
-    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, ...(classText && { classText }), children });
+    const bare = new Set<string>(), { attributes, ...texts } = this.parseAttributes(tag, start, bare);
+    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, ...texts, children });
     if (this.peek(2) === '/>') {
       this.pos += 2;
       return element([]);
@@ -224,16 +226,23 @@ export class HTMLParser {
   }
 
   /** Attributes up to the `>` or `/>` of a tag that begins at `start`. */
-  private parseAttributes(tag: string, start: number, bare: Set<string>): { attributes: Map<string, string | ParsedExpression>; classText: string } {
-    const attributes = new Map<string, string | ParsedExpression>(), classes: string[] = [];
+  private parseAttributes(tag: string, start: number, bare: Set<string>): Pick<ParsedNode, 'classText' | 'styleText'> & { attributes: Map<string, string | ParsedExpression> } {
+    const attributes = new Map<string, string | ParsedExpression>();
+    // The two forms of these can be combined. A component gets one value for its style.
+    const texts: Record<string, string[]> = /^[A-Z]/.test(tag) ? { class: [] } : { class: [], style: [] };
+    const twice = (what: string, advice: string) => this.warnings.push(new SourceError(`<${tag}> has ${what}, and only the last one is used. ${advice}`, this.indent + start));
     for (;;) {
       this.skipWhitespace();
       if (this.pos >= this.input.length) this.fail(`the tag <${tag} has no >`, start);
       if (this.peek(1) === '>' || this.peek(2) === '/>') {
-        const text = classes.join(' ');
-        if (isExpression(attributes.get('class'))) return { attributes, classText: text };
-        if (classes.length > 1) attributes.set('class', text);
-        return { attributes, classText: '' };
+        const found: ReturnType<typeof this.parseAttributes> = { attributes };
+        for (const name in texts) {
+          const text = texts[name].join(name === 'class' ? ' ' : ';');
+          if (!text) continue;
+          if (isExpression(attributes.get(name))) found[`${name as 'class' | 'style'}Text`] = text;
+          else attributes.set(name, text);
+        }
+        return found;
       }
       if (this.peek(1) === '/') {
         this.pos++; // Alone it means nothing.
@@ -246,7 +255,9 @@ export class HTMLParser {
       }
       this.pos += name.length;
       this.skipWhitespace();
+      const has = attributes.has(name);
       if (this.peek(1) !== '=') {
+        if (has) twice(`${name} twice`, 'Leave one out');
         attributes.set(name, '');
         bare.add(name);
         continue;
@@ -254,14 +265,13 @@ export class HTMLParser {
       this.pos++;
       this.skipWhitespace();
       const value = this.parseAttributeValue(name);
-      if (name === 'class') {
-        // The two forms can be combined.
+      if (Object.hasOwn(texts, name)) {
         const other = isExpression(attributes.get(name));
         if (!isExpression(value)) {
-          if ((value as string).trim()) classes.push((value as string).trim());
+          if ((value as string).trim()) texts[name].push((value as string).trim());
           if (other) continue;
-        } else if (other) this.warnings.push(new SourceError(`<${tag}> has two class={…}, and only the last one is used. Write one with both in it: class={[…, …]}`, this.indent + start));
-      }
+        } else if (other) twice(`two ${name}={…}`, `Write one with both in it: ${name}=${name === 'class' ? '{[…, …]}' : '{{ ...a, ...b }}'}`);
+      } else if (has) twice(`${name} twice`, 'Leave one out');
       attributes.set(name, value);
       bare.delete(name);
     }
