@@ -31,6 +31,12 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **`sokudo dev` changes only real imports.** Text in a component that mentions `from 'sokudo/runtime'`, such as a code sample, was changed too.
 - **`sokudo preview` lets the browser keep images and fonts** that have a hash in their name, as it already did for scripts and stylesheets.
 
+### Docs
+
+- **The docs site matches the release** ([#199](https://github.com/iam-mrkeyboard/pulse-js/issues/199)). New pages: pages and routing, commands, configuration, and build and deploy. Forms teaches `bind:value` and `bind:checked`, and its examples work, as do those of List and Show. Props without a value, keys, `batch`, `untrack`, `onCleanup` and `createSelector` are explained. The page about `<Show>` taught a fallback with HTML that does not build: `fallback` takes text.
+- **Every code sample on the docs site and in the READMEs is compiled by a test.**
+- `examples/counter` is a project of its own: copy it out of the repository, and `bun install` and `bun run dev` work.
+
 ## [0.20.3] - 2026-12-29
 
 npm packages, CSS files and `tsconfig.json` aliases can now be imported in `sokudo dev` and in a build. Nothing to change when you upgrade.

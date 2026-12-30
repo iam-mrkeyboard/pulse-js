@@ -8,39 +8,14 @@
   const [theme, setTheme] = createSignal('light');
   const [isSuccess, setSuccess] = createSignal(false);
 
-  function handleNameInput(e) {
-    setName(e.target.value);
-  }
-
-  function handleEmailInput(e) {
-    setEmail(e.target.value);
-  }
-
-  function handleRoleChange(e) {
-    setRole(e.target.value);
-  }
-
-  function toggleNotifications(e) {
-    setNotifications(e.target.checked);
-  }
-
   function handleThemeChange(e) {
     setTheme(e.target.value);
   }
 
   function handleSubmit(e) {
     e.preventDefault();
-    console.log('Saving changes...');
-    
     // Simulate API call
     setTimeout(() => {
-      console.log('Form Submitted:', {
-        name: name,
-        email: email,
-        role: role,
-        notifications: notifications,
-        theme: theme
-      });
       setSuccess(true);
       
       // Reset success message after 3 seconds
@@ -54,7 +29,7 @@
 <main class="page">
   <div class="header">
     <h1>Form Elements</h1>
-    <p>Demonstrating two-way binding and Sokudo styling.</p>
+    <p>Every field is tied to a signal, and the signals are shown on the right.</p>
   </div>
 
   <div class="grid">
@@ -68,8 +43,7 @@
           <input 
             id="name"
             type="text" 
-            value={name} 
-            onInput={handleNameInput} 
+            bind:value={name}
             placeholder="Enter your name"
           />
           <span class="hint">Type to see live update below</span>
@@ -81,8 +55,7 @@
           <input 
             id="email"
             type="email" 
-            value={email} 
-            onInput={handleEmailInput} 
+            bind:value={email}
             placeholder="john@example.com"
           />
         </div>
@@ -90,7 +63,7 @@
         <!-- Select Dropdown -->
         <div class="form-group">
           <label for="role">Role</label>
-          <select id="role" value={role} onChange={handleRoleChange}>
+          <select id="role" bind:value={role}>
             <option value="developer">Developer</option>
             <option value="designer">Designer</option>
             <option value="manager">Manager</option>
@@ -129,8 +102,7 @@
           <label class="checkbox-label">
             <input 
               type="checkbox" 
-              checked={notifications} 
-              onChange={toggleNotifications}
+              bind:checked={notifications}
             />
             Receive Notifications
           </label>

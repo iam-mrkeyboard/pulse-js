@@ -1,6 +1,6 @@
 # Specs 05: Build and output
 
-**Status** Describes v0.18.0 (`packages/sokudo/src/bundler/`). **Updated** 2026-12-18.
+**Status** Describes the code on `master` (`packages/sokudo/src/bundler/`). **Updated** 2026-12-30.
 
 **User story.** I run `sokudo build` and get a folder of static files I can upload anywhere. Pages that don't need JavaScript have none. If anything is wrong, the build tells me where and fails.
 
@@ -78,7 +78,4 @@ dist/
 | `sourcemap: true` and `false` | An external `.map` per JS asset, or none | `tests/ssr-build.test.ts` |
 | `public/robots.txt`, and an `index.html` in `public/` | The first is in `dist/`, the second is not, with a warning. Deleting a file from `public/` removes it from `dist/` | `tests/public-files.test.ts` |
 | Two pages whose server render throws | Exit code 1, both named, `dist/` keeps its old pages | `tests/public-files.test.ts` |
-| A page throws during server rendering | Build prints the page and error, exits 1 | None yet ([#54](https://github.com/iam-mrkeyboard/pulse-js/issues/54)) |
-| `public/robots.txt` exists | `dist/robots.txt` is identical | None yet ([#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42)) |
-| Default production build | No `.map` files, no `sourceMappingURL` | None yet ([#79](https://github.com/iam-mrkeyboard/pulse-js/issues/79)) |
-| Docs site build | 30 pages; 17 static pages with 0 JS | Checked by hand for v0.18 ([audit](../reviews/2026-12-audit.md)) |
+| Docs site build | Every page loads and hydrates in Chrome | `bun run build:docs` and `bun run check:pages`, in CI |

@@ -10,6 +10,10 @@
 - [ ] Docs / chore / CI
 - [ ] Benchmarks / measurements only
 
+## Docs
+
+<!-- Which page of apps/docs, README or example shows this change? Write "a user cannot notice this" if so. -->
+
 ## How verified
 
 - [ ] `bun test` (repository root)

@@ -1,293 +1,271 @@
 <script>
-  import Navbar from '../../components/Navbar.pulse';
+  import DocsPage from '../../components/DocsPage.pulse';
+
+  const sections = [
+    ['text', 'Text'],
+    ['numbers', 'Numbers'],
+    ['checkboxes', 'Checkboxes'],
+    ['choices', 'Choices'],
+    ['events', 'Without bind:'],
+    ['validation', 'Checking and Sending'],
+  ];
+
+  const [name, setName] = createSignal('Ana');
+  const [tickets, setTickets] = createSignal(2);
+  const [subscribed, setSubscribed] = createSignal(true);
+  const [size, setSize] = createSignal(2);
+
+  const [email, setEmail] = createSignal('');
+  const [password, setPassword] = createSignal('');
+  const [sent, setSent] = createSignal('');
+  const problem = createMemo(() => (password() && password().length < 8 ? 'Use at least 8 characters.' : ''));
+
+  function send(event) {
+    event.preventDefault();
+    setSent(`Welcome, ${email()}!`);
+  }
 </script>
 
-<Navbar />
+<DocsPage path="/docs/forms" sections={sections}>
+    <h1>Forms</h1>
+    <p class="lead">Connect a form field to a signal with <code>bind:</code>. When a visitor types, the signal changes, and when the signal changes, the field does.</p>
 
-<main class="docs-page">
-  <aside class="sidebar">
-    <h3>Forms</h3>
-    <nav>
-      <a href="/docs/forms" class="active">Overview</a>
-      <a href="/docs/forms#text-inputs">Text Inputs</a>
-      <a href="/docs/forms#checkboxes">Checkboxes</a>
-      <a href="/docs/forms#selects">Select/Radio</a>
-      <a href="/docs/forms#validation">Validation</a>
-    </nav>
-    <a href="/docs" class="back">← All Docs</a>
-  </aside>
-  
-  <article class="content">
-    <h1>Forms & Two-Way Binding</h1>
-    <p class="lead">Build interactive forms with two-way binding. Connect form inputs directly to signals for seamless data flow.</p>
+    <section id="text">
+      <h2>Text</h2>
+      <p>Write <code>bind:value</code> and the name of a signal. It works on <code>&lt;input&gt;</code> and <code>&lt;textarea&gt;</code>.</p>
 
-    <section id="text-inputs">
-      <h2>Text Inputs</h2>
-      <p>Use <code>value</code> and <code>onInput</code> for two-way text binding.</p>
-      
       <div class="demo-box">
         <div class="demo-label">Live Example</div>
         <div class="demo-content">
-          <input type="text" class="demo-input" aria-label="Name" placeholder="Type your name..." value="John Doe" />
-          <p class="demo-preview">Hello, <strong>John Doe</strong>! 👋</p>
+          <label class="field">Name <input bind:value={name} placeholder="Type your name" /></label>
+          <p>Hello, <strong>{name().trim() || 'stranger'}</strong>!</p>
         </div>
       </div>
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">Text Input Binding</span>
+          <span class="label">Text</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  const [name, setName] = createSignal('');
+  const [name, setName] = createSignal('Ana');
 &lt;/script&gt;
 
-&lt;label for="name"&gt;Name&lt;/label&gt;
-&lt;input 
-  id="name"
-  type="text"
-  value={name} 
-  onInput={e => setName(e.target.value)}
-/&gt;
+&lt;label&gt;Name &lt;input bind:value={name} placeholder="Type your name" /&gt;&lt;/label&gt;
+&lt;p&gt;Hello, &lt;strong&gt;{name().trim() || 'stranger'}&lt;/strong&gt;!&lt;/p&gt;</code></pre>
+      </div>
+      <p>
+        What a visitor types before the page's script has loaded is kept: the signal takes it over.
+      </p>
+    </section>
 
-&lt;p&gt;Hello, &lt;strong&gt;{name}&lt;/strong&gt;!&lt;/p&gt;</code></pre>
+    <section id="numbers">
+      <h2>Numbers</h2>
+      <p>
+        A field with <code>type="number"</code> or <code>type="range"</code> gives a number, not text. An empty number field
+        gives <code>null</code>.
+      </p>
+
+      <div class="demo-box">
+        <div class="demo-label">Live Example</div>
+        <div class="demo-content">
+          <label class="field">Tickets <input type="number" min="0" bind:value={tickets} /></label>
+          <p>{tickets} × 12 = <strong>{(tickets() ?? 0) * 12}</strong></p>
+        </div>
       </div>
 
-      <h3>Email & Password</h3>
       <div class="code-block">
-        <pre><code is:raw>const [email, setEmail] = createSignal('');
-const [password, setPassword] = createSignal('');
+        <div class="code-header">
+          <span class="label">A number</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  const [tickets, setTickets] = createSignal(2);
+&lt;/script&gt;
 
-&lt;label for="email"&gt;Email&lt;/label&gt;
-&lt;input 
-  id="email"
-  type="email"
-  value={email}
-  onInput={e => setEmail(e.target.value)}
-  placeholder="you@example.com"
-/&gt;
-
-&lt;label for="password"&gt;Password&lt;/label&gt;
-&lt;input 
-  id="password"
-  type="password"
-  value={password}
-  onInput={e => setPassword(e.target.value)}
-/&gt;</code></pre>
+&lt;label&gt;Tickets &lt;input type="number" min="0" bind:value={tickets} /&gt;&lt;/label&gt;
+&lt;p&gt;{tickets} × 12 = &lt;strong&gt;{(tickets() ?? 0) * 12}&lt;/strong&gt;&lt;/p&gt;</code></pre>
       </div>
     </section>
 
     <section id="checkboxes">
       <h2>Checkboxes</h2>
-      <p>Use <code>checked</code> and <code>onChange</code> for boolean toggles.</p>
-      
+      <p>A checkbox is on or off, so its signal is <code>true</code> or <code>false</code>. Use <code>bind:checked</code>.</p>
+
       <div class="demo-box">
         <div class="demo-label">Live Example</div>
         <div class="demo-content">
-          <label class="demo-checkbox">
-            <input type="checkbox" checked />
-            <span>Subscribe to newsletter</span>
-          </label>
-          <p class="demo-status">Status: <span class="on">Subscribed ✓</span></p>
+          <label><input type="checkbox" bind:checked={subscribed} /> Send me the newsletter</label>
+          <p class="after">{subscribed() ? 'You get the newsletter.' : 'You get no email.'}</p>
         </div>
       </div>
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">Checkbox Binding</span>
+          <span class="label">A checkbox</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  const [subscribed, setSubscribed] = createSignal(false);
+  const [subscribed, setSubscribed] = createSignal(true);
 &lt;/script&gt;
 
 &lt;label&gt;
-  &lt;input 
-    type="checkbox"
-    checked={subscribed}
-    onChange={e => setSubscribed(e.target.checked)}
-  /&gt;
-  Subscribe to newsletter
+  &lt;input type="checkbox" bind:checked={subscribed} /&gt;
+  Send me the newsletter
 &lt;/label&gt;
-
-&lt;p&gt;Status: {subscribed ? 'Subscribed' : 'Not subscribed'}&lt;/p&gt;</code></pre>
+&lt;p&gt;{subscribed() ? 'You get the newsletter.' : 'You get no email.'}&lt;/p&gt;</code></pre>
       </div>
     </section>
 
-    <section id="selects">
-      <h2>Select & Radio Buttons</h2>
-      
-      <h3>Select Dropdown</h3>
+    <section id="choices">
+      <h2>Choices</h2>
+      <p>
+        <code>bind:value</code> works on a <code>&lt;select&gt;</code> too. An option with a number, such as
+        <code is:raw>value={2}</code>, gives that number.
+      </p>
+
       <div class="demo-box">
         <div class="demo-label">Live Example</div>
         <div class="demo-content">
-          <select class="demo-select" aria-label="Role">
-            <option value="user">User</option>
-            <option value="admin" selected>Admin</option>
-            <option value="moderator">Moderator</option>
-          </select>
-          <p class="demo-preview">Selected role: <strong>Admin</strong></p>
+          <label class="field">Size
+            <select bind:value={size}>
+              <option value={1}>Small</option>
+              <option value={2}>Medium</option>
+              <option value={3}>Large</option>
+            </select>
+          </label>
+          <p>Size {size} costs <strong>{size() * 5}</strong>.</p>
         </div>
       </div>
 
       <div class="code-block">
+        <div class="code-header">
+          <span class="label">A select</span>
+        </div>
         <pre><code is:raw>&lt;script&gt;
-  const [role, setRole] = createSignal('user');
+  const [size, setSize] = createSignal(2);
 &lt;/script&gt;
 
-&lt;label for="role"&gt;Role&lt;/label&gt;
-&lt;select 
-  id="role"
-  value={role} 
-  onChange={e => setRole(e.target.value)}
-&gt;
-  &lt;option value="user"&gt;User&lt;/option&gt;
-  &lt;option value="admin"&gt;Admin&lt;/option&gt;
-  &lt;option value="moderator"&gt;Moderator&lt;/option&gt;
-&lt;/select&gt;</code></pre>
+&lt;select bind:value={size} aria-label="Size"&gt;
+  &lt;option value={1}&gt;Small&lt;/option&gt;
+  &lt;option value={2}&gt;Medium&lt;/option&gt;
+  &lt;option value={3}&gt;Large&lt;/option&gt;
+&lt;/select&gt;
+&lt;p&gt;Size {size} costs &lt;strong&gt;{size() * 5}&lt;/strong&gt;.&lt;/p&gt;</code></pre>
       </div>
 
       <h3>Radio Buttons</h3>
+      <p>
+        Radio buttons share one signal. Give each one <code>checked</code> and <code>onChange</code>, because
+        <code>bind:</code> does not work on them:
+      </p>
       <div class="code-block">
+        <div class="code-header">
+          <span class="label">Radio buttons</span>
+        </div>
         <pre><code is:raw>&lt;script&gt;
   const [theme, setTheme] = createSignal('light');
 &lt;/script&gt;
 
-&lt;label&gt;
-  &lt;input 
-    type="radio" 
-    name="theme"
-    checked={theme === 'light'}
-    onChange={() => setTheme('light')}
-  /&gt;
-  Light
-&lt;/label&gt;
-
-&lt;label&gt;
-  &lt;input 
-    type="radio" 
-    name="theme"
-    checked={theme === 'dark'}
-    onChange={() => setTheme('dark')}
-  /&gt;
-  Dark
-&lt;/label&gt;</code></pre>
+&lt;List each={['light', 'dark']} as="choice"&gt;
+  &lt;label&gt;
+    &lt;input
+      type="radio"
+      name="theme"
+      checked={theme() === choice}
+      onChange={() =&gt; setTheme(choice)}
+    /&gt;
+    {choice}
+  &lt;/label&gt;
+&lt;/List&gt;</code></pre>
       </div>
     </section>
 
+    <section id="events">
+      <h2>Without bind:</h2>
+      <p>
+        <code>bind:</code> takes a signal. To change the text on the way, or to keep it somewhere else, use a value and an event:
+      </p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Only small letters</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  const [code, setCode] = createSignal('');
+&lt;/script&gt;
+
+&lt;input
+  aria-label="Code"
+  value={code}
+  onInput={(event) =&gt; setCode(event.target.value.toLowerCase())}
+/&gt;</code></pre>
+      </div>
+      <p>
+        <code>onInput</code> runs at every key, and <code>onChange</code> when the visitor leaves the field, as in HTML.
+      </p>
+    </section>
+
     <section id="validation">
-      <h2>Form Validation</h2>
-      <p>Use <code>createMemo</code> for reactive validation.</p>
+      <h2>Checking and Sending</h2>
+      <p>
+        Let the browser do what it can: <code>required</code>, <code>type="email"</code> and <code>minlength</code> need no code.
+        For the rest, use <code>createMemo</code>.
+      </p>
+
+      <div class="demo-box">
+        <div class="demo-label">Live Example</div>
+        <div class="demo-content">
+          <form onSubmit={send}>
+            <label class="field">Email <input type="email" required bind:value={email} /></label>
+            <label class="field">Password <input type="password" autocomplete="new-password" bind:value={password} /></label>
+            <Show when={problem()}><p class="problem">{problem()}</p></Show>
+            <button type="submit" disabled={!password() || !!problem()}>Sign up</button>
+            <p class="after" role="status">{sent}</p>
+          </form>
+        </div>
+      </div>
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">Validated Form</span>
+          <span class="label">A form</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
   const [email, setEmail] = createSignal('');
   const [password, setPassword] = createSignal('');
-  
-  const emailValid = createMemo(() => 
-    email.includes('@') && email.includes('.')
+  const [sent, setSent] = createSignal('');
+
+  const problem = createMemo(() =&gt;
+    password() &amp;&amp; password().length &lt; 8 ? 'Use at least 8 characters.' : ''
   );
-  
-  const passwordValid = createMemo(() => 
-    password.length >= 8
-  );
-  
-  const formValid = createMemo(() => 
-    emailValid && passwordValid
-  );
-  
-  function handleSubmit(e) {
-    e.preventDefault();
-    if (!formValid) return;
-    
-    // Submit form...
-    console.log('Submitting:', { email: email, password: password });
+
+  function send(event) {
+    event.preventDefault();
+    setSent(`Welcome, ${email()}!`);
   }
 &lt;/script&gt;
 
-&lt;form onSubmit={handleSubmit}&gt;
-  &lt;div class="field"&gt;
-    &lt;input 
-      type="email"
-      value={email}
-      onInput={e => setEmail(e.target.value)}
-      class={emailValid ? 'valid' : 'invalid'}
-    /&gt;
-    &lt;Show when={!emailValid && email.length > 0}&gt;
-      &lt;span class="error"&gt;Enter a valid email&lt;/span&gt;
-    &lt;/Show&gt;
-  &lt;/div&gt;
-  
-  &lt;div class="field"&gt;
-    &lt;input 
+&lt;form onSubmit={send}&gt;
+  &lt;label&gt;Email &lt;input type="email" required bind:value={email} /&gt;&lt;/label&gt;
+  &lt;label&gt;
+    Password
+    &lt;input
       type="password"
-      value={password}
-      onInput={e => setPassword(e.target.value)}
+      autocomplete="new-password"
+      bind:value={password}
     /&gt;
-    &lt;Show when={!passwordValid && password.length > 0}&gt;
-      &lt;span class="error"&gt;Min 8 characters required&lt;/span&gt;
-    &lt;/Show&gt;
-  &lt;/div&gt;
-  
-  &lt;button type="submit" disabled={!formValid}&gt;
-    Submit
-  &lt;/button&gt;
+  &lt;/label&gt;
+  &lt;Show when={problem()}&gt;&lt;p&gt;{problem()}&lt;/p&gt;&lt;/Show&gt;
+  &lt;button disabled={!password() || !!problem()}&gt;Sign up&lt;/button&gt;
+  &lt;p role="status"&gt;{sent}&lt;/p&gt;
 &lt;/form&gt;</code></pre>
       </div>
-
-      <div class="info-box">
-        <p class="box-title">💡 Validation Tips</p>
-        <ul>
-          <li>Use <code>createMemo</code> for validation rules</li>
-          <li>Combine multiple validations with logical AND</li>
-          <li>Show errors only after user interaction</li>
-          <li>Disable submit button until form is valid</li>
-        </ul>
-      </div>
     </section>
-  </article>
-</main>
+</DocsPage>
 
 <style>
-  body { background: #f8fafc; font-family: system-ui, sans-serif; margin: 0; }
-  .docs-page { display: flex; min-height: 100vh; }
-  .sidebar { width: 220px; background: white; border-right: 1px solid #e5e7eb; padding: 30px 20px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
-  .sidebar h3 { color: #6b46c1; margin-bottom: 15px; font-size: 1.1rem; }
-  .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-  .sidebar a { color: #4b5563; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; transition: all 0.2s; }
-  .sidebar a:hover, .sidebar a.active { background: #f3e8ff; color: #6b46c1; }
-  .sidebar .back { margin-top: auto; color: #6b7280; font-size: 0.85rem; }
-  .content { flex: 1; padding: 40px 60px; max-width: 800px; }
-  h1 { color: #1f2937; font-size: 2.2rem; margin-bottom: 10px; }
-  h2 { color: #6b46c1; font-size: 1.6rem; margin-top: 50px; margin-bottom: 15px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
-  h3 { color: #374151; font-size: 1.2rem; margin-top: 30px; }
-  .lead { font-size: 1.15rem; color: #6b7280; line-height: 1.6; margin-bottom: 30px; }
-  p { color: #4b5563; line-height: 1.7; margin-bottom: 15px; }
-
-  .demo-box { background: white; border: 2px solid #e5e7eb; border-radius: 12px; overflow: hidden; margin: 20px 0; }
-  .demo-label { background: #f3f4f6; padding: 10px 15px; font-size: 0.85rem; font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; }
-  .demo-content { padding: 20px; }
-  .demo-input { width: 100%; padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; margin-bottom: 15px; }
-  .demo-input:focus { outline: 2px solid #6b46c1; border-color: #6b46c1; }
-  .demo-preview { color: #374151; font-size: 1.1rem; margin: 0; }
-  .demo-checkbox { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-  .demo-checkbox input { width: 20px; height: 20px; accent-color: #6b46c1; }
-  .demo-status { margin-top: 15px; color: #6b7280; }
-  .demo-status .on { color: #047857; font-weight: 600; }
-  .demo-select { padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; width: 100%; margin-bottom: 15px; }
-
-  .code-block { background: #1f2937; border-radius: 10px; overflow: hidden; margin: 20px 0; }
-  .code-header { background: #374151; padding: 10px 15px; border-bottom: 1px solid #4b5563; }
-  .code-header .label { color: #d1d5db; font-size: 0.85rem; font-weight: 600; }
-  pre { margin: 0; padding: 20px; overflow-x: auto; }
-  code { font-family: 'Fira Code', monospace; font-size: 0.9rem; color: #e5e7eb; }
-  p code, li code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
-
-  .info-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 20px; margin: 25px 0; }
-  .info-box .box-title { color: #4338ca; margin: 0 0 10px; font-weight: 700; }
-  .info-box ul { margin: 0; padding-left: 20px; color: #4f46e5; }
-  .info-box li { margin-bottom: 5px; }
-
-  section { scroll-margin-top: 20px; }
+  .field { display: block; margin-bottom: 15px; color: #374151; font-weight: 600; }
+  .field input, .field select { display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px 14px; border: 2px solid #d1d5db; border-radius: 8px; font: inherit; font-weight: 400; background: white; }
+  .field :is(input, select):focus { outline: 2px solid #6b46c1; border-color: #6b46c1; }
+  .demo-content p { margin: 0; }
+  .demo-content .after { margin-top: 12px; }
+  .demo-content .problem { color: #b91c1c; margin-bottom: 15px; }
+  button { background: #6b46c1; color: white; padding: 10px 20px; border: none; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 </style>

@@ -1,22 +1,16 @@
 <script>
-  import Navbar from '../../components/Navbar.pulse';
+  import DocsPage from '../../components/DocsPage.pulse';
+
+  const sections = [
+    ['scoped', 'Scoped Styles'],
+    ['global', 'Global Styles'],
+    ['dynamic', 'Dynamic Styles'],
+    ['inline-css', 'Faster First Paint'],
+    ['best-practices', 'Best Practices'],
+  ];
 </script>
 
-<Navbar />
-
-<main class="docs-page">
-  <aside class="sidebar">
-    <h3>Styling</h3>
-    <nav>
-      <a href="/docs/styling" class="active">Overview</a>
-      <a href="/docs/styling#scoped">Scoped Styles</a>
-      <a href="/docs/styling#global">Global Styles</a>
-      <a href="/docs/styling#dynamic">Dynamic Styles</a>
-    </nav>
-    <a href="/docs" class="back">← All Docs</a>
-  </aside>
-  
-  <article class="content">
+<DocsPage path="/docs/styling" sections={sections}>
     <h1>Styling</h1>
     <p class="lead">Style your components with scoped CSS. A component's CSS never reaches another component.</p>
 
@@ -191,7 +185,7 @@
   Toggle Me
 &lt;/button&gt;
 
-&lt;!-- A static class next to an object: each name is there while its value is true --&gt;
+&lt;!-- A fixed class, and an object with a condition for each name --&gt;
 &lt;button class="btn" class={{ active: isActive(), idle: !isActive() }}&gt;
   Toggle Me
 &lt;/button&gt;
@@ -243,8 +237,8 @@
   type="range" 
   min="0" 
   max="100" 
-  value={width}
-  onInput={e => setWidth(e.target.value)}
+  bind:value={width}
+  aria-label="Width"
 /&gt;</code></pre>
       </div>
     </section>
@@ -261,7 +255,7 @@
 export default createDefaultConfig({
   optimization: {
     inlineCSS: true,
-    // or: inlineCSS: { maxSize: 10000, csp: "default-src 'self'; img-src *" }
+    // Or: { maxSize: 10000, csp: "default-src 'self'; img-src *" }
   },
 });</code></pre>
       </div>
@@ -300,7 +294,7 @@ export default createDefaultConfig({
           </tr>
           <tr>
             <td>Avoid !important</td>
-            <td>Scoping eliminates specificity wars</td>
+            <td>Your rules do not meet those of other components</td>
           </tr>
           <tr>
             <td>Semantic Classes</td>
@@ -313,46 +307,10 @@ export default createDefaultConfig({
         </tbody>
       </table>
     </section>
-  </article>
-</main>
+  
+</DocsPage>
 
 <style>
-  body { background: #f8fafc; font-family: system-ui, sans-serif; margin: 0; }
-  .docs-page { display: flex; min-height: 100vh; }
-  .sidebar { width: 220px; background: white; border-right: 1px solid #e5e7eb; padding: 30px 20px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
-  .sidebar h3 { color: #6b46c1; margin-bottom: 15px; font-size: 1.1rem; }
-  .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-  .sidebar a { color: #4b5563; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; transition: all 0.2s; }
-  .sidebar a:hover, .sidebar a.active { background: #f3e8ff; color: #6b46c1; }
-  .sidebar .back { margin-top: auto; color: #6b7280; font-size: 0.85rem; }
-  .content { flex: 1; padding: 40px 60px; max-width: 800px; }
-  h1 { color: #1f2937; font-size: 2.2rem; margin-bottom: 10px; }
-  h2 { color: #6b46c1; font-size: 1.6rem; margin-top: 50px; margin-bottom: 15px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
-  h3 { color: #374151; font-size: 1.2rem; margin-top: 30px; }
-  .lead { font-size: 1.15rem; color: #6b7280; line-height: 1.6; margin-bottom: 30px; }
-  p { color: #4b5563; line-height: 1.7; margin-bottom: 15px; }
-
-  .demo-box { background: white; border: 2px solid #e5e7eb; border-radius: 12px; overflow: hidden; margin: 20px 0; }
-  .demo-label { background: #f3f4f6; padding: 10px 15px; font-size: 0.85rem; font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; }
-  .demo-content { padding: 20px; }
   .demo-btn-a { background: #6b46c1; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
   .demo-btn-b { background: #dc2626; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
-
-  .code-block { background: #1f2937; border-radius: 10px; overflow: hidden; margin: 20px 0; }
-  .code-header { background: #374151; padding: 10px 15px; border-bottom: 1px solid #4b5563; }
-  .code-header .label { color: #d1d5db; font-size: 0.85rem; font-weight: 600; }
-  pre { margin: 0; padding: 20px; overflow-x: auto; }
-  code { font-family: 'Fira Code', monospace; font-size: 0.9rem; color: #e5e7eb; }
-  p code, li code { background: #f3f4f6; color: #6b46c1; padding: 2px 8px; border-radius: 4px; }
-
-  .info-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 20px; margin: 25px 0; }
-  .info-box .box-title { color: #4338ca; margin: 0 0 10px; font-weight: 700; }
-  .info-box p { color: #4f46e5; margin: 0; }
-
-  table { width: 100%; background: white; border-collapse: separate; border-spacing: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin: 20px 0; }
-  th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #f3f4f6; }
-  th { background: #6b46c1; color: white; font-weight: 600; }
-  tr:last-child td { border-bottom: none; }
-
-  section { scroll-margin-top: 20px; }
 </style>

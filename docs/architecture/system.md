@@ -1,6 +1,6 @@
 # System architecture
 
-**Updated** 2026-12-18 for v0.18.0 plus the Sokudo rename. The reasons behind each part are in the [decision records](../decisions/README.md). What each part must do is in the [specs](../specs/).
+**Updated** 2026-12-30. The reasons behind each part are in the [decision records](../decisions/README.md). What each part must do is in the [specs](../specs/).
 
 ## Overview
 
@@ -43,21 +43,20 @@
 | `packages/sokudo` | `sokudo` | Compiler, runtime, SSR, dev server, build and CLI. Subpath exports: `sokudo`, `sokudo/runtime`, `sokudo/runtime/dom`, `sokudo/runtime/list`, `sokudo/runtime/show`, `sokudo/runtime/hydration`, `sokudo/compiler`, `sokudo/cli`. |
 | `packages/create-sokudo` | `create-sokudo` | `bun create sokudo` scaffolder, one template (`templates/basic`) |
 | `packages/vscode-extension` | (Marketplace) | Language server and grammar for `.pulse`. Own lockfile and version; not a workspace ([0008](../decisions/0008-monorepo-layout.md)). |
-| `apps/docs` | private | The documentation website, built with Sokudo. Its 30 pages are the main integration test. |
+| `apps/docs` | private | The documentation website, built with Sokudo. Its pages are the main integration test. |
 | `examples/counter` | private | The smallest app: one static page, one interactive page |
-| `benchmarks/js-framework-benchmark` | — | Keyed entry for krausest/js-framework-benchmark, with a vendored runtime copy ([#23](https://github.com/iam-mrkeyboard/pulse-js/issues/23)) |
+| `benchmarks/js-framework-benchmark` | — | Keyed entry for krausest/js-framework-benchmark: a normal `.pulse` component |
 | `benchmarks/micro` | private | Headless-Chrome micro benchmarks |
 
 Inside `packages/sokudo/src`:
 
 | Folder | Contents | Runs in |
 | --- | --- | --- |
-| `runtime/` | `core.ts`, `dom.ts`, `ranges.ts`, `hydration.ts`, `primitives/list.ts`, `primitives/show.ts` | Browser and SSR |
+| `runtime/` | `index.ts` (what a page gets from `sokudo`), `core.ts`, `dom.ts`, `ranges.ts`, `hydration.ts`, `primitives/list.ts`, `primitives/show.ts` | Browser and SSR |
 | `server/` | The compiler (`component-compiler.ts`, `template-transformer.ts`, `template-codegen.ts`, `html-nesting.ts`, `script-compiler.ts`, `scope.ts`), SSR (`ssr.ts`), the Bun plugin (`sokudo-plugin.ts`), the dev server, HMR and error overlay | Bun |
 | `bundler/` | `SokudoBundler` (`index.ts`), dependency analysis, compression, config types, and `compiler/` (HTML parser, CSS scoper, validator) | Bun |
 | `cli/` | `sokudo` commands | Bun |
 | `compiler/` | Re-exports the compiler as `sokudo/compiler` | Bun |
-| `dev/`, `llm/` | Modules no code imports ([#21](https://github.com/iam-mrkeyboard/pulse-js/issues/21)) | — |
 
 The compiler living under `server/` and `bundler/compiler/` is historical. Splitting the package by runtime, compiler, server and CLI is [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20).
 
@@ -88,10 +87,10 @@ The output format is specified in the [compiler–runtime contract](compiler-run
 | `core` | Signals, effects, memos, roots, selector, batch, untrack, onCleanup | Every interactive page |
 | `dom` | Helpers the compiled code calls (`tmpl`, `textNode`, `bind`, `setAttr`, `component`, `slot`), event delegation. Only the ones a page uses are in its bundle. | Every interactive page |
 | `list` | Keyed reconcile (prefix and suffix skip, Map reuse, longest increasing subsequence for moves) | Pages that use `<List>` |
-| `show` | Conditional branches | Pages that use `<Show>` |
+| `show` | Conditional branches. A hidden one is kept, and its effects wait | Pages that use `<Show>` |
 | `hydration` | `hydrate()`, which starts a page with `component` from `dom`, and `renderToString()` | Every interactive page (page entry) |
 
-All modules together: 13,447 B minified, 5,580 B gzip (2026-12-23). Each page bundles only the functions its components use, and `tests/page-size.test.ts` checks that.
+All modules together: 14,262 B minified, 5,926 B gzip (2026-12-30, Bun 1.5.0). Each page bundles only the functions its components use, and `tests/page-size.test.ts` checks that.
 
 ## Dev server
 

@@ -4,10 +4,10 @@
   const [activeId, setActiveId] = createSignal(null);
   
   const benefits = [
-    { id: 1, title: '⚡ Zero Overhead', content: 'No virtual DOM. Sokudo compiles a component to code that updates only what changed.' },
-    { id: 2, title: '🍔 Bun Native', content: 'Built primarily for Bun. Enjoy sub-millisecond startup times and native bundler integration.' },
-    { id: 3, title: '🎯 Fine-Grained', content: 'Signals invoke updates only where needed. No component re-rendering overhead.' },
-    { id: 4, title: '🧩 Built-in Primitives', content: 'Control flow primitives like <Show> and <List> handle logic efficiently.' }
+    { id: 1, title: '⚡ No Virtual DOM', content: 'Sokudo compiles a component to code that updates only what changed.' },
+    { id: 2, title: '🍔 Bun Native', content: 'Bun installs, builds, serves and tests. There is no other tool to set up.' },
+    { id: 3, title: '🎯 Fine-Grained', content: 'A signal updates only the places that show it. A component function runs once.' },
+    { id: 4, title: '🧩 Built-in Components', content: '<Show> and <List> are there in every component, without an import.' }
   ];
   
   function toggle(id) {
@@ -22,13 +22,13 @@
     <div class="header-section">
       <span class="icon">👁️</span>
       <div>
-        <h1>Show Primitive</h1>
-        <p>Conditional rendering made simple. Click a benefit to toggle details.</p>
+        <h1>Show</h1>
+        <p>Click a line to open it. Only the open one is on the page.</p>
       </div>
     </div>
     
     <div class="accordion">
-      <List each={benefits} as="benefit" key={benefit.id}>
+      <List each={benefits} as="benefit" key="id">
         <div class="item">
           <button 
             class={activeId() === benefit.id ? 'trigger active' : 'trigger'} 

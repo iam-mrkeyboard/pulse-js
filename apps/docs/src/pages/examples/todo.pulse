@@ -40,7 +40,7 @@
     <span class="icon">✅</span>
     <div>
       <h1>Todo Application</h1>
-      <p class="desc">Full CRUD app with List primitive, forms, and filtering</p>
+      <p class="desc">Add, finish and delete, with a list and a form</p>
     </div>
   </div>
 
@@ -55,8 +55,7 @@
       <form class="add-form" onSubmit={addTodo}>
         <input 
           type="text"
-          value={newTodo}
-          onInput={e => setNewTodo(e.target.value)}
+          bind:value={newTodo}
           placeholder="What needs to be done?"
           aria-label="New todo"
         />
@@ -64,7 +63,7 @@
       </form>
       
       <ul class="todo-list">
-        <List each={todos} as="todo" key={todo.id}>
+        <List each={todos} as="todo" key="id">
           <li class={todo.done ? 'done' : ''}>
             <input 
               type="checkbox" 
@@ -114,8 +113,7 @@
 
 &lt;form onSubmit={addTodo}&gt;
   &lt;input 
-    value={newTodo}
-    onInput={e =&gt; setNewTodo(e.target.value)}
+    bind:value={newTodo}
     placeholder="What needs to be done?"
     aria-label="New todo"
   /&gt;
@@ -124,7 +122,7 @@
 
 &lt;p&gt;{remaining} items remaining&lt;/p&gt;
 
-&lt;List each={todos} as="todo"&gt;
+&lt;List each={todos} as="todo" key="id"&gt;
   &lt;li&gt;
     &lt;input 
       type="checkbox" 
@@ -145,16 +143,16 @@
     <h2>Features Used</h2>
     <div class="feature-list">
       <div class="feature">
-        <h3>List Primitive</h3>
-        <p>Efficiently renders arrays with automatic updates</p>
+        <h3>List</h3>
+        <p>One row for each todo. A row stays when another one goes</p>
       </div>
       <div class="feature">
-        <h3>Form Handling</h3>
-        <p>Two-way binding for inputs with onSubmit</p>
+        <h3>bind:value</h3>
+        <p>Keeps the field and the signal the same</p>
       </div>
       <div class="feature">
         <h3>createMemo</h3>
-        <p>Computed remaining count updates automatically</p>
+        <p>Counts what is left to do again when the todos change</p>
       </div>
     </div>
   </div>

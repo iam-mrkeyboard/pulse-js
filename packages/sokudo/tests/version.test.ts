@@ -13,7 +13,8 @@ test('VERSION matches package.json (CLI, dev server, manifest and HMR client all
   expect(exported).toBe(pkg.version);
 });
 
-test('every package has the same version, and a new app asks for it', () => {
+test('every package has the same version, and the apps ask for it', () => {
   expect([root, docs, counter, create].map(({ version }) => version)).toEqual([pkg.version, pkg.version, pkg.version, pkg.version]);
-  expect(template.dependencies.sokudo).toBe(`^${pkg.version}`);
+  // With another range, Bun installs the examples of this repository from npm instead of linking the code here.
+  expect([template, docs, counter].map(({ dependencies }) => dependencies.sokudo)).toEqual(Array(3).fill(`^${pkg.version}`));
 });

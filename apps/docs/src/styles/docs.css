@@ -1,0 +1,53 @@
+/* Every page of the documentation. DocsPage.pulse imports it. */
+body { background: #f8fafc; font-family: system-ui, sans-serif; margin: 0; }
+.docs-page { display: flex; min-height: 100vh; }
+
+.sidebar { box-sizing: border-box; width: 240px; flex-shrink: 0; background: white; border-right: 1px solid #e5e7eb; padding: 30px 20px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+.sidebar a { color: #4b5563; text-decoration: none; padding: 7px 12px; border-radius: 6px; font-size: 0.95rem; }
+.sidebar a.section { padding: 4px 12px 4px 28px; font-size: 0.85rem; }
+.sidebar a:hover, .sidebar a[aria-current] { background: #f3e8ff; color: #6b46c1; }
+.sidebar a[aria-current] { font-weight: 600; }
+
+.content { flex: 1; min-width: 0; padding: 40px 60px; max-width: 800px; }
+.content section { scroll-margin-top: 20px; }
+.content h1 { color: #1f2937; font-size: 2.2rem; margin: 0 0 10px; }
+.content h2 { color: #6b46c1; font-size: 1.6rem; margin: 50px 0 15px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
+.content h3 { color: #374151; font-size: 1.2rem; margin: 30px 0 15px; }
+.content p { color: #4b5563; line-height: 1.7; margin: 0 0 15px; }
+.content .lead { font-size: 1.15rem; color: #6b7280; line-height: 1.6; margin-bottom: 30px; }
+.content p a, .content li a, .content td a { color: #6b46c1; }
+
+.content pre { margin: 0; padding: 20px; overflow-x: auto; }
+.content code { font-family: 'Fira Code', monospace; font-size: 0.9rem; color: #e5e7eb; }
+.content :is(p, li, td) code { background: #f3e8ff; color: #6b46c1; padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
+.content :is(p, li, td) a code { text-decoration: inherit; }
+.code-block { background: #1f2937; border-radius: 10px; overflow: hidden; margin: 20px 0; }
+.code-header { background: #374151; padding: 10px 15px; border-bottom: 1px solid #4b5563; }
+.code-header .label { color: #d1d5db; font-size: 0.85rem; font-weight: 600; }
+
+.info-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 20px; margin: 25px 0; }
+.content .info-box p { color: #4338ca; margin: 0; }
+.content .info-box .box-title { margin-bottom: 10px; font-weight: 700; }
+.info-box ul { margin: 0; padding-left: 20px; color: #4338ca; line-height: 1.7; }
+.warning-box { background: #fef3c7; border: 1px solid #fcd34d; border-radius: 10px; padding: 20px; margin: 25px 0; }
+.content .warning-box p { color: #854d0e; margin: 0; }
+.content .warning-box .box-title { color: #92400e; margin-bottom: 10px; font-weight: 700; }
+
+.demo-box { background: white; border: 2px solid #e5e7eb; border-radius: 12px; overflow: hidden; margin: 20px 0; }
+.demo-label { background: #f3f4f6; padding: 10px 15px; font-size: 0.85rem; font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; }
+.demo-content { padding: 20px; }
+
+.content table { width: 100%; background: white; border-collapse: separate; border-spacing: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); margin: 20px 0; }
+.content :is(th, td) { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid #f3f4f6; color: #374151; line-height: 1.6; }
+.content th { background: #6b46c1; color: white; font-weight: 600; }
+.content tr:last-child td { border-bottom: none; }
+
+@media (max-width: 800px) {
+  .docs-page { flex-direction: column; }
+  .sidebar { position: static; width: 100%; height: auto; border-right: none; border-bottom: 1px solid #e5e7eb; padding: 12px; }
+  .sidebar nav { flex-flow: row wrap; }
+  .sidebar a.section { display: none; }
+  .content table { display: block; overflow-x: auto; }
+  .content { padding: 24px 20px; }
+}

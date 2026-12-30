@@ -1,6 +1,6 @@
 # Releasing
 
-**Updated** 2026-12-23. Only the maintainer cuts releases. Contributors never create tags or GitHub releases.
+**Updated** 2026-12-30. Only the maintainer cuts releases. Contributors never create tags or GitHub releases.
 
 ## Versioning policy
 
@@ -39,7 +39,8 @@ All of these change together, in one commit:
 
 | File | Field |
 | --- | --- |
-| `package.json` in the root, `apps/docs` and `examples/counter` | `version` |
+| `package.json` in the root | `version` |
+| `package.json` in `apps/docs` and `examples/counter` | `version`, and the range of the `sokudo` dependency |
 | `packages/sokudo/package.json` | `version` |
 | `packages/create-sokudo/package.json` | `version`, and the `sokudo` dependency range in `templates/basic/package.json` |
 | `packages/sokudo/src/version.ts` | `VERSION` (printed by `sokudo --version`) |
@@ -54,7 +55,7 @@ All of these change together, in one commit:
    - the tests and the speed comparison, step by step in [testing before a release](release-testing.md)
    - the real-browser hydration and CSP check ([testing](testing.md#hydration-and-csp-checks-in-a-real-browser))
    - sizes against the budgets
-   - docs that match the release
+   - docs that match the release: go through the CHANGELOG line by line, and name the page of `apps/docs` that covers each change a user can notice. It passes only when each one has a page. That every page loads says nothing about this.
 3. **Progress recorded.** Add the release's row to the [progress table](../roadmap.md#progress), measured in the same run as the previous release, and put the same result in the description of its GitHub milestone.
 4. **CHANGELOG.** Move `Unreleased` into a dated section with Added, Changed, Fixed, Security and Removed. List every break with a migration note. Link issues and pull requests.
 5. **Version bump.** Update every file in the table above, in one commit: `chore(release): vX.Y.Z`.
@@ -68,7 +69,7 @@ All of these change together, in one commit:
 7. **Check the packages.** `bun run check:package` makes a new app with the packed packages, builds it, and clicks its counter in Chrome ([testing](testing.md#the-packages)).
 8. **Tag and release.** Tag the release commit `vX.Y.Z`, push the tag, and create a GitHub release from it with the CHANGELOG section as notes.
 9. **Publish to npm** (below).
-10. **After release.** Add an empty `## [Unreleased]` section to the CHANGELOG, update the README and docs site if they quote versions or sizes, and close the milestone.
+10. **After release.** Add an empty `## [Unreleased]` section to the CHANGELOG, update the versions and sizes that the README and the docs site quote, and close the milestone.
 
 ## Publishing to npm
 

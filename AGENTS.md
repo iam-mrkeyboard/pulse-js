@@ -12,6 +12,16 @@ Work that is merged but not released helps nobody. **After each merged pull requ
 - **Do not grow a milestone.** If something must come in, propose what moves out.
 - **One piece at a time.** One pull request per topic. Unrelated fixes you find on the way get their own.
 
+## Docs belong to the change
+
+**A pull request that changes what a user can write, see or configure updates the user docs in the same pull request:**
+
+- the page in `apps/docs` that covers it, or a new page. If none fits, say in the pull request which page should cover it.
+- the README of the package, when it mentions it
+- the example apps and the template, when they show it
+
+Look for old text too: search the docs for the name of what you changed. Every code sample on the docs site has to compile (`packages/sokudo/tests/docs-samples.test.ts`), so write whole samples, not pieces with `...` in them.
+
 ## Ask first
 
 Merging, tagging, creating a GitHub release, publishing to npm and moving issues between milestones each need the maintainer's explicit OK, every time.

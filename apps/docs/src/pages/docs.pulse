@@ -1,69 +1,41 @@
 <script>
-  import Navbar from '../components/Navbar.pulse';
+  import DocsPage from '../components/DocsPage.pulse';
+
+  const sections = [
+    ['installation', 'Installation'],
+    ['project-structure', 'Project Structure'],
+    ['first-component', 'Your First Component'],
+  ];
 </script>
 
-<Navbar />
-
-<main class="docs-page">
-  <aside class="sidebar">
-    <div class="sidebar-header">
-      <span class="logo">⚡ Sokudo</span>
-      
-    </div>
-    
-    <nav class="sidebar-nav" aria-label="On this page">
-      <div class="nav-section">
-        <h4>Getting Started</h4>
-        <a href="#introduction" class="active">Introduction</a>
-        <a href="#installation">Installation</a>
-        <a href="#project-structure">Project Structure</a>
-        <a href="#first-component">Your First Component</a>
-      </div>
-      
-      <div class="nav-section">
-        <h4>Core Concepts</h4>
-        <a href="/docs/reactivity">Reactivity</a>
-        <a href="/docs/components">Components</a>
-        <a href="/docs/primitives">Primitives</a>
-        <a href="/docs/forms">Forms</a>
-        <a href="/docs/styling">Styling</a>
-      </div>
-      
-      <div class="nav-section">
-        <h4>Resources</h4>
-        <a href="/examples">Examples</a>
-        <a href="/blog">Blog</a>
-      </div>
-    </nav>
-  </aside>
-
-  <article class="content">
+<DocsPage path="/docs" sections={sections}>
     <!-- Introduction -->
     <section id="introduction">
       <h1>Getting Started with Sokudo</h1>
       <p class="lead">Sokudo is a web framework for Bun. You write components in <code>.pulse</code> files, and it builds them into HTML pages with only the JavaScript they need.</p>
       
-      <div class="info-box highlight">
-        <div class="info-icon">🚀</div>
-        <div>
+      <div class="info-box">
           <p class="box-title">Why Sokudo?</p>
           <p>A page without interactivity ships no JavaScript. In the others, a change updates only the text and attributes that show it, without a virtual DOM.</p>
-        </div>
       </div>
     </section>
 
     <section id="installation">
       <h2>Installation</h2>
       <p>You need <a href="https://bun.sh">Bun</a> 1.4 or newer. This makes a new app in the folder <code>my-app</code> and starts it on <code>http://localhost:3000</code>:</p>
-      <pre><code>bun create sokudo my-app
+      <div class="code-block"><pre><code>bun create sokudo my-app
 cd my-app
-bun run dev</code></pre>
-      <p>The page reloads when you save a file. <code>bun run build</code> writes the finished site to <code>dist/</code>, and <code>bun run preview</code> shows it.</p>
+bun run dev</code></pre></div>
+      <p>
+        The page reloads when you save a file. <code>bun run build</code> writes the finished site to <code>dist/</code>, and
+        <code>bun run preview</code> shows it. More about these: <a href="/docs/commands">commands</a> and
+        <a href="/docs/deploying">build and deploy</a>.
+      </p>
     </section>
 
     <section id="project-structure">
       <h2>Project Structure</h2>
-      <pre><code>my-app/
+      <div class="code-block"><pre><code>my-app/
 ├── public/              files to copy as they are
 ├── src/
 │   ├── components/
@@ -72,14 +44,14 @@ bun run dev</code></pre>
 │       ├── index.pulse    /
 │       └── counter.pulse  /counter
 ├── sokudo.config.ts     settings
-└── tsconfig.json</code></pre>
-      <p>Each file in <code>src/pages/</code> is a page: <code>about.pulse</code> is <code>/about</code>, and <code>blog/first.pulse</code> is <code>/blog/first</code>.</p>
+└── tsconfig.json</code></pre></div>
+      <p>Each file in <code>src/pages/</code> is a page: <code>about.pulse</code> is <code>/about</code>, and <code>blog/first.pulse</code> is <code>/blog/first</code>. More: <a href="/docs/routing">pages and routing</a>.</p>
     </section>
 
     <section id="first-component">
       <h2>Your First Component</h2>
       <p>A component is a script, HTML and CSS in one file. Save this as <code>src/components/Likes.pulse</code>:</p>
-      <pre><code is:raw>&lt;script&gt;
+      <div class="code-block"><pre><code is:raw>&lt;script&gt;
   const { start = 0 } = props;
   const [likes, setLikes] = createSignal(start);
 &lt;/script&gt;
@@ -88,178 +60,17 @@ bun run dev</code></pre>
 
 &lt;style&gt;
   button { color: crimson; }
-&lt;/style&gt;</code></pre>
+&lt;/style&gt;</code></pre></div>
       <p>Then use it in <code>src/pages/index.pulse</code>:</p>
-      <pre><code is:raw>&lt;script&gt;
+      <div class="code-block"><pre><code is:raw>&lt;script&gt;
   import Likes from '../components/Likes.pulse';
 &lt;/script&gt;
 
 &lt;main&gt;
   &lt;h1&gt;Hello&lt;/h1&gt;
   &lt;Likes start={5} /&gt;
-&lt;/main&gt;</code></pre>
+&lt;/main&gt;</code></pre></div>
       <p>In the script, <code>likes()</code> reads the signal and <code>setLikes</code> changes it. In the HTML, <code is:raw>{likes}</code> is enough. Next: <a href="/docs/reactivity">reactivity</a> and <a href="/docs/components">components</a>.</p>
     </section>
-  </article>
-</main>
-
-<style>
-  body {
-    margin: 0;
-    font-family: system-ui, -apple-system, sans-serif;
-    color: #1e293b;
-    background: #fff;
-  }
-
-  .docs-page {
-    display: flex;
-    min-height: calc(100vh - 60px);
-    max-width: 1400px;
-    margin: 0 auto;
-  }
-
-  .sidebar {
-    width: 260px;
-    border-right: 1px solid #e2e8f0;
-    padding: 30px;
-    position: sticky;
-    top: 60px;
-    height: calc(100vh - 60px);
-    overflow-y: auto;
-    flex-shrink: 0;
-  }
-
-  .sidebar-header {
-    margin-bottom: 30px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .logo {
-    font-weight: 800;
-    font-size: 1.2rem;
-    color: #0f172a;
-  }
-
-  .version {
-    font-size: 0.75rem;
-    background: #f1f5f9;
-    color: #64748b;
-    padding: 2px 8px;
-    border-radius: 99px;
-    font-weight: 600;
-  }
-
-  .nav-section {
-    margin-bottom: 30px;
-  }
-
-  .nav-section h4 {
-    margin: 0 0 10px;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    color: #64748b;
-    letter-spacing: 0.05em;
-    font-weight: 700;
-  }
-
-  .nav-section a {
-    display: block;
-    padding: 8px 0;
-    color: #475569;
-    text-decoration: none;
-    font-size: 0.95rem;
-    transition: color 0.2s;
-  }
-
-  .nav-section a:hover {
-    color: #7c3aed;
-  }
-
-  .nav-section a.active {
-    color: #7c3aed;
-    font-weight: 600;
-  }
-
-  .content {
-    flex: 1;
-    padding: 60px;
-    max-width: 800px;
-  }
-
-  section {
-    margin-bottom: 60px;
-  }
-
-  h1 {
-    font-size: 2.5rem;
-    font-weight: 800;
-    margin: 0 0 15px;
-    color: #0f172a;
-    line-height: 1.2;
-  }
-
-  h2 {
-    font-size: 1.6rem;
-    margin: 0 0 15px;
-    color: #0f172a;
-  }
-
-  section > p {
-    color: #475569;
-    line-height: 1.7;
-  }
-
-  section a {
-    color: #7c3aed;
-  }
-
-  pre {
-    background: #0f172a;
-    color: #e2e8f0;
-    border-radius: 12px;
-    padding: 20px;
-    overflow-x: auto;
-    line-height: 1.6;
-    font-size: 0.9rem;
-  }
-
-  .lead {
-    font-size: 1.25rem;
-    color: #475569;
-    line-height: 1.6;
-    margin: 0 0 40px;
-  }
-
-  .info-box {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 25px;
-    display: flex;
-    gap: 20px;
-  }
-
-  .info-box.highlight {
-    background: #f5f3ff;
-    border-color: #ddd6fe;
-  }
-
-  .info-icon {
-    font-size: 2rem;
-  }
-
-  .info-box .box-title {
-    margin: 0 0 10px;
-    font-weight: 700;
-    color: #1e293b;
-    font-size: 1.1rem;
-  }
-
-  .info-box p {
-    margin: 0;
-    color: #475569;
-    line-height: 1.6;
-  }
-</style>
+  
+</DocsPage>

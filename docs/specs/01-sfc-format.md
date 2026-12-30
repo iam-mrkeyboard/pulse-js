@@ -1,10 +1,10 @@
 # Specs 01: The `.pulse` single-file component format
 
-**Status** Describes v0.18.0 plus the planned 1.0 additions. **Updated** 2026-12-18. **Tracks** [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25).
+**Status** Describes the code on `master`, plus the planned 1.0 additions. **Updated** 2026-12-30. **Tracks** [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25).
 
 **User story.** I write a component as HTML. I add a `<script>` for state and a `<style>` for its look. Sokudo turns it into fast DOM code without me learning a second template language.
 
-Requirements are numbered `SFC-FR-n`. The *Status* column says whether v0.18.0 meets each one. A gap links to the issue that tracks it. Rendering behavior is in [specs 03](03-rendering-and-hydration.md), styling in [specs 04](04-styling-and-csp.md).
+Requirements are numbered `SFC-FR-n`. The *Status* column says whether the code meets each one, and since which version. A gap links to the issue that tracks it. Rendering behavior is in [specs 03](03-rendering-and-hydration.md), styling in [specs 04](04-styling-and-csp.md).
 
 ## File structure
 
@@ -124,7 +124,7 @@ The script runs once per component instance. The template reads its top-level na
 | A script with `createEffect(() => …)`, `if`, loops and calls at top level | They run in order, and the effect reruns on change | `tests/script.test.ts` |
 | State named `settings`, and locals named like state | Each reads its own value | `tests/script.test.ts`, `tests/scope-fuzz.test.ts` (random code compared with plain JavaScript) |
 | `const { label, variant = 'primary' } = props` with a signal passed in | The default shows, and a new value replaces it | `tests/script.test.ts` |
-| `<List each={rows} key="id">` reordered | Row DOM nodes are moved, not recreated; `{index}` shows the new position | `tests/list.test.ts` (move); index: none yet ([#33](https://github.com/iam-mrkeyboard/pulse-js/issues/33)) |
+| `<List each={rows} key="id">` reordered | Row DOM nodes are moved, not recreated; `{index}` shows the new position | `tests/list.test.ts`, `tests/list-rows.test.ts` |
 | `<Card><p>Hi</p></Card>` with `<slot />` in Card | `<p>Hi</p>` renders inside Card, on the server and after hydration | `direct-code.test.ts` |
 | `<pre>{code}</pre>` and `<code is:raw>{x}</code>` | First interpolates; second shows `{x}` literally | `tests/compiler-v017.test.ts` |
 
