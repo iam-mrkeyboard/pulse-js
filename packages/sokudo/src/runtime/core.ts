@@ -27,6 +27,8 @@ const enum State {
   Check = 1,
   Dirty = 2,
   Disposed = 3,
+  /** A branch of a Show that is not on the page. What is in it waits. */
+  Hidden = 4,
 }
 
 const enum Kind { Memo, Effect, Selector, Row }
@@ -256,9 +258,13 @@ function refresh(node: Computation) {
   if (failed) node.state = State.Failed;
 }
 
-/** Owners first: rerunning one may dispose `node`. An owner that throws must not hold back `node`. */
-function refreshFrom(node: Owner) {
-  if (node.owner) refreshFrom(node.owner);
+/**
+ * Owners first: rerunning one may dispose or hide `node`. An owner that throws must not hold
+ * back `node`. Returns the hidden branch that `node` is in, and then it did not run.
+ */
+function refreshFrom(node: Owner): Owner | null | undefined {
+  const hidden = node.owner && refreshFrom(node.owner);
+  if (hidden || node.state === State.Hidden) return hidden || node;
   if (node.state > State.Clean && (node as Computation).fn) {
     try { refresh(node as Computation); } catch (error) { report(error); }
   }
@@ -278,7 +284,7 @@ function flush() {
         return;
       }
       for (const node of nodes) {
-        if (node.state === State.Check || node.state === State.Dirty) refreshFrom(node);
+        (refreshFrom(node) as Branch | null)?.waiting.push(node);
       }
     }
   } finally {
@@ -383,9 +389,32 @@ export function createRoot<T>(fn: (dispose: () => void) => T): T {
   return runOwned(root, () => fn(() => batch(() => dispose(root))));
 }
 
+/** What a Show renders for one answer. It stays while hidden, with effects that wait to run again. */
+export interface Branch extends Owner { waiting: Computation[] }
+
+/** @internal A branch that is disposed together with the current owner. */
+export function createBranch(): Branch {
+  const branch = createOwner() as Branch;
+  branch.waiting = [];
+  adopt(branch);
+  return branch;
+}
+
+/** @internal Run `fn` in a branch. The current effect decides whether it shows, so that goes first. */
+export function runBranch<T>(branch: Branch, fn: () => T): T {
+  branch.owner = owner;
+  return runOwned(branch, fn);
+}
+
+/** @internal While a branch is hidden, nothing in it runs. Shown again, what changed meanwhile does. */
+export function hideBranch(branch: Branch, hidden: boolean) {
+  branch.state = hidden ? State.Hidden : State.Clean;
+  if (!hidden) for (const node of branch.waiting.splice(0)) queue.push(node);
+}
+
 /**
  * @internal An owner disposed together with the current one. The returned function
- * runs code in it at any time. Show keeps a hidden branch alive this way.
+ * runs code in it at any time.
  */
 export function createScope(): <T>(fn: () => T) => T {
   const scope = createOwner();

@@ -50,9 +50,10 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | --- | --- | --- |
 | RX-FR-20 | Every effect belongs to the owner that was running when it was created: an enclosing effect or a `createRoot`. Disposing or rerunning the owner disposes its children first. | Met (v0.19) |
 | RX-FR-21 | `onCleanup` registers with the current owner, whether an effect or a root, and runs when the owner reruns or is disposed. Called with no owner, it warns in development. | Met |
-| RX-FR-22 | A `<List>` row and a `<Show>` branch are owners. Removing a row or hiding a branch disposes everything created inside it. | Met for List rows, including nested lists. Partial for Show: a branch stops when the Show is disposed (v0.19), but keeps running while hidden, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
+| RX-FR-22 | A `<List>` row and a `<Show>` branch are owners. Removing a row or a `<Show>` disposes everything created inside it. | Met |
 | RX-FR-23 | A disposed effect never runs again, even if it was already queued. | Met |
 | RX-FR-25 | A cleanup that throws is reported and does not stop the others. | Met (v0.19) |
+| RX-FR-26 | Nothing in a `<Show>` branch runs while it is hidden, so its condition protects what is in it: `<Show when={user()}>{user().name}</Show>`. State and what a visitor typed stay. When it shows again, each effect whose values changed runs once. Timers and listeners that a component started itself go on. | Met (v0.20.4), [#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189). Tests: `tests/hidden-content.test.ts`, with 300 random pages |
 | RX-FR-24 | `createSelector` drops a key's subscribers when the reading effect is disposed. | Met |
 
 ### Async (1.0)
@@ -76,7 +77,7 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 
 ## Known gaps
 
-- A hidden Show branch keeps its DOM and keeps running, [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34). Disposing it instead would lose what the user typed inside it, so this needs a decision.
+- Hiding a Show branch does not run its `onCleanup`, so a timer in it goes on, [#154](https://github.com/iam-mrkeyboard/pulse-js/issues/154). Disposing the branch would stop it, and lose what a visitor typed inside, so this needs a decision.
 - Inside a `batch`, a memo that reads `isSelected(key)` shows the old result until the batch ends. `isSelected(key)` itself is current.
 
 Check a change to the scheduler against `bun run core` in [`benchmarks/lab`](../../benchmarks/lab), which compares two versions of the runtime.

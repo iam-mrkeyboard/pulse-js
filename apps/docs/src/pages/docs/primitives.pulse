@@ -134,6 +134,22 @@ function removeItem(id) {
   &lt;AdminPanel /&gt;
 &lt;/Show&gt;</code></pre>
       </div>
+
+      <h3>While It Is Hidden</h3>
+      <p>
+        Nothing in a hidden part runs, so the condition protects what is behind it. Here <code>user().name</code> is only read
+        while there is a user:
+      </p>
+      <div class="code-block">
+        <pre><code is:raw>&lt;Show when={user()} fallback="Signed out"&gt;
+  &lt;p&gt;{user().name}&lt;/p&gt;
+&lt;/Show&gt;</code></pre>
+      </div>
+      <p>
+        The part keeps its state and what a visitor typed in it. When it shows again, it catches up with what changed in the
+        meantime. A timer that a component in it started goes on while it is hidden, and stops when the <code>&lt;Show&gt;</code>
+        itself is removed.
+      </p>
     </section>
 
     <section id="comparison">

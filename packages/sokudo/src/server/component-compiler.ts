@@ -38,16 +38,17 @@ export class ComponentCompiler {
     return parseInt(hex.slice(0, 10), 16).toString(36);
   }
 
-  public async compile(filePath: string, content: string): Promise<string> {
+  /** `wrap` gives the expression to export for the component, which is the function `name`. */
+  public async compile(filePath: string, content: string, wrap?: (name: string) => string): Promise<string> {
     const ast = this.unifiedParser.parse(content, filePath);
     try {
-      return this.generate(filePath, content, ast);
+      return this.generate(filePath, content, ast, wrap);
     } catch (error) {
       throw ast.metadata.locate(error);
     }
   }
 
-  private generate(filePath: string, content: string, ast: ComponentAST): string {
+  private generate(filePath: string, content: string, ast: ComponentAST, wrap?: (name: string) => string): string {
     const baseName = path.basename(filePath, '.pulse').replace(/[^a-zA-Z0-9_$]/g, '_').replace(/^(?=\d)/, '_');
     const script: CompiledScript = ast.script.type === 'valid' ? compileScript(ast.script.code, ast.script.ast)
       : { imports: [], components: [], bindings: new Map(), body: '', runtime: new Set(), functions: new Map() };
@@ -95,13 +96,12 @@ export class ComponentCompiler {
     return `${imports.join('\n')}
 ${codegen.imports()}
 ${codegen.templates.join('')}${delegate}
-function ${name}(props) {
+${wrap ? '' : 'export default '}function ${name}(props) {
   props = props || {};
   const _$h = props._hydrationNode;
 ${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  return ${root.result};
 }
-export default ${name};
-`;
+${wrap ? `export default ${wrap(name)};\n` : ''}`;
   }
 
   private isPage(filePath: string): boolean {

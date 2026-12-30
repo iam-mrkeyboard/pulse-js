@@ -1,4 +1,4 @@
-import { createEffect, createScope, logError } from '../core.js';
+import { createBranch, createEffect, hideBranch, logError, runBranch } from '../core.js';
 
 export type ShowProps = {
   when: () => any;
@@ -27,9 +27,9 @@ export function Show(props: ShowProps) {
     return nodes;
   };
 
-  // Branches stay alive while hidden, so they belong to the Show, not to the effect below
-  // (its rerun would dispose them). They stop when the Show is disposed.
-  const branch = createScope();
+  // A hidden branch keeps its state, and what a visitor typed in it. So both belong to the
+  // Show, not to the effect below: its rerun would dispose them.
+  const branches = [createBranch(), createBranch()];
   /** Where each branch waits while hidden. Its nodes stay together, so a List inside keeps working. */
   const hidden: (DocumentFragment | undefined)[] = [];
   let shown = Branch.None;
@@ -54,7 +54,7 @@ export function Show(props: ShowProps) {
       // The opening comment says which branch the server rendered.
       if (((start as Comment).data === '[1') === !!next) {
         shown = next;
-        if (render) branch(() => render(content()[0]));
+        if (render) runBranch(branches[next], () => render(content()[0]));
         return;
       }
       // The server rendered the other branch: start over.
@@ -65,12 +65,14 @@ export function Show(props: ShowProps) {
     if (shown !== Branch.None) {
       const store = (hidden[shown] ||= document.createDocumentFragment());
       for (const node of content()) store.appendChild(node);
+      hideBranch(branches[shown], true);
     }
     shown = next;
+    hideBranch(branches[next], false);
     let nodes: Node | undefined = hidden[next];
     if (!nodes && render) {
       try {
-        nodes = branch(render);
+        nodes = runBranch(branches[next], render);
       } catch (error) {
         logError('<Show>', error);
         shown = Branch.None; // Try again next time.
