@@ -46,6 +46,12 @@ test('a component that renders itself and ends works, 200 levels deep too', asyn
   fx.cleanup();
 });
 
+test('many components beside each other are not inside each other', async () => {
+  const fx = await buildFixture({ 'src/A.pulse': '<i>{props.n}</i>', 'src/pages/index.pulse': "<script>\n  import A from '../A.pulse';\n  const list = Array.from({ length: 1200 }, (_, i) => i);\n</script>\n<p><List each={list} as=\"x\"><A n={x} /></List></p>" });
+  expect(fx.app().match(/<i>/g)).toHaveLength(1200);
+  fx.cleanup();
+});
+
 test('text that looks like the export of a component stays as it is', async () => {
   const fx = await buildFixture({ 'src/pages/index.pulse': '<pre is:raw>\nexport default function x(props) {\n}\nexport default x;\n</pre>' });
   expect(fx.html()).toContain('export default function x(props) {\n}\nexport default x;\n</pre>');
