@@ -118,6 +118,8 @@ export class HTMLParser {
   private open: string[] = [];
   /** The <html>, <head> and <body> tags of the last parsed text, which are not in the result. */
   pageTags: ParsedNode[] = [];
+  /** Of the last parsed text. */
+  warnings: SourceError[] = [];
 
   parse(html: string): ParsedNode {
     this.input = html.trim();
@@ -125,6 +127,7 @@ export class HTMLParser {
     this.pos = 0;
     this.open = [];
     this.pageTags = [];
+    this.warnings = [];
     return { type: 'element', tag: 'root', children: normalizeChildren(this.parseChildren()) };
   }
 
@@ -254,7 +257,7 @@ export class HTMLParser {
         if (!isExpression(value)) {
           if ((value as string).trim()) classes.push((value as string).trim());
           if (other) continue;
-        } else if (other) this.fail(`<${tag}> has two class={…}. Write one with both in it`, start);
+        } else if (other) this.warnings.push(new SourceError(`<${tag}> has two class={…}, and only the last one is used. Write one with both in it: class={[…, …]}`, this.indent + start));
       }
       attributes.set(name, value);
       bare.delete(name);

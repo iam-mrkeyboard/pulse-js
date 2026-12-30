@@ -1,5 +1,5 @@
 /** A name in a template means what the script imports under it (#190), and both forms of `class` go together (#200). */
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { buildFixture } from './helpers/fixture';
 
 const click = () => document.querySelector('button')!.click();
@@ -71,5 +71,17 @@ test('both forms with the scope of a <style>, also around a component', async ()
 
 test('a mistake in a class is named', async () => {
   expect(page(signal, '<a class="{on}x" class={on()}></a>')).rejects.toThrow('is plain text');
-  expect(page(signal, '<a class={on()} class={!on()}></a>')).rejects.toThrow('has two class={…}. Write one with both in it');
+});
+
+// Until v0.20.3 the last one was used without a word, so an app can have this.
+test('of two class={…} the last one is used, with a warning', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const result = await page(`import Card from '../Card.pulse';\n${signal}`, `<a class={on() ? 1 : 2} class="b" class={on() ? 3 : 4}></a><Card class={on()} class={on() ? 'x' : 'y'} />`, { 'src/Card.pulse': '<i class={props.class}></i>' });
+    expect(result).toEqual({ server: '<a class="3 b"></a><i class="x"></i>', errors: [], before: '<a class="3 b"></a><i class="x"></i>', after: '<a class="4 b"></a><i class="y"></i>' });
+    const said = (tag: string, column: number) => `⚠ <${tag}> has two class={…}, and only the last one is used. Write one with both in it: class={[…, …]} (src/pages/index.pulse:5:${column})`;
+    expect(warn.mock.calls.map(([text]) => text.replace(/\(.*src/, '(src'))).toEqual([said('a', 7), said('Card', 66)]);
+  } finally {
+    warn.mockRestore();
+  }
 });

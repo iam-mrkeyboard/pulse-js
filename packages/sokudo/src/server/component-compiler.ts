@@ -70,7 +70,7 @@ export class ComponentCompiler {
     const { handlers, events, eventsInRanges, styleRules } = compiled;
     this.warnAboutStaleNames(ast, script, compiled);
     this.warnAboutPageTags(ast);
-    for (const warning of compiled.warnings) this.warn(ast.metadata.locate(warning) as Error);
+    for (const warning of [...(ast.template.type === 'valid' ? ast.template.warnings : []), ...compiled.warnings]) this.warn(ast.metadata.locate(warning) as Error);
 
     this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
 

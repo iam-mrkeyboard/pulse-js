@@ -219,9 +219,10 @@ export class TemplateTransformer {
      */
     const serializeText = (node: ParsedNode, scope: Scope, path: number[]): string => {
       for (const child of node.children!) {
-        const tag = child.type === 'text' ? /<([A-Z][\w$]*)/.exec(child.content!)?.[1] : isSlot(child) ? 'slot' : undefined;
-        if (tag && !child.raw && (tag === 'slot' || tag === 'List' || tag === 'Show' || components.includes(tag))) {
-          throw new SourceError(`${tag === 'slot' ? `{${child.content}}` : `<${tag}>`} cannot be in <${node.tag}>, which holds only text. Write the text itself, with {expressions} in it`, child.at ?? node.at);
+        const tag = child.type === 'text' && !child.raw ? /<([A-Z][\w$]*|slot(?=[\s/>]))/.exec(child.content!)?.[1] : undefined;
+        const isPart = tag && (['slot', 'List', 'Show'].includes(tag) || components.includes(tag));
+        if (isPart || isSlot(child)) {
+          throw new SourceError(`${isPart ? `<${tag}>` : `{${child.content}}`} cannot be in <${node.tag}>, which holds only text. Write the text itself, with {expressions} in it`, child.at ?? node.at);
         }
       }
       const parts = withConstants(node.children!, scope);

@@ -100,6 +100,7 @@ export type Reference = {
 // ----------------------------------------------------------------------------
 
 import type { ParsedNode } from '../compiler/html-parser';
+import type { SourceError } from '../compiler/errors';
 
 // ...
 
@@ -111,6 +112,7 @@ export type TemplateAST =
     code: string;
     /** Its <html>, <head> and <body> tags, which are not in `ast`. */
     pageTags: ParsedNode[];
+    warnings: SourceError[];
     components: ComponentUsage[];
     bindings: Binding[];
     events: EventHandler[];
