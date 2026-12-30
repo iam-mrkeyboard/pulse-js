@@ -129,6 +129,25 @@ export class PageBuildError extends Error {
   }
 }
 
+/**
+ * Components inside each other. Deeper than this, they have no end: a browser does not nest
+ * elements further than 512 either. An import alone says nothing: a comment can render its replies.
+ */
+const DEEPEST = 500, open: string[] = [];
+/** The files that go around, once they were found. */
+const endless: string[] = [];
+(globalThis as any).__SOKUDO_COMPONENT__ = (Component: (props: any) => Node, file: string) => Object.defineProperty((props: any) => {
+  if (open.length === DEEPEST && !endless.length) endless.push(...open.slice(open.lastIndexOf(file)), file);
+  // Nothing more, also not beside it: two of them in each component would never finish.
+  if (endless.length) return document.createComment('');
+  open.push(file);
+  try {
+    return Component(props);
+  } finally {
+    open.pop();
+  }
+}, 'name', { value: Component.name });
+
 /** Of all renderers. It is in the names of the modules they import. */
 let renders = 0;
 
@@ -239,7 +258,7 @@ export class SSRRenderer {
         publicPath: this.assets.folder,
         define: { 'process.env.NODE_ENV': JSON.stringify(this.mode) },
         metafile: true,
-        plugins: [sokudoPlugin(this.compiler)],
+        plugins: [sokudoPlugin(this.compiler, (name, file) => `globalThis.__SOKUDO_COMPONENT__(${name}, ${JSON.stringify(path.relative(this.config.root, file))})`)],
       });
     } catch (error) {
       // "Bundle failed", with the reasons inside.
@@ -287,9 +306,11 @@ export class SSRRenderer {
     const g = globalThis as any;
     const prevFlag = g.__SOKUDO_SSR__;
     g.__SOKUDO_SSR__ = true;
+    open.length = endless.length = 0;
     try {
       const holder = document.createElement('div');
       holder.appendChild(withoutLater(() => Component(props)));
+      if (endless.length) throw new PageBuildError([`${endless.join(' → ')}: ${endless.length === 2 ? 'this component renders itself' : 'these components render each other'} without end. Put the inner one in a <Show> or <List> that is empty at some point`]);
       writeFields(holder);
       rules.push(...this.extractInlineStyles(holder));
       page.html = holder.innerHTML;
