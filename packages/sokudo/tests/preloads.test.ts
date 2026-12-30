@@ -26,7 +26,7 @@ test('the preloads are the entry and everything it imports, each once', () => {
     expect(fx.html(page)).toContain(`<script type="module" src="${urls[0]}">`);
     expect(urls.length).toBeGreaterThan(1);
     expect(new Set(urls).size).toBe(urls.length);
-    const imported = urls.flatMap((url) => [...code(url).matchAll(/(?:from|import)\s*"\.\/([^"]+)"/g)].map((m) => '/assets/' + m[1]));
+    const imported = urls.flatMap((url) => [...code(url).matchAll(/(?:from|import)\s*"(\/assets\/[^"]+)"/g)].map((m) => m[1]));
     expect(new Set(imported)).toEqual(new Set(urls.slice(1)));
   }
 });

@@ -6,6 +6,7 @@ import { addresses, listen, refusal, refused } from '../server/hosts';
 import { title } from '../terminal';
 import { UsageError } from './args';
 import { fileFor } from '../server/public-files';
+import { copiedFiles } from '../bundler/out-dir';
 
 /** Policy the build recorded for a page URL (optimization.inlineCSS), so preview behaves like the host. */
 export function pageCsp(manifest: { pages?: { path: string; csp?: string }[] }, pathname: string): Record<string, string> {
@@ -15,16 +16,17 @@ export function pageCsp(manifest: { pages?: { path: string; csp?: string }[] }, 
   return csp ? { 'Content-Security-Policy': csp } : {};
 }
 
-/** A file of the build, compressed if the browser takes it, with the headers a good host sends. */
-export function previewResponse(outDir: string, manifest: Parameters<typeof pageCsp>[0], req: Request): Response {
+/** A file of the build, compressed if the browser takes it, with the headers a good host sends. `copied` are the files from public/. */
+export function previewResponse(outDir: string, manifest: Parameters<typeof pageCsp>[0], req: Request, copied: string[] = []): Response {
   const { pathname } = new URL(req.url);
   const file = fileFor(outDir, pathname);
   if (!file) return new Response('404 Not Found', { status: 404 });
 
+  const name = path.relative(outDir, file).split(path.sep).join('/');
   const headers: Record<string, string> = {
     'Content-Type': getContentType(file),
     // Only a name with a hash in it always means the same content.
-    'Cache-Control': isHashed(path.relative(outDir, file)) ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': isHashed(name) && !copied.includes(name) ? 'public, max-age=31536000, immutable' : 'no-cache',
     ...pageCsp(manifest, pathname),
   };
   const accepted = req.headers.get('accept-encoding') ?? '';
@@ -39,7 +41,7 @@ export function previewResponse(outDir: string, manifest: Parameters<typeof page
   return new Response(Bun.file(sent), { headers });
 }
 
-const isHashed = (file: string) => /^assets[\\/].*-[a-z0-9]{8}\.(js|css)(\.map)?$/.test(file);
+const isHashed = (name: string) => /^assets\/.*-[a-z0-9]{8}\.\w+(\.map)?$/.test(name);
 
 export async function previewCommand(config: SokudoConfig, exactPort: boolean): Promise<void> {
   const outDir = path.resolve(config.root, config.outDir);
@@ -48,11 +50,11 @@ export async function previewCommand(config: SokudoConfig, exactPort: boolean): 
   if (!fs.existsSync(manifestFile)) throw new UsageError('There is no build yet. Run sokudo build first.');
   const manifest: Parameters<typeof pageCsp>[0] = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 
-  const { host } = config.devServer;
+  const { host } = config.devServer, copied = copiedFiles(outDir);
   const server = await listen({
     fetch: (req) => {
       const reason = refusal(req, config.devServer);
-      return reason ? refused(reason) : previewResponse(outDir, manifest, req);
+      return reason ? refused(reason) : previewResponse(outDir, manifest, req, copied);
     },
   }, host ?? 'localhost', config.devServer.port, exactPort);
 

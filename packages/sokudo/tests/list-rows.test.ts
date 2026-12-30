@@ -170,7 +170,7 @@ test('development checks are not in production files (#36)', async () => {
     seen.add(file);
     const text = await Bun.file(file).text();
     code += text;
-    for (const [, next] of text.matchAll(/from\s*"(\.\/[^"]+)"/g)) await read(new URL(next, 'file://' + file).pathname);
+    for (const [, next] of text.matchAll(/from\s*"(\/assets\/[^"]+)"/g)) await read(fx.dist + next);
   };
   await read(fx.dist + src);
   expect(code).toContain('list-error');

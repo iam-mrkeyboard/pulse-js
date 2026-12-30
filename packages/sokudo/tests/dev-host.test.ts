@@ -64,8 +64,8 @@ test('files a page imports arrive as JavaScript the browser can load (#52)', asy
   expect(format[2]).not.toContain(': number');
   expect(await get('/__modules/src/lib/format')).toEqual(format);
   expect(await status('/__modules/src/lib/set.up')).toBe(200);
-  expect(await get('/__modules/src/lib/site.json')).toEqual([200, 'application/javascript', 'export default { "title": "json" };']);
-  expect(await get('/__modules/package.json')).toEqual([200, 'application/javascript', 'export default { "name": "root" };']);
+  expect(await get('/__modules/src/lib/site.json')).toEqual([200, 'application/javascript', expect.stringContaining('{title:"json"}')]);
+  expect(await get('/__modules/package.json')).toEqual([200, 'application/javascript', expect.stringContaining('{name:"root"}')]);
   expect((await get('/__modules/src/a%20b.js'))[2]).toContain('const a = 1');
 });
 

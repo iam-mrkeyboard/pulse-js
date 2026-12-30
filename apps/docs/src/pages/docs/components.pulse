@@ -10,6 +10,7 @@
     <nav>
       <a href="/docs/components" class="active">Overview</a>
       <a href="/docs/components#creating">Creating</a>
+      <a href="/docs/components#files">Importing Files</a>
       <a href="/docs/components#props">Props</a>
       <a href="/docs/components#composition">Composition</a>
       <a href="/docs/components#braces">Literal Braces</a>
@@ -78,6 +79,33 @@
         For shorter imports, add an alias to <code>tsconfig.json</code>: with <code>"paths": &#123; "@/*": ["./src/*"] &#125;</code>
         in <code>compilerOptions</code>, <code>@/components/Card.pulse</code> works from every file.
       </p>
+    </section>
+
+    <section id="files">
+      <h2>Importing Files</h2>
+      <p>A script can import more than components: other code, npm packages, images, text and data. It works the same in <code>sokudo dev</code> and in a build.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Every kind of import</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  import dayjs from 'dayjs';                    // an npm package
+  import { price } from '../lib/price';         // price.ts or price.js
+  import logo from '../images/logo.png';        // the URL of the image
+  import terms from '../terms.txt';             // the text
+  import { title } from '../site.json';         // data: .json, .toml or .yaml
+  import '../styles.css';                       // styles for the whole page
+&lt;/script&gt;
+
+&lt;img src={logo} alt={title} /&gt;</code></pre>
+      </div>
+      <p>
+        A build copies an imported image to <code>assets/</code> with a hash in its name, so browsers can keep it and still get a new version.
+        SVG files, fonts, video and other files work in the same way. For the text of such a file, say so:
+        <code>import icon from '../icon.svg' with &#123; type: 'text' &#125;</code>.
+      </p>
+      <p>Files that no code imports go in <code>public/</code>. They keep their name: <code>public/robots.txt</code> is <code>/robots.txt</code>.</p>
     </section>
 
     <section id="props">

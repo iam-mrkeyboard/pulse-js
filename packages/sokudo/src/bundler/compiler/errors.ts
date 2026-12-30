@@ -102,18 +102,6 @@ export class CompilationError extends Error {
   }
 }
 
-export class EmptyComponentError extends CompilationError {
-  constructor(file: string) {
-    super({
-      message: 'Component file is empty',
-      code: 'EMPTY_FILE',
-      title: 'Empty Component',
-      file,
-      suggestion: 'Add a template to your component. Example: <div>Hello</div>'
-    });
-  }
-}
-
 export class InvalidStructureError extends CompilationError {
   constructor(options: { file: string; suggestion: string; example: string }) {
     super({

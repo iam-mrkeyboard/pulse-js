@@ -1,7 +1,7 @@
 import { UnifiedParser } from './unified-parser';
 import { ComponentValidator } from './validator';
 import type { ComponentAST } from '../types/ast';
-import { Result, Ok, Err, CompilationError, EmptyComponentError, InvalidStructureError, ParseError, ForbiddenPatternError, ValidationWarning } from './errors';
+import { Result, Ok, Err, CompilationError, InvalidStructureError, ParseError, ForbiddenPatternError, ValidationWarning } from './errors';
 
 type CompiledCode = { code: string; map: any; warnings: ValidationWarning[] };
 
@@ -33,13 +33,10 @@ export class SafeCompiler {
     const context = new CompilationContext(filePath);
 
     try {
-      // 1. Basic Validation (String level)
-      this.validate(source, context);
-
-      // 2. Parse with Unified Parser
+      // 1. Parse with Unified Parser
       const ast = this.parseWithRecovery(source, context);
 
-      // 3. AST Validation
+      // 2. AST Validation
       const validationResult = this.validator.validate(ast);
       if (validationResult.isErr()) {
         // Propagate validation error
@@ -47,22 +44,16 @@ export class SafeCompiler {
         return new Err(this.enrichError(validationResult.error, context, source));
       }
 
-      // 4. Transform (Delegate to legacy or new)
+      // 3. Transform (Delegate to legacy or new)
       // Note: Legacy compiler currently recompiles from source. 
       // In later phases we will pass AST.
       const transformed = await this.transformSafe(ast, source, filePath, context);
 
-      // 5. Emit
+      // 4. Emit
       return new Ok(this.emit(transformed, context));
 
     } catch (error: any) {
       return new Err(this.enrichError(error, context, source));
-    }
-  }
-
-  private validate(source: string, ctx: CompilationContext): void {
-    if (!source || !source.trim()) {
-      throw new EmptyComponentError(ctx.filePath);
     }
   }
 

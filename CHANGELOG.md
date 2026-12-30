@@ -10,6 +10,12 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **Images and other files can be imported** ([#193](https://github.com/iam-mrkeyboard/pulse-js/issues/193)). `import logo from '../logo.png'` stopped the build with `Unexpected �` or `Unexpected <`, or gave an address that did not exist. It now gives `/assets/logo-<hash>.png`, which works on every page. Any file that is not code or data works in this way: SVG, fonts, video, PDF. For the text of a file, write `import svg from '../icon.svg' with { type: 'text' }`.
+- **`sokudo dev` accepts every import that a build accepts** ([#194](https://github.com/iam-mrkeyboard/pulse-js/issues/194)). A page that imported a text, TOML or YAML file, an image, or a `.pulse` file that is still empty showed its HTML and then did not react to anything. Names from data (`import { title } from './site.json'`) and `with { type: 'json' }` work there now too. Saving such a file reloads the page.
+- **`sokudo preview` lets the browser keep images and fonts** that have a hash in their name, as it already did for scripts and stylesheets.
+
 ## [0.20.3] - 2026-12-29
 
 npm packages, CSS files and `tsconfig.json` aliases can now be imported in `sokudo dev` and in a build. Nothing to change when you upgrade.

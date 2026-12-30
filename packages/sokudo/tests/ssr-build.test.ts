@@ -269,7 +269,7 @@ describe('production build: sourcemap: true', () => {
     expect(js.length).toBeGreaterThan(0);
     for (const f of js) {
       const code = fs.readFileSync(path.join(dir, f), 'utf8');
-      expect(code).toContain(`//# sourceMappingURL=${f}.map`);
+      expect(code).toContain(`//# sourceMappingURL=/assets/${f}.map`);
       const map = JSON.parse(fs.readFileSync(path.join(dir, `${f}.map`), 'utf8'));
       expect(map.version).toBe(3);
       expect(map.sources.length).toBeGreaterThan(0);

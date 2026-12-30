@@ -20,8 +20,9 @@ export class FileWatcher {
   watch(
     dir: string,
     options: {
-      extensions?: string[];
-      /** Whether to leave out a file. Its path is relative to `dir`. */
+      /** Whether to report a file, by its path relative to `dir`. */
+      wanted?: (file: string) => boolean;
+      /** Whether to leave out a file, in the same way. */
       ignored?: (file: string) => boolean;
       recursive?: boolean;
     },
@@ -38,13 +39,7 @@ export class FileWatcher {
 
           if (options.ignored?.(filename)) return;
 
-          // Check extension
-          if (options.extensions?.length) {
-            const ext = path.extname(fullPath);
-            if (!options.extensions.includes(ext)) {
-              return;
-            }
-          }
+          if (options.wanted?.(filename) === false) return;
 
           // Debounce multiple events for the same file
           this.debounce(fullPath, () => {
