@@ -95,11 +95,12 @@ export class ComponentCompiler {
     return `${imports.join('\n')}
 ${codegen.imports()}
 ${codegen.templates.join('')}${delegate}
-export default function ${name}(props) {
+function ${name}(props) {
   props = props || {};
   const _$h = props._hydrationNode;
 ${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  return ${root.result};
 }
+export default ${name};
 `;
   }
 

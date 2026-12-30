@@ -8,7 +8,7 @@ import pc from 'picocolors';
 import type { SokudoConfig } from '../bundler/types';
 import { noPages } from '../bundler/out-dir';
 import { HMRManager } from './hmr';
-import { SSRRenderer, type Assets, type RenderedPage } from './ssr';
+import { PageBuildError, SSRRenderer, type Assets, type RenderedPage } from './ssr';
 import { ErrorOverlay, OVERLAY_CLIENT_JS, type DevError } from './error-overlay';
 import { FileWatcher } from './file-watcher';
 
@@ -172,6 +172,8 @@ export class DevServer {
     this.spinner.show(`Rendering ${url}`);
     try {
       const page = await this.ssr.renderPage(file);
+      // The browser cannot show it either. After another error it may: the page can need a real browser.
+      if (page.error instanceof PageBuildError) throw page.error;
       if (page.error) logError(url, page.error);
       else logEvent(url, `rendered in ${formatTime(performance.now() - since)}`);
       return page;
