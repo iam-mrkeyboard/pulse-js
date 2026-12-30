@@ -18,6 +18,12 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 - An element inside braces, as in `{open && <b>…</b>}`, still stops the build, and the message now says how to write it.
 
+### Fixed
+
+- **`style="…" style={…}` keeps both** ([#225](https://github.com/iam-mrkeyboard/pulse-js/issues/225)), as `class` does. The first one was dropped. What `style={…}` sets goes first.
+- **An attribute that is written twice gives a warning.** Only the last one is used, as before.
+- **`<Show fallback="A &amp; B">` shows "A & B"** ([#224](https://github.com/iam-mrkeyboard/pulse-js/issues/224)). It showed `A &amp; B`.
+
 ## [0.20.4] - 2026-12-30
 
 Twenty issues: images can be imported, styles and classes can be objects, mistakes say where they are, and the docs match the release. Nothing in your code has to change when you upgrade.

@@ -1,5 +1,7 @@
-/** A name in a template means what the script imports under it (#190), and both forms of `class` go together (#200). */
+/** A name in a template means what the script imports under it (#190), and nothing written twice is lost without a word (#200, #225). */
 import { expect, spyOn, test } from 'bun:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import { buildFixture } from './helpers/fixture';
 
 const click = () => document.querySelector('button')!.click();
@@ -84,4 +86,45 @@ test('of two class={…} the last one is used, with a warning', async () => {
   } finally {
     warn.mockRestore();
   }
+});
+
+test('style="…" and style={…} go together, and what is set by the second wins (#225)', async () => {
+  const styles = () => [...document.querySelectorAll<HTMLElement>('main p')].map((p) => [/ps-\w+/.test(p.className), p.style.cssText.replace(/[ ;]/g, '')]);
+  const fx = await buildFixture({ 'src/pages/index.pulse': `<script>${signal}</script>
+<main><p style="color: green; gap: 1px" style={{ color: on() ? 'red' : null }}>1</p><p style={on() ? 'top: 1px' : ''} style="color: &quot;x&quot;">2</p><svg><g style="fill: red" style="r: 2px" style={{ opacity: on() ? 1 : 0 }}></g></svg><button onClick={() => setOn(!on())}>b</button></main>` });
+  try {
+    const assets = path.join(fx.root, 'dist/assets'), css = fs.readFileSync(path.join(assets, fs.readdirSync(assets).find((name) => name.endsWith('.css'))!), 'utf8');
+    // Every fixed style is a rule before those that style={…} gave when the page was built.
+    const rules = [...css.matchAll(/\.(p[sd])-\w+[^{]*\{([^}]*)\}/g)].map((m) => `${m[1]} ${m[2].replaceAll(' ', '')}`);
+    expect(rules).toEqual(['ps color:green;gap:1px', 'ps color:"x"', 'ps fill:red;r:2px', 'pd color:red', 'pd top:1px', 'pd opacity:1']);
+    expect((await fx.hydrate()).errors).toEqual([]);
+    expect(styles()).toEqual([[true, 'color:red'], [true, 'top:1px']]);
+    click();
+    expect(styles()).toEqual([[true, ''], [true, '']]);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('anything else that is written twice gives a warning, with its place', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const result = await page(`import Card from '../Card.pulse';\n${signal}`, '<a id="x" id="y" constructor="z" hidden hidden style="top: 1px" style="left: 1px"></a><b style={on() ? "top: 1px" : ""} style={{ left: "1px" }}></b><Card style="a" style={on()} />', { 'src/Card.pulse': '<i>{typeof props.style}</i>' });
+    expect(result.server).toMatch(/^<a class="ps-\w+" id="y" constructor="z" hidden=""><\/a><b class="pd-\w+"><\/b><i>boolean<\/i>$/);
+    expect(warn.mock.calls.map(([text]) => text.replace(/\(.*src/, '(src'))).toEqual([
+      '⚠ <a> has id twice, and only the last one is used. Leave one out (src/pages/index.pulse:5:7)',
+      '⚠ <a> has hidden twice, and only the last one is used. Leave one out (src/pages/index.pulse:5:7)',
+      '⚠ <b> has two style={…}, and only the last one is used. Write one with both in it: style={{ ...a, ...b }} (src/pages/index.pulse:5:93)',
+      '⚠ <Card> has style twice, and only the last one is used. Leave one out (src/pages/index.pulse:5:155)',
+    ]);
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test('a fallback has the characters that its references name (#224)', async () => {
+  const text = (html: string) => html.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  const result = await page(signal, '<Show when={!on()} fallback="A &amp; B &mdash; &quot;hi&quot; &lt;b&gt; &amp;amp;">in</Show>');
+  expect(text(result.server)).toBe('A & B — "hi" <b> &amp;');
+  expect([result.errors, text(result.before), result.after]).toEqual([[], text(result.server), 'in']);
 });

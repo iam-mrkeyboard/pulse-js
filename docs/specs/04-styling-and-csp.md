@@ -41,7 +41,7 @@ Lightning CSS reads the CSS, so all of CSS works, including nesting. Rules to kn
 | --- | --- | --- |
 | ST-FR-20 | A static `style="…"` attribute compiles to a generated class (`ps-<hash>`) in the page stylesheet, merged with the element's own classes. | Met (v0.18) |
 | ST-FR-21 | A static inline style has the same priority in development and production, and that of an inline style: it wins from other rules, and gives way to `!important`, animations and styles set by a script. | Met (v0.20). The rule counts as three ids (`:not(#_#_#_)`). Selectors such as `[style]` do not see it. |
-| ST-FR-22 | A bound `style={…}` is applied through `style.cssText`, which CSP allows. A style rendered on the server becomes a `pd-<hash>` class that the binding removes when it first runs. | Met (v0.18) |
+| ST-FR-22 | A bound `style={…}` is applied through `style.cssText`, which CSP allows. Next to a static `style="…"` on the same element, both apply, and the bound one wins. A style rendered on the server becomes a `pd-<hash>` class that the binding removes when it first runs. | Met (v0.18) |
 | ST-FR-23 | `style` and `class` given to a component reach it as props, and it puts them where it wants (`class={props.class}`). The rules of the component that gave the class apply there. | Met (v0.20) |
 | ST-FR-24 | `class={…}` and `style={…}` accept objects. | Met (v0.20.4), [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70). Tests: `tests/style-class-values.test.ts` |
 
