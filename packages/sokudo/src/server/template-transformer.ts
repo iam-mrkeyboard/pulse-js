@@ -41,7 +41,8 @@ export class TemplateTransformer {
     let eventsInRanges = false;
     /** Rules for the classes that static `style` attributes become. A strict style-src CSP allows no attributes. */
     const styleRules: string[] = [];
-    let misplaced = '';
+    /** The first thing that a browser would move or drop. */
+    let misplaced: SourceError | undefined;
 
     /** Runtime functions the template calls. */
     const runtime = new Set<string>();
@@ -165,7 +166,7 @@ export class TemplateTransformer {
         const text = child.type === 'expression' ? constantText(child.content!) : null;
         const node = text === null ? child : { type: 'text' as const, content: text };
         const parent = scope.ancestors[scope.ancestors.length - 1];
-        if (text?.trim() && rejectsText(parent)) misplaced ||= `{${child.content}} cannot be directly in <${parent}>`;
+        if (text?.trim() && rejectsText(parent)) misplaced ||= new SourceError(`{${child.content}} cannot be directly in <${parent}>`, child.at);
         const last = out[out.length - 1];
         if (node.type === 'text' && last?.type === 'text') out[out.length - 1] = { type: 'text', content: (last.content || '') + (node.content || '') };
         else out.push(node);
@@ -240,7 +241,7 @@ export class TemplateTransformer {
           return RANGE;
         }
         const parent = scope.ancestors[scope.ancestors.length - 1];
-        if (rejectsText(parent)) misplaced ||= `{${content.trim()}} cannot be directly in <${parent}>`;
+        if (rejectsText(parent)) misplaced ||= new SourceError(`{${content.trim()}} cannot be directly in <${parent}>`, node.at);
         scope.ops.push({ type: 'text', path, code: textCode(node, scope) });
         // A space keeps a text node in the parsed markup for the binding to write to.
         return ' ';
@@ -324,7 +325,7 @@ export class TemplateTransformer {
       const ns = tagName === 'svg' || tagName === 'math' ? tagName : scope.ns;
       const parent = misplacedIn(tagName, scope.ancestors);
       if (parent) {
-        misplaced ||= `<${tagName}> cannot be inside <${parent}>`;
+        misplaced ||= new SourceError(`<${tagName}> cannot be inside <${parent}>`, node.at);
       }
       let attrs = '';
       // After its options, which can have a value of their own.
@@ -395,10 +396,13 @@ export class TemplateTransformer {
     const children = templateNode.children || [];
     const root: Unit = { html: '', ops: [], root: 'range', ns: namespaceOf(children) };
     fill(root, children, { ops: root.ops, rows: [], nested: false, ns: root.ns, ancestors: [] });
-    if (misplaced && root.ops.length) {
-      throw new Error(`Sokudo Error: ${misplaced}. Browsers move or drop it, so the page would not match this component.`);
+    if (misplaced) {
+      const message = `${misplaced.message}. Browsers move or drop it`;
+      // Without anything to fill in, the page only looks different.
+      if (root.ops.length) throw new SourceError(`${message}, so the page would not match this component`, misplaced.at);
+      misplaced = new SourceError(message, misplaced.at);
     }
-    return { ...root, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed };
+    return { ...root, misplaced, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed };
   }
 }
 
@@ -459,6 +463,8 @@ export interface TransformedTemplate extends Unit {
   handlerNames: Set<string>;
   /** Plain variables that a handler itself changes, with the place. */
   changed: Map<string, number>;
+  /** Markup that a browser rearranges, in a template with nothing to fill in. */
+  misplaced?: SourceError;
 }
 
 interface Scope {

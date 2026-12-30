@@ -3,6 +3,7 @@
 // Unified Error System
 // ============================================================================
 
+import fs from 'node:fs';
 import path from 'node:path';
 
 // ----------------------------------------------------------------------------
@@ -242,5 +243,38 @@ export function locateError(error: unknown, file: string, source: string, offset
   const location = { line: before.length, column: before[before.length - 1].length + 1 };
   return new CompilationError({
     message: `${error.message} (${shown}:${location.line}:${location.column})`, code: 'COMPILE_ERROR', file, originalError: error, source, location,
+  });
+}
+
+/** Where a file has `text` for the first time. */
+export function findLine(file: string, text: string): { line: number; column: number } | undefined {
+  const lines = fs.readFileSync(file, 'utf8').split('\n'), i = lines.findIndex((line) => line.includes(text));
+  return i < 0 ? undefined : { line: i + 1, column: lines[i].indexOf(text) + 1 };
+}
+
+/** What Bun found while it bundled. */
+interface BunProblem {
+  message: string;
+  position?: { file: string; line: number; column: number; lineText: string } | null;
+}
+
+/**
+ * The reasons why Bun.build failed, with the file, line and column where Bun has them. In a component
+ * it names a place in the compiled code, so the text of that line is looked up in the source.
+ */
+export function bundleProblems(problems: BunProblem[], root: string): { file?: string; message: string }[] {
+  return problems.map(({ message, position }) => {
+    // Our own errors have their place in the message.
+    const own = / \((.+?):\d+:\d+\)$/.exec(message)?.[1];
+    if (!position?.file || !fs.existsSync(position.file)) return { file: own, message };
+    const file = path.relative(root, position.file), text = position.lineText.trim();
+    let { line, column } = position;
+    if (file.endsWith('.pulse')) {
+      const found = text ? findLine(position.file, text) : undefined;
+      if (!found) return { file, message };
+      column += found.column - 1 - position.lineText.indexOf(text);
+      line = found.line;
+    }
+    return { file, message: `${message} (${file}:${line}:${column})` };
   });
 }

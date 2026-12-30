@@ -17,6 +17,7 @@ import type {
 
 import { PropsAnalyzer } from './compiler/props-analyzer';
 import { splitSections } from './compiler/sections';
+import { findLine } from './compiler/errors';
 import { resolveFile } from '../server/packages';
 
 /** Reactive / client-only APIs: calling any of them means the component must hydrate. */
@@ -272,9 +273,7 @@ export class DependencyAnalyzer {
           }
         },
       });
-    } catch (e) {
-      console.warn('Failed to parse imports with AST:', e);
-    }
+    } catch { /* The compiler reads the script next, and says what is wrong and where. */ }
 
     return imports;
   }
@@ -371,9 +370,7 @@ export class DependencyAnalyzer {
           }
         },
       });
-    } catch (e) {
-      console.warn('Failed to parse component AST', e);
-    }
+    } catch { /* As above. */ }
 
     return info;
   }
@@ -404,7 +401,8 @@ export class DependencyAnalyzer {
     const file = /^\.\.?\//.test(source) ? path.resolve(folder, source) : resolveFile(source, folder, root);
     if (!isComponent) return file?.endsWith('.pulse') ? file : undefined;
     if (file && existsSync(file)) return file;
-    throw Object.assign(new Error(`there is no ${source}`), { file: path.relative(root, from) });
+    const name = path.relative(root, from), at = findLine(from, source);
+    throw Object.assign(new Error(`there is no ${source}${at ? ` (${name}:${at.line}:${at.column})` : ''}`), { file: name });
   }
 
   private generateId(filePath: string): string {

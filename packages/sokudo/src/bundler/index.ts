@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { DependencyAnalyzer } from './dependency-analyzer';
 import { ComponentCompiler as ServerComponentCompiler } from '../server/component-compiler';
 import { PageBuildError, SSRRenderer, type RenderedPage } from '../server/ssr';
+import { bundleProblems } from './compiler/errors';
 import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
 import { sokudoPlugin } from '../server/sokudo-plugin';
@@ -216,8 +217,9 @@ export class SokudoBundler {
       };
     } catch (error: any) {
       // Bun.build reports "Bundle failed" and has the reasons inside.
-      const reasons = error instanceof AggregateError && error.errors.length ? error.errors : [error];
-      for (const { file = 'build', message, stack } of reasons) errors.push({ file, message, stack });
+      if (error instanceof AggregateError && error.errors.length) {
+        for (const { file = 'build', message } of bundleProblems(error.errors, this.ctx.config.root)) errors.push({ file, message });
+      } else errors.push({ file: error.file ?? 'build', message: error.message, stack: error.stack });
 
       return {
         success: false,
