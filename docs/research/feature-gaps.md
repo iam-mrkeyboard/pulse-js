@@ -1,13 +1,13 @@
 # Feature gap matrix
 
-**Updated** 2026-12-19. Rival columns describe what each framework (with its usual meta-framework: SvelteKit, SolidStart or Solid Router) offers out of the box. ✅ built in, ◐ partial or experimental, ❌ missing.
+**Updated** 2026-12-30. Rival columns describe what each framework (with its usual meta-framework: SvelteKit, SolidStart or Solid Router) offers out of the box. ✅ built in, ◐ partial or experimental, ❌ missing.
 
 ## Matrix
 
-| Feature | Sokudo 0.18 | Solid 2 | Svelte 5 | Astro 7 | Sokudo issue |
+| Feature | Sokudo 0.20.4 | Solid 2 | Svelte 5 | Astro 7 | Sokudo issue |
 | --- | --- | --- | --- | --- | --- |
 | Fine-grained reactivity | ✅ | ✅ | ✅ | via island framework | — |
-| Correct reactive core (ownership, glitch-free, error isolation) | ✅ (unreleased) | ✅ | ✅ | — | [Decision 0015](../decisions/0015-reactive-core.md); hidden Show branches: [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
+| Correct reactive core (ownership, glitch-free, error isolation) | ✅ | ✅ | ✅ | — | [Decision 0015](../decisions/0015-reactive-core.md); hidden Show branches: [#34](https://github.com/iam-mrkeyboard/pulse-js/issues/34) |
 | TypeScript in components | ❌ | ✅ | ✅ | ✅ | [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 | Two-way binding | ◐ (signals, value and checked only) | ❌ by design | ✅ | — | [#92](https://github.com/iam-mrkeyboard/pulse-js/issues/92) |
 | Deep reactive stores | ❌ | ✅ | ✅ (`$state` proxies) | — | None yet |
@@ -24,7 +24,7 @@
 | Strict CSP with no configuration | ✅ production | ❌ | ❌ (configurable) | ❌ (configurable) | Development: [ST-FR-32](../specs/04-styling-and-csp.md#csp-guarantees) |
 | Request-time rendering, deploy adapters | ❌ | ✅ | ✅ | ✅ | After 1.0 |
 | Sitemap, SEO checks | ❌ | ❌ | ❌ | ◐ (integration) | None yet ([SEO](seo-and-loading.md)) |
-| Published on npm | ❌ | ✅ | ✅ | ✅ | [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49), [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50) |
+| Published on npm | ✅ | ✅ | ✅ | ✅ | [#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49), [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50) |
 | Editor support | ◐ | ✅ | ✅ | ✅ | [#55](https://github.com/iam-mrkeyboard/pulse-js/issues/55), [#59](https://github.com/iam-mrkeyboard/pulse-js/issues/59) |
 | Works without Vite | ✅ | ❌ | ❌ | ❌ | — |
 
@@ -32,15 +32,12 @@
 
 The gaps a new user hits in the first hour, in the order they hit them:
 
-1. **Can't install it.** The package is not on npm ([#49](https://github.com/iam-mrkeyboard/pulse-js/issues/49), [#50](https://github.com/iam-mrkeyboard/pulse-js/issues/50)).
-2. **TypeScript fails the build** as soon as a type annotation is added ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)).
-3. **Can't set a page title** ([#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41)).
-4. **Every edit reloads the page** and loses state ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)).
-5. **Silent failures:** `bind:` on a non-signal is ignored ([#92](https://github.com/iam-mrkeyboard/pulse-js/issues/92)), and statements in a script are dropped ([#51](https://github.com/iam-mrkeyboard/pulse-js/issues/51)).
-6. **No `/blog/[slug]`** ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)).
-7. **Claims that don't hold:** the README promises islands ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)).
+1. **TypeScript fails the build** as soon as a type annotation is added ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)).
+2. **Can't set a page title** ([#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41)).
+3. **Every edit reloads the page** and loses state ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)).
+4. **No `/blog/[slug]`** ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)).
 
-Items 1–5 are in v0.19–v0.21 on the [roadmap](../roadmap.md). Items 3 and 6 are in v0.22.
+Items 1 and 3 are in v0.21 on the [roadmap](../roadmap.md), and items 2 and 4 in v0.22. Three gaps that were here are closed: the packages are on npm since v0.20, `bind:` and dropped statements give an error since v0.19, and the README no longer promises islands.
 
 ## What Sokudo has that rivals lack
 

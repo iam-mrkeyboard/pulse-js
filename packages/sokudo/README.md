@@ -1,12 +1,17 @@
-# sokudo
+# Sokudo
 
-The Sokudo framework package: fine-grained signals, a `.pulse` single-file-component
-compiler, server rendering with in-place hydration, a Bun dev server that reloads on change, and a
-production build that ships **zero JavaScript for pages without reactive code**.
+**A web framework that sends HTML, and only the JavaScript a page needs.** Components compile to direct DOM updates, without a virtual DOM.
 
-> Pre-1.0: a minor release may break APIs, with a migration note in the
-> [CHANGELOG](https://github.com/iam-mrkeyboard/pulse-js/blob/master/CHANGELOG.md).
-> [Engineering docs](https://github.com/iam-mrkeyboard/pulse-js/blob/master/docs/README.md).
+[![npm version](https://img.shields.io/npm/v/sokudo?color=6b46c1&label=npm)](https://www.npmjs.com/package/sokudo)
+[![CI](https://github.com/iam-mrkeyboard/pulse-js/actions/workflows/ci.yml/badge.svg)](https://github.com/iam-mrkeyboard/pulse-js/actions/workflows/ci.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-green)](https://github.com/iam-mrkeyboard/pulse-js/blob/master/LICENSE)
+
+[Overview](https://github.com/iam-mrkeyboard/pulse-js#readme) ·
+[Changelog](https://github.com/iam-mrkeyboard/pulse-js/blob/master/CHANGELOG.md) ·
+[Roadmap](https://github.com/iam-mrkeyboard/pulse-js/blob/master/docs/roadmap.md) ·
+[Issues](https://github.com/iam-mrkeyboard/pulse-js/issues)
+
+Sokudo is before 1.0. A minor release can change how something works, always with a migration note in the changelog.
 
 ## Install
 
@@ -20,13 +25,28 @@ bun run dev
 
 To add it to a project you have: `bun add sokudo`.
 
-## CLI
+## A component
+
+```html
+<script>
+  const [count, setCount] = createSignal(0);
+</script>
+
+<button onClick={() => setCount(count() + 1)}>Clicked {count} times</button>
+
+<style>
+  button { padding: 0.5rem 1rem; }
+</style>
+```
+
+## Commands
 
 ```bash
 sokudo dev       # dev server on port 3000; CSS edits apply live, other edits reload the page
 sokudo build     # SSR every page, bundle client JS only where needed
 sokudo preview   # serve dist/
 sokudo analyze   # the size of each built page and its JavaScript
+sokudo clean     # delete the built site
 ```
 
 `dev` and `preview` listen on `localhost`. Add `--host` to open them to your network, for
