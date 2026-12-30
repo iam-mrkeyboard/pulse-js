@@ -3,7 +3,7 @@
 // Extracted from dev-server.ts - Template transformation and SSR logic
 // ============================================================================
 
-import { isExpression, type ParsedNode } from '../bundler/compiler/html-parser';
+import { holdsOnlyText, isExpression, type ParsedNode } from '../bundler/compiler/html-parser';
 import { HTML_INSIDE, misplacedIn, namespaceOf, rejectsText, withTableBody } from './html-nesting';
 import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
@@ -200,9 +200,38 @@ export class TemplateTransformer {
       }
     };
 
+    const textCode = ({ content = '', at }: ParsedNode, scope: Scope): string => {
+      const kind = scope.rows.some((r) => r.as === content) ? undefined : bindings.get(content)?.kind;
+      if (kind === 'function' || kind === 'selector') throw new SourceError(`${content} is a function. To show its result, write {${content}(${kind === 'function' ? '' : '…'})}`, at);
+      return compile({ code: content, at }, scope);
+    };
+
+    /**
+     * What is in a <textarea> or <title>. A comment between two texts would be text there, so
+     * all of it is one text node.
+     */
+    const serializeText = (node: ParsedNode, scope: Scope, path: number[]): string => {
+      for (const child of node.children!) {
+        const tag = child.type === 'text' ? /<([A-Z][\w$]*)/.exec(child.content!)?.[1] : isSlot(child) ? 'slot' : undefined;
+        if (tag && !child.raw && (tag === 'slot' || tag === 'List' || tag === 'Show' || components.includes(tag))) {
+          throw new SourceError(`${tag === 'slot' ? `{${child.content}}` : `<${tag}>`} cannot be in <${node.tag}>, which holds only text. Write the text itself, with {expressions} in it`, child.at ?? node.at);
+        }
+      }
+      const parts = withConstants(node.children!, scope);
+      if (parts.every(({ type }) => type === 'text')) return (parts[0]?.content ?? '').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      // The HTML parser drops a line break at the start.
+      const code = parts.map((part, i) => (part.type === 'text' ? JSON.stringify(decodeEntities(i ? part.content! : part.content!.replace(/^\r?\n/, ''))) : `_$str(${textCode(part, scope)})`));
+      scope.ops.push({ type: 'text', path: [...path, 0], ...(code.length > 1 ? { code: `"" + ${code.join(' + ')}`, joined: true } : { code: textCode(parts[0], scope) }) });
+      return ' ';
+    };
+
     const serialize = (node: ParsedNode, scope: Scope, path: number[]): string => {
       // Whitespace is kept exactly as parsed: compiler and browser must see the same nodes.
-      if (node.type === 'text') return node.content || '';
+      if (node.type === 'text') {
+        const text = node.content || '', parent = scope.ancestors[scope.ancestors.length - 1];
+        // The build's own HTML parser repeats the text before an arrow such as "a --> b".
+        return parent === 'script' || parent === 'style' ? text : text.replaceAll('-->', '--&gt;');
+      }
 
       if (node.type === 'expression') {
         const content = node.content || '';
@@ -210,11 +239,9 @@ export class TemplateTransformer {
           scope.ops.push({ type: 'slot', path });
           return RANGE;
         }
-        const kind = scope.rows.some((r) => r.as === content) ? undefined : bindings.get(content)?.kind;
-        if (kind === 'function' || kind === 'selector') throw new SourceError(`${content} is a function. To show its result, write {${content}(${kind === 'function' ? '' : '…'})}`, node.at);
         const parent = scope.ancestors[scope.ancestors.length - 1];
         if (rejectsText(parent)) misplaced ||= `{${content.trim()}} cannot be directly in <${parent}>`;
-        scope.ops.push({ type: 'text', path, code: compile({ code: content, at: node.at }, scope) });
+        scope.ops.push({ type: 'text', path, code: textCode(node, scope) });
         // A space keeps a text node in the parsed markup for the binding to write to.
         return ' ';
       }
@@ -351,7 +378,7 @@ export class TemplateTransformer {
       });
 
       if (tagName === 'table') children = withTableBody(children);
-      const inner = serializeChildren(children, {
+      const inner = holdsOnlyText(tagName, ns ? ['svg'] : []) ? serializeText(node, scope, path) : serializeChildren(children, {
         ...scope, ns: HTML_INSIDE.has(tagName) ? '' : ns, ancestors: [...scope.ancestors, tagName],
       }, path);
       if (bound && tagName === 'select') scope.ops.push(bound);
@@ -404,7 +431,8 @@ export type WrittenAs = 'attribute' | 'url' | 'field' | 'property' | 'option';
 export type Prop = { name: string; code: string; text?: undefined } | { name: string; code?: undefined; text: string };
 
 export type Op =
-  | { type: 'text'; path: number[]; code: string }
+  /** `joined`: several parts, which gives a string. */
+  | { type: 'text'; path: number[]; code: string; joined?: boolean }
   | { type: 'attribute'; path: number[]; name: string; code: string; svg: boolean; as: WrittenAs }
   | { type: 'bind'; path: number[]; name: 'value' | 'checked'; get: string; set: string }
   | { type: 'list'; path: number[]; each: string; key?: string; row: Row }
@@ -458,7 +486,12 @@ function decodeEntities(s: string): string {
       const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       return Number.isFinite(n) ? String.fromCodePoint(n) : m;
     }
-    return named[e.toLowerCase()] ?? m;
+    if (named[e.toLowerCase()]) return named[e.toLowerCase()];
+    // The other names, of which there are 2,000: the build has a DOM that knows them.
+    const element = (globalThis as any).document?.createElement('i');
+    if (!element) return m;
+    element.innerHTML = m;
+    return element.textContent;
   });
 }
 

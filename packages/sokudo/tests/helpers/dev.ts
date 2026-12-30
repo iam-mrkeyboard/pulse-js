@@ -27,9 +27,10 @@ export interface Dev {
 export async function startDev(config: SokudoConfig): Promise<Dev> {
   const saved = { log: console.log, error: console.error }, printed: string[] = [];
   console.log = console.error = (...args) => { printed.push(Bun.stripANSI(args.join(' '))); };
-  config.devServer.port = 40000 + Math.floor(Math.random() * 20000);
-  const server = new DevServer(config), base = `http://localhost:${config.devServer.port}`;
+  config.devServer.port = 0; // Any free one.
+  const server = new DevServer(config);
   await server.start();
+  const base = `http://localhost:${server.port}`;
 
   const get = async (url: string) => (await fetch(base + url)).text();
   const save = async (entry: string) => {

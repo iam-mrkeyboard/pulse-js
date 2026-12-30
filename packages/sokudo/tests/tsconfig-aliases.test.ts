@@ -85,18 +85,18 @@ describe('aliases in a build', () => {
 describe('aliases in sokudo dev', () => {
   for (const link of [false, true]) {
     test(`the browser gets a URL for each${link ? ', also when the project is behind a link' : ''}`, async () => {
-      const port = 40000 + Math.floor(Math.random() * 20000), { log } = console;
+      const { log } = console;
       console.log = () => {};
-      const dev = new DevServer(config(project({}, link), { devServer: { port, hmr: false } }));
+      const dev = new DevServer(config(project({}, link), { devServer: { port: 0, hmr: false } }));
       try {
         await dev.start();
-        const get = async (url: string) => (await fetch(`http://localhost:${port}${url}`)).text();
+        const get = async (url: string) => (await fetch(`http://localhost:${dev.port}${url}`)).text();
         expect(plain(await get('/'))).toContain('d=22');
         const code = await get('/__modules/src/pages/index.pulse');
         expect(code).not.toContain('@/');
         for (const url of ['/__modules/src/components/Pill.pulse', '/__modules/src/util.ts']) {
           expect(code).toContain(JSON.stringify(url));
-          expect((await fetch(`http://localhost:${port}${url}`)).status).toBe(200);
+          expect((await fetch(`http://localhost:${dev.port}${url}`)).status).toBe(200);
         }
       } finally {
         dev.stop();

@@ -11,7 +11,6 @@ import { ensureSSRDom } from '../src/server/ssr';
 import { writeFiles } from './helpers/fixture';
 
 let root = '', base = '', dev: DevServer;
-const port = 20000 + Math.floor(Math.random() * 15000);
 const get = async (url: string, headers: Record<string, string> = {}) => {
   const r = await fetch(base + url, { headers });
   return [r.status, r.headers.get('content-type')?.split(';')[0], (await r.text()).trim()] as const;
@@ -45,9 +44,9 @@ import pkg from '../../package.json';
     '.env.ts': 'export default "SECRET";',
     'public/ok.txt': 'ok',
   });
-  dev = new DevServer(createDefaultConfig({ root, devServer: { port, allowedHosts: ['demo.example.com', '.tunnel.dev'] } }));
+  dev = new DevServer(createDefaultConfig({ root, devServer: { port: 0, allowedHosts: ['demo.example.com', '.tunnel.dev'] } }));
   await dev.start();
-  base = `http://localhost:${port}`;
+  base = `http://localhost:${dev.port}`;
 });
 afterAll(() => {
   dev?.stop();
@@ -107,7 +106,7 @@ describe('who gets an answer', () => {
 
 test('the server listens on this computer only, unless told otherwise', async () => {
   const other = Object.values(os.networkInterfaces()).flat().find((a) => a?.family === 'IPv4' && !a.internal)?.address;
-  if (other) expect(await fetch(`http://${other}:${port}/ok.txt`).then((r) => r.status, () => 'refused')).toBe('refused');
+  if (other) expect(await fetch(`http://${other}:${dev.port}/ok.txt`).then((r) => r.status, () => 'refused')).toBe('refused');
   expect(createDefaultConfig().devServer.host).toBe('localhost');
   expect(addresses('localhost', 3000)).toContain('use --host');
   expect(addresses('0.0.0.0', 3000)).toContain('http://localhost:3000');

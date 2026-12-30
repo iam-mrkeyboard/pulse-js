@@ -28,14 +28,13 @@ beforeAll(async () => {
     'src/pages/index.pulse': `<script>\n  const [n, setN] = createSignal(1);\n</script>\n<button style="margin: 1px" title={n()} onClick={() => setN(n() + 1)}>{n}</button><i style={'top:' + n() + 'px'}></i>\n<style>button { color: red }</style>\n`,
   });
   writeFiles(root, { 'src/pages/other.pulse': '<b>other</b>\n<style>b { color: blue }</style>\n' });
-  const port = 40000 + Math.floor(Math.random() * 20000);
-  const config = createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port, hmr: true } });
+  const config = createDefaultConfig({ root, srcDir: './src', pages: { dir: './src/pages' }, devServer: { port: 0, hmr: true } });
   console.log = (...args) => { printed.push(args.join(' ')); };
   const { ensureSSRDom } = await import('../src/server/ssr');
   ensureSSRDom();
   dev = new DevServer(config);
   await dev.start();
-  base = `http://localhost:${port}`;
+  base = `http://localhost:${dev.port}`;
 });
 afterAll(() => {
   dev?.stop();

@@ -35,6 +35,9 @@ export const isExpression = (value: string | ParsedExpression | undefined) => ty
 /** Elements whose text content is never parsed (HTML raw-text elements). */
 const RAW_TEXT_ELEMENTS = new Set(['script', 'style']);
 
+/** Elements in which a browser finds only text: tags and comments in it are text too. A <title> in an <svg> is another element. */
+export const holdsOnlyText = (tag: string, ancestors: string[]) => tag === 'textarea' || (tag === 'title' && !ancestors.includes('svg'));
+
 /** Elements without content or a closing tag. */
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 
@@ -53,7 +56,7 @@ const PAGE_TAG = /^(?:html|head|body|HTML|HEAD|BODY)$/;
 export const RAW_ATTRIBUTE = 'is:raw';
 
 /** Elements whose whitespace is significant. */
-const PRESERVE_WS_ELEMENTS = new Set(['pre', 'textarea']);
+const PRESERVE_WS_ELEMENTS = new Set(['pre']);
 
 /** Elements in a line of text: whitespace next to them is rendered, so it is kept (collapsed). */
 const INLINE_ELEMENTS = new Set([
@@ -73,7 +76,7 @@ function isInlineNode(node: ParsedNode | undefined): boolean {
 }
 
 /**
- * HTML-like whitespace handling for a child list (outside <pre>/<textarea>):
+ * HTML-like whitespace handling for a child list (outside <pre>):
  * runs of whitespace collapse to one space; whitespace at the start/end of the
  * parent or between two block-level nodes is dropped; whitespace next to inline
  * content (text, {expr}, <strong>, …) is kept as a single space so words don't
@@ -109,7 +112,7 @@ export class HTMLParser {
   private input = '';
   /** The length of the whitespace before the input. */
   private indent = 0;
-  /** > 0 while parsing inside <pre>/<textarea>: whitespace is kept verbatim. */
+  /** > 0 while parsing inside <pre>: whitespace is kept verbatim. */
   private preserveWs = 0;
   /** The elements around the current position, in lower case. */
   private open: string[] = [];
@@ -187,6 +190,12 @@ export class HTMLParser {
       this.pos = end;
       this.closeTag();
       return element(content ? [{ type: 'text', content, raw: content }] : []);
+    }
+
+    if (holdsOnlyText(lowerTag, this.open)) {
+      const children = this.parseOnlyText(tag, start);
+      this.closeTag();
+      return element(children);
     }
 
     const preserve = PRESERVE_WS_ELEMENTS.has(lowerTag);
@@ -272,6 +281,19 @@ export class HTMLParser {
     const from = this.pos++;
     while (this.pos < this.input.length && !/[<{]/.test(this.input[this.pos])) this.pos++;
     return { type: 'text', content: this.input.slice(from, this.pos) };
+  }
+
+  /** Text and `{expression}`s, up to the end of a <textarea> or <title>. */
+  private parseOnlyText(tag: string, start: number): ParsedNode[] {
+    const children: ParsedNode[] = [], end = new RegExp(`\\{|</${tag}(?=[\\s/>])`, 'gi');
+    for (;;) {
+      end.lastIndex = this.pos;
+      const next = end.exec(this.input) ?? this.fail(`<${tag}> is never closed`, start);
+      if (next.index > this.pos) children.push({ type: 'text', content: this.input.slice(this.pos, next.index), at: this.indent + this.pos });
+      this.pos = next.index;
+      if (next[0] !== '{') return children;
+      children.push(this.parseExpression());
+    }
   }
 
   /** `{expression}` in text. One with only a comment in it is a comment. */

@@ -147,10 +147,10 @@ describe('served', () => {
   });
 
   test('development serves public/ at the root, after pages', async () => {
-    const server = new DevServer(createDefaultConfig({ root: fx.root, devServer: { port: 4979, hmr: false } }));
+    const server = new DevServer(createDefaultConfig({ root: fx.root, devServer: { port: 0, hmr: false } }));
     await server.start();
     try {
-      const get = async (url: string) => { const r = await fetch('http://localhost:4979' + url); return [r.status, await r.text()] as const; };
+      const get = async (url: string) => { const r = await fetch(`http://localhost:${server.port}${url}`); return [r.status, await r.text()] as const; };
       expect(await get('/robots.txt')).toEqual([200, 'User-agent: *\n']);
       expect((await get('/img/a%20b.svg'))[1]).toStartWith('<svg');
       expect((await get('/'))[1]).toContain('home');

@@ -65,7 +65,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-35 | `class` and `style` accept objects (`class={{ active: on }}`). | Gap: [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70) |
 | SFC-FR-36 | An expression that is not valid JavaScript, that is empty (`{}`), or that uses a name nothing declares, fails the build with its file, line and column. In handlers, unknown names are allowed: another script on the page can declare them. | Met (v0.19) |
 | SFC-FR-37 | Expressions compile to closures. No expression is ever evaluated from a string in the browser. | Met (v0.18), see [decision 0009](../decisions/0009-compiled-closures-instead-of-eval.md) |
-| SFC-FR-38 | `{expr}` inside `<pre>`, `<code>`, `<textarea>` and `<title>` interpolates. `is:raw` on an element keeps its children literal, braces included. `{/* comment */}` renders nothing. Braces in a quoted attribute are text, and a declared name in them fails the build with the right way to write it. | Met (v0.19) |
+| SFC-FR-38 | `{expr}` inside `<pre>`, `<code>`, `<textarea>` and `<title>` interpolates. In the last two everything else is text, tags too, as in a browser. `is:raw` on an element keeps its children literal, braces included. `{/* comment */}` renders nothing. Braces in a quoted attribute are text, and a declared name in them fails the build with the right way to write it. | Met (v0.19) |
 
 ## Events and form bindings
 
