@@ -1,0 +1,11 @@
+<script>
+  const posts = [{ id: 1, title: 'First' }, { id: 2, title: 'Second' }];
+  const year = 2026;
+</script>
+<main>
+  <h1>Static blog</h1>
+  <ul><List each={posts} as="p" key="id"><li><a href={'/post/' + p.id}>{p.title}</a></li></List></ul>
+  <Show when={posts.length > 5} fallback="Short list"><p>Long list</p></Show>
+  <footer>&copy; {year}</footer>
+  <pre is:raw>code { notExpr }</pre>
+</main>

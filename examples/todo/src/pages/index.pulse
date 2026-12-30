@@ -1,0 +1,20 @@
+<script>
+  import TodoItem from '../components/TodoItem.pulse';
+  let nextId = 3;
+  const [todos, setTodos] = createSignal([{ id: 1, text: 'Install Sokudo', done: true }, { id: 2, text: 'Test it', done: false }]);
+  const [draft, setDraft] = createSignal('');
+  const [filter, setFilter] = createSignal('all');
+  const visible = createMemo(() => todos.filter((t) => filter === 'all' || (filter === 'done' ? t.done : !t.done)));
+  const left = createMemo(() => todos.filter((t) => !t.done).length);
+  function add(e) { e.preventDefault(); const text = draft.trim(); if (!text) return; setTodos([...todos, { id: nextId++, text, done: false }]); setDraft(''); }
+  const toggle = (id) => setTodos(todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  const remove = (id) => setTodos(todos.filter((t) => t.id !== id));
+</script>
+<main>
+  <h1>Todos</h1>
+  <form id="add" onSubmit={add}><input id="draft" bind:value={draft} placeholder="What needs doing?" /><button type="submit">Add</button></form>
+  <nav><button class="f-all" onClick={() => setFilter('all')}>All</button> <button class="f-active" onClick={() => setFilter('active')}>Active</button> <button class="f-done" onClick={() => setFilter('done')}>Done</button></nav>
+  <ul id="todos"><List each={visible} as="todo" key="id"><TodoItem todo={todo} onToggle={toggle} onRemove={remove} /></List></ul>
+  <Show when={visible().length === 0}><p id="none">Nothing here.</p></Show>
+  <p><output id="left">{left}</output> left <button id="clear-done" onClick={() => setTodos(todos.filter((t) => !t.done))}>Clear done</button></p>
+</main>

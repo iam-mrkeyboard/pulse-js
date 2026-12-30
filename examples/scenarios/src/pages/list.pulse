@@ -1,0 +1,30 @@
+<script>
+  let next = 6;
+  const make = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, label: 'Row ' + (i + 1) }));
+  const [rows, setRows] = createSignal(make(5));
+  const update = () => setRows(rows.map((r, i) => (i === 2 ? { ...r, label: r.label + ' !!!' } : r)));
+  const swap = () => { const r = rows.slice(); [r[1], r[3]] = [r[3], r[1]]; setRows(r); };
+  const reverse = () => setRows(rows.slice().reverse());
+  const append = () => setRows([...rows, { id: next, label: 'Row ' + next++ }]);
+  const remove = (id) => setRows(rows.filter((r) => r.id !== id));
+  const groups = [{ name: 'A', items: ['a1', 'a2'] }, { name: 'B', items: ['b1'] }];
+</script>
+<main>
+  <button id="create" onClick={() => setRows(make(1000))}>create</button>
+  <button id="update" onClick={update}>update</button>
+  <button id="swap" onClick={swap}>swap</button>
+  <button id="reverse" onClick={reverse}>reverse</button>
+  <button id="append" onClick={append}>append</button>
+  <button id="clear" onClick={() => setRows([])}>clear</button>
+  <ul id="rows">
+    <List each={rows} key="id">
+      <li data-id={item.id}><span class="idx">{index}</span> <span class="lbl">{item.label}</span> <button class="rm" onClick={() => remove(item.id)}>x</button></li>
+    </List>
+  </ul>
+  <div id="nested">
+    <List each={groups} as="g">
+      <section><h3>{g.name}</h3><ul><List each={g.items} as="it"><li>{g.name}:{it}:{index}</li></List></ul></section>
+    </List>
+  </div>
+  <select id="sel"><List each={['x', 'y', 'z']} as="o"><option value={o}>{o}</option></List></select>
+</main>

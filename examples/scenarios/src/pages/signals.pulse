@@ -1,0 +1,19 @@
+<script>
+  const [count, setCount] = createSignal(0);
+  const doubled = createMemo(() => count * 2);
+  const [runs, setRuns] = createSignal(0);
+  createEffect(() => { count; setRuns((r) => r + 1); });
+  const [log, setLog] = createSignal([]);
+  function batched() { batch(() => { setCount(count + 1); setCount(count + 1); }); }
+  const [settings, setSettings] = createSignal('dark');
+</script>
+<main>
+  <button id="inc" onClick={() => setCount(count + 1)}>+</button>
+  <button id="batch" onClick={batched}>batch</button>
+  <output id="count">{count}</output>
+  <output id="doubled">{doubled}</output>
+  <output id="runs">{runs}</output>
+  <output id="settings">{settings}</output>
+  <p id="empty">{count > 100 ? 'big' : ''}</p>
+  <p id="falsy">{null}{false}{undefined}|</p>
+</main>

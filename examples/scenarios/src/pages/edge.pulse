@@ -1,0 +1,19 @@
+<script>
+  import A from '../components/a/Box.pulse';
+  import B from '../components/b/Box.pulse';
+  import Maybe from '../components/Maybe.pulse';
+  import Card from '../components/Card.pulse';
+  const [items, setItems] = createSignal([{ id: 1, n: 0 }]);
+  const [msg, setMsg] = createSignal('<b>not bold</b> & <img src=x onerror=alert(1)>');
+  const [href, setHref] = createSignal('javascript:alert(1)');
+</script>
+<main>
+  <A /><B />
+  <div id="m1"><Maybe /></div>
+  <div id="m2"><Maybe>given</Maybe></div>
+  <p id="xss">{msg}</p>
+  <a id="js" href={href}>link</a>
+  <ul id="state"><List each={items} key="id"><li><button class="rowbtn" onClick={(e) => { e.currentTarget.dataset.hit = '1'; }}>hit</button><input class="rowin" /></li></List></ul>
+  <button id="replace" onClick={() => setItems([{ id: 1, n: 1 }, { id: 2, n: 0 }])}>replace</button>
+  <input id="pre" />
+</main>
