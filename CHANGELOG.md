@@ -10,6 +10,17 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.20.4] - 2026-12-30
+
+Twenty issues: images can be imported, styles and classes can be objects, mistakes say where they are, and the docs match the release. Nothing in your code has to change when you upgrade.
+
+### What can look different
+
+- **Effects in a hidden `<Show>` wait until it shows again** ([#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189)). They ran all the time before.
+- **Two things give a warning**, and still work: two `class={…}` on one element, and pages in `src/pages` when `srcDir` is another folder. The warning says what to write instead.
+- **`sokudo dev` shows the error page when a page fails to render**, unless `build.ssrErrors` is `'warn'` ([#159](https://github.com/iam-mrkeyboard/pulse-js/issues/159)). `sokudo build` stops there too, as before.
+- **A build that gave a broken page now stops**, for components that render each other without end ([#197](https://github.com/iam-mrkeyboard/pulse-js/issues/197)) and for a component, `{children}` or `<List>` in a `<textarea>` or `<title>` ([#202](https://github.com/iam-mrkeyboard/pulse-js/issues/202)).
+
 ### Fixed
 
 - **Images and other files can be imported** ([#193](https://github.com/iam-mrkeyboard/pulse-js/issues/193)). `import logo from '../logo.png'` stopped the build with `Unexpected �` or `Unexpected <`, or gave an address that did not exist. It now gives `/assets/logo-<hash>.png`, which works on every page. Any file that is not code or data works in this way: SVG, fonts, video, PDF. For the text of a file, write `import svg from '../icon.svg' with { type: 'text' }`.
@@ -606,7 +617,9 @@ Reconstructed from blog post *Sokudo v0.6 Initial*.
 Only **v0.16.0** is expected to receive a Git tag when this release is cut.
 Older versions (**v0.6.0–v0.15.0**) were never tagged on this repository; compare links for them are omitted.
 
-[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.4...HEAD
+[0.20.4]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.3...v0.20.4
+[0.20.3]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.19.0...v0.20.0
