@@ -41,7 +41,7 @@ export function Show(props: ShowProps) {
       when = props.when();
       if (typeof when === 'function') when = when(); // when={isOpen}
     } catch (error) {
-      logError('<Show when>', error);
+      logError('if or <Show>', error);
     }
     const next = when ? Branch.When : Branch.Fallback;
     if (next === shown) return;
@@ -74,7 +74,7 @@ export function Show(props: ShowProps) {
       try {
         nodes = runBranch(branches[next], render);
       } catch (error) {
-        logError('<Show>', error);
+        logError('if or <Show>', error);
         shown = Branch.None; // Try again next time.
       }
     }

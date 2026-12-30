@@ -10,6 +10,14 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Added
+
+- **`if`, `else if` and `else` on any element or component.** `<p if={open}>…</p> <p else>…</p>` shows one of the two. `<Show>` keeps working. What is shown instead can now be markup ([#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73)).
+
+### Changed
+
+- An element inside braces, as in `{open && <b>…</b>}`, still stops the build, and the message now says how to write it.
+
 ## [0.20.4] - 2026-12-30
 
 Twenty issues: images can be imported, styles and classes can be objects, mistakes say where they are, and the docs match the release. Nothing in your code has to change when you upgrade.

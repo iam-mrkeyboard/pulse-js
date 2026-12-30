@@ -29,16 +29,28 @@ function matchBrace(source: string, at: number): { end: number; code: boolean; p
  */
 export const afterBraces = (source: string, at: number): number => matchBrace(source, at).end;
 
+/**
+ * The first element in code that is not JavaScript, like `open && <b>Hi</b>`, and what to write. The
+ * error of a JavaScript parser is about regular expressions there, and does not help.
+ */
+export function elementIn(code: string): { at: number; message: string } | null {
+  const tag = /^[^<]*(?:&&|\|\||\?|:|=>|^)[\s(]*<([A-Za-z][\w.-]*)/.exec(code)?.[1];
+  return tag ? { at: code.indexOf('<'), message: `braces take JavaScript, and not elements. Write <${tag} if={…}> for a condition, and <List each={…}> for the items of a list` } : null;
+}
+
 /** The code in the braces at `at`. `code` is empty when there is only a comment. `offset` is added to positions. */
 export function readExpression(source: string, at: number, offset: number, isValue: boolean): { code: string; at: number; end: number } {
   const match = matchBrace(source, at);
   if (match.end === -1) {
     // Up to the first "}", if there is one, the text says what was meant.
     const close = source.indexOf('}', at), line = source.indexOf('\n', at);
+    const element = elementIn(source.slice(at + 1, at + 500));
     if (match.problem && close !== -1 && (line === -1 || close < line)) {
-      throw new SourceError(`cannot compile template expression ${source.slice(at, close + 1)}: ${match.problem}`, offset + at);
+      throw new SourceError(`cannot compile template expression ${source.slice(at, close + 1)}: ${element?.message ?? match.problem}`, offset + at + (element ? element.at + 1 : 0));
     }
     const shown = source.slice(at, line === -1 ? undefined : line).trim();
+    // In { <b>Hi</b> the brace is text. After an operator it is code.
+    if (element && !/^\{[\s(]*</.test(source.slice(at))) throw new SourceError(`cannot compile template expression ${shown}: ${element.message}`, offset + at + element.at + 1);
     throw new SourceError(`this { is never closed: ${shown.length > 40 ? shown.slice(0, 40) + '…' : shown}. For the character itself, write {'{'}`, offset + at);
   }
   const inside = source.slice(at + 1, match.end - 1), code = match.code ? inside.trim() : '';

@@ -386,7 +386,7 @@ test('a Show whose content failed tries again at the next change', () => {
     } }));
     expect(host.textContent).toBe('');
     setValue(2);
-    expect(logged.map(([where, reason]) => `${where} ${(reason as Error).message}`)).toEqual(['[Sokudo] Error in <Show>: not yet 1', '[Sokudo] Error in <Show>: not yet 2']);
+    expect(logged.map(([where, reason]) => `${where} ${(reason as Error).message}`)).toEqual(['[Sokudo] Error in if or <Show>: not yet 1', '[Sokudo] Error in if or <Show>: not yet 2']);
     setValue(3);
     expect(host.textContent).toBe('ready');
   } finally {

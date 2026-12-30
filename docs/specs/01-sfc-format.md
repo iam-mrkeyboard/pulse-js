@@ -78,16 +78,16 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-44 | An expression in quotes (`onclick="save(&quot;a&quot;)"`, `title="{…}"`) is HTML text: its character references are decoded first. In `{…}` without quotes they are code. | Met (v0.20.4). Tests: `tests/handler-mistakes.test.ts` |
 | SFC-FR-45 | `on…` with a name that is almost a browser event (`onChnage`, `onDoubleClick`, `on:click`) gives a warning with the right name and its file, line and column. Other names are for events of your own. Custom elements get no warning. | Met (v0.20.4). Tests: `tests/handler-mistakes.test.ts` |
 
-## Primitives: `<List>` and `<Show>`
+## Conditions and lists
 
 ```html
 <List each={todos} as="todo" key="id">
   <li class={todo.done ? 'done' : ''}>{index + 1}. {todo.text}</li>
 </List>
 
-<Show when={todos().length === 0} fallback="Loading…">
-  <p>Nothing to do.</p>
-</Show>
+<p if={todos.length === 0}>Nothing to do.</p>
+<p else if={left === 0}>All done.</p>
+<p else>{left} left</p>
 ```
 
 | ID | Requirement | Status |
@@ -96,8 +96,9 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-51 | `key={expr}` identifies rows, and `key="id"` is shorthand for `key={item.id}`. Rows with the same key are reused and moved, never rebuilt. | Met. A row keeps its nodes and state when its item is replaced by a newer version (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
 | SFC-FR-52 | Without `key`, a row follows its item, and an item replaced in the same place updates the row there. Repeated values are separate rows. `each` accepts an array or any other iterable. | Met (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
 | SFC-FR-53 | Lists nest, and inner rows can read outer row items by name. | Met (v0.18) |
+| SFC-FR-57 | `if={expr}` on an element or component shows it while the expression is truthy. `else if={expr}` and `else` go on the elements right after it, with only spaces or comments between them, and one of them is on the page at a time. `else` anywhere else, a condition without braces and `else` with a value fail the build. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)): `conditions.test.ts` |
 | SFC-FR-54 | `<Show when={expr}>` renders its children while the expression is truthy. `fallback="text"` or `fallback={expr}` renders otherwise. | Met |
-| SFC-FR-55 | A fallback can be markup (`<Show>…<Fallback>…</Fallback></Show>` or similar). | Gap: [#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73) |
+| SFC-FR-55 | What is shown instead can be markup. Elements inside braces fail the build and say how to write it. | Met (unreleased, [#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73)): `else` |
 | SFC-FR-56 | `<List>` works where HTML allows only certain children, such as `<tbody>`, `<ul>` and `<select>`. | Met (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)), also in `<svg>`, and with rows of several elements (v0.20) |
 
 ## Components and props

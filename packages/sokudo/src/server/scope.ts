@@ -6,6 +6,7 @@
 
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
+import { elementIn } from '../bundler/compiler/braces';
 import { SourceError, type Section } from '../bundler/compiler/errors';
 
 /** What a name declared at the top of a component's script is. */
@@ -213,7 +214,7 @@ export function parseExpression(code: string, at?: number, shown = code): any {
     if (next.type !== acorn.tokTypes.eof) throw Object.assign(new Error(`unexpected "${code.slice(node.end).trim().slice(0, 20)}"`), { pos: node.end });
     return node;
   } catch (error: any) {
-    const message = String(error.message).replace(/ \(\d+:\d+\)$/, '');
-    throw new SourceError(`cannot compile template expression {${shown}}: ${message}`, at === undefined ? at : at + (error.pos ?? 0));
+    const element = elementIn(code), message = element?.message ?? String(error.message).replace(/ \(\d+:\d+\)$/, '');
+    throw new SourceError(`cannot compile template expression {${shown}}: ${message}`, at === undefined ? at : at + (element?.at ?? error.pos ?? 0));
   }
 }

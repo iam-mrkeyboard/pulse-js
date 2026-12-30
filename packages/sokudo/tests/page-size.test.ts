@@ -39,7 +39,7 @@ test('size: the counter page and the whole runtime stay small', async () => {
 });
 
 /** Text that only this part of the runtime has. */
-const LIST = 'list-error', SHOW = '<Show when>', RANGES = 'previousSibling;', EVENTS = 'data-on-', FIELDS = 'MutationObserver';
+const LIST = 'list-error', SHOW = 'if or <Show>', RANGES = 'previousSibling;', EVENTS = 'data-on-', FIELDS = 'MutationObserver';
 
 test('a page gets only the parts it uses', async () => {
   const parts = async (page: string) => { const { js } = await inPage(page); return [LIST, SHOW, EVENTS, FIELDS].filter((part) => js.includes(part)); };

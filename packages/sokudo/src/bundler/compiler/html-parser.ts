@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { readExpression } from './braces';
+import { groupConditions } from './conditions';
 import { SourceError } from './errors';
 
 export interface ParsedNode {
@@ -17,6 +18,8 @@ export interface ParsedNode {
   /** The List or Show of Sokudo, and not a component of that name. */
   builtIn?: 'List' | 'Show';
   children?: ParsedNode[];
+  /** On a <Show>: what `else` shows. */
+  otherwise?: ParsedNode[];
   content?: string;
   raw?: string;
   /** Where an element or an expression's code starts, in the parsed text. */
@@ -128,7 +131,7 @@ export class HTMLParser {
     this.open = [];
     this.pageTags = [];
     this.warnings = [];
-    return { type: 'element', tag: 'root', children: normalizeChildren(this.parseChildren()) };
+    return { type: 'element', tag: 'root', children: groupConditions(normalizeChildren(this.parseChildren())) };
   }
 
   /** Stop the build at `pos`. */
@@ -211,7 +214,7 @@ export class HTMLParser {
     else if (!(lowerTag in OPTIONAL_END)) this.fail(`<${tag}> is never closed${closing ? `, and ${closing}> comes after it` : ''}`, start);
     const keep = this.preserveWs > 0;
     if (preserve) this.preserveWs--;
-    return element(keep ? children.filter((c) => c.type !== 'comment') : normalizeChildren(children));
+    return element(groupConditions(keep ? children.filter((c) => c.type !== 'comment') : normalizeChildren(children)));
   }
 
   private closeTag() {
