@@ -37,7 +37,7 @@ example to test on a phone. Behind a tunnel or a proxy with its own name, add th
 
 | Specifier | Contents |
 |-----------|----------|
-| `sokudo` | `build`, `SokudoBundler`, `createDefaultConfig`, `DependencyAnalyzer`, `ComponentCompiler`, `TemplateTransformer`, `DevServer`, `SSRRenderer`, runtime re-exports, `VERSION` |
+| `sokudo` | In a page and the files it imports: the names of `sokudo/runtime`, `List`, `Show`, `hydrate` and `renderToString`. In Bun also `build`, `SokudoBundler`, `createDefaultConfig`, `DependencyAnalyzer`, `ComponentCompiler`, `TemplateTransformer`, `DevServer`, `SSRRenderer` and `VERSION` |
 | `sokudo/runtime` | `createSignal`, `createEffect`, `createMemo`, `createSelector`, `createRoot`, `batch`, `untrack`, `onCleanup` |
 | `sokudo/runtime/dom` | Helpers for compiled components |
 | `sokudo/runtime/list` / `sokudo/runtime/show` | `List`, `Show` primitives |

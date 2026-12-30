@@ -69,7 +69,7 @@ bun run dev              # http://localhost:3000
 
 | Import | What it is |
 | --- | --- |
-| `sokudo` | Build API (`build`, `SokudoBundler`, `createDefaultConfig`), compiler, runtime re-exports, dev server |
+| `sokudo` | In a page and the files it imports: everything of the runtime. In Bun, such as in `sokudo.config.ts`: also `createDefaultConfig`, the build, the compiler and the dev server |
 | `sokudo/runtime` | Signals: `createSignal`, `createEffect`, `createMemo`, `batch`, … |
 | `sokudo/runtime/dom`, `/list`, `/show`, `/hydration` | DOM helpers, `List`, `Show`, hydration |
 | `sokudo/compiler` | The `.pulse` compiler |

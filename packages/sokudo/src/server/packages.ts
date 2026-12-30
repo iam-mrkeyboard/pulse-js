@@ -11,7 +11,7 @@ import * as acorn from 'acorn';
 import type { ComponentCompiler } from './component-compiler';
 import { isType, saying } from './file-imports';
 import { applyEdits, type Edit } from './scope';
-import { sokudoPlugin } from './sokudo-plugin';
+import { isRuntime, runtimeUrl, sokudoPlugin } from './sokudo-plugin';
 import type { Assets } from './ssr';
 
 const URL_START = '/__sokudo/npm/';
@@ -195,29 +195,13 @@ export class Packages {
 const oneRuntime: Bun.BunPlugin = {
   name: 'one-runtime',
   setup(build) {
-    build.onResolve({ filter: /^sokudo\/runtime(\/(?:dom|list|show|hydration))?$/ }, ({ path: name }) => ({ path: name, external: true }));
+    build.onResolve({ filter: /^sokudo(\/runtime(\/[a-z]+)?)?$/ }, ({ path: name }) => (isRuntime(name) ? { path: name, external: true } : undefined));
   },
 };
 
-const RUNTIME_URLS: Record<string, string> = {
-  '': '/runtime/core.js',
-  '/dom': '/runtime/dom.js',
-  '/list': '/runtime/primitives/list.js',
-  '/show': '/runtime/primitives/show.js',
-  '/hydration': '/runtime/hydration.js',
-};
-
-/**
- * Point `sokudo/runtime*` imports of a compiled module at the dev server's /runtime/ URLs.
- */
+/** Point imports of the runtime at the dev server's /runtime/ URLs. */
 export function rewriteRuntimeImports(code: string): string {
-  return code.replace(
-    /(\bfrom\s*|\bimport\s*\(?\s*)(['"])sokudo\/runtime(\/(?:dom|list|show|hydration))?\2/g,
-    (m, lead: string, q: string, sub: string | undefined) => {
-      const url = RUNTIME_URLS[sub || ''];
-      return url ? `${lead}${q}${url}${q}` : m;
-    },
-  );
+  return applyEdits(code, importsIn(code).flatMap(({ name, at }) => (isRuntime(name) ? [{ ...at, text: JSON.stringify(runtimeUrl(name)) }] : [])));
 }
 
 /** Export just what is asked for: the names a CommonJS package has are not known before it runs. */
@@ -254,7 +238,7 @@ function isNodeModule(file: string): boolean {
 
 /** Whether a name is a package, or built into Bun. `./file` is not, and neither is an alias in tsconfig.json. */
 export function isPackage(name: string, folder: string): boolean {
-  if (/^(?:[./#]|[a-z]+:\/\/|data:|sokudo\/runtime(?:\/|$))/.test(name)) return false;
+  if (/^(?:[./#]|[a-z]+:\/\/|data:)/.test(name) || isRuntime(name)) return false;
   const own = name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/');
   for (let at = folder; ; at = path.dirname(at)) {
     if (fs.existsSync(path.join(at, 'node_modules', own))) return true;

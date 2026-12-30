@@ -2,6 +2,7 @@
 // FILE: src/bundler/analyzer/dependency-analyzer.ts - FULLY FIXED
 // ============================================================================
 
+import { isRuntime } from '../server/sokudo-plugin';
 import path from 'node:path';
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
@@ -70,7 +71,7 @@ export function runsImportedCode(code: string): boolean {
   for (const node of body) {
     if (node.type !== 'ImportDeclaration' || /\.(pulse|css)$/.test(node.source.value)) continue;
     if (!node.specifiers.length) return true;
-    if (!node.source.value.startsWith('sokudo/runtime')) node.specifiers.forEach((s: any) => imported.add(s.local.name));
+    if (!isRuntime(node.source.value)) node.specifiers.forEach((s: any) => imported.add(s.local.name));
   }
   return body.some((node) => {
     let called = node.type === 'ExpressionStatement' && node.expression.type === 'CallExpression' ? node.expression.callee : null;
@@ -240,7 +241,7 @@ export class DependencyAnalyzer {
           if (node.type === 'ImportDeclaration') {
             const source = node.source.value as string;
             const isComponent = source.endsWith('.pulse');
-            const isRuntime = source.startsWith('sokudo/runtime');
+            const isRuntimeImport = isRuntime(source);
             const specifiers: Array<{ imported: string; local: string }> = [];
 
             node.specifiers.forEach((spec: any) => {
@@ -266,7 +267,7 @@ export class DependencyAnalyzer {
               source,
               specifiers,
               isComponent,
-              isRuntime,
+              isRuntime: isRuntimeImport,
             });
           }
         },

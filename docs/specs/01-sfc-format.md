@@ -38,7 +38,7 @@ The script runs once per component instance. The template reads its top-level na
 | ID | Requirement | Status |
 | --- | --- | --- |
 | SFC-FR-10 | `import` statements are kept as written: default, named, renamed, namespace and side-effect imports. Components are imported by default import from a `.pulse` path. | Met (v0.19) |
-| SFC-FR-11 | The runtime functions `createSignal`, `createEffect`, `createMemo`, `batch`, `onCleanup`, `untrack`, `createSelector` and `createRoot` are available without an import. Importing them from `sokudo/runtime` also works. | Met |
+| SFC-FR-11 | The runtime functions `createSignal`, `createEffect`, `createMemo`, `batch`, `onCleanup`, `untrack`, `createSelector` and `createRoot` are available without an import. Importing them from `sokudo` or `sokudo/runtime` also works. | Met |
 | SFC-FR-12 | `const [value, setValue] = createSignal(initial)` declares state. The name is its value: `value` and `value()` mean the same in the script and in the template. Assigning to it fails the build and names the setter. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-13 | `const name = createMemo(() => …)` declares derived state, read in the same two ways. | Met |
 | SFC-FR-14 | Everything the script declares or imports is available to the template and to handlers: functions, constants, classes, JSON. | Met (v0.19) |

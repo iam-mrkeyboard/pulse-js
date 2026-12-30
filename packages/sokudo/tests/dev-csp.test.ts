@@ -100,8 +100,8 @@ describe('dev server without inline scripts', () => {
 
   test('served modules import the runtime by URL (no bare specifiers)', async () => {
     const js = await (await fetch(base + '/__modules/src/pages/index.pulse')).text();
-    expect(js).toContain("from '/runtime/core.js'");
-    expect(js).toContain("from '/runtime/dom.js'");
+    expect(js).toContain('from "/runtime/core.js"');
+    expect(js).toContain('from "/runtime/dom.js"');
     expect(js).not.toMatch(/from\s*['"]sokudo\//);
   });
 
@@ -146,18 +146,22 @@ test('rewriteRuntimeImports maps every runtime entry', () => {
     "import { a } from 'sokudo/runtime';",
     'import { b } from "sokudo/runtime/dom";',
     "import { List } from 'sokudo/runtime/list';",
+    "import { signal } from 'sokudo/runtime/core';",
+    "export { all } from 'sokudo';",
     "import { Show } from 'sokudo/runtime/show';",
     "const h = import('sokudo/runtime/hydration');",
     "import x from 'sokudo/runtime/other';",
-    "const s = 'sokudo/runtime';",
+    "const s = 'sokudo/runtime', sample = `import { createSignal } from 'sokudo/runtime'`;",
   ].join('\n');
   expect(rewriteRuntimeImports(src)).toBe([
-    "import { a } from '/runtime/core.js';",
+    'import { a } from "/runtime/core.js";',
     'import { b } from "/runtime/dom.js";',
-    "import { List } from '/runtime/primitives/list.js';",
-    "import { Show } from '/runtime/primitives/show.js';",
-    "const h = import('/runtime/hydration.js');",
+    'import { List } from "/runtime/primitives/list.js";',
+    'import { signal } from "/runtime/core.js";',
+    'export { all } from "/runtime/index.js";',
+    'import { Show } from "/runtime/primitives/show.js";',
+    'const h = import("/runtime/hydration.js");',
     "import x from 'sokudo/runtime/other';",
-    "const s = 'sokudo/runtime';",
+    "const s = 'sokudo/runtime', sample = `import { createSignal } from 'sokudo/runtime'`;",
   ].join('\n'));
 });

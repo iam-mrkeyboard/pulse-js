@@ -3,14 +3,10 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import * as acorn from 'acorn';
-import { walk } from 'estree-walker';
-import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { createDefaultConfig } from '../src/bundler/types';
 import { SokudoBundler } from '../src/bundler/index';
 import { previewResponse } from '../src/cli/preview';
-import { DevServer } from '../src/server/dev-server';
-import { ensureSSRDom } from '../src/server/ssr';
+import { startDev, type Dev } from './helpers/dev';
 import { writeFiles } from './helpers/fixture';
 
 /** Large enough to be compressed, and not valid as text. */
@@ -85,9 +81,6 @@ const config = (root: string, more = {}) => createDefaultConfig({ root, srcDir: 
 const images = (html: string) => [...html.matchAll(/<img[^>]* src="([^"]+)"/g)].map((m) => m[1]!);
 const bytes = async (response: Response) => Buffer.from(await response.arrayBuffer());
 
-// The preload gives the tests a DOM whose fetch is not the real one. The server makes its own.
-if (GlobalRegistrator.isRegistered) await GlobalRegistrator.unregister();
-ensureSSRDom();
 afterAll(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 /** Run the page's script on what the server sent. */
@@ -142,41 +135,14 @@ describe('a build', () => {
 });
 
 describe('sokudo dev', () => {
-  let root = '', dev: DevServer, base = '';
-  const saved = { log: console.log, error: console.error }, printed: string[] = [];
+  let root = '', dev: Dev, base = '', printed: string[] = [];
   beforeAll(async () => {
     root = project();
-    console.log = console.error = (...args) => { printed.push(Bun.stripANSI(args.join(' '))); };
-    const port = 40000 + Math.floor(Math.random() * 20000);
-    dev = new DevServer(config(root, { devServer: { port, hmr: true } }));
-    await dev.start();
-    base = `http://localhost:${port}`;
+    dev = await startDev(config(root, { devServer: { hmr: true } }));
+    ({ base, printed } = dev);
   });
-  afterAll(() => { dev?.stop(); Object.assign(console, saved); });
-  const get = async (url: string) => (await fetch(base + url)).text();
-
-  /** Save the page's script and all it imports, as a browser loads them. Returns the file to run. */
-  async function save(entry: string): Promise<{ file: string; failed: string[] }> {
-    const folder = fs.mkdtempSync(path.join(root, 'browser-')), files = new Map<string, string>(), failed: string[] = [];
-    const visit = async (url: string): Promise<string> => {
-      const known = files.get(url);
-      if (known) return known;
-      const file = path.join(folder, `${files.size}.mjs`);
-      files.set(url, file);
-      const response = await fetch(new URL(url, base));
-      if (!response.ok || !response.headers.get('content-type')?.includes('javascript')) failed.push(`${url} ${response.status}`);
-      let code = await response.text();
-      for (const { path: name } of new Bun.Transpiler({ loader: 'js' }).scanImports(code)) {
-        const next = await visit(new URL(name, new URL(url, base)).href.replace(base, ''));
-        code = code.replaceAll(new RegExp(`(["'])${RegExp.escape(name)}\\1`, 'g'), JSON.stringify(next));
-      }
-      // Chrome refuses a module with a type it does not know, or JavaScript that says it is JSON.
-      walk(acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) as any, { enter(node: any) { if (node.attributes?.length || (node.type === 'ImportExpression' && node.options)) failed.push(`${url} has a type`); } });
-      fs.writeFileSync(file, code);
-      return file;
-    };
-    return { file: await visit(entry), failed };
-  }
+  afterAll(() => dev?.stop());
+  const get = (url: string) => dev.get(url), save = (url: string) => dev.save(url);
 
   test('the browser gets every file that a build accepts, with the same result', async () => {
     const home = await get('/'), [logo, icon, model, star] = images(home);
