@@ -41,7 +41,10 @@ export async function buildFixture(files: Record<string, string>, prefix = 'soku
     if (result.errors?.length) throw new Error('build failed: ' + JSON.stringify(result.errors));
     return result;
   };
-  const result = await build();
+  const result = await build().catch((error) => {
+    fs.rmSync(root, { recursive: true, force: true });
+    throw error;
+  });
   const fx: Fixture = {
     root, dist, result, config,
     html: (page = 'index') => fs.readFileSync(path.join(dist, page === 'index' ? 'index.html' : `${page}/index.html`), 'utf8'),
