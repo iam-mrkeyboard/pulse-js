@@ -6,9 +6,9 @@
 import path from 'node:path';
 import { $, Glob } from 'bun';
 import fs from 'node:fs';
-import { DependencyAnalyzer } from './dependency-analyzer';
+import { DependencyAnalyzer, isInteractive } from './dependency-analyzer';
 import { ComponentCompiler as ServerComponentCompiler } from '../server/component-compiler';
-import { PageBuildError, SSRRenderer, type RenderedPage } from '../server/ssr';
+import { PageBuildError, PageRenderError, SSRRenderer, type RenderedPage } from '../server/ssr';
 import { bundleProblems } from './compiler/errors';
 import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
@@ -114,7 +114,7 @@ export class SokudoBundler {
         file,
         route: this.routeFor(pagesDir, file),
         node: this.ctx.graph.nodes.get(file)!,
-        interactive: this.isInteractive(file),
+        interactive: isInteractive(this.ctx.graph, file),
       }));
       this.ctx.graph.staticPages.clear();
       for (const page of pages) {
@@ -154,14 +154,12 @@ export class SokudoBundler {
             for (const message of error.reasons) if (!errors.some((e) => e.message === message)) errors.push({ file, message });
             continue;
           }
-          const message = `server rendering failed: ${String(error?.message || error).split('\n')[0]}`;
-          // Without a script, nothing would ever fill the page.
-          if (page.interactive && this.ctx.config.build.ssrErrors === 'warn') {
-            warnings.push({ file, message: `${message}. The page is empty until its script runs.` });
+          const problem = new PageRenderError(error, file, page.interactive, this.ctx.config);
+          if (problem.accepted) {
+            warnings.push({ file, message: problem.message });
             rendered.push({ page, body: '', css: result.css });
           } else {
-            const hint = page.interactive ? ". If the page can only run in a browser, set build.ssrErrors to 'warn'." : '';
-            errors.push({ file, message: message + hint, stack: error?.stack });
+            errors.push({ file, message: problem.message, stack: problem.stack });
           }
         }
       }
@@ -248,19 +246,6 @@ export class SokudoBundler {
     const rel = path.relative(pagesDir, file).replace(/\\/g, '/').replace(/\.pulse$/, '');
     if (rel === 'index') return '';
     return rel.endsWith('/index') ? rel.slice(0, -'/index'.length) : rel;
-  }
-
-  /** A page needs client JS if it or any component it imports is interactive. */
-  private isInteractive(file: string, seen = new Set<string>()): boolean {
-    if (seen.has(file)) return false;
-    seen.add(file);
-    const node = this.ctx.graph.nodes.get(file);
-    if (!node) return false;
-    if (!node.isStatic) return true;
-    for (const dep of node.dependencies) {
-      if (this.isInteractive(dep, seen)) return true;
-    }
-    return false;
   }
 
   /**

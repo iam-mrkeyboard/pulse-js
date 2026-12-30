@@ -112,10 +112,10 @@ export class Steps implements Progress {
 }
 
 /** Something that happened in the dev server. */
-export function logEvent(what: string, text: string, kind: 'done' | 'change' | 'error' = 'done'): void {
-  const sign = { done: pc.green('✓'), change: pc.cyan('↻'), error: pc.red('✗') }[kind];
-  const line = `  ${pc.dim(new Date().toLocaleTimeString('en-GB'))}  ${sign} ${what.padEnd(28)} ${kind === 'error' ? pc.red(text) : pc.dim(text)}`;
-  (kind === 'error' ? console.error : console.log)(line);
+export function logEvent(what: string, text: string, kind: 'done' | 'change' | 'warning' | 'error' = 'done'): void {
+  const sign = { done: pc.green('✓'), change: pc.cyan('↻'), warning: pc.yellow('⚠'), error: pc.red('✗') }[kind];
+  const line = `  ${pc.dim(new Date().toLocaleTimeString('en-GB'))}  ${sign} ${what.padEnd(28)} ${kind === 'error' ? pc.red(text) : kind === 'warning' ? pc.yellow(text) : pc.dim(text)}`;
+  (kind === 'error' || kind === 'warning' ? console.error : console.log)(line);
 }
 
 const OWN_CODE = path.dirname(import.meta.dir);

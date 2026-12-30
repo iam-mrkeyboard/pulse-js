@@ -143,6 +143,31 @@ export class PageBuildError extends Error {
   }
 }
 
+/** A page threw while it rendered. A build and `sokudo dev` treat it the same. */
+export class PageRenderError extends Error {
+  /** The page can be sent empty, for its script to fill. Without a script, nothing ever would. */
+  readonly accepted: boolean;
+  private readonly reason: string;
+  private readonly hint?: string;
+
+  /** `file` is the page, from the project's root. */
+  constructor(cause: any, private readonly file: string, hasScript: boolean, { build }: SokudoConfig) {
+    const accepted = hasScript && build.ssrErrors === 'warn';
+    const reason = `server rendering failed: ${String(cause?.message || cause).split('\n')[0]}`;
+    const hint = accepted ? 'The page is empty until its script runs.' : hasScript ? "If the page can only run in a browser, set build.ssrErrors to 'warn'." : undefined;
+    super(hint ? `${reason}. ${hint}` : reason, { cause });
+    this.accepted = accepted;
+    this.reason = reason;
+    this.hint = hint;
+    this.stack = cause?.stack;
+  }
+
+  /** For the error page. */
+  toDevError(): DevError {
+    return { type: 'runtime', message: this.reason, file: this.file, stack: this.stack, suggestion: this.hint };
+  }
+}
+
 /**
  * Components inside each other. Deeper than this, they have no end: a browser does not nest
  * elements further than 512 either. An import alone says nothing: a comment can render its replies.
@@ -211,8 +236,6 @@ export interface RenderedPage {
   restyle?: () => Promise<string>;
   /** Elements that a browser would put elsewhere, so the page's script would not find them. */
   misplaced?: string[];
-  /** Why there is only a message instead of the page (`renderPage`). */
-  error?: Error;
 }
 
 /** The images, fonts and other files that pages use. */
@@ -334,14 +357,6 @@ export class SSRRenderer {
     }
     page.css = await stylesheet();
     return page;
-  }
-
-  async renderPage(pagePath: string, props: Record<string, any> = {}): Promise<RenderedPage> {
-    try {
-      return await this.renderPageStrict(pagePath, props);
-    } catch (error: any) {
-      return { html: `<div style="color:red">SSR Error: ${String(error?.message || error).replace(/</g, '&lt;')}</div>`, css: '', error: error instanceof Error ? error : new Error(String(error)) };
-    }
   }
 
   // Helper to wrap HTML with proper document structure
