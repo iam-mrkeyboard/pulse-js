@@ -38,7 +38,7 @@ export function runtimeFile(specifier: string): string | null {
   return name ? path.join(runtimeDir(), `${name}.ts`) : null;
 }
 
-/** `wrap` gives the expression to export for a component, which is a function called `name`. */
+/** `wrap` gives the expression to export for a component, which is the function `name`. */
 export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, file: string) => string): BunPlugin {
   return {
     name: 'sokudo',
@@ -58,9 +58,8 @@ export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, 
       });
       build.onLoad({ filter: /\.pulse$/ }, async (args) => {
         const content = await Bun.file(args.path).text();
-        const contents = await compiler.compile(args.path, content);
-        // The last line exports the component.
-        return { contents: wrap ? contents.replace(/export default (\S+);\n$/, (_, name) => `export default ${wrap(name, args.path)};\n`) : contents, loader: 'js' };
+        const contents = await compiler.compile(args.path, content, wrap && ((name) => wrap(name, args.path)));
+        return { contents, loader: 'js' };
       });
     },
   };
