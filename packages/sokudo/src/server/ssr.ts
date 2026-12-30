@@ -4,6 +4,7 @@
 
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { PropertySymbol } from 'happy-dom';
+import { bundleProblems } from '../bundler/compiler/errors';
 import { type SokudoConfig } from '../bundler/types';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -275,7 +276,7 @@ export class SSRRenderer {
       });
     } catch (error) {
       // "Bundle failed", with the reasons inside.
-      if (error instanceof AggregateError && error.errors.length) throw new PageBuildError(error.errors.map((e) => e.message));
+      if (error instanceof AggregateError && error.errors.length) throw new PageBuildError(bundleProblems(error.errors, this.config.root).map(({ message }) => message));
       throw error;
     }
 

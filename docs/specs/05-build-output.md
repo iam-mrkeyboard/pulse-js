@@ -64,7 +64,7 @@ dist/
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line and reason, and exits with code 1. | Met (v0.19) |
+| BLD-FR-30 | A compile error (bad expression, unclosed tag) stops the build, prints the file, line, column and reason, and exits with code 1. | Met (v0.19), and for every kind of mistake in v0.20.4 ([#149](https://github.com/iam-mrkeyboard/pulse-js/issues/149), [#156](https://github.com/iam-mrkeyboard/pulse-js/issues/156)). Tests: `tests/build-errors.test.ts` |
 | BLD-FR-31 | A bundling error shows Bun's real messages, not just "Bundle failed". | Met (v0.19) |
 | BLD-FR-32 | A server-rendering error fails the build with code 1 and names every page that has one. No page is written then. With `build.ssrErrors: 'warn'`, an interactive page is written without content instead. | Met (v0.19) |
 | BLD-FR-33 | The build summary shows only meaningful numbers. | Met (v0.20) |

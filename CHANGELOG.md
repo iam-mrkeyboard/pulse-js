@@ -30,6 +30,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **The pages move along with `srcDir`** ([#196](https://github.com/iam-mrkeyboard/pulse-js/issues/196)). With `srcDir: 'app'` they are in `app/pages`, unless `pages.dir` says otherwise. Before, the build looked in `src/pages` and stopped with `ENOENT`. When the folder is not there, `sokudo dev` and the build now say so.
 - **`sokudo dev` changes only real imports.** Text in a component that mentions `from 'sokudo/runtime'`, such as a code sample, was changed too.
 - **`sokudo preview` lets the browser keep images and fonts** that have a hash in their name, as it already did for scripts and stylesheets.
+- **Every mistake that stops a build is named with its file, line and column** ([#149](https://github.com/iam-mrkeyboard/pulse-js/issues/149), [#156](https://github.com/iam-mrkeyboard/pulse-js/issues/156)). A missing file or package, a name that a file does not export, a mistake in a `.ts` file, and markup that a browser would change did not say where they were. A script with a syntax error printed 50 lines of the parser first. In a page without a script, markup that a browser changes, such as a `<div>` in a `<p>`, now gives a warning.
 
 ### Docs
 

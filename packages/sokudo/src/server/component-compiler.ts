@@ -70,6 +70,7 @@ export class ComponentCompiler {
     const { handlers, events, eventsInRanges, styleRules } = compiled;
     this.warnAboutStaleNames(ast, script, compiled);
     this.warnAboutPageTags(ast);
+    if (compiled.misplaced) this.warn(ast.metadata.locate(compiled.misplaced) as Error);
 
     this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
 

@@ -37,9 +37,9 @@ test('the reason, the file and the line, for a page and for a component in it', 
   expect(await shown('/tag')).toMatchObject({ place: 'src/pages/tag.pulse:2', line: '2 <i>{nope}</i>' });
 });
 
-test('a reason without a place names the page', async () => {
-  const { status, title, place } = await shown('/import');
-  expect([status, title?.includes('../nothing.js'), place]).toEqual([500, true, '/import']);
+test('an import that is not there', async () => {
+  const { status, title, place, line } = await shown('/import');
+  expect([status, title?.includes('../nothing.js'), place, line]).toEqual([500, true, 'src/pages/import.pulse:2', "2 import { x } from '../nothing.js';"]);
 });
 
 test('a page that may need a real browser is still sent', async () => {
