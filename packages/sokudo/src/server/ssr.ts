@@ -3,6 +3,7 @@
 // ============================================================================
 
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { PropertySymbol } from 'happy-dom';
 import { type SokudoConfig } from '../bundler/types';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { type ComponentCompiler } from './component-compiler';
 import { CssFiles, joinCss } from './css-files';
 import { misplacedIn, rejectsText } from './html-nesting';
 import { sokudoPlugin } from './sokudo-plugin';
-import { styleClass } from './template-transformer';
+import { isDeclaration, splitDeclarations, styleClass } from './template-transformer';
 
 /**
  * Register happy-dom DOM globals once for SSR, but keep Bun's own networking /
@@ -24,14 +25,51 @@ const KEEP_NATIVE = [
   'TextEncoder', 'TextDecoder',
 ] as const;
 
+/**
+ * happy-dom drops a style with a value it does not know, such as `oklch(…)` or `clamp(…)`.
+ * Keep what the page writes, and leave it to the browser what it means.
+ */
+function keepStyles() {
+  const styles = Object.getPrototypeOf(document.createElement('i').style), { set, get } = Object.getOwnPropertyDescriptor(styles, 'cssText')!, { setProperty, getPropertyValue } = styles;
+  if (KEPT in styles) return;
+  const starts = (name: string) => new RegExp(`^${RegExp.escape(name)}\\s*:`, 'i'), written = (el: Element) => splitDeclarations(el.getAttribute('style') ?? '');
+  const write = (el: Element, declarations: string[]) => {
+    const text = declarations.filter(isDeclaration).join('; ');
+    if (text) el.setAttribute('style', text);
+    else el.removeAttribute('style');
+  };
+  Object.defineProperties(styles, {
+    [KEPT]: { value: true },
+    cssText: { configurable: true, get, set(text) {
+      const el = this[PropertySymbol.element];
+      if (el) write(el, splitDeclarations(String(text)));
+      else set!.call(this, text);
+    } },
+    setProperty: { configurable: true, writable: true, value(name: string, value: unknown, priority = '') {
+      const el = this[PropertySymbol.element], text = String(value).trim(), start = starts(name);
+      if (!el) return setProperty.call(this, name, value, priority);
+      // It cannot add another property, and !important is only for `priority`.
+      if (text && (!isDeclaration(`${name}: ${text}`) || /!\s*important$/i.test(text))) return;
+      const others = written(el).filter((declaration) => !start.test(declaration));
+      write(el, text ? [...others, `${name}: ${text}${priority && ' !important'}`] : others);
+    } },
+    getPropertyValue: { configurable: true, writable: true, value(name: string) {
+      const el = this[PropertySymbol.element], found = el && written(el).find((declaration) => starts(name).test(declaration));
+      return found ? found.replace(starts(name), '').replace(/\s*!\s*important$/i, '').trim() : getPropertyValue.call(this, name);
+    } },
+  });
+}
+const KEPT = Symbol('styles are kept as written');
+
 export function ensureSSRDom(): void {
-  if (GlobalRegistrator.isRegistered) return;
+  if (GlobalRegistrator.isRegistered) return keepStyles();
   const saved: Record<string, unknown> = {};
   for (const k of KEEP_NATIVE) saved[k] = (globalThis as any)[k];
   GlobalRegistrator.register();
   for (const k of KEEP_NATIVE) {
     if (saved[k] !== undefined) (globalThis as any)[k] = saved[k];
   }
+  keepStyles();
 }
 
 ensureSSRDom();

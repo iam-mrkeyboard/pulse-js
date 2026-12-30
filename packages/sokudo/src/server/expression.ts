@@ -52,6 +52,32 @@ export function inspectExpression(code: string, rowVars: string[], reads: Set<st
   return info;
 }
 
+const TEXT_METHODS = new Set('concat join padEnd padStart repeat replace replaceAll slice substring toFixed toLowerCase toString toUpperCase trim trimEnd trimStart'.split(' '));
+
+/** Whether an expression surely gives text, or something that counts as none, and so no object. */
+export function givesText(code: string): boolean {
+  const isText = (node: any): boolean => {
+    switch (node.type) {
+      case 'ParenthesizedExpression': return isText(node.expression);
+      case 'Literal': return !node.regex;
+      case 'TemplateLiteral': case 'UnaryExpression': case 'BinaryExpression': return true;
+      case 'Identifier': return node.name === 'undefined';
+      case 'ConditionalExpression': return isText(node.consequent) && isText(node.alternate);
+      // Of `a && b`, a is only given when it is false, 0 or empty.
+      case 'LogicalExpression': return isText(node.right) && (node.operator === '&&' || isText(node.left));
+      // An array has slice and concat too.
+      case 'CallExpression': return node.callee.type === 'MemberExpression' && !node.callee.computed && TEXT_METHODS.has(node.callee.property.name)
+        && (!/^(slice|concat)$/.test(node.callee.property.name) || isText(node.callee.object));
+      default: return false;
+    }
+  };
+  try {
+    return isText(acorn.parseExpressionAt(code, 0, { ecmaVersion: 'latest', sourceType: 'module', preserveParens: true }));
+  } catch {
+    return false;
+  }
+}
+
 const CONSTANT = new Set(['ParenthesizedExpression', 'Literal', 'TemplateLiteral', 'TemplateElement', 'ConditionalExpression',
   'LogicalExpression', 'BinaryExpression', 'UnaryExpression', 'ArrayExpression']);
 

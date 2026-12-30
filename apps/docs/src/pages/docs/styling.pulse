@@ -191,6 +191,16 @@
   Toggle Me
 &lt;/button&gt;
 
+&lt;!-- A static class next to an object: each name is there while its value is true --&gt;
+&lt;button class="btn" class={{ active: isActive(), idle: !isActive() }}&gt;
+  Toggle Me
+&lt;/button&gt;
+
+&lt;!-- An array joins names, and leaves out empty ones --&gt;
+&lt;button class={['btn', isActive() && 'active']}&gt;
+  Toggle Me
+&lt;/button&gt;
+
 &lt;!-- Template literal for dynamic class --&gt;
 &lt;button class={`btn btn-${size()}`}&gt;
   Sized Button
@@ -206,14 +216,25 @@
       </div>
 
       <h3>Inline Styles</h3>
+      <p>
+        Write a style as an object or as text. In an object, <code>null</code>, <code>undefined</code> and <code>false</code>
+        leave a property out, and a number gets no unit: write <code>'12px'</code>. <code>sokudo dev</code> reports a value that
+        the browser does not accept.
+      </p>
       <div class="code-block">
         <pre><code is:raw>&lt;script&gt;
   const [width, setWidth] = createSignal(50);
   const [color, setColor] = createSignal('#6b46c1');
 &lt;/script&gt;
 
-&lt;!-- Dynamic inline styles --&gt;
-&lt;div 
+&lt;!-- An object --&gt;
+&lt;div
+  class="progress-bar"
+  style={{ width: `${width()}%`, backgroundColor: color(), '--gap': '4px' }}
+&gt;&lt;/div&gt;
+
+&lt;!-- Text --&gt;
+&lt;div
   class="progress-bar"
   style={`width: ${width()}%; background: ${color()}`}
 &gt;&lt;/div&gt;

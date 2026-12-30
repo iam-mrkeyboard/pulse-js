@@ -106,22 +106,38 @@ const WORDS = /^(aria-|data-|(contenteditable|draggable|spellcheck|writingsugges
 
 /** Set an attribute. `null`, `undefined` and `false` remove it. */
 export function setAttr(el: Element, name: string, value: any) {
-  if (name === 'style') {
-    // A strict Content-Security-Policy blocks style attributes, but not this.
-    (el as HTMLElement).style.cssText = value ? String(value) : '';
-    // A production server render moves inline styles into generated "pd-" classes
-    // (strict style-src CSP); once the binding owns the style, drop them.
-    if (!(el as any).__pd) {
-      (el as any).__pd = 1;
-      const cl = el.classList;
-      for (let i = cl.length - 1; i >= 0; i--) if (cl[i].startsWith('pd-')) cl.remove(cl[i]);
-    }
-    return;
-  }
   if (typeof value === 'boolean' && !WORDS.test(name)) value = value ? '' : null;
   if (value == null) el.removeAttribute(name);
   else el.setAttribute(name, String(value));
 }
+
+/**
+ * Set an element's style, from text or from an object such as `{ color: 'red', '--gap': gap }`.
+ * A strict Content-Security-Policy blocks style attributes, but not this.
+ */
+export function setStyle(el: any, value: any) {
+  const { style } = el, isObject = typeof value === 'object';
+  style.cssText = isObject ? '' : value || '';
+  if (isObject) for (const name in value) {
+    const text = value[name];
+    if (text == null || text === false) continue;
+    const [plain, important] = String(text).split(/\s*!\s*(?=important\s*$)/i);
+    const property = name.startsWith('--') ? name : name.replace(/[A-Z]/g, '-$&').toLowerCase();
+    style.setProperty(property, plain, important && 'important');
+    if (process.env.NODE_ENV !== 'production' && plain && !style.getPropertyValue(property)) console.warn(`[Sokudo] The style ${name}: ${text} does nothing, because the browser does not accept it.`);
+  }
+  // A production server render moves inline styles into generated "pd-" classes
+  // (strict style-src CSP); once the binding owns the style, drop them.
+  if (!el.__pd) {
+    el.__pd = 1;
+    const cl = el.classList;
+    for (let i = cl.length - 1; i >= 0; i--) if (cl[i].startsWith('pd-')) cl.remove(cl[i]);
+  }
+}
+
+/** A class from text, from an object with what is on, `{ active: on }`, or from an array of these. */
+export const classText = (value: any): string => typeof value !== 'object' ? value || '' : !value ? ''
+  : (Array.isArray(value) ? value : Object.keys(value).filter((name) => value[name])).map(classText).filter(Boolean).join(' ');
 
 /** A URL from an expression. A `javascript:` one would run code when it is opened, so it is replaced. */
 export function safeUrl(value: any) {
