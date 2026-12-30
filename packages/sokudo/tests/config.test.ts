@@ -33,6 +33,22 @@ test('the pages are in srcDir, unless pages.dir says where', () => {
   expect(pages(createDefaultConfig({ srcDir: 'app' }))).toEqual(['app/pages', 0]);
 });
 
+// srcDir did not move the pages until v0.20.3, so an app that works can have them in src/pages.
+test('pages that are still in src/pages are used, with a warning', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-config-'));
+  try {
+    fs.mkdirSync(path.join(root, 'src/pages'), { recursive: true });
+    const first = warningsFor({ root, srcDir: 'app' });
+    expect(first.config.pages.dir).toBe('./src/pages');
+    expect(first.warnings).toEqual(["⚠ Config: srcDir is 'app', but there are pages in ./src/pages, so those are used. Move them to app/pages, or set pages.dir to './src/pages'."]);
+    // The command reads the config a second time, and says it once.
+    expect(warningsFor(first.config)).toEqual({ config: first.config, warnings: [] });
+    for (const user of [{}, { srcDir: 'src/' }, { srcDir: 'app', pages: { dir: 'app/pages' } }]) expect(warningsFor({ root, ...user }).warnings).toEqual([]);
+  } finally {
+    fs.rmSync(root, { recursive: true });
+  }
+});
+
 test('false and undefined are not the same', () => {
   const { config, warnings } = warningsFor({ build: { minify: false, sourcemap: undefined }, optimization: { compress: false } });
   expect(warnings).toEqual([]);

@@ -39,10 +39,10 @@ test('in rows and in a component, with its own text for each', async () => {
 });
 
 test('tags and comments are text, as in a browser', async () => {
-  const markup = ['<textarea><b>x</b> <!-- y --> a < b</textarea>', '<textarea><p>{n()}</textarea>', '<title></title>', '<textarea is:raw>{n()} <Show></textarea>', '<textarea></textareas></TEXTAREA >'];
+  const markup = ['<textarea><b>x</b> <!-- y --> a < b</textarea>', '<textarea><p>{n()}</textarea>', '<title></title>', '<textarea is:raw>{n()} <Show></textarea>', '<textarea></textareas><slots></TEXTAREA >'];
   const { server, before } = await texts(markup.join(''));
-  expect(server).toEqual(['&lt;b&gt;x&lt;/b&gt; &lt;!-- y --&gt; a &lt; b', '&lt;p&gt;1', '', '{n()} &lt;Show&gt;', '&lt;/textareas&gt;']);
-  expect(before).toEqual(['<b>x</b> <!-- y --> a < b', '<p>1', '', '{n()} <Show>', '</textareas>']);
+  expect(server).toEqual(['&lt;b&gt;x&lt;/b&gt; &lt;!-- y --&gt; a &lt; b', '&lt;p&gt;1', '', '{n()} &lt;Show&gt;', '&lt;/textareas&gt;&lt;slots&gt;']);
+  expect(before).toEqual(['<b>x</b> <!-- y --> a < b', '<p>1', '', '{n()} <Show>', '</textareas><slots>']);
   // Nor does the scope of a <style> add anything to the text.
   const fx = await buildFixture({ 'src/pages/index.pulse': '<main><textarea><b>x</b></textarea></main><style>b { color: red }</style>' });
   expect(fx.html()).toMatch(/<textarea[^>]*>&lt;b&gt;x&lt;\/b&gt;<\/textarea>/);
@@ -62,6 +62,7 @@ test('what cannot be text is refused by name', async () => {
   expect(build('<textarea><Show when={n()}>x</Show></textarea>')).rejects.toThrow(`<Show> cannot be in <textarea>, ${only}`);
   expect(build('<title><Field /></title>', "  import Field from '../Field.pulse';", { 'src/Field.pulse': '<b>x</b>' })).rejects.toThrow(`<Field> cannot be in <title>, ${only}`);
   expect(build('<Field>x</Field>', "  import Field from '../Field.pulse';", { 'src/Field.pulse': '<textarea>{children}</textarea>' })).rejects.toThrow(`{children} cannot be in <textarea>, ${only}`);
+  expect(build('<Field>x</Field>', "  import Field from '../Field.pulse';", { 'src/Field.pulse': '<textarea><slot /></textarea>' })).rejects.toThrow(`<slot> cannot be in <textarea>, ${only}`);
   expect(build('<textarea>{n()}')).rejects.toThrow('<textarea> is never closed');
   expect(build('<textarea>{save}x</textarea>', '  const save = () => 1;')).rejects.toThrow('save is a function. To show its result, write {save()}');
 });

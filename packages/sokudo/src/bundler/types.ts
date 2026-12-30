@@ -2,7 +2,8 @@
 // FILE: src/bundler/types.ts - FIXED VERSION
 // ============================================================================
 
-
+import fs from 'node:fs';
+import path from 'node:path';
 
 export interface ImportDeclaration {
   source: string;
@@ -273,7 +274,12 @@ export function createDefaultConfig(user: UserConfig = {}): SokudoConfig {
   };
   setOptions(config, user, '');
   // The pages move with the rest of the source.
-  if (typeof user.pages?.dir !== 'string') config.pages.dir = `${config.srcDir.replace(/\/+$/, '')}/pages`;
+  if (typeof user.pages?.dir !== 'string') {
+    const before = config.pages.dir, dir = `${config.srcDir.replace(/\/+$/, '')}/pages`, at = (folder: string) => path.resolve(config.root, folder);
+    // They did not until v0.20.4, so an app that worked has them here. `clean` must not take this folder for output.
+    if (at(dir) !== at(before) && fs.existsSync(at(before))) warn(`srcDir is ${shown(config.srcDir)}, but there are pages in ${before}, so those are used. Move them to ${dir}, or set pages.dir to '${before}'.`);
+    else config.pages.dir = dir;
+  }
   return config;
 }
 

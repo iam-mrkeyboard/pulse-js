@@ -127,6 +127,7 @@ export class UnifiedParser {
       ast,
       code,
       pageTags: this.htmlParser.pageTags,
+      warnings: this.htmlParser.warnings,
       components,
       bindings,
       events: [],

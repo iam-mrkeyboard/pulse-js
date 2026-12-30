@@ -39,7 +39,7 @@ export default createDefaultConfig({
         <thead><tr><th>Option</th><th>Default</th><th>What it is</th></tr></thead>
         <tbody>
           <tr><td><code>srcDir</code></td><td><code>'./src'</code></td><td>Your code</td></tr>
-          <tr><td><code>pages.dir</code></td><td><code>pages</code> in <code>srcDir</code></td><td>The <a href="/docs/routing">pages</a></td></tr>
+          <tr><td><code>pages.dir</code></td><td><code>pages</code> in <code>srcDir</code></td><td>The <a href="/docs/routing">pages</a>. If you have a <code>src/pages</code>, that one is used, with a warning</td></tr>
           <tr><td><code>publicDir</code></td><td><code>'./public'</code></td><td>Files to copy as they are</td></tr>
           <tr><td><code>outDir</code></td><td><code>'./dist'</code></td><td>The finished site. It must be a folder of its own: a build stops when your code is in it.</td></tr>
           <tr><td><code>root</code></td><td>the current folder</td><td>Where the other folders start</td></tr>

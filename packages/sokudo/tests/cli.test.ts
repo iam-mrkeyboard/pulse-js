@@ -177,6 +177,9 @@ describe('sokudo', () => {
     // The same for a folder with the user's own files in it.
     writeFiles(root, { 'all.config.ts': `export default { outDir: './src' };` });
     expect((await run('clean', '-c', 'all.config.ts')).err).toBe(`outDir is ${root}/src, which holds srcDir, so it was not deleted.`);
+    // Pages that did not move along with srcDir.
+    writeFiles(root, { 'all.config.ts': `export default { outDir: './src', srcDir: './app' };` });
+    expect((await run('clean', '-c', 'all.config.ts')).err).toContain(`outDir is ${root}/src, which holds the pages, so it was not deleted.`);
     expect((await run('clean')).code).toBe(0);
     expect(fs.readdirSync(root).sort()).toEqual(['all.config.ts', 'sokudo.config.ts', 'src']);
   });

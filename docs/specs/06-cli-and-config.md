@@ -47,7 +47,7 @@ Requirements are numbered `CLI-FR-n`.
 | `srcDir` | `./src` | |
 | `outDir` | `./dist` | A folder of its own: it cannot hold the project or its sources |
 | `publicDir` | `./public` | Copied as it is |
-| `pages.dir` | `pages` in `srcDir` | |
+| `pages.dir` | `pages` in `srcDir` | Until v0.20.3 always `./src/pages`. When that folder exists and `pages.dir` is not set, it is used, with a warning |
 | `build.minify` | `true` | |
 | `build.sourcemap` | `false` | Source maps publish your source |
 | `build.ssrErrors` | `'error'` | `'warn'` accepts interactive pages that can only run in a browser |
