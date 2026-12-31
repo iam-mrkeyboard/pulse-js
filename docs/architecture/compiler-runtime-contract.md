@@ -110,7 +110,7 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `createState(value)` | A `let` that is state: `[read, write]`. `write` returns the new value. With `1` as its second argument it takes a function of the old value, which is then not followed. The page follows in `flush`, or in a microtask. |
 | `createConst(fn)` | A `const` that follows state: `createMemo`, except that reading it never updates the page at once. Also for the default values of props. Components that use `createSignal` keep `createMemo`. |
 | `within(value, how)` | `value`, and what reads it follows changes inside objects when `value` is one. `how` is 1 for an import, which other code can replace, 2 for what a call out of sight starts with, which a `const` does not follow, and 3 for both. |
-| `touch(value, object)` | `value`. Something may have changed inside an object, and in `object` for sure, if it is given. What follows is marked at the next read of a `const`, or before the page is written. |
+| `touch(value, object)` | `value`. Something may have changed inside an object, and in `object` for sure, if it is given. What follows is marked at the next read of a `const`, or before the page is written. When `value` is a promise, it gives a new one, and does the same again when that ends. |
 | `calling(handler)` | A handler that is not a function of the component, with `touch` after it, also when it fails. |
 | `createMade(made, fn)` | `createConst`, for a `const` that can stay the same after a change inside an object. `made` says how it was made: see `Made` in `core.ts`. |
 | `createWritten(fn)` | `createEffect`, for one that somebody wrote. What it changes inside objects does not start others of its kind. |

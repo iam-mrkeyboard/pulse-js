@@ -114,7 +114,7 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 | --- | --- |
 | What a function reads is not seen, so a value stays old | Solved. The first prototype had this bug too. It is in the random test now. |
 | It is hard to tell what is reactive | Better. There is one rule for every `let`, and `push` works. |
-| `let` works only at the top of a component, and `.js` files need stores | Mostly solved. The same `let` works in a `.pulse` file that other files import. In a `.js` file, a change is seen when an event of the page causes it, and not when it comes later by itself. |
+| `let` works only at the top of a component, and `.js` files need stores | Mostly solved. The same `let` works in a `.pulse` file that other files import. In a `.js` file, a change is seen when an event of the page causes it, also after the promise that `cart.load()` gives, and not when it comes later by itself. |
 | It does not fit TypeScript | Solved. `count` is a number, and types work in the template too: see [TypeScript](#typescript). |
 
 ## How it compares to others

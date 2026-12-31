@@ -444,14 +444,18 @@ const edited = new WeakSet<object>();
  * @internal Something may have changed inside an object, and if `object` is given, in that one. Gives
  * `value`, so it can go around the code that did it.
  */
-export function touch<T>(value?: T, object?: any): T {
+export function touch(value?: any, object?: any): any {
   const node = owner as Computation | null;
   // Only a row can also be the owner of something that is being set up. Its state says which it is.
   const isRunning = !!node && (node.kind < Kind.Row || node.state === State.Running);
   // What a template or a const does while it is worked out is part of what it gives.
-  if (isRunning && !isWritten(node)) return value!;
+  if (isRunning && !isWritten(node)) return value;
+  // Other code goes on after `cart.load()`, so the page looks again when that has ended. This gives a
+  // new promise, because an error must reach whoever waits for it, and only them. Some libraries put
+  // functions of their own on a promise: `ky.get(url).json()`. Those stay.
+  if (value instanceof Promise && !Object.keys(value).length) value = value.finally(() => { touch(); });
   if (object !== null && typeof object === 'object') edited.add(object);
-  if (!inside.readers) return value!;
+  if (!inside.readers) return value;
   changes++;
   // A component that is being set up has an owner too.
   if (node ? !isRunning : !depth) isOutside = true;
@@ -462,7 +466,7 @@ export function touch<T>(value?: T, object?: any): T {
     queue.unshift(createComputation(() => look?.(), Kind.Effect));
     if (isFirst) soon();
   }
-  return value!;
+  return value;
 }
 
 function markAll() {
@@ -521,10 +525,11 @@ export function createMade<T>(made: Made, fn: () => T): Accessor<T> {
 
 /** @internal For `onClick={save}`, where `save` is not a function of this component. */
 export const calling = (handler: any) => (event: Event) => {
+  let result: any;
   try {
-    return typeof handler === 'function' ? handler(event) : handler;
+    result = typeof handler === 'function' ? handler(event) : handler;
   } finally {
-    touch();
+    touch(result);
   }
 };
 
