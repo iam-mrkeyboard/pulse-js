@@ -78,7 +78,7 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | Call | Does |
 | --- | --- |
 | `tmpl(html, all?, inner?)` | Returns a function that gives a fresh copy of the markup: its first element, or all its nodes. `inner` drops an outer `<svg>` or `<math>` that is only there for the parser. |
-| `textNode(parent, node)` | Returns `node` if it is a text node, otherwise inserts one before it. The server's HTML has no text node where the text was empty. |
+| `textNode(parent, node)` | Returns `node` if it is a text node, otherwise inserts one before it. The server's HTML has no text node where the text was empty. Rows that are not hydrated skip it. |
 | `str(value)` | The text of `{value}`: empty for `null`, `undefined` and `false` |
 | `rangeEnd(node)` | The comment that closes the range `node` opens, skipping ranges inside it. For any other node, the node itself: a component can be one element or a range. |
 | `bind(fn, text?)` | An effect in a row or branch. An error is logged and blanks `text`, and the rest keeps working. |

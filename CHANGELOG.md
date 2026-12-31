@@ -16,6 +16,8 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Changed
 
+- **Long lists are faster.** In a list of 1,000 rows, swapping two takes 5% less time than in v0.20.4, and replacing all, adding 1,000 more, removing one and selecting one 4%. Creating 10,000 rows takes 3% less (js-framework-benchmark). Rows go straight into the page, and Chrome keeps them in memory in the order they are shown.
+- A row whose `class={…}` is empty has no `class` attribute, where it had `class=""`.
 - An element inside braces, as in `{open && <b>…</b>}`, still stops the build, and the message now says how to write it.
 
 ### Fixed
