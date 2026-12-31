@@ -8,7 +8,7 @@ Requirements are numbered `SFC-FR-n`. The *Status* column says whether the code 
 
 ## File structure
 
-A `.pulse` file has up to three parts, in any order:
+A component is a file that ends in `.soku`, or in the older `.pulse` ([0021](../decisions/0021-soku-file-extension.md)). It has up to three parts, in any order:
 
 ```html
 <script>
@@ -26,7 +26,7 @@ A `.pulse` file has up to three parts, in any order:
 | --- | --- | --- |
 | SFC-FR-1 | Setup code is the first inline JavaScript or TypeScript `<script>` that is not inside another element. Component CSS is the first such `<style>`. Everything else is the template, including other scripts and styles, which stay as written. Setup code can also stand before the first tag, without a `<script>`. | Met |
 | SFC-FR-2 | Comments before the first markup (`// …`, `/* … */`, `<!-- … -->`) are file headers and never render. HTML comments inside the template never render. | Met (v0.17) |
-| SFC-FR-3 | A file under `src/pages/` is a page. Any other `.pulse` file is a component, used by importing it. | Met |
+| SFC-FR-3 | A file under `src/pages/` is a page. Any other component file is used by importing it. The same name with both endings in one folder stops the build, except in a package. | Met (`.soku` in v0.21). Tests: `tests/soku-files.test.ts` |
 | SFC-FR-4 | Whitespace collapses the way HTML does, keeping one space next to inline content. `<pre>` and `<textarea>` keep it verbatim. | Met (v0.17) |
 | SFC-FR-5 | A malformed file (an unclosed tag, quote or `{`, a closing tag too many) fails the build with the file, line, column and reason. Closing tags that HTML lets you leave out, such as `</li>`, stay optional. | Met (v0.19) |
 | SFC-FR-6 | Sokudo writes `<html>`, `<head>` and `<body>`. A component's own ones are left out, and what is in them stays where it was, as in a browser. A warning names the file, the line and the attributes that are lost. | Met (v0.20.1), [#162](https://github.com/iam-mrkeyboard/pulse-js/issues/162) |
@@ -37,7 +37,7 @@ The script runs once per component instance. The template reads its top-level na
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| SFC-FR-10 | `import` statements are kept as written: default, named, renamed, namespace and side-effect imports. Components are imported by default import from a `.pulse` path. | Met (v0.19) |
+| SFC-FR-10 | `import` statements are kept as written: default, named, renamed, namespace and side-effect imports. Components are imported by default import from the path of their file. | Met (v0.19) |
 | SFC-FR-11 | The runtime functions `createSignal`, `createEffect`, `createMemo`, `batch`, `onCleanup`, `untrack`, `createSelector` and `createRoot` are available without an import. Importing them from `sokudo` or `sokudo/runtime` also works. | Met |
 | SFC-FR-12 | `const [value, setValue] = createSignal(initial)` declares state. The name is its value: `value` and `value()` mean the same in the script and in the template. Assigning to it fails the build and names the setter. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-13 | `const name = createMemo(() => …)` declares derived state, read in the same two ways. | Met |

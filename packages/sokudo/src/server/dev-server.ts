@@ -18,6 +18,7 @@ import {
   ComponentImportError,
 } from '../bundler/compiler/errors';
 import { SafeCompiler } from '../bundler/compiler/safe-compiler';
+import { findComponent, isComponentFile } from '../bundler/component-files';
 import { CompilationError } from '../bundler/compiler/errors';
 
 // Extracted modules
@@ -193,7 +194,7 @@ export class DevServer {
   }
 
   private async servePage(url: string): Promise<Response> {
-    // As in a build, the page of /caf%C3%A9 is café.pulse.
+    // As in a build, the page of /caf%C3%A9 is café.soku.
     let pathname: string;
     try { pathname = decodeURIComponent(url); } catch { return serve404(url); }
     if (pathname.split(/[\\/]/).some((name) => isHidden(name) || name.includes('\0'))) return serve404(url);
@@ -205,32 +206,18 @@ export class DevServer {
       }
 
       const pagesDir = path.resolve(this.config.root, this.config.pages.dir);
-      let pagePath: string;
-
-      if (pathname === '/') {
-        pagePath = path.join(pagesDir, 'index.pulse');
-      } else {
-        const cleanPath = pathname.slice(1);
-        if (cleanPath.endsWith('/')) {
-          pagePath = path.join(pagesDir, cleanPath.slice(0, -1) + '.pulse');
-        } else {
-          pagePath = path.join(pagesDir, cleanPath + '.pulse');
+      const name = pathname.slice(1).replace(/\/$/, '');
+      let pagePath = findComponent(path.join(pagesDir, name || 'index'));
+      const indexPath = name && findComponent(path.join(pagesDir, name, 'index'));
+      if (indexPath) {
+        if (pagePath) {
+          const [hidden, shown] = [pagePath, indexPath].map((file) => path.relative(this.config.root, file));
+          logEvent(pathname, `${hidden} is not shown, because ${shown} has the same address. Rename one of them.`, 'error');
         }
-
-        // Try index file
-        const indexPath = path.join(pagesDir, cleanPath, 'index.pulse');
-        const indexFile = Bun.file(indexPath);
-        if (await indexFile.exists()) {
-          if (await Bun.file(pagePath).exists()) {
-            const [hidden, shown] = [pagePath, indexPath].map((name) => path.relative(this.config.root, name));
-            logEvent(pathname, `${hidden} is not shown, because ${shown} has the same address. Rename one of them.`, 'error');
-          }
-          pagePath = indexPath;
-        }
+        pagePath = indexPath;
       }
 
-      const file = Bun.file(pagePath);
-      if (!(await file.exists())) {
+      if (!pagePath) {
         const asset = fileFor(path.resolve(this.config.root, this.config.publicDir), url);
         return asset ? new Response(Bun.file(asset), { headers: { 'Cache-Control': 'no-cache' } }) : serve404(pathname);
       }
@@ -239,19 +226,7 @@ export class DevServer {
       const [{ html: ssrHtml, css, restyle, misplaced = [] }] = await Promise.all([this.render(pathname, pagePath), this.findPackages(pagePath)]);
       for (const problem of misplaced) logEvent(pathname, `${problem}. Browsers move or drop it, and a build of a page with a script fails.`, 'error');
 
-      // Client Hydration Script
-      // We request the page as a module using ?type=module query
-      // and import 'hydrate' from runtime.
       const pageBasename = path.basename(pagePath);
-      const relativePageUrl = pathname === '/' ? '/index.pulse' : pathname + (pathname.endsWith('.pulse') ? '' : '.pulse');
-      // For hydration, we need the matching module.
-      // If pathname is /about, we want /pages/about.pulse?type=module ?? 
-      // serveModule handles /__modules/, serveComponent handles /components/.
-      // We can serve it via /__modules/ ? OR just explicit path?
-      // DevServer maps /components/ to src?
-      // Let's use a reliable path relative to root?
-      // serveModule logic: /__modules/path/to/file.pulse
-      // pagePath is absolute.
       const relativePath = path.relative(this.config.root, pagePath);
 
       // No inline scripts, so `sokudo dev` works under a strict script-src 'self'
@@ -320,7 +295,7 @@ export class DevServer {
   private serveHydrateEntry(page: string | null): Response {
     const root = path.resolve(this.config.root);
     const abs = page ? path.resolve(root, page) : '';
-    if (!page || !page.endsWith('.pulse') || !abs.startsWith(root + path.sep)) {
+    if (!page || !isComponentFile(page) || !abs.startsWith(root + path.sep)) {
       return new Response('console.error("Sokudo: invalid page for hydration")', {
         status: 400,
         headers: { 'Content-Type': 'application/javascript' },
@@ -367,7 +342,7 @@ export class DevServer {
       return fileModule(file, type, this.assets).then((code) => ({ code }), (error) => ({ code: '', problem: error.message }));
     }
     const content = await Bun.file(file).text();
-    if (file.endsWith('.pulse')) {
+    if (isComponentFile(file)) {
       const result = await this.safeCompiler!.compile(content, file);
       return result.isOk() ? { code: result.value.code } : { code: '', problem: (result.error as CompilationError).message };
     }
@@ -443,7 +418,7 @@ export class DevServer {
       {
         recursive: true,
         ignored,
-        wanted: (file) => /\.(?:pulse|ts|css|js)$/.test(file) || this.imported.has(path.resolve(this.config.root, file)),
+        wanted: (file) => isComponentFile(file) || /\.(?:ts|css|js)$/.test(file) || this.imported.has(path.resolve(this.config.root, file)),
       },
       (event) => {
         const filePath = event.file;

@@ -13,6 +13,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 ### Added
 
 - **`if`, `else if` and `else` on any element or component.** `<p if={open}>…</p> <p else>…</p>` shows one of the two. `<Show>` keeps working. What is shown instead can now be markup ([#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73)).
+- **Component files can end in `.soku`** ([#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86), [decision 0021](docs/decisions/0021-soku-file-extension.md)). `.pulse` works as before, and an app can use both. The same name with both endings in one folder stops the build. For imports in `.ts` files, add `"sokudo/soku"` to `types` in `tsconfig.json`.
 
 ### Changed
 

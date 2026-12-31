@@ -4,10 +4,11 @@
  */
 import path from 'node:path';
 import * as acorn from 'acorn';
+import { isComponentFile } from '../bundler/component-files';
 import type { Assets } from './ssr';
 
 /** Whether a file is code. Everything else can be private, so it is sent only when code imports it. */
-export const isCode = (file: string) => /\.(?:pulse|[mc]?[jt]s)$/.test(file);
+export const isCode = (file: string) => isComponentFile(file) || /\.[mc]?[jt]s$/.test(file);
 
 /** What an import can say a file is. Bun has more, such as `macro`, which runs code while it bundles. */
 export const isType = (type: unknown): type is string => /^(?:text|jsonc?|json5|toml|yaml|file)$/.test(String(type));

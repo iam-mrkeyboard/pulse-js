@@ -11,6 +11,7 @@ import { TemplateTransformer, type TransformedTemplate } from './template-transf
 import { TemplateCodegen } from './template-codegen';
 import { scopeCss, scopeDeclarations, type ScopedCss } from '../bundler/compiler/scope-css';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
+import { twinProblem, withoutEnding } from '../bundler/component-files';
 import { SourceError } from '../bundler/compiler/errors';
 import type { ComponentAST } from '../bundler/types/ast';
 import * as acorn from 'acorn';
@@ -42,6 +43,8 @@ export class ComponentCompiler {
   public async compile(filePath: string, content: string, wrap?: (name: string) => string): Promise<string> {
     const ast = this.unifiedParser.parse(content, filePath);
     try {
+      const problem = twinProblem(filePath);
+      if (problem) throw new SourceError(problem);
       return this.generate(filePath, content, ast, wrap);
     } catch (error) {
       throw ast.metadata.locate(error);
@@ -49,7 +52,7 @@ export class ComponentCompiler {
   }
 
   private generate(filePath: string, content: string, ast: ComponentAST, wrap?: (name: string) => string): string {
-    const baseName = path.basename(filePath, '.pulse').replace(/[^a-zA-Z0-9_$]/g, '_').replace(/^(?=\d)/, '_');
+    const baseName = withoutEnding(path.basename(filePath)).replace(/[^a-zA-Z0-9_$]/g, '_').replace(/^(?=\d)/, '_');
     const script: CompiledScript = ast.script.type === 'valid' ? compileScript(ast.script.code, ast.script.ast)
       : { imports: [], components: [], bindings: new Map(), body: '', runtime: new Set(), functions: new Map() };
     const { bindings } = script;
@@ -148,7 +151,7 @@ ${wrap ? `export default ${wrap(name)};\n` : ''}`;
 /** Events that stay on their own element. */
 const NOT_BUBBLING = new Set(['focus', 'blur', 'mouseenter', 'mouseleave', 'pointerenter', 'pointerleave', 'load', 'error', 'scroll', 'toggle', 'invalid']);
 
-/** Whether a function can have this name: a page can be called new.pulse. */
+/** Whether a function can have this name: a page can be called new.soku. */
 function isFunctionName(name: string): boolean {
   try {
     acorn.parse(`function ${name}() {}`, { ecmaVersion: 'latest', sourceType: 'module' });

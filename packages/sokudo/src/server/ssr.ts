@@ -4,6 +4,7 @@
 
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { PropertySymbol } from 'happy-dom';
+import { isComponentFile } from '../bundler/component-files';
 import { bundleProblems } from '../bundler/compiler/errors';
 import { type SokudoConfig } from '../bundler/types';
 import fs from 'node:fs';
@@ -280,7 +281,7 @@ export class SSRRenderer {
 
   /** Render a page. Throws on failure. A `page` passed in then still gets the CSS, if the page compiles. */
   async renderPageStrict(pagePath: string, props: Record<string, any> = {}, page: RenderedPage = { html: '', css: '' }): Promise<RenderedPage> {
-    // 1. Bundle the page for the server (compile .pulse, resolve sokudo/runtime)
+    // 1. Bundle the page for the server (compile components, resolve sokudo/runtime)
     let buildResult;
     try {
       buildResult = await Bun.build({
@@ -305,7 +306,7 @@ export class SSRRenderer {
       throw new PageBuildError(buildResult.logs.map((l) => l.message));
     }
 
-    const files = importOrder(buildResult.metafile!, pagePath).filter((file) => /\.(pulse|css)$/.test(file));
+    const files = importOrder(buildResult.metafile!, pagePath).filter((file) => isComponentFile(file) || file.endsWith('.css'));
     const rules = files.map((file) => this.compiler.cssByFile.get(file) ?? '');
     const stylesheet = async () => {
       const read = await Promise.all(files.map((file) => (file.endsWith('.css') ? this.cssFiles.read(file) : ''))).catch((error) => { throw new PageBuildError([error.message]); });

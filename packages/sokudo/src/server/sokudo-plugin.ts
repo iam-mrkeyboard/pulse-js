@@ -1,12 +1,13 @@
 // ============================================================================
 // FILE: src/server/sokudo-plugin.ts
-// Shared Bun.build plugin: compiles .pulse files and resolves the runtime.
+// Shared Bun.build plugin: compiles components and resolves the runtime.
 // Used by SSR (dev + production build) and by the production client bundles.
 // ============================================================================
 
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import type { BunPlugin } from 'bun';
+import { COMPONENT_FILES } from '../bundler/component-files';
 import type { ComponentCompiler } from './component-compiler';
 import { cssAsData } from './css-as-data';
 
@@ -59,7 +60,7 @@ export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, 
         if (file.endsWith('.module.css')) throw new Error(`${path.basename(file)} is a CSS module, which Sokudo does not support. Write the CSS in the component's <style>, which is only for that component`);
         return { contents: '', loader: 'js' };
       });
-      build.onLoad({ filter: /\.pulse$/ }, async (args) => {
+      build.onLoad({ filter: COMPONENT_FILES }, async (args) => {
         const content = await Bun.file(args.path).text();
         const contents = await compiler.compile(args.path, content, wrap && ((name) => wrap(name, args.path)));
         if (contents.includes('.css')) compiled.set(args.path, contents);
