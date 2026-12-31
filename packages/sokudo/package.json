@@ -64,6 +64,9 @@
       "types": "./dist/cli/index.d.ts",
       "import": "./dist/cli/index.js"
     },
+    "./soku": {
+      "types": "./soku.d.ts"
+    },
     "./pulse": {
       "types": "./pulse.d.ts"
     },
@@ -73,6 +76,7 @@
     "bin",
     "dist",
     "src/runtime",
+    "soku.d.ts",
     "pulse.d.ts",
     "README.md",
     "LICENSE"

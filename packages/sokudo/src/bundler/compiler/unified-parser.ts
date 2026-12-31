@@ -1,6 +1,6 @@
 // ============================================================================
 // FILE: src/bundler/compiler/unified-parser.ts
-// Splits a .pulse file into its sections
+// Splits a component file into its sections
 // ============================================================================
 
 import * as acorn from 'acorn';
@@ -19,6 +19,7 @@ import {
   type ComponentUsage,
   type Binding
 } from '../types/ast';
+import { withoutEnding } from '../component-files';
 import { SourceError, locateError } from './errors';
 
 // ----------------------------------------------------------------------------
@@ -63,7 +64,7 @@ export class UnifiedParser {
   private extractName(filePath: string): string {
     const parts = filePath.split('/');
     const filename = parts[parts.length - 1];
-    return filename.replace('.pulse', '');
+    return withoutEnding(filename);
   }
 
   private parseScript(code: string): ScriptAST {

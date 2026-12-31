@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { isComponentFile } from '../component-files';
 
 // ----------------------------------------------------------------------------
 // Part 1: Strict Result Pattern & Base CompilationError (from v2)
@@ -215,7 +216,7 @@ export class ComponentImportError extends Error {
       type: 'compile',
       file: this.parentFile,
       message: `Cannot find component: ${this.componentName}`,
-      suggestion: `Check if the file exists at: ${this.importPath}\nMake sure the path is correct and the file has a .pulse extension`,
+      suggestion: `Check if the file exists at: ${this.importPath}\nMake sure the path is correct and the file ends in .soku`,
     };
   }
 }
@@ -269,7 +270,7 @@ export function bundleProblems(problems: BunProblem[], root: string): { file?: s
     if (!position?.file || !fs.existsSync(position.file)) return { file: own, message };
     const file = path.relative(root, position.file), text = position.lineText.trim();
     let { line, column } = position;
-    if (file.endsWith('.pulse')) {
+    if (isComponentFile(file)) {
       const found = text ? findLine(position.file, text) : undefined;
       if (!found) return { file, message };
       column += found.column - 1 - position.lineText.indexOf(text);

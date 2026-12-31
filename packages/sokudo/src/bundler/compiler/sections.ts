@@ -1,5 +1,5 @@
 /**
- * Splits a .pulse file into setup code, component CSS and markup.
+ * Splits a component file into setup code, component CSS and markup.
  *
  * The component's own blocks are the first inline script and the first style that are not
  * inside another element. Everything else, such as JSON-LD in the page, is markup.

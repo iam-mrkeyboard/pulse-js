@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { DependencyAnalyzer, isInteractive } from './dependency-analyzer';
 import { ComponentCompiler as ServerComponentCompiler } from '../server/component-compiler';
 import { PageBuildError, PageRenderError, SSRRenderer, type RenderedPage } from '../server/ssr';
+import { findComponent, withoutEnding } from './component-files';
 import { bundleProblems } from './compiler/errors';
 import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
@@ -91,12 +92,12 @@ export class SokudoBundler {
         this.ctx.config.root,
         this.ctx.config.pages.dir,
       );
-      const allPages = await this.findPulseFiles(pagesDir);
-      // docs.pulse and docs/index.pulse are both /docs. The dev server shows the second.
+      const allPages = await this.findPages(pagesDir);
+      // docs.soku and docs/index.soku are both /docs. The dev server shows the second.
       const pageFiles = allPages.filter((file) => {
-        const other = path.join(file.replace(/\.pulse$/, ''), 'index.pulse');
-        if (!allPages.includes(other)) return true;
-        // index.pulse is /, and index/index.pulse is /index.
+        const other = findComponent(path.join(withoutEnding(file), 'index'));
+        if (!other) return true;
+        // index.soku is /, and index/index.soku is /index.
         if (this.routeFor(pagesDir, file) !== this.routeFor(pagesDir, other)) return true;
         const [from, to] = [file, other].map((name) => path.relative(this.ctx.config.root, name));
         warnings.push({ file: from, message: `this page is not built, because ${to} has the same address, /${this.routeFor(pagesDir, file)}. Rename one of them.` });
@@ -230,9 +231,9 @@ export class SokudoBundler {
     }
   }
 
-  private async findPulseFiles(dir: string): Promise<string[]> {
+  private async findPages(dir: string): Promise<string[]> {
     const files: string[] = [];
-    const glob = new Glob('**/*.pulse');
+    const glob = new Glob('**/*.{soku,pulse}');
 
     for await (const file of glob.scan(dir)) {
       files.push(path.join(dir, file));
@@ -241,9 +242,9 @@ export class SokudoBundler {
     return files;
   }
 
-  /** URL route for a page file: pages/index.pulse -> '', pages/blog/v0.16.pulse -> 'blog/v0.16'. */
+  /** URL route for a page file: pages/index.soku -> '', pages/blog/v0.16.soku -> 'blog/v0.16'. */
   private routeFor(pagesDir: string, file: string): string {
-    const rel = path.relative(pagesDir, file).replace(/\\/g, '/').replace(/\.pulse$/, '');
+    const rel = withoutEnding(path.relative(pagesDir, file)).replace(/\\/g, '/');
     if (rel === 'index') return '';
     return rel.endsWith('/index') ? rel.slice(0, -'/index'.length) : rel;
   }

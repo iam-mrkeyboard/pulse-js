@@ -17,6 +17,7 @@ import type {
 
 import { PropsAnalyzer } from './compiler/props-analyzer';
 import { splitSections } from './compiler/sections';
+import { isComponentFile, twinOf, withoutEnding } from './component-files';
 import { findLine } from './compiler/errors';
 import { resolveFile } from '../server/packages';
 
@@ -70,7 +71,7 @@ export function runsImportedCode(code: string): boolean {
     return true;
   }
   for (const node of body) {
-    if (node.type !== 'ImportDeclaration' || /\.(pulse|css)$/.test(node.source.value)) continue;
+    if (node.type !== 'ImportDeclaration' || isComponentFile(node.source.value) || node.source.value.endsWith('.css')) continue;
     if (!node.specifiers.length) return true;
     if (!isRuntime(node.source.value)) node.specifiers.forEach((s: any) => imported.add(s.local.name));
   }
@@ -169,7 +170,7 @@ export class DependencyAnalyzer {
     const node: ComponentNode = {
       id: this.generateId(filePath),
       path: filePath,
-      name: path.basename(filePath, '.pulse'),
+      name: withoutEnding(path.basename(filePath)),
       hash: this.hash(content),
       imports: [],
       exports: [],
@@ -249,7 +250,7 @@ export class DependencyAnalyzer {
         enter(node: any) {
           if (node.type === 'ImportDeclaration') {
             const source = node.source.value as string;
-            const isComponent = source.endsWith('.pulse');
+            const isComponent = isComponentFile(source);
             const isRuntimeImport = isRuntime(source);
             const specifiers: Array<{ imported: string; local: string }> = [];
 
@@ -402,22 +403,19 @@ export class DependencyAnalyzer {
     }
   }
 
-  /** The file of an imported component. Its name does not have to end in .pulse when it is an alias or from a package. */
+  /** The file of an imported component. Its name does not need the ending when it is an alias or from a package. */
   private componentFile(from: string, { source, isComponent, isRuntime }: ImportDeclaration): string | undefined {
     if (isRuntime) return;
     const folder = path.dirname(from), root = path.resolve(this.config.root);
     const file = /^\.\.?\//.test(source) ? path.resolve(folder, source) : resolveFile(source, folder, root);
-    if (!isComponent) return file?.endsWith('.pulse') ? file : undefined;
+    if (!isComponent) return file && isComponentFile(file) ? file : undefined;
     if (file && existsSync(file)) return file;
-    const name = path.relative(root, from), at = findLine(from, source);
-    throw Object.assign(new Error(`there is no ${source}${at ? ` (${name}:${at.line}:${at.column})` : ''}`), { file: name });
+    const name = path.relative(root, from), at = findLine(from, source), twin = file && twinOf(file);
+    throw Object.assign(new Error(`there is no ${source}${twin ? `, but there is ${path.basename(twin)}` : ''}${at ? ` (${name}:${at.line}:${at.column})` : ''}`), { file: name });
   }
 
   private generateId(filePath: string): string {
-    return path
-      .relative(this.config.root, filePath)
-      .replace(/[/\\]/g, '_')
-      .replace(/\.pulse$/, '');
+    return withoutEnding(path.relative(this.config.root, filePath)).replace(/[/\\]/g, '_');
   }
 
   private hash(content: string): string {
