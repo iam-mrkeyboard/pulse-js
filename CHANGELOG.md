@@ -29,6 +29,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Fixed
 
+- **A page gets its JavaScript when something in it can change later without an event.** That is a `let` that changes in the callback of another file, after an `await` or in a `WebSocket` message, and code of another file that runs in an `if` or a function: `if (isLive) track('view')`. Such a page had no JavaScript and kept showing its first value. The other way around, `posts.forEach(…)` on an imported list no longer brings JavaScript to a static page.
 - **`style="…" style={…}` keeps both** ([#225](https://github.com/iam-mrkeyboard/pulse-js/issues/225)), as `class` does. The first one was dropped. What `style={…}` sets goes first.
 - **An attribute that is written twice gives a warning.** Only the last one is used, as before.
 - **`<Show fallback="A &amp; B">` shows "A & B"** ([#224](https://github.com/iam-mrkeyboard/pulse-js/issues/224)). It showed `A &amp; B`.
