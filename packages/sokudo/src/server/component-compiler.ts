@@ -3,20 +3,23 @@
 // Extracted from dev-server.ts - Component module compilation
 // ============================================================================
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { SokudoConfig } from '../bundler/types';
-import { compileScript, type CompiledScript } from './script-compiler';
+import { compileScript, type CompiledScript, type OtherFiles } from './script-compiler';
 import { constantText } from './expression';
 import { TemplateTransformer, type Block, type TransformedTemplate } from './template-transformer';
 import { TemplateCodegen } from './template-codegen';
 import { scopeCss, scopeDeclarations, type ScopedCss } from '../bundler/compiler/scope-css';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
-import { twinProblem, withoutEnding } from '../bundler/component-files';
-import { SourceError } from '../bundler/compiler/errors';
-import { CALLING, TOUCH } from './changes';
+import { isComponentFile, twinProblem, withoutEnding } from '../bundler/component-files';
+import { SourceError, findLine, shownPath } from '../bundler/compiler/errors';
 import { findState, type PlainState } from './plain-state';
-import { INSIDE, OLD, TARGETS } from './scope';
+import { resolveFile } from './packages';
+import { OLD, TARGETS, isImported, isShared, runtimeApi, type Bindings } from './scope';
+import { sharedModule, sharedNames, usedOutside, type SharedFile } from './shared-state';
+import { isRuntime } from './sokudo-plugin';
 import type { ComponentAST } from '../bundler/types/ast';
 import * as acorn from 'acorn';
 
@@ -28,6 +31,8 @@ export class ComponentCompiler {
   public readonly cssByFile = new Map<string, string>();
   /** Warnings already shown. A file is compiled for the server and for the browser. */
   private readonly warned = new Set<string>();
+  /** What the files that others import from share, with the content that this is for. */
+  private readonly shared = new Map<string, { content: string; names: SharedFile['names'] }>();
 
   constructor(config: SokudoConfig, templateTransformer = new TemplateTransformer()) {
     this.config = config;
@@ -43,22 +48,26 @@ export class ComponentCompiler {
     return parseInt(hex.slice(0, 10), 16).toString(36);
   }
 
-  /** `wrap` gives the expression to export for the component, which is the function `name`. */
-  public async compile(filePath: string, content: string, wrap?: (name: string) => string): Promise<string> {
+  /** `server` is given for a page that is rendered now, and not for the browser. */
+  public async compile(filePath: string, content: string, server?: ServerCode): Promise<string> {
     const ast = this.unifiedParser.parse(content, filePath);
     try {
       const problem = twinProblem(filePath);
       if (problem) throw new SourceError(problem);
-      return this.generate(filePath, content, ast, wrap);
+      return this.generate(filePath, content, ast, server);
     } catch (error) {
       throw ast.metadata.locate(error);
     }
   }
 
-  private generate(filePath: string, content: string, ast: ComponentAST, wrap?: (name: string) => string): string {
+  private generate(filePath: string, content: string, ast: ComponentAST, server?: ServerCode): string {
     const baseName = withoutEnding(path.basename(filePath)).replace(/[^a-zA-Z0-9_$]/g, '_').replace(/^(?=\d)/, '_');
     const source = ast.script.type === 'valid' ? ast.script : { code: '', ast: { type: 'Program', start: 0, end: 0, body: [] } };
-    let script = compileScript(source.code, source.ast);
+    const files: OtherFiles = { shares: sharedNames(ast), from: (statement) => this.sharedBy(statement, filePath) };
+    if (files.shares) return this.generateShared(filePath, ast, files, server);
+    let script = compileScript(source.code, source.ast, undefined, files);
+    const from = script.usesSignals && [...script.bindings].find(([, binding]) => isShared(binding));
+    if (from) refuseSignals(script, `${from[0]} comes from a file that shares state. A component that uses it declares`);
     // Names the component in handlers and CSS: unique for same-named files in different
     // folders, and the same in every build of the same source.
     const tag = ComponentCompiler.scopeHash(filePath, content, this.config?.root);
@@ -71,13 +80,13 @@ export class ComponentCompiler {
       scope: styles.usesScope ? scope : '',
       declarations: (css) => scopeDeclarations(css, styles.keyframes, scope),
       // {title} means {props.title} in a component whose script declares nothing. Nothing passes props to a page.
-      namesAreProps: !this.isPage(filePath) && [...bindings.values()].every(({ kind }) => kind === 'import' || kind === 'runtime'),
+      namesAreProps: !this.isPage(filePath) && [...bindings.values()].every((binding) => isImported(binding) || binding.kind === 'runtime'),
     });
     let compiled = template(script);
     // Which plain variables are state depends on what the template does with them.
     const plain = script.usesSignals ? null : findState(source.ast, script.references, script.bindings, script.declarations, compiled.uses, compiled.expressions, passesValues(compiled));
     if (plain?.state.size || plain?.follows.size || plain?.followsInside) {
-      script = compileScript(source.code, source.ast, plain);
+      script = compileScript(source.code, source.ast, plain, files);
       compiled = template(script, plain);
     }
     const { bindings } = script;
@@ -93,7 +102,7 @@ export class ComponentCompiler {
     const codegen = new TemplateCodegen(new Set(named('signal', 'memo', 'selector')), named('prop'), plain?.followsInside);
     const root = codegen.root(compiled, '_$h');
     const code = [script.body, ...compiled.handlers, root.code, ...codegen.templates].join('\n');
-    for (const helper of ['_$prop', '_$memo', '_$const', '_$made', '_$when', INSIDE, TOUCH, CALLING]) if (code.includes(`${helper}(`)) codegen.use(helper);
+    const start = codegen.useIn(code);
 
     // The page listens for these. Those that do not bubble are listed apart.
     const [bubbling, others] = [false, true].map((other) => JSON.stringify([...events].filter((event) => NOT_BUBBLING.has(event) === other)));
@@ -103,24 +112,67 @@ export class ComponentCompiler {
     const runtime = new Set([...script.runtime, ...compiled.runtime]);
     const imports = [...(runtime.size ? [`import { ${[...runtime].join(', ')} } from 'sokudo/runtime';`] : []), ...script.imports];
     let name = baseName;
-    while (runtime.has(name) || bindings.get(name)?.kind === 'import' || bindings.get(name)?.kind === 'runtime' || !isFunctionName(name)) name += '_';
+    while (runtime.has(name) || isImported(bindings.get(name)) || bindings.get(name)?.kind === 'runtime' || !isFunctionName(name)) name += '_';
 
     // Delegated events look handlers up here. The markup refers to them as "<tag>:<index>".
     const table = handlers.length ? `const _$x = { t: '${tag}', x: [${handlers.join(', ')}] };\n` : '';
-    // What assignments to state inside a pattern or a larger expression need.
-    const written = `${script.body}${table}${root.code}${codegen.templates.join('')}`;
-    const targets = new Set(Array.from(written.matchAll(/_\$to\.([\w$]+)/g), (match) => match[1]));
-    const helpers = `${written.includes(OLD) ? `let ${OLD};\n` : ''}${targets.size ? `const ${TARGETS} = { ${[...targets].map((target) => `set ${target}(_$v) { ${(bindings.get(target) as { setter: string }).setter}(_$v); }`).join(', ')} };\n` : ''}`;
+    const helpers = assignHelpers(`${script.body}${table}${root.code}${codegen.templates.join('')}`, bindings);
     const onRoot = table && `${root.node}.__px = _$x;\n`;
     return `${imports.join('\n')}
 ${codegen.imports()}
-${codegen.templates.join('')}${delegate}
-${wrap ? '' : 'export default '}function ${name}(props) {
+${codegen.templates.join('')}${start}${delegate}
+${server ? '' : 'export default '}function ${name}(props) {
   props = props || {};
   const _$h = props._hydrationNode;
 ${helpers}${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  return ${root.result};
 }
-${wrap ? `export default ${wrap(name)};\n` : ''}`;
+${server ? `export default ${server.component(name)};\n` : ''}`;
+  }
+
+  /** The module of a file with only a <script> that shares state. */
+  private generateShared(filePath: string, ast: ComponentAST, files: OtherFiles, server?: ServerCode): string {
+    const { code, ast: program } = ast.script as { code: string; ast: any }, shares = files.shares!;
+    if (this.isPage(filePath)) throw new SourceError(`this file shares state, so it is not a page. Move it out of ${this.config.pages.dir}, or add what the page shows`);
+    if (ast.styles.type === 'valid') throw new SourceError('this file shares state and has no elements, so there is nothing to style here. Move the <style> to a component');
+    let script = compileScript(code, program, undefined, files);
+    if (script.usesSignals) refuseSignals(script, 'a file that shares state declares');
+    const plain = findState(program, script.references, script.bindings, script.declarations, usedOutside(shares), [], true);
+    script = compileScript(code, program, plain, files);
+    for (const warning of script.warnings) this.warn(ast.metadata.locate(warning) as Error);
+    this.cssByFile.set(path.resolve(filePath), '');
+
+    const codegen = new TemplateCodegen();
+    const start = codegen.useIn(script.body), imports = [...(script.runtime.size ? [`import { ${[...script.runtime].join(', ')} } from 'sokudo/runtime';`] : []), ...script.imports];
+    return `${imports.join('\n')}\n${codegen.imports()}${start}${sharedModule(shares, script.bindings, assignHelpers(script.body, script.bindings) + script.body, server?.shared)}`;
+  }
+
+  /** The file that an import takes names from, when it is a component or shares state. */
+  private sharedBy({ source }: any, from: string): SharedFile | undefined {
+    return !isRuntime(source.value) ? this.sharedFile(source.value, path.dirname(path.resolve(from))) : undefined;
+  }
+
+  /** Where the file is that an import means, when that shares state. Throws when it cannot be imported like this. */
+  public sharedPath(name: string, importer: string, folder: string, isLate: boolean): string | undefined {
+    const shared = this.sharedFile(name, folder);
+    if (!shared?.names) return;
+    if (isComponentFile(importer) && !isLate) return fs.realpathSync(shared.path);
+    const at = findLine(importer, name), place = at ? ` (${shownPath(importer)}:${at.line}:${at.column})` : '';
+    throw new Error(`${isLate ? `${shared.name} shares state, so it cannot be loaded later. Import it at the top of the script: import { ${[...shared.names.keys()][0]} } from '${name}'`
+      : `${path.basename(importer)} cannot import from ${shared.name}, because a page only follows state in .soku files. Put this code in a .soku file too, in a <script>`}${place}`);
+  }
+
+  private sharedFile(name: string, folder: string): SharedFile | undefined {
+    const file = /^\.\.?\//.test(name) ? path.resolve(folder, name) : resolveFile(name, folder, path.resolve(this.config.root));
+    if (!file || !isComponentFile(file) || !fs.existsSync(file)) return;
+    const content = fs.readFileSync(file, 'utf8');
+    let known = this.shared.get(file);
+    if (known?.content !== content) {
+      let names: SharedFile['names'] = null;
+      // Its own mistakes are shown when it is compiled itself.
+      if (/\bexport\b/.test(content)) try { names = sharedNames(this.unifiedParser.parse(content, file)); } catch { return; }
+      this.shared.set(file, known = { content, names });
+    }
+    return { path: file, name: path.basename(file), names: known.names };
   }
 
   private isPage(filePath: string): boolean {
@@ -164,6 +216,27 @@ ${wrap ? `export default ${wrap(name)};\n` : ''}`;
     this.warned.add(message);
     console.warn(`⚠ ${message.replace('Sokudo Error: ', '')}`);
   }
+}
+
+/** Code with signals does not follow what changes inside an object, so the page would show old data. */
+function refuseSignals({ references, bindings }: CompiledScript, why: string): never {
+  const { name, node } = references.find(({ node }) => /^create(Signal|Memo|Selector)$/.test(runtimeApi(node, bindings) ?? ''))!;
+  throw new SourceError(`${why} its own state with let, and not with ${name}: let count = 0. A const that is made from it follows it`, node.start, 'script');
+}
+
+/** How the server runs the code of a file. */
+export interface ServerCode {
+  /** The expression to export for a component, which is the function `name`. */
+  component(name: string): string;
+  /** The function that runs a file with shared state. */
+  shared: string;
+}
+
+/** What assignments to state inside a pattern or a larger expression need. */
+function assignHelpers(code: string, bindings: Bindings): string {
+  const targets = new Set(Array.from(code.matchAll(/_\$to\.([\w$]+)/g), (match) => match[1]!));
+  const setters = [...targets].map((target) => `set ${target}(_$v) { ${(bindings.get(target) as { setter: string }).setter}(_$v); }`);
+  return `${code.includes(OLD) ? `let ${OLD};\n` : ''}${setters.length ? `const ${TARGETS} = { ${setters.join(', ')} };\n` : ''}`;
 }
 
 /** Whether the template gives a component something that could be an object, or markup, which can show one. */

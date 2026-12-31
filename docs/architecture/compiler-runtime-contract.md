@@ -112,6 +112,26 @@ Row variables are function parameters, so nested blocks read outer rows like any
 
 What the first part reads is followed, also in a function that only a handler calls. The second part is like a handler: a `let` that only `when` uses there is not state.
 
+### Shared state
+
+`server/shared-state.ts`. A file with only a `<script>` that exports is an ordinary module. Its names have `_$` in front, so code that is not compiled cannot use them by mistake.
+
+| In `state.soku` | Compiled |
+| --- | --- |
+| `export let user = null` | `let [user, _$set_user] = _$state(null)`, with `export { user as _$user, _$set_user as _$set_user }` |
+| `export const isIn = user !== null` | `const isIn = _$const(…)`, with `export { isIn as _$isIn }` |
+| `export const settings = { … }` | It does not follow state, and the importing file cannot know that. So it gets a function too: `const _$get_settings = () => settings`, with `export { _$get_settings as _$settings }` |
+| `export function logout() { … }`, a class, `export const MAX = 20` | As it is: `export { logout as _$logout }` |
+
+| In a component | Compiled |
+| --- | --- |
+| `import { user as me } from './state.soku'` | `import { _$user as me, _$set_user as _$set_me } from './state.soku'`. After that `me` is like a `let` of the component |
+| `logout()` | `logout()`. It is like a function of the component: the changes in it are marked in its own file, so nothing goes around the call |
+
+**The compiler reads the other file, and does not compile it.** Which kind a name has is plain from how it is declared, so two files can import from each other. Because another file can assign anything, an exported `let` is always state, and never surely a number.
+
+**On the server** the script is in a function that `globalThis.__SOKUDO_SHARED__` runs at once: `const { user, _$set_user } = globalThis.__SOKUDO_SHARED__(() => { … })`. It holds back timers and requests, as the server does while it renders. Every page is rendered with fresh code, so it has its own state. A server that renders each visit with the same code would call that function once for each visit instead. Nobody's files would change.
+
 ## Runtime calls
 
 | Call | Does |
@@ -120,6 +140,7 @@ What the first part reads is followed, also in a function that only a handler ca
 | `createConst(fn)` | A `const` that follows state: `createMemo`, except that reading it never updates the page at once. Also for the default values of props. Components that use `createSignal` keep `createMemo`. |
 | `within(value, how)` | `value`, and what reads it follows changes inside objects when `value` is one. `how` is 1 for an import, which other code can replace, 2 for what a call out of sight starts with, which a `const` does not follow, and 3 for both. |
 | `touch(value, object)` | `value`. Something may have changed inside an object, and in `object` for sure, if it is given. What follows is marked at the next read of a `const`, or before the page is written. When `value` is a promise, it gives a new one, and does the same again when that ends. |
+| `followErrors()` | Every file with `touch` or `calling` in it calls this when it is loaded. After an error that nobody caught, the page then looks at objects again: the code can have failed after half of a change. A page that only reads objects does not need `touch`, and so does not load it. |
 | `calling(handler)` | A handler that is not a function of the component, with `touch` after it, also when it fails. |
 | `createMade(made, fn)` | `createConst`, for a `const` that can stay the same after a change inside an object. `made` says how it was made: see `Made` in `core.ts`. |
 | `createWritten(fn)` | `createEffect`, for one that somebody wrote. What it changes inside objects does not start others of its kind. |

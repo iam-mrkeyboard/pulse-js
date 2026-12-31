@@ -8,22 +8,28 @@ import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
 import { elementIn } from '../bundler/compiler/braces';
 import { SourceError, type Section } from '../bundler/compiler/errors';
+import type { Type } from './changes';
 
 /** What a name declared at the top of a component's script is. */
 export type Binding =
   /** `named` when the script gave the setter its name, and not the compiler. */
   | { kind: 'signal'; setter: string; named: boolean; plain?: false }
-  /** A `let` that is state, and a `const` that follows state. Nobody writes these as calls. */
-  | { kind: 'signal'; setter: string; plain: true }
-  | { kind: 'memo'; plain?: boolean }
+  /** A `let` that is state, and a `const` that follows state. Nobody writes these as calls. `shared` is from another file. */
+  | { kind: 'signal'; setter: string; plain: true; shared?: boolean }
+  | { kind: 'memo'; plain?: boolean; shared?: boolean; type?: Type }
   /** `from` is how a plain variable is declared. */
-  | { kind: 'function' | 'value'; from?: 'let' | 'const' | 'var' }
-  | { kind: 'selector' | 'import' }
+  | { kind: 'function' | 'value'; from?: 'let' | 'const' | 'var'; shared?: boolean }
+  | { kind: 'selector' }
+  | { kind: 'import'; type?: Type }
   /** From `const { label } = props`. */
   | { kind: 'prop'; prop: string }
   /** Imported from sokudo/runtime. */
   | { kind: 'runtime'; api: string };
 export type Bindings = Map<string, Binding>;
+
+/** From another file, by the names in it. */
+export const isShared = (binding?: Binding) => !!binding && 'shared' in binding;
+export const isImported = (binding?: Binding) => binding?.kind === 'import' || isShared(binding);
 
 /** Runtime functions that need no import. */
 export const RUNTIME = new Set(['createSignal', 'createEffect', 'createMemo', 'batch', 'onCleanup', 'untrack', 'createSelector', 'createRoot', 'when']);

@@ -13,6 +13,7 @@ async function bundle(code: string, page = '') {
     files: { [entry]: code, ...(page && { [path.join(import.meta.dir, 'Page.pulse')]: page }) },
     target: 'browser',
     format: 'esm',
+    external: ['store'],
     minify: true,
     define: { 'process.env.NODE_ENV': '"production"' },
     plugins: [{
@@ -55,6 +56,13 @@ test('only a page where something can change inside an object pays for that', as
   expect(await has("let name = ''; async function load() { const answer = await fetch('/name'); name = await answer.text(); }", '<p title={name}>{name.trim()}</p><button onClick={load}>+</button>')).toBe(false);
   expect(await has('let list = [];', '{list.length}<button onClick={() => { list = [...list, 1]; }}>+</button>')).toBe(false);
   expect(await has('let list = [];', '{list.length}<button onClick={() => { list.push(1); }}>+</button>')).toBe(true);
+});
+
+test('only a page with code that can change an object listens for errors', async () => {
+  const listens = async (handler: string, script = '') => (await inPage(`<script>import { list, add } from 'store'; ${script}</script><main>{list.length}<button onClick={${handler}}>+</button></main>`)).js.includes('unhandledrejection');
+  expect(await listens('() => {}')).toBe(false);
+  expect(await listens('add')).toBe(true);
+  expect(await listens('() => { list.push(1); }')).toBe(true);
 });
 
 test('a page gets only the parts it uses', async () => {

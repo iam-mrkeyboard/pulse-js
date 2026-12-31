@@ -1,6 +1,6 @@
 # 0020 State is plain JavaScript, and signals are hidden
 
-**Status** Accepted (owner, 2026-12-28), for v0.21, partly built: `if` and `else`, `let` and `const`, changes inside objects, and `when`. Still to come: shared state files. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
+**Status** Accepted (owner, 2026-12-28), for v0.21, built: `if` and `else`, `let` and `const`, changes inside objects, `when`, and shared state files. Still to come: TypeScript, and the command that converts components. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
 
 ## Context
 
@@ -134,6 +134,8 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 - **Selecting in a long list is slower at first.** With 10,000 rows, the first 40 selections after the list changed take 0.3 to 0.5 ms each, and 0.1 to 0.2 ms in v0.20.2. After that there is an index, and both take 20 µs. Making the index costs as much as looking through the rows about 40 times.
 - **A `const` does not follow what a store works out by itself.** After `const total = cart.total()` it keeps its value when `cart` changes, because `const id = ids.next()` looks the same and must keep its value too. Give the store a getter, `get total() { … }`: then `{cart.total}` and `const total = cart.total` both follow, and nothing is called. `const total = sum(cart.items)` follows too, because the call gets what changed.
 - **What a component changed in its own copy stays.** After `const form = { name: user.name }` and `form.name = text`, a change inside `user` does not make `form` again, or the text would be lost. A new `user` does.
+- **Only component files import shared state.** In a `.js` file the build stops, and says to put that code in a `<script>` of its own `.soku` file. The page would not see what such a file changes later, and a `const` made with a function from it would not know that it reads state. This can be opened later, and closing it later would break apps.
+- **A number that is shared costs a little more.** Any file can put an object in it, so it is read as if it could hold one. For the smallest page that is 88 B (gzip).
 - **What is started does not follow.** `const timer = setInterval(save, delay)` runs once. It is a rule for `setTimeout`, `setInterval`, `requestAnimationFrame`, `fetch` and most `new`, and not for a function of your own that starts something.
 - **The words are not new.** Vue has `watch` and `v-if`, and MobX has a `when` that works differently. The names can still change.
 - **One changed object wakes everything that reads objects.** A sorted copy of 10,000 items is made again after any change in place. Following each object by itself would solve this, and can come later without a change of syntax.
@@ -163,6 +165,6 @@ Not covered: the values of an element's attributes (`<a href={5}>`), a number fi
 ## Before accepting
 
 1. No test of the official benchmark is more than 5% slower than v0.20.2. This holds now, measured through vanilla JavaScript: the largest differences are 2.2% (clear) and 1.6% (select).
-2. ~~Shared state keeps visitors apart on the server.~~ Done: the build and the dev server start each page with fresh code. 160 requests to four pages that change shared state, 40 at a time, got only their own. There is no server yet that renders for each visitor in production. When there is one, this must be tested on it.
+2. ~~Shared state keeps visitors apart on the server.~~ Done: the build and the dev server start each page with fresh code. 160 requests to four pages that change shared state, 40 at a time, got only their own. There is no server yet that renders for each visitor in production. When there is one, this must be tested on it. The compiled code is ready for that: on the server, the script of a shared file is in a function that can run once for each visit ([contract](../architecture/compiler-runtime-contract.md#shared-state)).
 3. ~~TypeScript types a component without extra annotations.~~ Done, see [TypeScript](#typescript).
 4. ~~The limit of the whole runtime is raised for a reason, or the runtime gets smaller.~~ Decided on 2026-12-26: 7,600 B instead of 5,750 B, for `when`, changes in place and the faster lists. A page gets only the parts it uses, so the limit of the counter page stays at 2,950 B.

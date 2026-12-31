@@ -13,7 +13,7 @@
 
 import { walk } from 'estree-walker';
 import { findChanges, givenBy, isFresh, namesIn, typeOf, type Change, type Names, type Type } from './changes';
-import { declaredIn, isFunction, runtimeApi, whenCalls, type Bindings, type Reference } from './scope';
+import { declaredIn, isFunction, isImported, isShared, runtimeApi, whenCalls, type Bindings, type Reference } from './scope';
 
 export interface Declaration { declaration: any; kind: string }
 
@@ -25,6 +25,8 @@ export interface TemplateUse {
   write: boolean;
   /** `bind:value={name}`. */
   isField?: boolean;
+  /** Another file uses it. */
+  isShared?: boolean;
 }
 
 /** An expression of the template. */
@@ -133,16 +135,18 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
     const node = functions.get(name);
     if (node && !changes.some((change) => change.kind === 'start' && change.node === node)) changes.push({ kind: 'start', node, around: [node], acts: false, onlyChanged: [] });
   }
-  const isChanging = all.some(({ isMaybe }) => !isMaybe);
+  // What is in another file can do the first half of a change, and fail.
+  const isChanging = all.some(({ isMaybe }) => !isMaybe || [...bindings.values()].some(isShared));
   /** Another component can change something in what this one imports. */
-  const followsInside = isChanging || passesValues || [...seen].some((name) => bindings.get(name)?.kind === 'import');
+  const followsInside = isChanging || passesValues || [...seen].some((name) => isImported(bindings.get(name)));
   /** Something in it can change. */
   const canChange = (name: string) => followsInside && /^(value|import)$/.test(bindings.get(name)?.kind ?? '') && types.get(name) !== 'scalar';
 
   // ---- const ----
 
   const moving = new Set(['props', ...state]);
-  for (const [name, { kind }] of bindings) if (kind === 'prop') moving.add(name);
+  // A function of another file can read state there.
+  for (const [name, binding] of bindings) if (binding.kind === 'prop' || isShared(binding)) moving.add(name);
 
   /** `from` and what the functions in it read. */
   const reads = (from: Iterable<string>) => {
@@ -183,7 +187,7 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
       const read = reads((runs ? here : direct).filter((r) => !r.write).map((r) => r.name)), assigned = assigns(direct);
       const { id, init } = declaration;
       /** Making it runs code that is not in sight. */
-      const acts = [...read].some((name) => acting.has(name)) || changes.some(({ acts, node, around }) => acts && !around.length && node.start >= declaration.start && node.end <= declaration.end);
+      const acts = [...read].some((name) => acting.has(name) || (isShared(bindings.get(name)) && bindings.get(name)!.kind === 'function')) || changes.some(({ acts, node, around }) => acts && !around.length && node.start >= declaration.start && node.end <= declaration.end);
       /** It reads something that can change inside. Not `ids` in `ids.next()`: that would give another id after every change. */
       const isLive = [...(runs ? here : direct), ...[...read].flatMap((name) => (functions.has(name) ? inside(name) : []))]
         .some((r) => !r.write && !assigned.has(r.name) && !callers.has(r.node) && types.get(r.name) !== 'scalar' && canChange(r.name));
@@ -220,13 +224,15 @@ export function followsInside({ followsInside, types, changes, callers }: PlainS
 
 /** What the variables of the script surely hold, whatever is assigned to them. */
 function findTypes(references: Reference[], bindings: Bindings, declarations: Declaration[], uses: TemplateUse[], expressions: TemplateExpression[]): Map<string, Type> {
-  const types = new Map<string, Type>();
+  const types = new Map<string, Type>([...bindings].flatMap(([name, binding]) => ('type' in binding && binding.type ? [[name, binding.type] as const] : [])));
   const places = [{ references, given: [] as string[] }, ...expressions];
   for (let before = -1; before !== types.size;) {
     before = types.size;
     const names = places.map((place) => templateNames(place, bindings, types));
     for (const { declaration: { id, init }, kind } of declarations) {
       if (id.type !== 'Identifier' || types.has(id.name) || bindings.get(id.name)?.kind !== 'value') continue;
+      // Another file can put anything in it.
+      if (kind !== 'const' && uses.some((use) => use.name === id.name && use.isShared)) continue;
       let type: Type = init ? typeOf(init, names[0]!) : 'scalar';
       // A field gives text, a number or a boolean.
       if (kind !== 'const' && uses.some((use) => use.name === id.name && use.isField) && type !== 'scalar') type = undefined;

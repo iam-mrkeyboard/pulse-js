@@ -13,6 +13,7 @@
 // Nested code is not indented: that would change multi-line strings in expressions.
 // ============================================================================
 
+import { CALLING, TOUCH } from './changes';
 import { givesText, inspectExpression } from './expression';
 import { INSIDE } from './scope';
 import { IDENT_RE, type Block, type Op, type Row, type Unit } from './template-transformer';
@@ -26,6 +27,7 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$in: ['within', 'sokudo/runtime'],
   _$touch: ['touch', 'sokudo/runtime'],
   _$calling: ['calling', 'sokudo/runtime'],
+  _$errors: ['followErrors', 'sokudo/runtime'],
   _$prop: ['prop', 'sokudo/runtime/dom'],
   _$tmpl: ['tmpl', 'sokudo/runtime/dom'],
   _$text: ['textNode', 'sokudo/runtime/dom'],
@@ -92,6 +94,13 @@ export class TemplateCodegen {
   use(helper: string): string {
     this.used.add(helper);
     return helper;
+  }
+
+  /** Use what compiled code calls. Gives what the file does when it is loaded. */
+  useIn(code: string): string {
+    const used = ['_$prop', '_$memo', '_$const', '_$made', '_$when', INSIDE, TOUCH, CALLING].filter((helper) => code.includes(`${helper}(`));
+    used.forEach((helper) => this.use(helper));
+    return used.includes(TOUCH) || used.includes(CALLING) ? `${this.use('_$errors')}();\n` : '';
   }
 
   /**

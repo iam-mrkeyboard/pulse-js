@@ -234,11 +234,16 @@ export class SourceError extends Error {
   }
 }
 
+/** The path of a file as messages show it. */
+export function shownPath(file: string): string {
+  const relative = path.relative(process.cwd(), file);
+  return relative.startsWith('..') ? file : relative;
+}
+
 /** The error with the file, line and column in it. `offsetIn` turns an offset in a section into one in the file. */
 export function locateError(error: unknown, file: string, source: string, offsetIn: (section: Section, at: number) => number): unknown {
   if (!(error instanceof SourceError)) return error;
-  const relative = path.relative(process.cwd(), file);
-  const shown = relative.startsWith('..') ? file : relative;
+  const shown = shownPath(file);
   if (error.at === undefined) return new CompilationError({ message: `${error.message} (${shown})`, code: 'COMPILE_ERROR', file, originalError: error, source });
   const before = source.slice(0, offsetIn(error.section, error.at)).split('\n');
   const location = { line: before.length, column: before[before.length - 1].length + 1 };
@@ -264,10 +269,10 @@ interface BunProblem {
  * it names a place in the compiled code, so the text of that line is looked up in the source.
  */
 export function bundleProblems(problems: BunProblem[], root: string): { file?: string; message: string }[] {
-  return problems.map(({ message, position }) => {
+  const found = problems.map(({ message, position }) => {
     // Our own errors have their place in the message.
     const own = / \((.+?):\d+:\d+\)$/.exec(message)?.[1];
-    if (!position?.file || !fs.existsSync(position.file)) return { file: own, message };
+    if (own || !position?.file || !fs.existsSync(position.file)) return { file: own, message };
     const file = path.relative(root, position.file), text = position.lineText.trim();
     let { line, column } = position;
     if (isComponentFile(file)) {
@@ -278,4 +283,6 @@ export function bundleProblems(problems: BunProblem[], root: string): { file?: s
     }
     return { file, message: `${message} (${file}:${line}:${column})` };
   });
+  // Bun 1.4 gives the same one twice for `export … from`.
+  return found.filter(({ message }, i) => found.findIndex((other) => other.message === message) === i);
 }

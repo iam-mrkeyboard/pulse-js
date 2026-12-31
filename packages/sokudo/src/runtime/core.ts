@@ -423,6 +423,8 @@ export let changes = 0;
 let look: (() => void) | undefined;
 /** The change was not made by an effect or a cleanup. */
 let isOutside = false;
+/** Listens to errors, from the first read of an object. Only pages with code that changes one need that. */
+let listen: (() => void) | undefined;
 let isListening = false;
 /** In `value` of an effect that somebody wrote. The others write the page. */
 const WRITTEN = 1;
@@ -443,13 +445,21 @@ const enum Read {
 export function within<T>(value: T, how = 0): T {
   if (reader && (how & Read.Any || (value !== null && (typeof value === 'object' || typeof value === 'function'))) && !(how & Read.Call && reader.kind === Kind.Memo)) {
     track(inside);
-    if (!isListening) {
-      isListening = true;
-      // Code that failed halfway can have changed something too.
-      if (!(globalThis as any).__SOKUDO_SSR__) for (const type of ['error', 'unhandledrejection']) globalThis.addEventListener?.(type, () => { if (!depth) touch(); });
-    }
+    listen?.();
   }
   return value;
+}
+
+/** @internal For every file with code that changes objects. When that fails halfway, it can have changed something too. */
+export function followErrors() {
+  listen = () => {
+    listen = undefined;
+    if (isListening || (globalThis as any).__SOKUDO_SSR__) return;
+    isListening = true;
+    for (const type of ['error', 'unhandledrejection']) globalThis.addEventListener?.(type, () => { if (!depth) touch(); });
+  };
+  // This file came later than what reads.
+  if (inside.readers) listen();
 }
 
 /** Objects that the code of a component changed itself. */
