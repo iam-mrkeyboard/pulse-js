@@ -61,6 +61,8 @@ export interface Reference {
   unused: boolean;
   /** Short for `name: name`, also with a default. */
   shorthand: boolean;
+  /** `name.run()`, and not `name()`. */
+  isCallee: boolean;
 }
 
 /** The identifiers a pattern declares: `{ a, b: [c], ...d }` declares a, c and d. */
@@ -165,6 +167,7 @@ export function outerReferences(ast: any, result?: any): Reference[] {
       found.push({
         name: node.name, node, parent, write, around, unused: unused.has(parent),
         changesLater: around.length > 0 && (write || changed.has(node)), shorthand: property?.type === 'Property' && property.shorthand,
+        isCallee: parent?.type === 'MemberExpression' && parents.at(-3)?.type === 'CallExpression' && parents.at(-3).callee === parent,
       });
     },
     leave(node: any) {
@@ -212,6 +215,8 @@ function howToWrite(name: string, binding: Binding): string {
 
 /** Holds the old value of `count++` where that is used. */
 export const OLD = '_$old';
+/** Reads something that can change inside. */
+export const INSIDE = '_$in';
 /** Assigning to a property of it sets the state with that name, in patterns such as `[a, b] = [b, a]`. */
 export const TARGETS = '_$to';
 
@@ -247,14 +252,23 @@ function assignEdits({ name, node, parent, unused, shorthand }: Reference, sette
 /**
  * Turn reads of state, signals, memos and destructured props into calls: `count + 1` becomes
  * `count() + 1`. A call the author wrote (`count()`) stays, except on a plain variable: that calls
- * the function in it. Assignments to state call its setter.
+ * the function in it. Assignments to state call its setter. `followsInside` says which reads also follow
+ * changes inside the object, and how.
  */
-export function readEdits(references: Reference[], bindings: Bindings, section: Section, code: string, offset = 0): Edit[] {
+export function readEdits(references: Reference[], bindings: Bindings, section: Section, code: string, offset = 0, followsInside: (reference: Reference) => number | null = () => null): Edit[] {
   const outer = new Set(references.map((r) => r.node));
   const edits: Edit[] = [];
   for (const reference of references) {
     const { name, node, parent, write, shorthand } = reference, binding = bindings.get(name);
-    if (binding?.kind !== 'signal' && binding?.kind !== 'memo' && binding?.kind !== 'prop') continue;
+    const how = followsInside(reference), inside = (text: string) => (how === null ? text : `${INSIDE}(${text}${how ? `, ${how}` : ''})`);
+    if (binding?.kind !== 'signal' && binding?.kind !== 'memo' && binding?.kind !== 'prop') {
+      if (write || (parent?.type === 'NewExpression' && parent.callee === node)) continue;
+      // `props.item` can be another object. A function in it is called on `props`.
+      const member = name === 'props' && !binding && parent?.type === 'MemberExpression' && parent.object === node && !parent.computed && !parent.optional && !reference.isCallee ? parent : node;
+      const text = code.slice(member.start, member.end), given = inside(text);
+      if (given !== text) edits.push({ start: member.start, end: member.end, text: shorthand ? `${name}: ${given}` : given });
+      continue;
+    }
     if (write && binding.kind === 'signal' && binding.plain) {
       edits.push(...assignEdits(reference, binding.setter, code));
       continue;
@@ -265,7 +279,7 @@ export function readEdits(references: Reference[], bindings: Bindings, section: 
       if (parent.callee === node && binding.kind !== 'prop' && !binding.plain) continue;
       if (parent.arguments[0] === node && outer.has(parent.callee) && TAKES_SIGNAL.has(runtimeApi(parent.callee, bindings)!)) continue;
     }
-    edits.push({ start: node.start, end: node.end, text: shorthand ? `${name}: ${name}()` : `${name}()` });
+    edits.push({ start: node.start, end: node.end, text: `${shorthand ? `${name}: ` : ''}${inside(`${name}()`)}` });
   }
   return edits;
 }

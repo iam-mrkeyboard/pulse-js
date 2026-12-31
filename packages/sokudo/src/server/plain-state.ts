@@ -5,12 +5,14 @@
 //
 // - A `let` that changes after the component started is state, unless only event handlers use it.
 // - A `const` that is made from state follows it.
+// - What reads an object follows changes inside objects, when something here can change one.
 //
 // A wrong "no" here shows old data, and a wrong "yes" costs a few bytes. So where this file cannot
 // know, the answer is yes. What it cannot know is what other code does with a function it gets:
 // `store.add(() => count)` can make `store.total()` read `count`.
 
 import { walk } from 'estree-walker';
+import { findChanges, givenBy, isFresh, namesIn, typeOf, type Change, type Names, type Type } from './changes';
 import { declaredIn, isFunction, runtimeApi, type Bindings, type Reference } from './scope';
 
 export interface Declaration { declaration: any; kind: string }
@@ -21,13 +23,49 @@ export interface TemplateUse {
   /** False when only an event handler of an element uses it, itself: `onClick={() => count++}`. */
   seen: boolean;
   write: boolean;
+  /** `bind:value={name}`. */
+  isField?: boolean;
+}
+
+/** An expression of the template. */
+export interface TemplateExpression {
+  node: any;
+  references: Reference[];
+  /** A `callback` is what a component gets as `onSave={…}`. */
+  use: 'value' | 'handler' | 'callback';
+  /** Names that a handler gets, and `this`: the event, and the item of the row. */
+  given: string[];
 }
 
 export interface PlainState {
   /** Names of `let`s that are state. */
   state: Set<string>;
-  /** Declarations of `const`s that follow state, and whether their value is needed at once. */
-  follows: Map<any, { now: boolean }>;
+  /** Declarations of `const`s that follow state. */
+  follows: Map<any, Follows>;
+  /** Something can change inside an object, here or in what this component uses. So reads of objects follow that. */
+  followsInside: boolean;
+  /** Something here can do that. */
+  isChanging: boolean;
+  types: Map<string, Type>;
+  /** Functions of the script that only event handlers run. What they read does not matter to the page. */
+  onlyInHandlers: Set<string>;
+  /** Changes in the script. */
+  changes: Change[];
+  /** Names that calls out of sight start with: `ids` in `ids.next()`. */
+  callers: Set<any>;
+}
+/** How a `const` was made, for `createMade` in core.ts, which says what each one means. */
+export const enum Made { Elsewhere = 1, Object = 2, Items = 4 }
+export interface Follows {
+  /** Its value is needed at once. */
+  now: boolean;
+  /** See `Made` in core.ts. */
+  made: number;
+}
+
+/** The names in an expression of the template. */
+export function templateNames({ references, given }: Pick<TemplateExpression, 'references' | 'given'>, bindings: Bindings, types: Map<string, Type>): Names {
+  return namesIn(references, bindings, types, { events: new Set(given.filter((name) => name !== 'row')), local: (name) => given.includes(name) });
 }
 
 /** They start something. Another one for each change would leave the first running. */
@@ -36,7 +74,8 @@ const WINDOW = new Set(['window', 'globalThis', 'self']);
 /** `new` of these gives a value. Of others, such as `new Chart(canvas)`, it starts something. */
 const VALUES = new Set(['Array', 'Object', 'Date', 'Map', 'Set', 'WeakMap', 'WeakSet', 'URL', 'URLSearchParams', 'RegExp', 'Error', 'Intl']);
 
-export function findState(ast: any, references: Reference[], bindings: Bindings, declarations: Declaration[], uses: TemplateUse[]): PlainState {
+/** `passesValues`: the template gives a component something that it could change. */
+export function findState(ast: any, references: Reference[], bindings: Bindings, declarations: Declaration[], uses: TemplateUse[], expressions: TemplateExpression[] = [], passesValues = false): PlainState {
   const isPlain = (name: string) => bindings.get(name)?.kind === 'value' || bindings.get(name)?.kind === 'function';
 
   const changing = new Set<string>();
@@ -80,6 +119,23 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
 
   const state = new Set([...changing].filter((name) => seen.has(name)));
 
+  // ---- Changes inside objects ----
+
+  const types = findTypes(references, bindings, declarations, uses, expressions);
+  const own = namesIn(references, bindings, types);
+  const changes = findChanges(ast, own, bindings, 'script');
+  const all = [...changes, ...expressions.flatMap((expression) => findChanges(expression.node, templateNames(expression, bindings, types), bindings, expression.use))];
+  // Other code can call these, after it did something of its own.
+  for (const name of new Set(all.flatMap(({ passed = [] }) => passed))) {
+    const node = functions.get(name);
+    if (node && !changes.some((change) => change.kind === 'start' && change.node === node)) changes.push({ kind: 'start', node, around: [node], acts: false, onlyChanged: [] });
+  }
+  const isChanging = all.some(({ isMaybe }) => !isMaybe);
+  /** Another component can change something in what this one imports. */
+  const followsInside = isChanging || passesValues || [...seen].some((name) => bindings.get(name)?.kind === 'import');
+  /** Something in it can change. */
+  const canChange = (name: string) => followsInside && /^(value|import)$/.test(bindings.get(name)?.kind ?? '') && types.get(name) !== 'scalar';
+
   // ---- const ----
 
   const moving = new Set(['props', ...state]);
@@ -110,6 +166,11 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
   const follows: PlainState['follows'] = new Map();
   const rest = new Set(declarations.filter(({ declaration: { id, init }, kind }) => kind === 'const' && init && !startsSomething(init, bindings)
     && declaredIn(id).length && declaredIn(id).every(({ name }) => bindings.get(name)?.kind === 'value')).map(({ declaration }) => declaration));
+  const callers = new Set(changes.map(({ caller }) => caller));
+  /** Functions that do something out of sight. */
+  const acting = new Set(changes.filter(({ acts, around }) => acts && around.length).map(({ around }) => names.get(around[0])));
+  /** A function that other code can get reads something that can change inside. */
+  const isHoldingObjects = [...loose].some(canChange);
   for (let before = -1; before !== follows.size;) {
     before = follows.size;
     const isHolding = [...loose].some((name) => moving.has(name));
@@ -117,14 +178,65 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
       const here = references.filter((r) => r.node.start >= declaration.start && r.node.end <= declaration.end);
       const direct = here.filter((r) => !r.around.length), runs = doesSomething(declaration);
       const read = reads((runs ? here : direct).filter((r) => !r.write).map((r) => r.name)), assigned = assigns(direct);
-      if (![...read].some((name) => !assigned.has(name) && (moving.has(name) || (isHolding && canHold(name))))) continue;
+      const { id, init } = declaration;
+      /** Making it runs code that is not in sight. */
+      const acts = [...read].some((name) => acting.has(name)) || changes.some(({ acts, node, around }) => acts && !around.length && node.start >= declaration.start && node.end <= declaration.end);
+      /** It reads something that can change inside. Not `ids` in `ids.next()`: that would give another id after every change. */
+      const isLive = [...(runs ? here : direct), ...[...read].flatMap((name) => (functions.has(name) ? inside(name) : []))]
+        .some((r) => !r.write && !assigned.has(r.name) && !callers.has(r.node) && types.get(r.name) !== 'scalar' && canChange(r.name));
+      if (!isLive && ![...read].some((name) => !assigned.has(name) && (moving.has(name) || ((isHolding || isHoldingObjects) && canHold(name))))) continue;
       rest.delete(declaration);
-      // Later it could do that at another moment, or read another value of a variable that is not state.
-      follows.set(declaration, { now: runs || direct.some((r) => !moving.has(r.name) && references.some((other) => other.name === r.name && other.write)) });
+      const isOwn = (path: null[]) => id.type === 'Identifier' && isFresh(init, path, own, (node) => (own.isOwn(node) ? functions.get(node.name) : null));
+      follows.set(declaration, {
+        // Later it could do that at another moment, or read another value of a variable that is not state.
+        now: runs || direct.some((r) => !moving.has(r.name) && references.some((other) => other.name === r.name && other.write)),
+        made: !followsInside ? 0 : (acts ? Made.Elsewhere : 0) | (isOwn([]) ? Made.Object : 0) | (isOwn([null]) ? Made.Items : 0),
+      });
       declaredIn(declaration.id).forEach(({ name }) => moving.add(name));
     }
   }
-  return { state, follows };
+  const onlyInHandlers = new Set([...functions.keys()].filter((name) => !seen.has(name)));
+  return { state, follows, followsInside, isChanging, types, onlyInHandlers, changes: isChanging ? changes : [], callers };
+}
+
+/**
+ * How a use of this name follows changes inside objects, for `within` in core.ts: 1 for what other code
+ * can replace, and 2 for what a call out of sight starts with. Null when it does not have to.
+ */
+export function followsInside({ followsInside, types, changes, callers }: PlainState, bindings: Bindings, more: Change[] = []): (reference: Reference) => number | null {
+  if (!followsInside) return () => null;
+  const onlyChanged = new Set([...changes, ...more].flatMap((change) => change.onlyChanged));
+  return ({ name, node, write }) => {
+    if (write || onlyChanged.has(node) || types.get(name) === 'scalar') return null;
+    const binding = bindings.get(name);
+    // A class of the script has no `from`.
+    const canChange = !binding ? name === 'props' : /^(signal|memo|prop|import)$/.test(binding.kind) || (binding.kind === 'value' && !!binding.from);
+    return canChange ? (binding?.kind === 'import' ? 1 : 0) + (callers.has(node) ? 2 : 0) : null;
+  };
+}
+
+/** What the variables of the script surely hold, whatever is assigned to them. */
+function findTypes(references: Reference[], bindings: Bindings, declarations: Declaration[], uses: TemplateUse[], expressions: TemplateExpression[]): Map<string, Type> {
+  const types = new Map<string, Type>();
+  const places = [{ references, given: [] as string[] }, ...expressions];
+  for (let before = -1; before !== types.size;) {
+    before = types.size;
+    const names = places.map((place) => templateNames(place, bindings, types));
+    for (const { declaration: { id, init }, kind } of declarations) {
+      if (id.type !== 'Identifier' || types.has(id.name) || bindings.get(id.name)?.kind !== 'value') continue;
+      let type: Type = init ? typeOf(init, names[0]!) : 'scalar';
+      // A field gives text, a number or a boolean.
+      if (kind !== 'const' && uses.some((use) => use.name === id.name && use.isField) && type !== 'scalar') type = undefined;
+      places.forEach((place, i) => {
+        for (const r of place.references) if (r.name === id.name && r.write) {
+          const given = givenBy(r);
+          if (!given || typeOf(given, names[i]!) !== type) type = undefined;
+        }
+      });
+      if (type) types.set(id.name, type);
+    }
+  }
+  return types;
 }
 
 /** Whether making it can do something, so it must happen in its place, as in JavaScript. */

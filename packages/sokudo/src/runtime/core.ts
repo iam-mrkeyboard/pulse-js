@@ -394,6 +394,140 @@ export function createState<T>(value: T): [Accessor<T>, (next: any, update?: 1) 
   ];
 }
 
+// ----------------------------------------------------------------------------
+// Changes inside objects
+// ----------------------------------------------------------------------------
+// `todos.push(todo)` leaves the same array in `todos`. So whatever reads an object also follows
+// `inside`, and the compiler writes `touch` after code that can have changed one. It does not have
+// to know which object: a look too many costs time, and one too few would show old data.
+
+const inside: Source = { readers: null, lastReader: null };
+/** @internal How often something may have changed inside an object. A List then looks at every row. */
+export let changes = 0;
+/** Marks everything that reads objects. Set between a change and that moment, so ten changes cost one look. */
+let look: (() => void) | undefined;
+/** The change was not made by an effect or a cleanup. */
+let isOutside = false;
+let isListening = false;
+/** In `value` of an effect that somebody wrote. The others write the page. */
+const WRITTEN = 1;
+const isWritten = (node: Computation) => node.kind === Kind.Effect && node.value === WRITTEN;
+
+/** How something is read that can change inside. */
+const enum Read {
+  /** Other code can replace it, so a number counts too: `import { count }`. */
+  Any = 1,
+  /**
+   * Code out of sight is called on it: `ids.next()`. A `const` does not follow that, or it would get
+   * another id after every change. Functions of the component that run meanwhile can still read objects.
+   */
+  Call = 2,
+}
+
+/** @internal Reads something that can change inside. */
+export function within<T>(value: T, how = 0): T {
+  if (reader && (how & Read.Any || (value !== null && (typeof value === 'object' || typeof value === 'function'))) && !(how & Read.Call && reader.kind === Kind.Memo)) {
+    track(inside);
+    if (!isListening) {
+      isListening = true;
+      // Code that failed halfway can have changed something too.
+      if (!(globalThis as any).__SOKUDO_SSR__) for (const type of ['error', 'unhandledrejection']) globalThis.addEventListener?.(type, () => { if (!depth) touch(); });
+    }
+  }
+  return value;
+}
+
+/** Objects that the code of a component changed itself. */
+const edited = new WeakSet<object>();
+
+/**
+ * @internal Something may have changed inside an object, and if `object` is given, in that one. Gives
+ * `value`, so it can go around the code that did it.
+ */
+export function touch<T>(value?: T, object?: any): T {
+  const node = owner as Computation | null;
+  // Only a row can also be the owner of something that is being set up. Its state says which it is.
+  const isRunning = !!node && (node.kind < Kind.Row || node.state === State.Running);
+  // What a template or a const does while it is worked out is part of what it gives.
+  if (isRunning && !isWritten(node)) return value!;
+  if (object !== null && typeof object === 'object') edited.add(object);
+  if (!inside.readers) return value!;
+  changes++;
+  // A component that is being set up has an owner too.
+  if (node ? !isRunning : !depth) isOutside = true;
+  if (!look) {
+    look = markAll;
+    const isFirst = !queue.length;
+    // It goes first, so an effect that also waits for something else runs once.
+    queue.unshift(createComputation(() => look?.(), Kind.Effect));
+    if (isFirst) soon();
+  }
+  return value!;
+}
+
+function markAll() {
+  // What an effect changes inside objects does not start effects that somebody wrote. Which object
+  // it was is not known here, so two of them could start each other forever.
+  const waiting = isOutside ? null : new Set(queue.filter((node) => node.state > State.Clean));
+  look = undefined;
+  isOutside = false;
+  for (let l = inside.readers; l; l = l.nextReader) if (!stays(l.reader as Computation)) mark(l, State.Dirty);
+  if (!waiting) return;
+  for (const node of queue) {
+    if (!isWritten(node) || waiting.has(node)) continue;
+    // The consts it reads must be new, or the next change would not reach it.
+    for (let l = node.sources; l; l = l.nextSource) if ((l.source as Computation).fn) refresh(l.source as Computation);
+    node.state = State.Clean;
+  }
+}
+
+/** @internal `createEffect` in a component with plain state. The page follows what it changes inside objects. */
+export function createWritten(fn: () => void | (() => void)) {
+  const node = createComputation(fn, Kind.Effect);
+  node.value = WRITTEN;
+  start(node);
+}
+
+/** How a `const` was made, when that says whether it is made again for a change inside something. */
+const enum Made {
+  /** By code out of sight, from what can change: `createEditor(user)`. An editor stays, and data is made again. */
+  Elsewhere = 1,
+  /** It is a new object: `{ name: user.name }`. When the component changes that, it stays, or the change would be lost. */
+  Object = 2,
+  /** The same for what is in it: `todos.map((todo) => ({ ...todo, open: false }))`. */
+  Items = 4,
+}
+type Maker = (() => any) & { made?: Made };
+
+/** Whether a `const` stays when something changed inside an object. For another value of a `let` it is always made again. */
+function stays({ fn, value }: Computation): boolean {
+  const made = (fn as Maker | null)?.made;
+  if (!made) return false;
+  if (value === null || typeof value !== 'object') return typeof value === 'function';
+  if (made & (Made.Object | Made.Elsewhere) && edited.has(value)) return true;
+  const isList = Array.isArray(value) || value instanceof Map || value instanceof Set;
+  const parts: any[] = isList ? Array.from(value as any[]) : Object.values(value);
+  if (made & Made.Items && parts.some((part) => edited.has(part))) return true;
+  if (!(made & Made.Elsewhere) || isList || value instanceof Date) return false;
+  const proto = Object.getPrototypeOf(value);
+  return (proto !== null && proto !== Object.prototype) || parts.some((part) => typeof part === 'function');
+}
+
+/** @internal A plain `const` that follows state, but not everything. */
+export function createMade<T>(made: Made, fn: () => T): Accessor<T> {
+  (fn as Maker).made = made;
+  return createConst(fn);
+}
+
+/** @internal For `onClick={save}`, where `save` is not a function of this component. */
+export const calling = (handler: any) => (event: Event) => {
+  try {
+    return typeof handler === 'function' ? handler(event) : handler;
+  } finally {
+    touch();
+  }
+};
+
 /** Runs `fn` now, and again after a signal or memo it read changes. */
 export function createEffect(fn: () => void | (() => void)) {
   start(createComputation(fn, Kind.Effect));
@@ -419,6 +553,7 @@ export function createConst<T>(fn: () => T): Accessor<T> {
   const node = createComputation(fn, Kind.Memo);
   adopt(node);
   return () => {
+    look?.();
     if (node.state) {
       refresh(node);
       soon(); // It can call code that sets a signal.

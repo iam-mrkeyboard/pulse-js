@@ -6,7 +6,8 @@
 
 import { walk } from 'estree-walker';
 import { SourceError } from '../bundler/compiler/errors';
-import type { Declaration, PlainState } from './plain-state';
+import { changeEdits } from './changes';
+import { followsInside, type Declaration, type PlainState } from './plain-state';
 import { isRuntime } from './sokudo-plugin';
 import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, varNames, type Binding, type Bindings, type Edit, type Reference } from './scope';
 
@@ -130,12 +131,13 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
     const now = plain?.follows.get(declaration);
     if (now) {
       if (id.type === 'Identifier') {
-        add(init.start, '_$const(() => (');
+        // Up to the end of the declaration: there can be parentheses around `init`.
+        add(init.start, now.made ? `_$made(${now.made}, () => (` : '_$const(() => (');
         add(end, `))${now.now ? `, _$now${i} = ${id.name}()` : ''}`);
         return;
       }
       own().forEach((r) => inPattern.add(r));
-      add(start, `_$all${i} = _$const(() => { const `);
+      add(start, `_$all${i} = ${now.made ? `_$made(${now.made}, ` : '_$const('}() => { const `);
       add(end, `; return { ${names.map(({ name }) => name).join(', ')} }; })${names.map(({ name }) => `, ${name} = _$const(() => _$all${i}().${name})`).join('')}${now.now ? `, _$now${i} = _$all${i}()` : ''}`);
     }
     const state = names.filter(({ name }) => plain?.state.has(name) && bindings.get(name)?.kind === 'signal');
@@ -160,7 +162,22 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
     }
     add(end, state.map(({ name }) => `, [${name}, _$set_${name}] = _$state(_$${name})`).join(''));
   });
-  edits.push(...readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code));
+  const isMadeAgain = (at: number) => [...(plain?.follows.keys() ?? [])].some(({ start, end }) => at >= start && at < end);
+  const isInside = plain && followsInside(plain, bindings);
+  const functionNames = new Map(scriptFunctions(ast).map(([name, node]) => [node, name]));
+  const reads = readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code, 0, (r) => (
+    // What runs only once, or in an event, does not follow anything.
+    (r.around.length ? !plain?.onlyInHandlers.has(functionNames.get(r.around[0])!) : isMadeAgain(r.node.start)) ? isInside?.(r) ?? null : null));
+  edits.push(...reads);
+  if (plain) {
+    // What a const does while it is made is part of what it gives.
+    edits.push(...changeEdits(plain.changes.filter(({ node, around, kind }) => around.length || kind === 'start' || !isMadeAgain(node.start)), (node) => applyEdits(code, reads, node.start, node.end)));
+    if (plain.followsInside) for (const { name, node, shorthand } of references) if (runtimeApi(node, bindings) === 'createEffect') {
+      edits.push({ start: node.start, end: node.end, text: shorthand ? `${name}: _$written` : '_$written' });
+      runtime.delete(name);
+      runtime.add('createWritten as _$written');
+    }
+  }
   const usesSignals = references.some(({ node }) => /^create(Signal|Memo|Selector)$/.test(runtimeApi(node, bindings) ?? ''));
   for (const declaration of fromProps) {
     /** Code inside the declaration. The names in `inside` are ordinary variables there. */
@@ -168,7 +185,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
     edits.push({ start: declaration.start, end: declaration.end, text: liveProps(declaration, source, usesSignals ? '_$memo' : '_$const') || '_$none = 0' });
   }
   noTopLevelAwait(ast);
-  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings), references, declarations, usesSignals };
+  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings, usesSignals), references, declarations, usesSignals };
 }
 
 /**
@@ -215,19 +232,25 @@ function shorthandIn(pattern: any): Set<number> {
 
 const keyOf = (property: any) => String(property.key.name ?? property.key.value);
 
-function topLevelFunctions(ast: any, references: Reference[], bindings: Bindings): Map<string, ScriptFunction> {
+function topLevelFunctions(ast: any, references: Reference[], bindings: Bindings, usesSignals: boolean): Map<string, ScriptFunction> {
   const functions = new Map<string, ScriptFunction>();
   const add = (name: string, { start, end }: any) => {
     const inside = references.filter(({ node }) => node.start >= start && node.end <= end);
-    const changes = inside.filter((r) => r.changesLater && bindings.get(r.name)?.kind === 'value').reverse();
+    // Without signals, the page follows what is in an object.
+    const changes = inside.filter((r) => (usesSignals ? r.changesLater : r.write && r.around.length) && bindings.get(r.name)?.kind === 'value').reverse();
     functions.set(name, { uses: new Set(inside.map((r) => r.name)), changes: new Map(changes.map((r) => [r.name, r.node.start])) });
   };
-  for (const statement of ast.body) {
-    const node = statement.declaration ?? statement;
-    if (node.type === 'FunctionDeclaration') add(node.id.name, node);
-    for (const { id, init } of node.declarations ?? []) if (isFunctionNode(init) && id.type === 'Identifier') add(id.name, init);
-  }
+  for (const [name, node] of scriptFunctions(ast)) add(name, node);
   return functions;
+}
+
+/** The script's functions with a name. */
+export function scriptFunctions(ast: any): [name: string, node: any][] {
+  return ast.body.flatMap((statement: any) => {
+    const node = statement.declaration ?? statement;
+    if (node.type === 'FunctionDeclaration') return [[node.id.name, node]];
+    return (node.declarations ?? []).filter(({ id, init }: any) => isFunctionNode(init) && id.type === 'Identifier').map(({ id, init }: any) => [id.name, init]);
+  });
 }
 
 /** The setup function is not async: the page needs its nodes at once. */

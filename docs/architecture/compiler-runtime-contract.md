@@ -89,12 +89,31 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `const double = n * 2` | `const double = _$const(() => (n() * 2))`. When making it can do something, it is read at once too: `_$now0 = double()` |
 | `const { a, b } = make(n)` | One memo that returns `{ a, b }`, and one for each name |
 
+### Changes inside objects
+
+`server/changes.ts` finds the places where something in an object can change. An object has no list of its readers, so there is one for all objects. When this file cannot know what a call does, it counts as a change: a look too many costs time, and one too few shows old data. A component gets these calls only when something in it can change an object, when it gives another component an object, or when it shows an import.
+
+| In the script or a handler | Compiled |
+| --- | --- |
+| `{user.name}`, `{props.user.name}` | `_$in(user()).name`, `_$in(props.user).name`. Not for a name that surely holds a number or text |
+| `{store.total}` from `import { store }` | `_$in(store, 1).total` |
+| `todos.push(todo)`, `todo.done = true` | `_$touch(todos().push(todo), todos())`, `_$touch(todo.done = true, todo)` |
+| `save(todo)`, `await load()` | `_$touch(save(todo))`, `_$touch(await _$touch(load()))` when `save` and `load` are not in the component |
+| `store.listen(() => { … })`, `catch { … }` | `_$touch();` at the start: other code ran before |
+| `onClick={add}` for an import | `_$calling(add)` |
+| `const id = ids.next()` | `_$made(1, () => (_$in(ids, 3).next()))` for an import, and only when it can follow something else |
+
 ## Runtime calls
 
 | Call | Does |
 | --- | --- |
 | `createState(value)` | A `let` that is state: `[read, write]`. `write` returns the new value. With `1` as its second argument it takes a function of the old value, which is then not followed. The page follows in `flush`, or in a microtask. |
 | `createConst(fn)` | A `const` that follows state: `createMemo`, except that reading it never updates the page at once. Also for the default values of props. Components that use `createSignal` keep `createMemo`. |
+| `within(value, how)` | `value`, and what reads it follows changes inside objects when `value` is one. `how` is 1 for an import, which other code can replace, 2 for what a call out of sight starts with, which a `const` does not follow, and 3 for both. |
+| `touch(value, object)` | `value`. Something may have changed inside an object, and in `object` for sure, if it is given. What follows is marked at the next read of a `const`, or before the page is written. |
+| `calling(handler)` | A handler that is not a function of the component, with `touch` after it, also when it fails. |
+| `createMade(made, fn)` | `createConst`, for a `const` that can stay the same after a change inside an object. `made` says how it was made: see `Made` in `core.ts`. |
+| `createWritten(fn)` | `createEffect`, for one that somebody wrote. What it changes inside objects does not start others of its kind. |
 | `flush()` | Runs the effects that wait. `delegate` calls it after the handlers of an event, and the server before it reads the HTML. |
 | `tmpl(html, all?, inner?)` | Returns a function that gives a fresh copy of the markup: its first element, or all its nodes. `inner` drops an outer `<svg>` or `<math>` that is only there for the parser. |
 | `textNode(parent, node)` | Returns `node` if it is a text node, otherwise inserts one before it. The server's HTML has no text node where the text was empty. Rows that are not hydrated skip it. |

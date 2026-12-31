@@ -54,6 +54,8 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | RX-FR-41 | A `const` that follows state is up to date whenever it is read, also in the middle of a handler. | Met (unreleased) |
 | RX-FR-42 | An effect does not run again for what it changes itself. It does when something else changes that. `x += y` and `x++` do not make an effect or a `const` follow `x`. | Met (unreleased) |
 | RX-FR-43 | The server's HTML has every change that the script made while the page was rendered. | Met (unreleased) |
+| RX-FR-44 | After a change inside an object, everything that reads an object is looked at, because it is not known who reads that one. Only what differs is written to the page. Ten changes in one event cost one look. | Met (unreleased) |
+| RX-FR-45 | What an effect changes inside an object reaches the page and every `const`, and not other effects that somebody wrote. | Met (unreleased) |
 
 ### Ownership and cleanup
 
