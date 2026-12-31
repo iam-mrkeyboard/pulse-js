@@ -239,6 +239,8 @@ function settle(node: Computation) {
 
 /** Bring `node` up to date. Effects throw; a memo keeps its error for its readers. */
 function refresh(node: Computation) {
+  // First, because a `const` that is marked while it runs would stay marked, and never tell its readers again.
+  look?.();
   if (node.state === State.Check) {
     for (let l = node.sources; l && node.state === State.Check; l = l.nextSource) {
       if ((l.source as Computation).fn) refresh(l.source as Computation);
