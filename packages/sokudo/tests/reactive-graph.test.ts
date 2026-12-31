@@ -203,6 +203,19 @@ describe('ownership', () => {
     expect(runs).toBe(1);
   });
 
+  test('what a root creates after it was disposed from inside stops too', () => {
+    const [n, setN] = createSignal(1);
+    const seen: number[] = [];
+    let cleaned = 0;
+    createRoot((dispose) => {
+      dispose();
+      createEffect(() => { seen.push(n()); });
+      onCleanup(() => { cleaned++; });
+    });
+    setN(2);
+    expect({ seen, cleaned }).toEqual({ seen: [1], cleaned: 1 });
+  });
+
   test('reads inside a root do not subscribe the effect around it', () => {
     const [a, setA] = createSignal(0);
     let runs = 0;
