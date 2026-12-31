@@ -8,7 +8,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import type { BunPlugin } from 'bun';
 import { COMPONENT_FILES } from '../bundler/component-files';
-import type { ComponentCompiler } from './component-compiler';
+import type { ComponentCompiler, ServerCode } from './component-compiler';
 import { cssAsData } from './css-as-data';
 
 /** The runtime's TypeScript sources. The build and the dev server compile them into pages. */
@@ -41,8 +41,8 @@ export function runtimeFile(specifier: string): string | null {
   return name ? path.join(runtimeDir(), `${name}.ts`) : null;
 }
 
-/** `wrap` gives the expression to export for a component, which is the function `name`. `files` are entries that are not on the disk. */
-export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, file: string) => string, files: Record<string, string> = {}): BunPlugin {
+/** `server` is given for a page that is rendered now. `files` are entries that are not on the disk. */
+export function sokudoPlugin(compiler: ComponentCompiler, server?: (file: string) => ServerCode, files: Record<string, string> = {}): BunPlugin {
   return {
     name: 'sokudo',
     setup(build) {
@@ -56,6 +56,12 @@ export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, 
         const file = runtimeFile(args.path);
         return file ? { path: file } : undefined;
       });
+      build.onResolve({ filter: COMPONENT_FILES }, ({ path: name, importer, kind, resolveDir }) => {
+        if (kind.startsWith('entry-point')) return;
+        // Without a path, Bun 1.4 takes it for a file that does nothing by itself, and leaves out `import './save.soku'`.
+        const file = compiler.sharedPath(name, importer, resolveDir, kind === 'dynamic-import');
+        return file ? { path: file } : undefined;
+      });
       // The page's stylesheet has the CSS (see css-files.ts), so a script has nothing to do with it.
       build.onLoad({ filter: /\.css$/ }, ({ path: file }) => {
         if (file.endsWith('.module.css')) throw new Error(`${path.basename(file)} is a CSS module, which Sokudo does not support. Write the CSS in the component's <style>, which is only for that component`);
@@ -63,7 +69,7 @@ export function sokudoPlugin(compiler: ComponentCompiler, wrap?: (name: string, 
       });
       build.onLoad({ filter: COMPONENT_FILES }, async (args) => {
         const content = await Bun.file(args.path).text();
-        const contents = await compiler.compile(args.path, content, wrap && ((name) => wrap(name, args.path)));
+        const contents = await compiler.compile(args.path, content, server?.(args.path));
         if (contents.includes('.css')) compiled.set(args.path, contents);
         return { contents, loader: 'js' };
       });

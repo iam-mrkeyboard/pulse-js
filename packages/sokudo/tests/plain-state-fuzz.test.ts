@@ -2,12 +2,15 @@
  * Random scripts with plain `let` and `const`, and changes inside objects. After every click the page must show what the same
  * script gives as ordinary JavaScript, where a `const` that is made from state is calculated
  * again each time it is read, and effects run when the event ends. A page from the server must show the same as one from the browser.
+ * Nothing is different when a part of the script is in a file that shares state.
  */
 import { test, expect } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import * as acorn from 'acorn';
 import { ComponentCompiler } from '../src/server/component-compiler';
+import { declaredIn } from '../src/server/scope';
 import { sokudoPlugin } from '../src/server/sokudo-plugin';
 import { createDefaultConfig } from '../src/bundler/types';
 import { forgetEvents } from './helpers/events';
@@ -29,6 +32,28 @@ export const push = (n) => { store.list.push({ n, tags: [n] }); version++; retur
 export const change = (item) => { item.n += 2; store.n++; };
 export const total = () => store.list.reduce((sum, item) => sum + item.n, store.n);
 export function fail(item) { item.tags.push('f'); throw new Error('on purpose'); }`;
+
+/** Move the first statements of a script to files that share state. `rest` is what comes after the script. */
+function share(seed: number, script: string[], rest: string): { files: Record<string, string>; script: string } {
+  const next = random(seed + 0.25), files: Record<string, string> = {}, int = (n: number) => Math.floor(next() * n);
+  const isShared = next() < 0.5, store = `./store${seed}.${isShared ? 'soku' : 'js'}`, all = 'store, version, push, change, total, fail';
+  files[store] = isShared ? `<script>\n${STORE}\n</script>` : STORE;
+  const parts: string[][] = [], left = [...script];
+  for (let i = int(3); i; i--) parts.push(left.splice(0, int(4) ? 1 + int(left.length) : left.length));
+  const names = parts.map((part) => acorn.parse(part.join('\n'), { ecmaVersion: 'latest', sourceType: 'module' }).body.flatMap((node: any) => (node.declarations ?? [node]).flatMap(({ id }: any) => declaredIn(id)).map((id: any) => id.name as string)));
+  const uses = (name: string, code: string) => new RegExp(`(?<![\\w.])${name}\\b`).test(code);
+  /** What code gets from the files before it. */
+  const imports = (code: string, count: number) => [`import { ${all} } from '${store}';`, ...names.slice(0, count).flatMap((from, i) => {
+    const used = from.filter((name) => uses(name, code));
+    return [used.length ? `import { ${used.join(', ')} } from './part${seed}-${i}.soku';` : `import './part${seed}-${i}.soku';`];
+  })].join('\n');
+  const main = `${left.join('\n')}\n`;
+  parts.forEach((part, i) => {
+    const code = part.join('\n'), after = [...parts.slice(i + 1).flat(), main, rest].join('\n');
+    files[`./part${seed}-${i}.soku`] = `<script>\n${imports(code, i)}\n${code}\nexport { ${names[i]!.filter((name) => uses(name, after)).join(', ')} };\n</script>`;
+  });
+  return { files, script: `${imports(main + rest, parts.length)}\n${main}` };
+}
 
 /** `«name»` is a use of a const that follows state. */
 function program(seed: number) {
@@ -191,7 +216,8 @@ function program(seed: number) {
   const html = `<main><p>${shown.map((v) => `{${v}}`).join('|')}</p><p title={${shown[0]}}><b if={${conditions[0]}}>one{${shown[1]}}</b><b else if={${conditions[1]}}>two{${shown[2]}}</b><b else>three</b></p>
 <p><Say text={${shown[3]}} /><Ask onText={() => ${shown[4]}} /></p>
 <p><List each={${rows}} as="x"><u onClick={() => { x.n += 2; }}>{x.n}<b if={x.n % 2}>odd</b><List each={x.tags} as="t"><s>{t}</s></List></u></List></p><p><Item of={${item}} /></p>${handlers.map((h) => `<button onClick={${h}}>x</button>`).join('')}</main>`;
-  const compiled = `<script>\nimport Say from './Say.pulse'; import Ask from './Ask.pulse'; import Item from './Item.pulse'; import { store, version, push, change, total, fail } from './store${seed}.js';\n${script.join('\n')}\n</script>\n${html}`.replace(/[«»]/g, '');
+  const marks = /[«»]/g, shared = share(seed, script.map((code) => code.replace(marks, '')), html.replace(marks, ''));
+  const compiled = `<script>\nimport Say from './Say.pulse'; import Ask from './Ask.pulse'; import Item from './Item.pulse';\n${shared.script}</script>\n${html}`.replace(marks, '');
 
   const asPlain = (code: string) => code.replace(/«([^»]*)»/g, '$1()').replaceAll('/* effects */', 'runEffects();').replaceAll('/* during( */', 'during(').replaceAll('/* ) */', ')');
   const text = (v: string) => `((v) => v == null || v === false ? '' : String(v))(${v})`;
@@ -237,7 +263,7 @@ return { runEffects, handlers: [${handlers.join(', ')}], size: () => [${state.jo
   return [v.join('|'), 'title=' + (raw[0] == null || raw[0] === false ? null : raw[0] === true ? '' : String(raw[0])), c[0] ? 'one' + v[1] : c[1] ? 'two' + v[2] : 'three', v[3] + v[4] + (isSame === false || isSame == null ? '' : isSame),
     ${rows}.map((x) => x.n + (x.n % 2 ? 'odd' : '') + x.tags.map((t) => (t == null || t === false ? '' : String(t))).join('')).join(''), ${item}.n + ':' + ${item}.n * 2 + ':' + ${item}.tags.length].join('\\n');
 }, row: (i) => { ${rows}[i].n += 2; }, item: () => { const of = ${item}; of.n++; of.tags.push(of.n); } };`);
-  return { compiled, oracle };
+  return { compiled, files: shared.files, oracle };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -249,13 +275,13 @@ test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => 
   let changes = 0;
   try {
     for (let seed = FIRST; seed < FIRST + PROGRAMS; seed++) {
-      const { compiled, oracle } = program(seed), file = `${dir}/Page${seed}.pulse`;
+      const { compiled, files, oracle } = program(seed), file = `${dir}/Page${seed}.pulse`;
       let model: { handlers: (() => any)[]; runEffects(): void; size(): number; page(): string; row(i: number): void; item(): void };
       const plain = () => new Function(oracle)();
       // Some programs cannot start in plain JavaScript either, as when a name is read before it exists.
       try { plain().page(); } catch { continue; }
       fs.writeFileSync(file, compiled);
-      fs.writeFileSync(`${dir}/store${seed}.js`, STORE);
+      for (const [name, code] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), code);
       const built = await Bun.build({ entrypoints: [file], target: 'bun', plugins: [sokudoPlugin(new ComponentCompiler(createDefaultConfig({ root: dir })))] });
       fs.writeFileSync(`${file}.mjs`, await built.outputs[0].text());
       /** With the store as it is at first. */
@@ -284,7 +310,7 @@ test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => 
           let expected: string;
           // An error in a template is shown as nothing, and is not what this test is about.
           try { expected = model.page(); } catch { break; }
-          expect({ seed, hydrate, compiled, log, page: page(), errors }).toEqual({ seed, hydrate, compiled, log, page: expected, errors: [] });
+          expect({ seed, hydrate, compiled, files, log, page: page(), errors }).toEqual({ seed, hydrate, compiled, files, log, page: expected, errors: [] });
           // Some make their text many times longer with every click, until the memory is full.
           if (expected.length + model.size() > 10_000) break;
           // One of the buttons, a row, or the component that changes its object.

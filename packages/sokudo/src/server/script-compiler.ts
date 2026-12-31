@@ -8,8 +8,9 @@ import { walk } from 'estree-walker';
 import { SourceError } from '../bundler/compiler/errors';
 import { changeEdits } from './changes';
 import { followsInside, type Declaration, type PlainState } from './plain-state';
+import { importShared, type SharedFile, type SharedNames } from './shared-state';
 import { isRuntime } from './sokudo-plugin';
-import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, shorten, varNames, whenCalls, type Binding, type Bindings, type Edit, type Reference } from './scope';
+import { RUNTIME, applyEdits, declaredIn, isShared, outerReferences, readEdits, runtimeApi, shorten, varNames, whenCalls, type Binding, type Bindings, type Edit, type Reference } from './scope';
 
 export interface CompiledScript {
   /** Import statements, as written. */
@@ -45,10 +46,18 @@ const MISSING = new Set(['onMount', 'createStore', 'createResource', 'createDeri
 /** const props = { label: { type: String, default: 'x' } } */
 const declaresProps = ({ id, init }: any) => id.name === 'props' && init?.type === 'ObjectExpression';
 
+/** Other files, for a script that shares or imports state. */
+export interface OtherFiles {
+  /** What this file shares. Null for a component. */
+  shares: SharedNames | null;
+  /** The file that an import is from, when that is a component or shares state. */
+  from(statement: any): SharedFile | undefined;
+}
+
 /** `plain` says which plain variables are state. Without it, none are. */
-export function compileScript(code: string, ast: any, plain?: PlainState): CompiledScript {
+export function compileScript(code: string, ast: any, plain?: PlainState, files: OtherFiles = { shares: null, from: () => undefined }): CompiledScript {
   const imports: string[] = [], components: string[] = [], edits: Edit[] = [];
-  const bindings: Bindings = new Map();
+  const bindings: Bindings = new Map(), warnings: SourceError[] = [];
   const fail = (message: string, node: any): never => { throw new SourceError(message, node.start, 'script'); };
   const declare = (id: any, binding: Binding = { kind: 'value' }) => {
     if (id.name === 'props') fail('props already holds what the parent passed. Use another name', id);
@@ -59,8 +68,17 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
   const declarations: Declaration[] = [];
   for (const statement of ast.body) {
     if (statement.type === 'ImportDeclaration') {
-      imports.push(code.slice(statement.start, statement.end));
       edits.push({ start: statement.start, end: statement.end, text: '' });
+      const file = files.from(statement), shared = file && importShared(statement, file);
+      if (shared) {
+        imports.push(shared.code);
+        for (const [id, binding] of shared.bindings) declare(id, binding);
+        continue;
+      }
+      if (file && !file.names && !statement.specifiers.length) {
+        warnings.push(new SourceError(`this does not run the script of ${file.name}, which is a component: that runs where it is used as a tag. To run it once for the page, write export {} in it`, statement.start, 'script'));
+      }
+      imports.push(code.slice(statement.start, statement.end));
       const fromRuntime = isRuntime(statement.source.value);
       for (const s of statement.specifiers) {
         declare(s.local, fromRuntime && s.imported ? { kind: 'runtime', api: s.imported.name } : { kind: 'import' });
@@ -70,8 +88,12 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
     }
     let node = statement;
     if (/^Export/.test(node.type)) {
-      if (!node.declaration || node.type !== 'ExportNamedDeclaration') fail('a component\'s script cannot export. Move what other files need to a .js file', node);
-      // Nothing can import it, so it is an ordinary declaration.
+      if (files.shares && !node.declaration) {
+        edits.push({ start: node.start, end: node.end, text: '' });
+        continue;
+      }
+      if (!node.declaration || node.type !== 'ExportNamedDeclaration') fail('a component\'s script cannot export. Move what other files need to a .soku file with only a <script>', node);
+      // The module says at its end what it exports. Nothing can import from a component.
       edits.push({ start: node.start, end: node.declaration.start, text: '' });
       node = node.declaration;
     }
@@ -122,6 +144,8 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
 
   const references = outerReferences(ast);
   const missing = references.find((r) => MISSING.has(r.name) && !bindings.has(r.name));
+  const props = files.shares && (references.find(({ name }) => name === 'props')?.node ?? fromProps[0]);
+  if (props) fail('props is what a parent gives to a component, and this file is not a component. Give what a function needs to that function', props);
   if (missing) fail(`${missing.name} does not exist. Sokudo has ${[...RUNTIME].join(', ')}, and runs the script once, when the component starts`, missing.node);
   const runtime = new Set(references.map((r) => r.name).filter((name) => RUNTIME.has(name) && !bindings.has(name)));
   /** Uses of a name in the pattern that declares it, as in `{ a, b = a }`. There it is an ordinary variable. */
@@ -168,7 +192,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
     const [watch, run, ...more] = parent.type === 'CallExpression' && parent.callee === node ? parent.arguments : [], example = 'when(query, (text) => { … })';
     if (!run || more.length || /^Spread/.test(watch.type + run.type)) fail(`write ${example}: first what to watch, then what to do when it is different`, node);
     if (isFunctionNode(watch)) fail(`when watches a value, and not a function. Write ${example}, without () => around the first part`, watch);
-    if (watch.type === 'Identifier' && scriptFunctions(ast).some(([own]) => own === watch.name)) fail(`when watches a value, and ${watch.name} is a function. Write when(${watch.name}(), …)`, watch);
+    if (watch.type === 'Identifier' && (scriptFunctions(ast).some(([own]) => own === watch.name) || (isShared(bindings.get(watch.name)) && bindings.get(watch.name)!.kind === 'function'))) fail(`when watches a value, and ${watch.name} is a function. Write when(${watch.name}(), …)`, watch);
     edits.push({ start: node.start, end: node.end, text: '_$when' }, { start: watch.start, end: watch.start, text: '() => (' }, { start: watch.end, end: watch.end, text: ')', from: watch.start });
     runtime.delete(name);
   }
@@ -184,8 +208,8 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
   const reads = readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code, 0, (r) => (follows(r) ? isInside?.(r) ?? null : null));
   edits.push(...reads);
   const isFixed = ({ name, node, parent }: Reference) => name !== 'props' && (bindings.get(name)?.kind ?? 'value') === 'value' && !(bindings.has(name) && parent.type === 'CallExpression' && parent.callee === node);
-  const warnings = whens.filter(({ arguments: [watch] }) => !reads.some((read) => isIn(read, watch)) && references.every((r) => !isIn(r.node, watch) || isFixed(r))).map(({ arguments: [watch] }) => (
-    new SourceError(`this when never runs: ${shorten(code.slice(watch.start, watch.end))} is not state, and is not made from state`, watch.start, 'script')));
+  warnings.push(...whens.filter(({ arguments: [watch] }) => !reads.some((read) => isIn(read, watch)) && references.every((r) => !isIn(r.node, watch) || isFixed(r))).map(({ arguments: [watch] }) => (
+    new SourceError(`this when never runs: ${shorten(code.slice(watch.start, watch.end))} is not state, and is not made from state`, watch.start, 'script'))));
   if (plain) {
     // What a const does while it is made is part of what it gives.
     edits.push(...changeEdits(plain.changes.filter(({ node, around, kind }) => around.length || kind === 'start' || !isMadeAgain(node.start)), (node) => applyEdits(code, reads, node.start, node.end)));

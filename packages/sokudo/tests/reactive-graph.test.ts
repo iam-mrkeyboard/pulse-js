@@ -459,3 +459,52 @@ test('random graphs: effects always end with the right value, at most one run pe
   }
   expect(reported).toEqual([]);
 });
+
+describe('code that fails halfway', () => {
+  const later = () => new Promise((resolve) => setTimeout(resolve, 0));
+  /** The core as a page loads it, with the listeners that it adds to the window. */
+  const load = async (name: string) => {
+    const core: typeof import('../src/runtime/core') = await import(`../src/runtime/core.ts?${name}`);
+    const listeners: [type: string, fn: () => void][] = [], { addEventListener } = globalThis;
+    globalThis.addEventListener = ((type: string, fn: () => void) => { listeners.push([type, fn]); }) as typeof addEventListener;
+    return { ...core, listeners, stop: () => { globalThis.addEventListener = addEventListener; } };
+  };
+
+  test('what reads an object looks again after an error, also when the code that changes it came later', async () => {
+    for (const isLate of [false, true]) {
+      const { createEffect, within, followErrors, listeners, stop } = await load(`errors-${isLate}`), list = [1], seen: number[] = [];
+      try {
+        if (!isLate) followErrors();
+        createEffect(() => { seen.push(within(list).length); });
+        if (isLate) followErrors();
+        expect(listeners.map(([type]) => type)).toEqual(['error', 'unhandledrejection']);
+        for (const [, fail] of listeners) {
+          list.push(2);
+          fail();
+          await later();
+        }
+        followErrors(); // Another file.
+        createEffect(() => { within(list); });
+        expect(listeners).toHaveLength(2);
+        expect(seen).toEqual([1, 2, 3]);
+      } finally {
+        stop();
+      }
+    }
+  });
+
+  test('a page without such code does not listen, and neither does the server', async () => {
+    const page = await load('none');
+    try {
+      page.createEffect(() => { page.within([1]); });
+      expect(page.listeners).toEqual([]);
+      (globalThis as any).__SOKUDO_SSR__ = true;
+      page.followErrors();
+      page.createEffect(() => { page.within([1]); });
+      expect(page.listeners).toEqual([]);
+    } finally {
+      delete (globalThis as any).__SOKUDO_SSR__;
+      page.stop();
+    }
+  });
+});

@@ -390,7 +390,7 @@ export class TemplateTransformer {
           // Which variables are state is found out from uses such as this one.
           const isLet = !usesSignals && (binding?.kind === 'value' || binding?.kind === 'function') && binding.from === 'let';
           const problem = bindProblem(tagName, key, node.attributes!)
-            || (binding?.kind !== 'signal' && !isLet && `it needs ${usesSignals ? 'a signal from createSignal' : 'a variable declared with let'}, and got {${signal}}. For anything else, set ${name}={…} and write it back in on${name === 'value' ? 'Input' : 'Change'}`);
+            || (binding?.kind !== 'signal' && !isLet && `${binding?.kind === 'import' ? `{${signal}} is imported, and only state that a .soku file shares can be changed from here: export let ${signal} = …` : `it needs ${usesSignals ? 'a signal from createSignal' : 'a variable declared with let'}, and got {${signal}}`}. For anything else, set ${name}={…} and write it back in on${name === 'value' ? 'Input' : 'Change'}`);
           if (problem) throw new SourceError(`${key} on <${node.tag}>: ${problem}.`, expression?.at ?? node.at);
           shown.add(signal);
           uses.push({ name: signal, seen: true, write: true, isField: true });

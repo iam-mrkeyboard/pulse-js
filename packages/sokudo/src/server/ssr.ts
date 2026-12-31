@@ -197,6 +197,23 @@ const endless: string[] = [];
   }
 }, 'name', { value: Component.name });
 
+/** A file that shares state runs when the page is imported, which is before it is rendered. */
+(globalThis as any).__SOKUDO_SHARED__ = <T>(run: () => T): T => onServer(() => withoutLater(run));
+
+/**
+ * Run `fn` with the flag that tells the runtime it is on the server. Nothing in it waits: the dev
+ * server can render several pages at a time, and they share this flag.
+ */
+function onServer<T>(fn: () => T): T {
+  const g = globalThis as any, before = g.__SOKUDO_SSR__;
+  g.__SOKUDO_SSR__ = true;
+  try {
+    return fn();
+  } finally {
+    g.__SOKUDO_SSR__ = before;
+  }
+}
+
 /** The files a bundle was made of, each after the files it imports. */
 function importOrder(meta: { inputs: Record<string, { imports: { path: string }[] }> }, entry: string): string[] {
   const inputs = new Map(Object.entries(meta.inputs).map(([file, { imports }]) => [path.resolve(file), imports.filter((found) => !isDataName(found.path))]));
@@ -302,7 +319,10 @@ export class SSRRenderer {
         publicPath: this.assets.folder,
         define: { 'process.env.NODE_ENV': JSON.stringify(this.mode) },
         metafile: true,
-        plugins: [sokudoPlugin(this.compiler, (name, file) => `globalThis.__SOKUDO_COMPONENT__(${name}, ${JSON.stringify(path.relative(this.config.root, file))})`)],
+        plugins: [sokudoPlugin(this.compiler, (file) => ({
+          component: (name) => `globalThis.__SOKUDO_COMPONENT__(${name}, ${JSON.stringify(path.relative(this.config.root, file))})`,
+          shared: 'globalThis.__SOKUDO_SHARED__',
+        }))],
       });
     } catch (error) {
       // "Bundle failed", with the reasons inside.
@@ -346,13 +366,9 @@ export class SSRRenderer {
       throw new Error(`Page ${pagePath} has no default component export`);
     }
 
-    // 4. Render. __SOKUDO_SSR__ tells the runtime it is on the server. Nothing here waits:
-    // the dev server can render several pages at a time, and they share this flag.
-    const g = globalThis as any;
-    const prevFlag = g.__SOKUDO_SSR__;
-    g.__SOKUDO_SSR__ = true;
+    // 4. Render.
     open.length = endless.length = 0;
-    try {
+    onServer(() => {
       const holder = document.createElement('div');
       holder.appendChild(withoutLater(() => Component(props)));
       if (endless.length) throw new PageBuildError([`${endless.join(' → ')}: ${endless.length === 2 ? 'this component renders itself' : 'these components render each other'} without end. Put the inner one in a <Show> or <List> that is empty at some point`]);
@@ -360,9 +376,7 @@ export class SSRRenderer {
       rules.push(...this.extractInlineStyles(holder));
       page.html = holder.innerHTML;
       page.misplaced = misplaced(holder);
-    } finally {
-      g.__SOKUDO_SSR__ = prevFlag;
-    }
+    });
     page.css = await stylesheet();
     return page;
   }

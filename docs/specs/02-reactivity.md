@@ -68,6 +68,13 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | RX-FR-49 | What `run` reads is not followed. What it changes in the value before its first `await` does not run it again. Two that change each other's value forever stop with an error. | Met (unreleased) |
 | RX-FR-50 | `signal` is an `AbortSignal`. It stops, and what `onCleanup` got in `run` is called, before the next run and when the component goes. An error or a failed promise is reported and stops nothing else, and nothing is reported for work whose signal stopped. | Met (unreleased) |
 
+### Shared state
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| RX-FR-51 | State of a file that shares it lives as long as the page in the browser. It has no owner, so its effects and each `when` in it run until then. | Met (unreleased) |
+| RX-FR-52 | On the server every page starts with new state, so no page and no visitor sees what another one changed. The script runs there as a component does: timers do not fire, requests get no answer, and `when` does not run. | Met (unreleased) |
+
 ### Ownership and cleanup
 
 | ID | Requirement | Status |
@@ -98,6 +105,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | `createSelector` read by 20 effects, selection moves | Only the effects for the old and new key rerun | `tests/core.test.ts` |
 | `when(list, run)`; `list[0].done = true`, then a new list with the same in it | `run` is called once | `tests/when.test.ts` |
 | `when(query, …)` with an `await`; `query` changes twice, and the first answer comes last | The page shows the second answer, and the first `signal` has stopped | `tests/when.test.ts` |
+| `export let n` in one file; one component shows `n`, and another one runs `n++` | The first shows the new number when the click returns | `tests/shared-state.test.ts` |
 | 150 rows that each have a `when`, all changed in one event | Each runs once | `tests/when.test.ts` |
 | List row removed | Its effects stop running, and so do those of a Show or List inside it | `tests/ownership-dom.test.ts` |
 | 300 random programs with nested effects, roots, memos, selectors and errors | After every write, each live effect has seen the current values and no disposed effect has run | `tests/reactive-fuzz.test.ts` |
