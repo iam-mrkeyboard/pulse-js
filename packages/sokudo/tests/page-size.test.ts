@@ -39,11 +39,23 @@ test('size: the counter page and the whole runtime stay small', async () => {
   expect(plain.gzip - signals.gzip).toBeLessThan(60);
   const files = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show'];
   const runtime = await bundle(files.map((file) => `export * from ${JSON.stringify(path.join(runtimeDir(), `${file}.ts`))};`).join('\n'));
-  expect(runtime.gzip).toBeLessThan(6_150); // Decision 0020 allows 7,600 for all of the new syntax.
+  expect(runtime.gzip).toBeLessThan(6_800); // Decision 0020 allows 7,600 for all of the new syntax.
 });
 
 /** Text that only this part of the runtime has. */
 const LIST = 'list-error', SHOW = 'if or <Show>', RANGES = 'previousSibling;', EVENTS = 'data-on-', FIELDS = 'MutationObserver';
+
+/** In code that finds what changed inside objects. */
+const INSIDE = 'unhandledrejection';
+
+test('only a page where something can change inside an object pays for that', async () => {
+  const has = async (script: string, template: string) => (await inPage(`<script>${script}</script><main>${template}</main>`)).js.includes(INSIDE);
+  expect(await has('let n = 0; const twice = n * 2;', '{n}{twice}<button onClick={() => { n++; if (n > 9) n = 0; }}>+</button>')).toBe(false);
+  expect(await has("let text = '', on = false;", '<input bind:value={text} /><p if={on}>{text.length}</p><button onClick={(e) => { e.preventDefault(); on = !on; }}>+</button>')).toBe(false);
+  expect(await has("let name = ''; async function load() { const answer = await fetch('/name'); name = await answer.text(); }", '<p title={name}>{name.trim()}</p><button onClick={load}>+</button>')).toBe(false);
+  expect(await has('let list = [];', '{list.length}<button onClick={() => { list = [...list, 1]; }}>+</button>')).toBe(false);
+  expect(await has('let list = [];', '{list.length}<button onClick={() => { list.push(1); }}>+</button>')).toBe(true);
+});
 
 test('a page gets only the parts it uses', async () => {
   const parts = async (page: string) => { const { js } = await inPage(page); return [LIST, SHOW, EVENTS, FIELDS].filter((part) => js.includes(part)); };

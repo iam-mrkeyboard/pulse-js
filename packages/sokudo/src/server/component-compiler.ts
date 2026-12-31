@@ -7,14 +7,16 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { SokudoConfig } from '../bundler/types';
 import { compileScript, type CompiledScript } from './script-compiler';
-import { TemplateTransformer, type TransformedTemplate } from './template-transformer';
+import { constantText } from './expression';
+import { TemplateTransformer, type Block, type TransformedTemplate } from './template-transformer';
 import { TemplateCodegen } from './template-codegen';
 import { scopeCss, scopeDeclarations, type ScopedCss } from '../bundler/compiler/scope-css';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
 import { twinProblem, withoutEnding } from '../bundler/component-files';
 import { SourceError } from '../bundler/compiler/errors';
-import { findState } from './plain-state';
-import { OLD, TARGETS } from './scope';
+import { CALLING, TOUCH } from './changes';
+import { findState, type PlainState } from './plain-state';
+import { INSIDE, OLD, TARGETS } from './scope';
 import type { ComponentAST } from '../bundler/types/ast';
 import * as acorn from 'acorn';
 
@@ -64,8 +66,8 @@ export class ComponentCompiler {
     const styles: ScopedCss = ast.styles.type === 'valid' ? scopeCss(ast.styles.code, scope) : { css: '', usesScope: false, keyframes: new Set(), warnings: [] };
     for (const warning of styles.warnings) this.warn(ast.metadata.locate(warning) as Error);
 
-    const template = ({ bindings, components, usesSignals }: CompiledScript) => this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
-      bindings, tag, components, usesSignals,
+    const template = ({ bindings, components, usesSignals }: CompiledScript, plain?: PlainState) => this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
+      bindings, tag, components, usesSignals, plain,
       scope: styles.usesScope ? scope : '',
       declarations: (css) => scopeDeclarations(css, styles.keyframes, scope),
       // {title} means {props.title} in a component whose script declares nothing. Nothing passes props to a page.
@@ -73,10 +75,10 @@ export class ComponentCompiler {
     });
     let compiled = template(script);
     // Which plain variables are state depends on what the template does with them.
-    const plain = script.usesSignals ? null : findState(source.ast, script.references, script.bindings, script.declarations, compiled.uses);
-    if (plain?.state.size || plain?.follows.size) {
+    const plain = script.usesSignals ? null : findState(source.ast, script.references, script.bindings, script.declarations, compiled.uses, compiled.expressions, passesValues(compiled));
+    if (plain?.state.size || plain?.follows.size || plain?.followsInside) {
       script = compileScript(source.code, source.ast, plain);
-      compiled = template(script);
+      compiled = template(script, plain);
     }
     const { bindings } = script;
     const { handlers, events, eventsInRanges, styleRules } = compiled;
@@ -88,11 +90,10 @@ export class ComponentCompiler {
 
     // The template as code. Its server argument is the first node to hydrate.
     const named = (...kinds: string[]) => [...bindings].filter(([, { kind }]) => kinds.includes(kind)).map(([name]) => name);
-    const codegen = new TemplateCodegen(new Set(named('signal', 'memo', 'selector')), named('prop'));
+    const codegen = new TemplateCodegen(new Set(named('signal', 'memo', 'selector')), named('prop'), plain?.followsInside);
     const root = codegen.root(compiled, '_$h');
-    if (script.body.includes('_$prop(')) codegen.use('_$prop');
-    if (script.body.includes('_$memo(')) codegen.use('_$memo');
-    if (script.body.includes('_$const(')) codegen.use('_$const');
+    const code = [script.body, ...compiled.handlers, root.code, ...codegen.templates].join('\n');
+    for (const helper of ['_$prop', '_$memo', '_$const', '_$made', INSIDE, TOUCH, CALLING]) if (code.includes(`${helper}(`)) codegen.use(helper);
 
     // The page listens for these. Those that do not bubble are listed apart.
     const [bubbling, others] = [false, true].map((other) => JSON.stringify([...events].filter((event) => NOT_BUBBLING.has(event) === other)));
@@ -142,8 +143,7 @@ ${wrap ? `export default ${wrap(name)};\n` : ''}`;
       if (!template.shown.has(name)) continue;
       const { from } = bindings.get(name) as { from?: string };
       const message = script.usesSignals ? `${name} changes here, but it is not a signal, so the page keeps showing the first value. Use const [${name}, set${name[0].toUpperCase()}${name.slice(1)}] = createSignal(…), or write the whole component without createSignal, createMemo and createSelector: then every let is state`
-        : from === 'var' ? `${name} changes here, but it is declared with var, so the page keeps showing the first value. Use let`
-        : `something in ${name} changes here, and the page follows only a new value. Use let, and assign one: ${name} = …`;
+        : `${name} changes here, but it is declared with ${from ?? 'function'}, so the page keeps showing the first value. Use let`;
       this.warn(ast.metadata.locate(new SourceError(message, at, section)) as Error);
     }
   }
@@ -164,6 +164,13 @@ ${wrap ? `export default ${wrap(name)};\n` : ''}`;
     this.warned.add(message);
     console.warn(`⚠ ${message.replace('Sokudo Error: ', '')}`);
   }
+}
+
+/** Whether the template gives a component something that could be an object, or markup, which can show one. */
+function passesValues({ ops }: Block): boolean {
+  return ops.some((op) => (op.type === 'component' && (!!op.children || op.props.some(({ code }) => code && !constantText(code))))
+    || (op.type === 'list' && passesValues(op.row)) || (op.type === 'show' && (passesValues(op.branch) || (!!op.otherwise && passesValues(op.otherwise))))
+    || (op.type === 'slot' && !!op.fallback && passesValues(op.fallback)));
 }
 
 /** Events that stay on their own element. */

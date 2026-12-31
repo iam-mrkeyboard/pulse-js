@@ -1,5 +1,5 @@
 /**
- * Random scripts with plain `let` and `const`. After every click the page must show what the same
+ * Random scripts with plain `let` and `const`, and changes inside objects. After every click the page must show what the same
  * script gives as ordinary JavaScript, where a `const` that is made from state is calculated
  * again each time it is read, and effects run when the event ends. A page from the server must show the same as one from the browser.
  */
@@ -19,7 +19,16 @@ const COMPONENTS: Record<string, string> = {
   Say: '<i>{props.text}</i>',
   // It shows what a function of its parent gives.
   Ask: '<script>const twice = props.onText() + props.onText();</script><i>{props.onText()}{twice}</i>',
+  // It shows an object, and changes something in it.
+  Item: '<script>const twice = props.of.n * 2;</script><i onClick={() => { props.of.n++; props.of.tags.push(props.of.n); }}>{props.of.n}:{twice}:{props.of.tags.length}</i>',
 };
+/** State in a file of its own. */
+const STORE = `export const store = { list: [{ n: 1, tags: [] }], n: 0, more: { n: 5, tags: [1] } };
+export let version = 0;
+export const push = (n) => { store.list.push({ n, tags: [n] }); version++; return store.list.length; };
+export const change = (item) => { item.n += 2; store.n++; };
+export const total = () => store.list.reduce((sum, item) => sum + item.n, store.n);
+export function fail(item) { item.tags.push('f'); throw new Error('on purpose'); }`;
 
 /** `«name»` is a use of a const that follows state. */
 function program(seed: number) {
@@ -44,6 +53,8 @@ function program(seed: number) {
 
   /** The script, and the same with every const that follows as a function. */
   const script: string[] = [], plain: string[] = [];
+  /** Code that gives an object `{ n, tags }`, and code that gives a list of them. */
+  const objects = ['store.more', 'store.list[0]'], lists = ['store.list'];
   const both = (code: string) => { script.push(code); plain.push(code); };
   const follow = (id: string, init: string, uses: string[], names: string[] = [id]) => {
     script.push(`const ${id} = ${init};`);
@@ -69,7 +80,17 @@ function program(seed: number) {
     declareState(...names);
   }
 
+  readable.push('store.n', 'store.list.length', 'store.more.n', 'store.list.at(-1).n', 'version', "store.more.tags.join('')");
   for (let i = 0; i < 5 + int(5); i++) pick([
+    // Objects that change inside: a `let` and a `const`, their items, and what is made from them.
+    // A const with state in it would follow that, and be another object.
+    () => { const o = name('o'), isLet = chance(0.5); both(`${isLet ? 'let' : 'const'} ${o} = { n: ${int(9)}, tags: [${isLet ? value(0) : int(9)}], in: { n: 1, tags: [] } };`); objects.push(o, `${o}.in`); readable.push(`${o}.n`, `${o}.tags.length`, `${o}.in.n`, `${o}.tags.join('')`); },
+    () => { const l = name('l'), isLet = chance(0.5); both(`${isLet ? 'let' : 'const'} ${l} = [{ n: ${int(5)}, tags: [] }, { n: ${int(5)}, tags: [${isLet ? value(0) : "'t'"}] }];`); lists.push(l); objects.push(`${l}[0]`, `${l}.at(-1)`); readable.push(`${l}.length`, `${l}[0].n`, `${l}.map((x) => x.n + x.tags.join('')).join()`); },
+    () => { const c = name('c'), l = pick(lists); follow(c, pick([`${l}.filter((x) => x.n % 2).length`, `[...${l}].sort((a, b) => a.n - b.n)[0].n`, `${l}.reduce((sums, x) => { sums[x.n] = (sums[x.n] ?? 0) + 1; return sums; }, {})[1]`, `${l}.map((x) => x.tags.length + ${value(0)}).join()`]), [`«${c}»`]); },
+    () => { const c = name('c'), o = pick(objects); follow(c, pick([o, `{ of: ${o} }.of`, `[${o}, ${pick(objects)}].at(${int(2)})`]), [`«${c}».n`, `«${c}».tags.length`]); objects.push(`«${c}»`); },
+    () => { const c = name('c'), o = pick(objects); follow(`{ n: ${c} }`, o, [`«${c}»`], [c]); },
+    () => { const f = name('f'), l = pick(lists); both(`function ${f}() { let sum = 0; for (const x of ${l}) sum += x.n; return sum; }`); readable.push(`${f}()`); },
+    () => { const f = name('f'); both(`const ${f} = (x) => { ${pick(['x.n++;', 'x.tags.push(x.n);', '({ n: x.n } = { n: x.n * 2 % 99 });', "if (x.tags.length > 3) x.tags.length = 0; else x.tags.unshift('u');"])} };`); actions.push(`${f}(${pick(objects)});`); },
     () => { const f = name('f'); both(`function ${f}(x) { return ${value(2, ['x'])}; }`); calls.push((x) => `${f}(${x})`); named.push(f); },
     () => { const f = name('f'); both(`const ${f} = (x) => ${value(2, ['x'])};`); calls.push((x) => `${f}(${x})`); named.push(f); },
     // A function that a function gives.
@@ -120,6 +141,15 @@ function program(seed: number) {
 
   const statement = (depth = 2): string => {
     const a = pick(state), b = pick(state), v = () => value(1);
+    if (chance(0.45)) {
+      const o = pick(objects), l = pick(lists);
+      return pick([
+        `${o}.n++;`, `${o}.n = ${int(9)};`, `${o}.tags.push(${v()});`, `${o}.tags = [${v()}];`, `${o}.tags.length = 0;`, `{ const { tags } = ${o}; tags.reverse(); tags.push(1); }`, `{ const same = ${o}; same.n += 3; }`,
+        `${l}.push({ n: ${int(9)}, tags: [] });`, `if (${l}.length > 2) ${l}.pop();`, `${l}.reverse();`, `if (${l}.length < 9) ${l}.unshift({ ...${l}[0], n: ${int(9)} });`, `${l}.forEach((x) => { x.n++; });`, `for (const x of ${l}) x.tags.push(x.n);`,
+        `[${l}[0], ${l}[${l}.length - 1]] = [${l}.at(-1), ${l}[0]];`, `push(${int(9)});`, `change(${o});`, `try { fail(${o}); } catch {}`, `${a} = push(${int(9)});`, `store.n = ${int(9)}; ${a} = total();`, `delete ${o}.tags[0];`,
+        ...(l === 'store.list' ? [] : [`${l}.sort((a, b) => a.n - b.n);`]),
+      ]);
+    }
     if (actions.length && chance(0.12)) return pick(actions);
     if (depth && chance(0.15)) return `if (${v()}) { ${statement(depth - 1)} } else { ${statement(depth - 1)} }`;
     return pick([
@@ -138,6 +168,8 @@ function program(seed: number) {
     return `() => { ${body} }`;
   };
 
+  // A const does not follow what only code in another file reads.
+  readable.push('total()');
   const handlers = Array.from({ length: 4 }, handler);
   // Functions of the script do the same as a handler.
   const go = name('go');
@@ -146,20 +178,24 @@ function program(seed: number) {
 
   const shown = Array.from({ length: 6 }, () => value());
   const conditions = [value(1), value(1)];
+  const rows = pick(lists), item = pick(objects);
   const html = `<main><p>${shown.map((v) => `{${v}}`).join('|')}</p><p title={${shown[0]}}><b if={${conditions[0]}}>one{${shown[1]}}</b><b else if={${conditions[1]}}>two{${shown[2]}}</b><b else>three</b></p>
-<p><Say text={${shown[3]}} /><Ask onText={() => ${shown[4]}} /></p>${handlers.map((h) => `<button onClick={${h}}>x</button>`).join('')}</main>`;
-  const compiled = `<script>\nimport Say from './Say.pulse'; import Ask from './Ask.pulse';\n${script.join('\n')}\n</script>\n${html}`.replace(/[«»]/g, '');
+<p><Say text={${shown[3]}} /><Ask onText={() => ${shown[4]}} /></p>
+<p><List each={${rows}} as="x"><u onClick={() => { x.n += 2; }}>{x.n}<b if={x.n % 2}>odd</b><List each={x.tags} as="t"><s>{t}</s></List></u></List></p><p><Item of={${item}} /></p>${handlers.map((h) => `<button onClick={${h}}>x</button>`).join('')}</main>`;
+  const compiled = `<script>\nimport Say from './Say.pulse'; import Ask from './Ask.pulse'; import Item from './Item.pulse'; import { store, version, push, change, total, fail } from './store${seed}.js';\n${script.join('\n')}\n</script>\n${html}`.replace(/[«»]/g, '');
 
   const asPlain = (code: string) => code.replace(/«([^»]*)»/g, '$1()').replaceAll('/* effects */', 'runEffects();');
   const text = (v: string) => `((v) => v == null || v === false ? '' : String(v))(${v})`;
-  const oracle = asPlain(`const effects = [], runEffects = () => { while (effects.filter((run) => run()).length); };
+  const oracle = asPlain(`${STORE.replaceAll('export ', '')}
+const effects = [], runEffects = () => { while (effects.filter((run) => run()).length); };
 ${plain.join('\n')}
 runEffects();
 return { runEffects, handlers: [${handlers.join(', ')}], size: () => [${state.join(', ')}].join('').length, page: () => {
   const v = [${shown.map(text).join(', ')}], raw = [${shown.join(', ')}], c = [${conditions.join(', ')}];
   const isSame = raw[4] + raw[4];
-  return [v.join('|'), 'title=' + (raw[0] == null || raw[0] === false ? null : raw[0] === true ? '' : String(raw[0])), c[0] ? 'one' + v[1] : c[1] ? 'two' + v[2] : 'three', v[3] + v[4] + (isSame === false || isSame == null ? '' : isSame)].join('\\n');
-} };`);
+  return [v.join('|'), 'title=' + (raw[0] == null || raw[0] === false ? null : raw[0] === true ? '' : String(raw[0])), c[0] ? 'one' + v[1] : c[1] ? 'two' + v[2] : 'three', v[3] + v[4] + (isSame === false || isSame == null ? '' : isSame),
+    ${rows}.map((x) => x.n + (x.n % 2 ? 'odd' : '') + x.tags.map((t) => (t == null || t === false ? '' : String(t))).join('')).join(''), ${item}.n + ':' + ${item}.n * 2 + ':' + ${item}.tags.length].join('\\n');
+}, row: (i) => { ${rows}[i].n += 2; }, item: () => { const of = ${item}; of.n++; of.tags.push(of.n); } };`);
   return { compiled, oracle };
 }
 
@@ -173,15 +209,16 @@ test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => 
   try {
     for (let seed = FIRST; seed < FIRST + PROGRAMS; seed++) {
       const { compiled, oracle } = program(seed), file = `${dir}/Page${seed}.pulse`;
-      let model: { handlers: (() => any)[]; runEffects(): void; size(): number; page(): string };
+      let model: { handlers: (() => any)[]; runEffects(): void; size(): number; page(): string; row(i: number): void; item(): void };
       const plain = () => new Function(oracle)();
       // Some programs cannot start in plain JavaScript either, as when a name is read before it exists.
       try { plain().page(); } catch { continue; }
       fs.writeFileSync(file, compiled);
+      fs.writeFileSync(`${dir}/store${seed}.js`, STORE);
       const built = await Bun.build({ entrypoints: [file], target: 'bun', plugins: [sokudoPlugin(new ComponentCompiler(createDefaultConfig({ root: dir })))] });
       fs.writeFileSync(`${file}.mjs`, await built.outputs[0].text());
-      forgetEvents();
-      const Page = (await import(`${file}.mjs`)).default;
+      /** With the store as it is at first. */
+      const load = async (copy: string) => (forgetEvents(), (await import(`${file}.mjs?${copy}`)).default);
 
       for (const hydrate of [false, true]) {
         const app = document.createElement('div');
@@ -189,16 +226,17 @@ test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => 
         const errors: string[] = [];
         console.error = console.warn = (...args: any[]) => { errors.push(args.map(String).join(' ').slice(0, 300)); };
         if (hydrate) {
+          const onServer = await load('server');
           g.__SOKUDO_SSR__ = true;
-          try { app.append(Page({})); } finally { g.__SOKUDO_SSR__ = false; }
+          try { app.append(onServer({})); } finally { g.__SOKUDO_SSR__ = false; }
           app.innerHTML = app.innerHTML;
-          Page({ _hydrationNode: app.firstChild });
-        } else app.append(Page({}));
+          (await load('client'))({ _hydrationNode: app.firstChild });
+        } else app.append((await load('new'))({}));
         await settle();
         model = plain();
         const page = () => {
-          const [a, b, c] = app.querySelectorAll('p');
-          return [a.textContent, `title=${b.getAttribute('title')}`, b.textContent, c.textContent].join('\n');
+          const [a, b, c, rows, item] = app.querySelectorAll('p');
+          return [a.textContent, `title=${b.getAttribute('title')}`, b.textContent, c.textContent, rows.textContent, item.textContent].join('\n');
         };
         const next = random(seed + 0.5), log: string[] = [];
         for (let step = 0; step <= 10; step++) {
@@ -208,11 +246,12 @@ test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => 
           expect({ seed, hydrate, compiled, log, page: page(), errors }).toEqual({ seed, hydrate, compiled, log, page: expected, errors: [] });
           // Some make their text many times longer with every click, until the memory is full.
           if (expected.length + model.size() > 10_000) break;
-          const at = Math.floor(next() * model.handlers.length), before = expected;
-          log.push(`button ${at}`);
+          // One of the buttons, a row, or the component that changes its object.
+          const before = expected, rows = app.querySelectorAll('u'), at = Math.floor(next() * (model.handlers.length + rows.length + 1)), row = at - model.handlers.length;
+          log.push(row < 0 ? `button ${at}` : row < rows.length ? `row ${row}` : 'item');
           let waits: any;
-          try { waits = model.handlers[at](); await waits; model.runEffects(); } catch { break; }
-          app.querySelectorAll('button')[at].click();
+          try { waits = row < 0 ? model.handlers[at]() : row < rows.length ? model.row(row) : model.item(); await waits; model.runEffects(); } catch { break; }
+          (row < 0 ? app.querySelectorAll('button')[at] : rows[row] ?? app.querySelectorAll('p')[4].querySelector('i')).click();
           // Without an await in the handler, the page is new when the click returns.
           if (waits instanceof Promise) await settle();
           if (model.page() !== before) changes++;

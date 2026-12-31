@@ -47,6 +47,9 @@ export const prop = (props: any, name: string, fallback: () => any) => () => {
 /** What `{value}` shows: nothing for null, undefined and false, so `{open() && 'Yes'}` works. */
 export const str = (value: any) => value == null || value === false ? '' : value;
 
+/** An object as text, for an attribute. It can be the same object, with other text. */
+export const now = (value: any) => value && typeof value === 'object' ? String(value) : value;
+
 /** Report an error in a template expression. Returns it, so the next value counts as new. */
 export function fail(error: unknown, text?: Text) {
   if (text) text.data = '';

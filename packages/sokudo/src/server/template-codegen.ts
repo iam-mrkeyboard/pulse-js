@@ -14,6 +14,7 @@
 // ============================================================================
 
 import { givesText, inspectExpression } from './expression';
+import { INSIDE } from './scope';
 import { IDENT_RE, type Block, type Op, type Row, type Unit } from './template-transformer';
 
 /** Runtime helpers by the name the generated code calls them. */
@@ -21,11 +22,16 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$effect: ['createEffect', 'sokudo/runtime'],
   _$memo: ['createMemo', 'sokudo/runtime'],
   _$const: ['createConst', 'sokudo/runtime'],
+  _$made: ['createMade', 'sokudo/runtime'],
+  _$in: ['within', 'sokudo/runtime'],
+  _$touch: ['touch', 'sokudo/runtime'],
+  _$calling: ['calling', 'sokudo/runtime'],
   _$prop: ['prop', 'sokudo/runtime/dom'],
   _$tmpl: ['tmpl', 'sokudo/runtime/dom'],
   _$text: ['textNode', 'sokudo/runtime/dom'],
   _$end: ['rangeEnd', 'sokudo/runtime/dom'],
   _$str: ['str', 'sokudo/runtime/dom'],
+  _$now: ['now', 'sokudo/runtime/dom'],
   _$bind: ['bind', 'sokudo/runtime/dom'],
   _$fail: ['fail', 'sokudo/runtime/dom'],
   _$follow: ['follow', 'sokudo/runtime'],
@@ -65,10 +71,11 @@ export class TemplateCodegen {
 
   /**
    * `reads`: functions that only read state (signals, memos, selectors). `props`: the same
-   * for props, which can report a change and still give the same value.
+   * for props, which can report a change and still give the same value. `followsInside`: an object
+   * can be the same one, and have changed inside.
    */
-  constructor(private readonly reads = new Set<string>(), props: string[] = []) {
-    this.cheap = new Set([...reads, ...props]);
+  constructor(private readonly reads = new Set<string>(), props: string[] = [], private readonly followsInside = false) {
+    this.cheap = new Set([...reads, ...props, INSIDE]);
   }
 
   /** Import statements for the helpers used so far. */
@@ -256,9 +263,11 @@ export class TemplateCodegen {
    */
   private write(op: Extract<Op, { type: 'text' | 'attribute' }>, target: string, seen: string[] | null, server: string): { code: string; last: string } {
     let value: string, set: (value: string) => string;
+    /** As text, an object differs when what it shows does. */
+    const canChange = this.followsInside && !givesText(op.code);
     if (op.type === 'text') {
       const str = this.use('_$str');
-      value = op.joined ? op.code : `${str}(${op.code})`;
+      value = op.joined ? op.code : `${str}(${op.code})${canChange && seen ? " + ''" : ''}`;
       set = (v) => `${target}.data = ${v}`;
     } else if (op.name === 'class') {
       value = this.classOf(op.code, op.also);
@@ -268,13 +277,14 @@ export class TemplateCodegen {
       value = `(${op.code})`;
       set = (v) => `${this.use('_$style')}(${target}, ${v})`;
     } else {
-      value = op.as === 'url' ? `${this.use('_$url')}(${op.code})` : `(${op.code})`;
+      const code = canChange && op.as !== 'property' && (op.as !== 'field' || op.name === 'value') ? `(${this.use('_$now')}(${op.code}))` : `(${op.code})`;
+      value = op.as === 'url' ? `${this.use('_$url')}${code}` : code;
       const name = JSON.stringify(op.name);
       set = (v) => (op.as === 'property' ? `${target}.${op.name} = ${v}`
         : op.as === 'field' ? `${this.use('_$field')}(${target}, ${name}, ${v}, ${server})`
           : `${this.use(op.as === 'option' ? '_$option' : '_$attr')}(${target}, ${name}, ${v})`);
     }
-    if (!seen) return { code: `${set(value)};`, last: '' };
+    if (!seen || (canChange && op.type === 'attribute' && (op.name === 'style' || op.as === 'property'))) return { code: `${set(value)};`, last: '' };
     const last = this.id('p');
     if (op.type === 'attribute' && op.name === 'class' && !op.svg && server !== '_$h') {
       // Most rows have no class, and a fresh copy of the markup has none yet: nothing to write.

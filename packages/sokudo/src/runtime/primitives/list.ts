@@ -1,4 +1,4 @@
-import { buildRow, createEffect, createRow, createScope, disposeRow, logError, onCleanup, updateRow, type Row } from '../core.js';
+import { buildRow, changes, createEffect, createRow, createScope, disposeRow, logError, onCleanup, updateRow, type Row } from '../core.js';
 import { moveRange, rangeEnd } from '../ranges.js';
 
 export type ListProps = {
@@ -39,6 +39,8 @@ export function List(props: ListProps) {
 
   let rows: Row[] = [];
   let hydrating = true;
+  /** What `changes` was when the rows were written. */
+  let seen = changes;
 
   // Rows stay when the effect below reruns, and stop when the List itself is disposed.
   createScope()(() => onCleanup(() => rows.forEach(disposeRow)));
@@ -78,11 +80,14 @@ export function List(props: ListProps) {
       if (nodes.length) rows = hydrate(nodes, parent, items.length, keyOf && keys, mount);
     }
 
+    /** An item can be the same one, and have changed inside. */
+    const isChanged = compiled && seen !== changes;
+    seen = changes;
     const next: Row[] = new Array(items.length);
     /** Reuse a row for item `i`. */
     const keep = (row: Row, i: number) => {
       const item = items[i];
-      if (row.item === item) {
+      if (row.item === item && !isChanged) {
         if (row.index !== i) {
           if (props.index) updateRow(row, item, i);
           else row.index = i;

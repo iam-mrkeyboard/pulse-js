@@ -199,7 +199,7 @@ test('the default of a prop, read in a handler, does not end the event either', 
 describe('what becomes state', () => {
   const declared = async (script: string, template: string) => {
     const code = await compile(`<script>${script}</script>${template}`);
-    return { state: [...code.matchAll(/, _\$set_(\w+)\]/g)].map((m) => m[1]), follows: [...code.matchAll(/(\w+) = _\$const/g)].map((m) => m[1]).filter((name) => !name!.startsWith('_')) };
+    return { state: [...code.matchAll(/, _\$set_(\w+)\]/g)].map((m) => m[1]), follows: [...code.matchAll(/(\w+) = _\$(?:const|made)/g)].map((m) => m[1]).filter((name) => !name!.startsWith('_')) };
   };
 
   test('only a let that changes later, and that something other than a handler reads', async () => {
@@ -259,14 +259,13 @@ describe('what cannot work says so', () => {
     ]) await expect(compile(`<script>${script}</script>${template}`)).rejects.toThrow('double is a const, so it cannot be assigned. For a value that can change, use let');
   });
 
-  test('a var, and a change inside an object, get a warning', async () => {
+  test('a var gets a warning, and a change inside an object does not need one', async () => {
     const warn = spyOn(console, 'warn').mockImplementation(() => {});
     await compile('<script>var n = 0; const o = { on: false };</script><p onClick={() => { n++; o.on = true; }}>{n}{o.on}</p>');
     const messages = warn.mock.calls.map(String);
     warn.mockRestore();
     expect(messages).toEqual([
       expect.stringContaining('n changes here, but it is declared with var, so the page keeps showing the first value. Use let'),
-      expect.stringContaining('something in o changes here, and the page follows only a new value. Use let, and assign one: o = …'),
     ]);
   });
 });
