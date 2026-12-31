@@ -55,6 +55,7 @@ function program(seed: number) {
   const script: string[] = [], plain: string[] = [];
   /** Code that gives an object `{ n, tags }`, and code that gives a list of them. */
   const objects = ['store.more', 'store.list[0]'], lists = ['store.list'];
+  const whens: string[] = [];
   const both = (code: string) => { script.push(code); plain.push(code); };
   const follow = (id: string, init: string, uses: string[], names: string[] = [id]) => {
     script.push(`const ${id} = ${init};`);
@@ -137,6 +138,8 @@ function program(seed: number) {
       plain.push(`effects.push(() => { const before = ${s}; ${s} = 'e' + ${seen}; return ${s} !== before; }); effects.at(-1)();`);
       readable.push(s);
     },
+    // Statements need all names, so they come later.
+    () => { whens.push(pick([value(), value(1), `[${value(1)}, ${value(1)}]`, pick(objects), pick(lists)])); },
   ])();
 
   const statement = (depth = 2): string => {
@@ -163,10 +166,16 @@ function program(seed: number) {
   };
   const handler = () => {
     const body = Array.from({ length: 1 + int(3) }, () => statement()).join(' ');
-    if (chance(0.15)) return `async () => { ${body} await null; /* effects */ ${statement()} ${pick(state)} += await ${value(1)}; }`;
+    if (chance(0.15)) return `async () => { ${body} await null; /* effects */ ${statement()} ${pick(state)} += await /* during( */ ${value(1)} /* ) */; }`;
     if (chance(0.2)) return `() => ${pick([`${pick(state)}++`, `(${pick(state)} = ${value(1)})`, `${pick(state)} += 1`])}`;
     return `() => { ${body} }`;
   };
+
+  for (const watched of whens) {
+    const body = Array.from({ length: 1 + int(2) }, () => statement()).join(' ') + (chance(0.5) ? ` ${pick(state)} = typeof now === 'object' ? 'o' : now;` : '');
+    script.push(`when(${watched}, (now) => { ${body} });`);
+    plain.push(`when(() => (${watched}), (now) => { ${body} });`);
+  }
 
   // A const does not follow what only code in another file reads.
   readable.push('total()');
@@ -184,10 +193,42 @@ function program(seed: number) {
 <p><List each={${rows}} as="x"><u onClick={() => { x.n += 2; }}>{x.n}<b if={x.n % 2}>odd</b><List each={x.tags} as="t"><s>{t}</s></List></u></List></p><p><Item of={${item}} /></p>${handlers.map((h) => `<button onClick={${h}}>x</button>`).join('')}</main>`;
   const compiled = `<script>\nimport Say from './Say.pulse'; import Ask from './Ask.pulse'; import Item from './Item.pulse'; import { store, version, push, change, total, fail } from './store${seed}.js';\n${script.join('\n')}\n</script>\n${html}`.replace(/[«»]/g, '');
 
-  const asPlain = (code: string) => code.replace(/«([^»]*)»/g, '$1()').replaceAll('/* effects */', 'runEffects();');
+  const asPlain = (code: string) => code.replace(/«([^»]*)»/g, '$1()').replaceAll('/* effects */', 'runEffects();').replaceAll('/* during( */', 'during(').replaceAll('/* ) */', ')');
   const text = (v: string) => `((v) => v == null || v === false ? '' : String(v))(${v})`;
   const oracle = asPlain(`${STORE.replaceAll('export ', '')}
-const effects = [], runEffects = () => { while (effects.filter((run) => run()).length); };
+const effects = [], whens = [];
+let runs = 0;
+const runEffects = () => {
+  runs = 0;
+  do {
+    while (effects.filter((run) => run()).length);
+    for (const one of whens) one.shown = structuredClone(one.watch());
+  } while (whens.filter((one) => one.next()).length);
+};
+// What was changed before an await is on the page before the code after it goes on.
+const during = (value) => (runEffects(), value);
+// The same in it, and the same object in the same places.
+const isSame = (a, b, met = new Map(), back = new Map()) => {
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return Object.is(a, b);
+  if (met.has(a) || back.has(b)) return met.get(a) === b && back.get(b) === a;
+  met.set(a, b); back.set(b, a);
+  const names = Object.keys(a);
+  return Array.isArray(a) === Array.isArray(b) && a.length === b.length && names.join() === Object.keys(b).join() && names.every((name) => isSame(a[name], b[name], met, back));
+};
+const when = (watch, run) => {
+  let old = structuredClone(watch());
+  const one = { watch, next() {
+    const now = watch();
+    if (isSame(old, one.shown)) return false;
+    // One before it changed this. It comes again when the page shows that.
+    if (!isSame(one.shown, now)) return true;
+    if (++runs > 50) throw new Error('They change each other forever');
+    run(now);
+    old = structuredClone(watch());
+    return true;
+  } };
+  whens.push(one);
+};
 ${plain.join('\n')}
 runEffects();
 return { runEffects, handlers: [${handlers.join(', ')}], size: () => [${state.join(', ')}].join('').length, page: () => {

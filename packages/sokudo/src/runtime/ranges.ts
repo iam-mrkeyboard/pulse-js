@@ -7,10 +7,10 @@
 // everywhere, also in tables, and CSS does not see them.
 // ============================================================================
 
-const isComment = (node: Node | null): node is Comment => !!node && node.nodeType === 8;
+const isComment = (node: Node | null): node is Comment => node?.nodeType === 8;
 
 /** Whether the server rendered a component here: an element, or the start of a range. */
-export const isRendered = (node: Node | null) => !!node && (node.nodeType === 1 || (isComment(node) && node.data[0] === '['));
+export const isRendered = (node: Node | null) => node?.nodeType === 1 || (isComment(node) && node.data[0] === '[');
 
 /** The last node of what starts at `start`: the comment that closes its range, or `start` itself. */
 export function rangeEnd(start: Node): Node {

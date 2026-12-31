@@ -9,7 +9,7 @@ import { SourceError } from '../bundler/compiler/errors';
 import { changeEdits } from './changes';
 import { followsInside, type Declaration, type PlainState } from './plain-state';
 import { isRuntime } from './sokudo-plugin';
-import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, varNames, type Binding, type Bindings, type Edit, type Reference } from './scope';
+import { RUNTIME, applyEdits, declaredIn, outerReferences, readEdits, runtimeApi, shorten, varNames, whenCalls, type Binding, type Bindings, type Edit, type Reference } from './scope';
 
 export interface CompiledScript {
   /** Import statements, as written. */
@@ -29,6 +29,7 @@ export interface CompiledScript {
   /** What `findState` needs. */
   references: Reference[];
   declarations: Declaration[];
+  warnings: SourceError[];
 }
 
 export interface ScriptFunction {
@@ -162,13 +163,29 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
     }
     add(end, state.map(({ name }) => `, [${name}, _$set_${name}] = _$state(_$${name})`).join(''));
   });
+  const whens = whenCalls(ast, bindings), isIn = (node: any, place: any) => node.start >= place.start && node.end <= place.end;
+  for (const { name, node, parent } of references) if (runtimeApi(node, bindings) === 'when') {
+    const [watch, run, ...more] = parent.type === 'CallExpression' && parent.callee === node ? parent.arguments : [], example = 'when(query, (text) => { … })';
+    if (!run || more.length || /^Spread/.test(watch.type + run.type)) fail(`write ${example}: first what to watch, then what to do when it is different`, node);
+    if (isFunctionNode(watch)) fail(`when watches a value, and not a function. Write ${example}, without () => around the first part`, watch);
+    if (watch.type === 'Identifier' && scriptFunctions(ast).some(([own]) => own === watch.name)) fail(`when watches a value, and ${watch.name} is a function. Write when(${watch.name}(), …)`, watch);
+    edits.push({ start: node.start, end: node.end, text: '_$when' }, { start: watch.start, end: watch.start, text: '() => (' }, { start: watch.end, end: watch.end, text: ')', from: watch.start });
+    runtime.delete(name);
+  }
   const isMadeAgain = (at: number) => [...(plain?.follows.keys() ?? [])].some(({ start, end }) => at >= start && at < end);
   const isInside = plain && followsInside(plain, bindings);
   const functionNames = new Map(scriptFunctions(ast).map(([name, node]) => [node, name]));
-  const reads = readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code, 0, (r) => (
-    // What runs only once, or in an event, does not follow anything.
-    (r.around.length ? !plain?.onlyInHandlers.has(functionNames.get(r.around[0])!) : isMadeAgain(r.node.start)) ? isInside?.(r) ?? null : null));
+  /** What runs only once, in an event or in `when` does not follow anything. */
+  const follows = ({ node, around }: Reference) => {
+    if (whens.some(({ arguments: [watch] }) => isIn(node, watch))) return true;
+    if (whens.some(({ arguments: [, run] }) => isIn(node, run))) return false;
+    return around.length ? !plain?.onlyInHandlers.has(functionNames.get(around[0])!) : isMadeAgain(node.start);
+  };
+  const reads = readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code, 0, (r) => (follows(r) ? isInside?.(r) ?? null : null));
   edits.push(...reads);
+  const isFixed = ({ name, node, parent }: Reference) => name !== 'props' && (bindings.get(name)?.kind ?? 'value') === 'value' && !(bindings.has(name) && parent.type === 'CallExpression' && parent.callee === node);
+  const warnings = whens.filter(({ arguments: [watch] }) => !reads.some((read) => isIn(read, watch)) && references.every((r) => !isIn(r.node, watch) || isFixed(r))).map(({ arguments: [watch] }) => (
+    new SourceError(`this when never runs: ${shorten(code.slice(watch.start, watch.end))} is not state, and is not made from state`, watch.start, 'script')));
   if (plain) {
     // What a const does while it is made is part of what it gives.
     edits.push(...changeEdits(plain.changes.filter(({ node, around, kind }) => around.length || kind === 'start' || !isMadeAgain(node.start)), (node) => applyEdits(code, reads, node.start, node.end)));
@@ -185,7 +202,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState): Compi
     edits.push({ start: declaration.start, end: declaration.end, text: liveProps(declaration, source, usesSignals ? '_$memo' : '_$const') || '_$none = 0' });
   }
   noTopLevelAwait(ast);
-  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings, usesSignals), references, declarations, usesSignals };
+  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings, usesSignals), references, declarations, usesSignals, warnings };
 }
 
 /**

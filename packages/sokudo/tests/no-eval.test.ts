@@ -102,7 +102,7 @@ describe('no string-to-code in the browser', () => {
   test('bundled browser runtime contains no eval / new Function', async () => {
     const rt = path.resolve(import.meta.dir, '../src/runtime');
     const r = await Bun.build({
-      entrypoints: ['core.ts', 'dom.ts', 'hydration.ts', 'primitives/list.ts', 'primitives/show.ts'].map((f) => path.join(rt, f)),
+      entrypoints: ['core.ts', 'dom.ts', 'hydration.ts', 'primitives/list.ts', 'primitives/show.ts', 'primitives/when.ts'].map((f) => path.join(rt, f)),
       target: 'browser',
       format: 'esm',
       minify: true,

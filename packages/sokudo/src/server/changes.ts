@@ -8,7 +8,7 @@
 // the answer is "it can": that costs a look at the page, and the other mistake shows old data.
 
 import { walk } from 'estree-walker';
-import { RUNTIME, declaredIn, isFunction, type Bindings, type Edit, type Reference } from './scope';
+import { RUNTIME, declaredIn, isFunction, runtimeApi, type Bindings, type Edit, type Reference } from './scope';
 
 /** What a value surely is: a number, text or the like, with nothing inside to change, an array, or a Date, a Map and the like. */
 export type Type = 'scalar' | 'list' | 'built-in' | undefined;
@@ -249,14 +249,19 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
     return root?.type === 'Identifier' && names.isLocal(root) && isNew(localOf(root.name)?.init, names);
   };
 
-  /** Functions that `createEffect` gets. What they give is not used, unless it is a function. */
+  /** Functions that `createEffect` and `when` get. What they give is not used, unless it is a function. */
   const effects = new Set<any>();
   /** Calls of own functions. */
   const ownCalls: any[] = [];
 
   const call = (node: any) => {
     const callee = bare(node.callee), args = node.arguments;
-    if (runtimeName(callee)) effects.add(args[0]);
+    if (runtimeName(callee)) {
+      const isWhen = runtimeApi(callee, bindings) === 'when', run = args[isWhen ? 1 : 0];
+      effects.add(run);
+      // `when(query, store.search)`
+      if (isWhen && run && !isHarmless(run)) add('call', run, true);
+    }
     // `list.reduce((sums, item) => …, {})` works on the object it starts with.
     if (/^reduce(Right)?$/.test(methodOf(callee)) && isFunction(args[0]) && args[1]) given.set(args[0].params[0], args[1]);
     if (names.isOwn(callee)) ownCalls.push(node);

@@ -35,7 +35,7 @@ export function tmpl(html: string, all?: boolean, inner?: boolean): () => Node {
 
 /** `node` if it is the text node a binding expects. The server's HTML has none where the text was empty. */
 export function textNode(parent: Node, node: Node | null): Text {
-  return node && node.nodeType === 3 ? node as Text : parent.insertBefore(document.createTextNode(''), node);
+  return node?.nodeType === 3 ? node as Text : parent.insertBefore(document.createTextNode(''), node);
 }
 
 /** A prop with a default, for `const { size = 1 } = props`. */

@@ -10,7 +10,7 @@ import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
 import { changeEdits, findChanges } from './changes';
 import { followsInside, templateNames, type PlainState, type TemplateExpression, type TemplateUse } from './plain-state';
-import { GLOBALS, INSIDE, RUNTIME, applyEdits, isFunction, outerReferences, parseExpression, readEdits, type Bindings, type Edit, type Reference } from './scope';
+import { GLOBALS, INSIDE, RUNTIME, applyEdits, isFunction, outerReferences, parseExpression, readEdits, runtimeApi, shorten, type Bindings, type Edit, type Reference } from './scope';
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
 import { createHash } from 'node:crypto';
@@ -99,6 +99,7 @@ export class TemplateTransformer {
         const { name, node: id, parent, write, changesLater, around } = reference, kind = bindings.get(name)?.kind;
         // Itself, or a function that it calls. One that it passes on can be used for anything.
         const isDirect = !around.length || (around.length === 1 && around[0] === run);
+        if (runtimeApi(id, bindings) === 'when' && !(namesAreProps && !kind)) fail('when(…) belongs in the script. There it runs each time the value is different', id.start);
         const isSeen = use !== 'handler' || !isDirect || (kind === 'function' && id !== node && !(parent?.type === 'CallExpression' && parent.callee === id));
         if (!isSeen) inEvent.add(reference);
         if (kind) {
@@ -109,7 +110,7 @@ export class TemplateTransformer {
           continue;
         }
         if (name === 'props' || given(name) || GLOBALS.has(name)) continue;
-        if (RUNTIME.has(name)) {
+        if (RUNTIME.has(name) && name !== 'when') {
           runtime.add(name);
           continue;
         }
@@ -608,7 +609,6 @@ export function styleClass(css: string, prefix = 'ps'): { cls: string; rule: str
   return { cls, rule: `.${cls}${AS_STRONG_AS_INLINE}{${body}}` };
 }
 
-const shorten = (code: string) => { const text = code.trim().replace(/\s+/g, ' '); return text.length > 60 ? `${text.slice(0, 60)}…` : text; };
 
 /** The element of an event handler, in compiled code. */
 const ELEMENT = '_$this';

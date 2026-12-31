@@ -84,7 +84,7 @@ export class ComponentCompiler {
     const { handlers, events, eventsInRanges, styleRules } = compiled;
     this.warnAboutStaleNames(ast, script, compiled);
     this.warnAboutPageTags(ast);
-    for (const warning of [...(ast.template.type === 'valid' ? ast.template.warnings : []), ...compiled.warnings]) this.warn(ast.metadata.locate(warning) as Error);
+    for (const warning of [...(ast.template.type === 'valid' ? ast.template.warnings : []), ...compiled.warnings, ...script.warnings]) this.warn(ast.metadata.locate(warning) as Error);
 
     this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
 
@@ -93,7 +93,7 @@ export class ComponentCompiler {
     const codegen = new TemplateCodegen(new Set(named('signal', 'memo', 'selector')), named('prop'), plain?.followsInside);
     const root = codegen.root(compiled, '_$h');
     const code = [script.body, ...compiled.handlers, root.code, ...codegen.templates].join('\n');
-    for (const helper of ['_$prop', '_$memo', '_$const', '_$made', INSIDE, TOUCH, CALLING]) if (code.includes(`${helper}(`)) codegen.use(helper);
+    for (const helper of ['_$prop', '_$memo', '_$const', '_$made', '_$when', INSIDE, TOUCH, CALLING]) if (code.includes(`${helper}(`)) codegen.use(helper);
 
     // The page listens for these. Those that do not bubble are listed apart.
     const [bubbling, others] = [false, true].map((other) => JSON.stringify([...events].filter((event) => NOT_BUBBLING.has(event) === other)));

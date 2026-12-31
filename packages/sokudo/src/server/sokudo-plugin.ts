@@ -26,6 +26,7 @@ const SPECIFIER_TO_FILE: Record<string, string> = {
   'sokudo/runtime/dom': 'dom',
   'sokudo/runtime/list': 'primitives/list',
   'sokudo/runtime/show': 'primitives/show',
+  'sokudo/runtime/when': 'primitives/when',
   'sokudo/runtime/hydration': 'hydration',
 };
 

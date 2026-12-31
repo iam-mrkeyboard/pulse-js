@@ -26,7 +26,7 @@ export type Binding =
 export type Bindings = Map<string, Binding>;
 
 /** Runtime functions that need no import. */
-export const RUNTIME = new Set(['createSignal', 'createEffect', 'createMemo', 'batch', 'onCleanup', 'untrack', 'createSelector', 'createRoot']);
+export const RUNTIME = new Set(['createSignal', 'createEffect', 'createMemo', 'batch', 'onCleanup', 'untrack', 'createSelector', 'createRoot', 'when']);
 /** They call their first argument, so a signal there is passed itself: `createSelector(count)`. */
 const TAKES_SIGNAL = new Set(['createEffect', 'createMemo', 'createSelector', 'untrack']);
 
@@ -201,6 +201,18 @@ export function runtimeApi(callee: any, bindings: Bindings): string | null {
   if (callee?.type !== 'Identifier') return null;
   const binding = bindings.get(callee.name);
   return binding ? (binding.kind === 'runtime' ? binding.api : null) : RUNTIME.has(callee.name) ? callee.name : null;
+}
+
+/** Code in a message. */
+export const shorten = (code: string) => { const text = code.trim().replace(/\s+/g, ' '); return text.length > 60 ? `${text.slice(0, 60)}…` : text; };
+
+/** The calls of `when(value, (value) => { … })` in a script. */
+export function whenCalls(ast: any, bindings: Bindings): any[] {
+  const found: any[] = [];
+  walk(ast, { enter(node: any) {
+    if (node.type === 'CallExpression' && runtimeApi(node.callee, bindings) === 'when') found.push(node);
+  } });
+  return found;
 }
 
 /** How to change a signal, memo or prop, for an error about assigning to it. */
