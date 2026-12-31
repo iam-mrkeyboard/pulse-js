@@ -103,6 +103,15 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `onClick={add}` for an import | `_$calling(add)` |
 | `const id = ids.next()` | `_$made(1, () => (_$in(ids, 3).next()))` for an import, and only when it can follow something else |
 
+### `when`
+
+| In the script | Compiled |
+| --- | --- |
+| `when(query, (text) => { … })` | `_$when(() => (query()), (text) => { … })` |
+| `when(query, search)` for an import | `_$when(() => (query()), _$calling(search))` |
+
+What the first part reads is followed, also in a function that only a handler calls. The second part is like a handler: a `let` that only `when` uses there is not state.
+
 ## Runtime calls
 
 | Call | Does |
@@ -114,7 +123,8 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `calling(handler)` | A handler that is not a function of the component, with `touch` after it, also when it fails. |
 | `createMade(made, fn)` | `createConst`, for a `const` that can stay the same after a change inside an object. `made` says how it was made: see `Made` in `core.ts`. |
 | `createWritten(fn)` | `createEffect`, for one that somebody wrote. What it changes inside objects does not start others of its kind. |
-| `flush()` | Runs the effects that wait. `delegate` calls it after the handlers of an event, and the server before it reads the HTML. |
+| `when(watch, run)` | Makes one list of everything in the value (`listOf`), and compares it with the list from after the last run. When it differs, `run` waits until no effect waits any more. Then all that wait run, and the page is updated again. In `sokudo/runtime/when`. |
+| `flush()` | Runs the effects that wait, and then each `when` that waits, until there are none. `delegate` calls it after the handlers of an event, and the server before it reads the HTML. |
 | `tmpl(html, all?, inner?)` | Returns a function that gives a fresh copy of the markup: its first element, or all its nodes. `inner` drops an outer `<svg>` or `<math>` that is only there for the parser. |
 | `textNode(parent, node)` | Returns `node` if it is a text node, otherwise inserts one before it. The server's HTML has no text node where the text was empty. Rows that are not hydrated skip it. |
 | `str(value)` | The text of `{value}`: empty for `null`, `undefined` and `false` |

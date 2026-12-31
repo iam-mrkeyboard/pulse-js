@@ -37,9 +37,9 @@ test('size: the counter page and the whole runtime stay small', async () => {
   const plain = await inPage('<script>let count = 0; const doubled = count * 2;</script><main><p>Count: {count}</p><p>Doubled: {doubled}</p><button onClick={() => count--}>-</button><button onClick={() => count++}>+</button></main>');
   const signals = await inPage('<script>const [count, setCount] = createSignal(0); const doubled = createMemo(() => count() * 2);</script><main><p>Count: {count}</p><p>Doubled: {doubled}</p><button onClick={() => setCount(count() - 1)}>-</button><button onClick={() => setCount(count() + 1)}>+</button></main>');
   expect(plain.gzip - signals.gzip).toBeLessThan(60);
-  const files = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show'];
+  const files = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show', 'primitives/when'];
   const runtime = await bundle(files.map((file) => `export * from ${JSON.stringify(path.join(runtimeDir(), `${file}.ts`))};`).join('\n'));
-  expect(runtime.gzip).toBeLessThan(6_800); // Decision 0020 allows 7,600 for all of the new syntax.
+  expect(runtime.gzip).toBeLessThan(7_350); // Decision 0020 allows 7,600 for all of the new syntax.
 });
 
 /** Text that only this part of the runtime has. */
@@ -65,6 +65,11 @@ test('a page gets only the parts it uses', async () => {
   expect(await parts(`${signal}<List each={n} as="x"><p>{x}</p></List>`)).toEqual([LIST]);
   expect(await parts(`${signal}<div><Show when={n}>yes</Show></div>`)).toEqual([SHOW]);
   expect(await parts(`<script>const [s, setS] = createSignal('');</script><input bind:value={s}>`)).toEqual([FIELDS]);
+});
+
+test('a page without `when` does not get it', async () => {
+  const page = (script: string) => inPage(`<script>let n = 1; ${script}</script><b onClick={() => n++}>{n}</b>`);
+  expect([(await page('')).js, (await page('when(n, () => {});')).js].map((js) => js.includes('AbortController'))).toEqual([false, true]);
 });
 
 test('a page listens only for the events in its markup', async () => {

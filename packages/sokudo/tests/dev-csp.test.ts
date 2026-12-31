@@ -107,7 +107,7 @@ describe('dev server without inline scripts', () => {
   test('only file names say pulse', async () => {
     const page = await (await fetch(base + '/')).text();
     const urls = [...page.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1].replaceAll('&amp;', '&'));
-    const served = [page, ...await Promise.all([...urls, '/__modules/src/pages/index.pulse', '/runtime/core.js', '/runtime/dom.js', '/runtime/hydration.js', '/runtime/primitives/list.js', '/runtime/primitives/show.js']
+    const served = [page, ...await Promise.all([...urls, '/__modules/src/pages/index.pulse', '/runtime/core.js', '/runtime/dom.js', '/runtime/hydration.js', '/runtime/primitives/list.js', '/runtime/primitives/show.js', '/runtime/primitives/when.js']
       .map(async (url) => (await fetch(base + url)).text()))];
     served.push(ErrorOverlay.generateHTML({ type: 'compile', file: 'x.pulse', message: 'boom' } as any));
     expect(served.length).toBeGreaterThan(9);

@@ -2,4 +2,5 @@
 export { batch, createEffect, createMemo, createRoot, createSelector, createSignal, onCleanup, untrack } from './core.js';
 export { List } from './primitives/list.js';
 export { Show } from './primitives/show.js';
+export { when } from './primitives/when.js';
 export { hydrate, renderToString } from './hydration.js';

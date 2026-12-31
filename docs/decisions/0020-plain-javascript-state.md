@@ -1,6 +1,6 @@
 # 0020 State is plain JavaScript, and signals are hidden
 
-**Status** Accepted (owner, 2026-12-28), for v0.21, partly built: `if` and `else`, `let` and `const`, and changes inside objects. Still to come: `when`, and shared state files. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
+**Status** Accepted (owner, 2026-12-28), for v0.21, partly built: `if` and `else`, `let` and `const`, changes inside objects, and `when`. Still to come: shared state files. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
 
 ## Context
 
@@ -129,7 +129,8 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 ## Limits
 
 - **`createEffect` stays for what must follow everything it reads.** It should be needed rarely. The page follows `log.push(text)` in it, and other effects do not: two that change objects could start each other forever.
-- **`when` compares.** For one list that it watches directly, only the changed object is looked at: 0.05 ms with 10,000 rows. For a value that is made anew each time, such as `homes.filter(…)`, everything is compared: 6.7 ms with 10,000 rows in Bun.
+- **`when` compares everything in the value,** after each change of an object on the page. In Chrome, with a list of 1,000 rows of four values, that takes 3 ms, and 4 ms when the change is in the list. With 10,000 rows it is 9 and 12 ms. Watching less costs less: `homes.length`, or `homes.map((home) => home.saved)`. A version that looked only at the changed object took 0.05 ms, and that can come back.
+- **`when` sees what JavaScript shows.** The private `#items` of a class are hidden from it: watch a getter, `when(cart.total, …)`.
 - **Selecting in a long list is slower at first.** With 10,000 rows, the first 40 selections after the list changed take 0.3 to 0.5 ms each, and 0.1 to 0.2 ms in v0.20.2. After that there is an index, and both take 20 µs. Making the index costs as much as looking through the rows about 40 times.
 - **A `const` does not follow what a store works out by itself.** After `const total = cart.total()` it keeps its value when `cart` changes, because `const id = ids.next()` looks the same and must keep its value too. Give the store a getter, `get total() { … }`: then `{cart.total}` and `const total = cart.total` both follow, and nothing is called. `const total = sum(cart.items)` follows too, because the call gets what changed.
 - **What a component changed in its own copy stays.** After `const form = { name: user.name }` and `form.name = text`, a change inside `user` does not make `form` again, or the text would be lost. A new `user` does.

@@ -56,6 +56,10 @@
       "types": "./dist/runtime/primitives/show.d.ts",
       "import": "./dist/runtime/primitives/show.js"
     },
+    "./runtime/when": {
+      "types": "./dist/runtime/primitives/when.d.ts",
+      "import": "./dist/runtime/primitives/when.js"
+    },
     "./runtime/hydration": {
       "types": "./dist/runtime/hydration.d.ts",
       "import": "./dist/runtime/hydration.js"

@@ -8,7 +8,7 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dir, '..');
 const src = path.join(root, 'src/runtime');
 
-export const entries = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show'];
+export const entries = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show', 'primitives/when'];
 
 export async function buildRuntime(outdir: string) {
   return Bun.build({

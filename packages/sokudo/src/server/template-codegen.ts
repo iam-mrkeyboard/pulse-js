@@ -48,6 +48,7 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$around: ['around', 'sokudo/runtime/dom'],
   _$List: ['List', 'sokudo/runtime/list'],
   _$Show: ['Show', 'sokudo/runtime/show'],
+  _$when: ['when', 'sokudo/runtime/when'],
 };
 
 

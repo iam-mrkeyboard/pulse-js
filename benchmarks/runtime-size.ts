@@ -8,7 +8,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 
 const root = path.join(import.meta.dir, '..');
 const [ref, folder = 'packages/sokudo/src/runtime'] = Bun.argv.slice(2);
-const modules = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show'];
+const modules = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show', 'primitives/when'];
 const read = (file: string) => (ref ? Bun.$`git show ${`${ref}:${folder}/${file}`}`.cwd(root).text() : Bun.file(path.join(root, folder, file)).text());
 
 const { outputs } = await Bun.build({

@@ -76,7 +76,7 @@ Twenty issues, all fixed ([review](reviews/0.20.4.md)): [#46](https://github.com
 
 ### v0.21 Developer experience (7)
 
-Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it. `if` and `else` (#73), `let` and `const` as state, and changes inside objects are in `master`. `when` and shared state files come next. At the end, component files get the name `.soku` ([0021](decisions/0021-soku-file-extension.md)).
+Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it. `if` and `else` (#73), `let` and `const` as state, changes inside objects, and `when` are built. Shared state files come next. At the end, component files get the name `.soku` ([0021](decisions/0021-soku-file-extension.md)). Before the release, half an hour goes only into looking for problems and weaknesses, and what it finds is fixed or listed first.
 
 - [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
 - [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) TypeScript in .pulse <script> (annotations, lang="ts") fails the build

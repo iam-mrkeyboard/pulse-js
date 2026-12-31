@@ -40,7 +40,7 @@
 
 | Path | npm | Role |
 | --- | --- | --- |
-| `packages/sokudo` | `sokudo` | Compiler, runtime, SSR, dev server, build and CLI. Subpath exports: `sokudo`, `sokudo/runtime`, `sokudo/runtime/dom`, `sokudo/runtime/list`, `sokudo/runtime/show`, `sokudo/runtime/hydration`, `sokudo/compiler`, `sokudo/cli`. |
+| `packages/sokudo` | `sokudo` | Compiler, runtime, SSR, dev server, build and CLI. Subpath exports: `sokudo`, `sokudo/runtime`, `sokudo/runtime/dom`, `sokudo/runtime/list`, `sokudo/runtime/show`, `sokudo/runtime/when`, `sokudo/runtime/hydration`, `sokudo/compiler`, `sokudo/cli`. |
 | `packages/create-sokudo` | `create-sokudo` | `bun create sokudo` scaffolder, one template (`templates/basic`) |
 | `packages/vscode-extension` | (Marketplace) | Language server and grammar for `.pulse`. Own lockfile and version; not a workspace ([0008](../decisions/0008-monorepo-layout.md)). |
 | `apps/docs` | private | The documentation website, built with Sokudo. Its pages are the main integration test. |

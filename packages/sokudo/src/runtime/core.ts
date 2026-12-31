@@ -95,8 +95,20 @@ let runs = 0;
 /** Above zero, effects wait: inside batch(), a computation or a flush. */
 let depth = 0;
 let queue: Computation[] = [];
-/** Rounds of effects caused by other effects before it counts as an endless loop. */
-const MAX_ROUNDS = 100;
+/** Effects that are caused by other effects run in another round. */
+let round = 0;
+const enum Rounds {
+  /** What `when` changes in objects starts effects only until here. */
+  Few = 10,
+  /** More is an endless loop. */
+  Max = 100,
+}
+/** Runs what waits until the page is written, and gives false when there is nothing. */
+let after: (() => boolean) | undefined;
+/** @internal */
+export const afterEffects = (fn: () => boolean) => { after = fn; };
+/** @internal Nothing has changed since the page was written. */
+export const isSettled = () => !queue.length;
 
 // ----------------------------------------------------------------------------
 // Graph
@@ -137,8 +149,9 @@ function unlink(first: Link) {
 /** While a computation runs, only what it has read in this run counts. */
 function readInThisRun(link: Link) {
   const last = link.reader.lastSource;
-  for (let l = last && link.reader.sources; l; l = l === last ? null : l.nextSource) if (l === link) return true;
-  return false;
+  let l = last && link.reader.sources;
+  while (l && l !== link) l = l === last ? null : l.nextSource;
+  return l;
 }
 
 function mark(link: Link, state: State.Check | State.Dirty) {
@@ -172,7 +185,7 @@ function runOwned<T>(node: Owner | null, fn: () => T): T {
     owner = prevOwner;
     reader = prevReader;
     // Disposed from inside: drop what it created afterwards.
-    if (node && node.state === State.Disposed) dispose(node);
+    if (node?.state === State.Disposed) dispose(node);
   }
 }
 
@@ -281,10 +294,10 @@ export function flush() {
   if (depth || !queue.length) return;
   depth++;
   try {
-    for (let round = 0; queue.length; round++) {
+    for (round = 0; queue.length || after?.(); round++) {
       const nodes = queue;
       queue = [];
-      if (round > MAX_ROUNDS) {
+      if (round > Rounds.Max) {
         for (const node of nodes) if (node.state !== State.Disposed) node.state = State.Clean;
         report(new Error('Endless loop: effects keep triggering each other'));
         return;
@@ -459,14 +472,14 @@ export function touch(value?: any, object?: any): any {
   if (object !== null && typeof object === 'object') edited.add(object);
   if (!inside.readers) return value;
   changes++;
-  // A component that is being set up has an owner too.
-  if (node ? !isRunning : !depth) isOutside = true;
+  // A component that is being set up has an owner too, and so has what `when` runs. That could start
+  // effects forever which change what it watches, because they follow objects that it did not change.
+  if (!isRunning && (!depth || (node && round < Rounds.Few))) isOutside = true;
   if (!look) {
     look = markAll;
-    const isFirst = !queue.length;
-    // It goes first, so an effect that also waits for something else runs once.
-    queue.unshift(createComputation(() => look?.(), Kind.Effect));
-    if (isFirst) soon();
+    // Whatever runs first looks. This is for when nothing else waits.
+    queue.push(createComputation(() => look?.(), Kind.Effect));
+    soon();
   }
   return value;
 }
@@ -525,13 +538,13 @@ export function createMade<T>(made: Made, fn: () => T): Accessor<T> {
   return createConst(fn);
 }
 
-/** @internal For `onClick={save}`, where `save` is not a function of this component. */
-export const calling = (handler: any) => (event: Event) => {
-  let result: any;
+/** @internal For `onClick={save}` and `when(query, search)`, where that is not a function of this component. */
+export const calling = (handler: any) => (...given: any[]) => {
   try {
-    result = typeof handler === 'function' ? handler(event) : handler;
-  } finally {
-    touch(result);
+    return touch(typeof handler === 'function' ? handler(...given) : handler);
+  } catch (error) {
+    touch();
+    throw error;
   }
 };
 
@@ -605,12 +618,15 @@ export function hideBranch(branch: Branch, hidden: boolean) {
 
 /**
  * @internal An owner disposed together with the current one. The returned function
- * runs code in it at any time.
+ * runs code in it at any time, with `isNew` after what it made before is gone.
  */
-export function createScope(): <T>(fn: () => T) => T {
+export function createScope(): <T>(fn: () => T, isNew?: boolean) => T {
   const scope = createOwner();
   adopt(scope);
-  return (fn) => runOwned(scope, fn);
+  return (fn, isNew) => {
+    if (isNew) reset(scope);
+    return runOwned(scope, fn);
+  };
 }
 
 /** @internal Run `fn`. If it throws, what it created is disposed, and nothing else. */

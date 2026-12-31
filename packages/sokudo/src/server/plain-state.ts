@@ -13,7 +13,7 @@
 
 import { walk } from 'estree-walker';
 import { findChanges, givenBy, isFresh, namesIn, typeOf, type Change, type Names, type Type } from './changes';
-import { declaredIn, isFunction, runtimeApi, type Bindings, type Reference } from './scope';
+import { declaredIn, isFunction, runtimeApi, whenCalls, type Bindings, type Reference } from './scope';
 
 export interface Declaration { declaration: any; kind: string }
 
@@ -95,9 +95,12 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
   functions.forEach((node, name) => names.set(node, name));
   const inside = (name: string) => references.filter((r) => r.around[0] === functions.get(name));
 
+  /** What `when` runs is like an event handler: nothing follows what it reads. It follows what it watches, wherever it is. */
+  const whens = whenCalls(ast, bindings), runs = new Set(whens.map(({ arguments: [, run] }) => run));
+  const isWatched = ({ node }: Reference) => whens.some(({ arguments: [watch] }) => node.start >= watch.start && node.end <= watch.end);
   const isCalled = (r: Reference) => r.parent?.type === 'CallExpression' && r.parent.callee === r.node;
   /** In a function that other code can get, and call at any time. */
-  const isLoose = (r: Reference) => r.around.length > (names.has(r.around[0]) ? 1 : 0) || (functions.has(r.name) && !isCalled(r));
+  const isLoose = (r: Reference) => isWatched(r) || !runs.has(r.node) && (r.around.length > (names.has(r.around[0]) || runs.has(r.around[0]) ? 1 : 0) || (functions.has(r.name) && !isCalled(r)));
 
   // A `let` that only one effect changes is its own note, like the id of its timer.
   const effects = new Set<any>();
@@ -114,7 +117,7 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
     seen.add(name);
     if (functions.has(name)) for (const r of inside(name)) if (!isNote(r)) see(r.name);
   };
-  for (const r of references) if ((isLoose(r) || !r.around.length) && !isNote(r)) see(r.name);
+  for (const r of references) if ((isLoose(r) || (!r.around.length && !runs.has(r.node))) && !isNote(r)) see(r.name);
   for (const { name, seen: isSeen } of uses) if (isSeen) see(name);
 
   const state = new Set([...changing].filter((name) => seen.has(name)));

@@ -38,7 +38,7 @@ The script runs once per component instance. The template reads its top-level na
 | ID | Requirement | Status |
 | --- | --- | --- |
 | SFC-FR-10 | `import` statements are kept as written: default, named, renamed, namespace and side-effect imports. Components are imported by default import from the path of their file. | Met (v0.19) |
-| SFC-FR-11 | The runtime functions `createSignal`, `createEffect`, `createMemo`, `batch`, `onCleanup`, `untrack`, `createSelector` and `createRoot` are available without an import. Importing them from `sokudo` or `sokudo/runtime` also works. | Met |
+| SFC-FR-11 | The runtime functions `createSignal`, `createEffect`, `createMemo`, `batch`, `onCleanup`, `untrack`, `createSelector`, `createRoot` and `when` are available without an import. Importing them from `sokudo` or `sokudo/runtime` also works. | Met |
 | SFC-FR-12 | `const [value, setValue] = createSignal(initial)` declares state. The name is its value: `value` and `value()` mean the same in the script and in the template. Assigning to it fails the build and names the setter. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-13 | `const name = createMemo(() => …)` declares derived state, read in the same two ways. | Met |
 | SFC-FR-21 | A top-level `let` that changes after the script ran is state: what shows it follows. The script does what the same plain JavaScript does, with any way to declare (patterns too) and to assign (`+=`, `++`, `[a, b] = [b, a]`, `for (a of …)`). A `let` that only event handlers use, or only one effect changes, stays an ordinary variable. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)) |
@@ -53,6 +53,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-17 | A local name that shadows state (a parameter, an inner `const`, a caught error) is never rewritten as state, in the script and in the template. | Met (v0.19) |
 | SFC-FR-18 | The script is parsed as JavaScript, with a real parser, so any valid syntax works. | Met (v0.19). `await` works in async functions, not at the top |
 | SFC-FR-19 | `<script lang="ts">` accepts TypeScript, and `sokudo check` reports type errors with file and line, including in templates. | Planned for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
+| SFC-FR-27 | `when(value, run)` in a script calls `run` after `value` changed. `value` is written as it is, without `() =>` around it, and can be any expression. A function, a missing part or a `when` in the template stops the build and says what to write. A `when` in which nothing can change gives a warning. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)) |
 | SFC-FR-20 | `<script server>` runs only at build time, never ships to the browser, and can export `load()` and `paths()` for data and dynamic routes. | Proposed for 1.0: [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71), [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44). Design sketch in the developer-flow mockups. |
 
 **Passing a signal itself.** The first argument of `createSelector`, `createMemo`, `createEffect` and `untrack` may be a signal's name, because they call it: `createSelector(selected)`. For any other function, write `() => count`. Signals created inside functions are ordinary JavaScript, read with `count()`.
