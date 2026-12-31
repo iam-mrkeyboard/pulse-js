@@ -53,10 +53,10 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | --- | --- | --- |
 | RX-FR-40 | One event is one change. The page follows when the event's handlers have run. After other code (a timer, an `await`, the listener of `bind:`) it follows in a microtask, so before the browser paints. | Met (unreleased) |
 | RX-FR-41 | A `const` that follows state is up to date whenever it is read, also in the middle of a handler. | Met (unreleased) |
-| RX-FR-42 | An effect does not run again for what it changes itself. It does when something else changes that. `x += y` and `x++` do not make an effect or a `const` follow `x`. | Met (unreleased) |
+| RX-FR-42 | An effect runs again when something that it read is different: `state.room.id`, and not when another part of `state` changes. Two values are compared as in RX-FR-47. `x += y` and `x++` do not make an effect or a `const` follow `x`. | Met (unreleased) |
 | RX-FR-43 | The server's HTML has every change that the script made while the page was rendered. | Met (unreleased) |
 | RX-FR-44 | After a change inside an object, everything that reads an object is looked at, because it is not known who reads that one. Only what differs is written to the page. Ten changes in one event cost one look. | Met (unreleased) |
-| RX-FR-45 | What an effect changes inside an object reaches the page and every `const`, and not other effects that somebody wrote. What `when` changes does reach them, in the first ten rounds of one update. | Met (unreleased) |
+| RX-FR-45 | An effect does not run again for what it changes itself, also after an `await`, in `.then(…)` and in functions of the component that it calls there. It does when something else changes that: another effect, a handler, a timer or a message. Two that change each other's values forever stop with an error, and the page keeps working. | Met (unreleased) |
 
 ### Doing something after a change
 
@@ -65,7 +65,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | RX-FR-46 | `when(value, run)` calls `run` when `value` differs from what it was after the last run, and not at the start or on the server. A change that is undone in the same event does not count. | Met (unreleased) |
 | RX-FR-47 | Two arrays, objects, Maps, Sets or Dates are the same when they have the same in them, and the same object in the same places. Objects of a class, elements and functions are only the same as themselves, and what is in an object of a class counts too, except its private `#names`. | Met (unreleased) |
 | RX-FR-48 | The page shows the value that `run` gets, with what other effects made of it. Several run in the order they were made. When one changes what a later one watches, the later one runs after the page shows that too. | Met (unreleased) |
-| RX-FR-49 | What `run` reads is not followed. What it changes in the value before its first `await` does not run it again. Two that change each other's value forever stop with an error. | Met (unreleased) |
+| RX-FR-49 | What `run` reads is not followed. What it changes in the value does not run it again, also after an `await` (RX-FR-45). Two that change each other's value forever stop with an error. | Met (unreleased) |
 | RX-FR-50 | `signal` is an `AbortSignal`. It stops, and what `onCleanup` got in `run` is called, before the next run and when the component goes. An error or a failed promise is reported and stops nothing else, and nothing is reported for work whose signal stopped. | Met (unreleased) |
 
 ### Shared state
@@ -104,6 +104,8 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | `batch(() => { setA(1); setB(2); })` with one effect reading both | The effect runs once, after the batch | `tests/core.test.ts` |
 | `createSelector` read by 20 effects, selection moves | Only the effects for the old and new key rerun | `tests/core.test.ts` |
 | `when(list, run)`; `list[0].done = true`, then a new list with the same in it | `run` is called once | `tests/when.test.ts` |
+| An effect or `when` that waits for a request and then changes what it read, in each form that we know | It runs once for each change that something else made | `tests/effect-runs.test.ts` |
+| Random components with effects, objects, a store and a child component | After every click each effect has seen the current values, and it ran exactly when something that it reads is different | `tests/effects-fuzz.test.ts` |
 | `when(query, …)` with an `await`; `query` changes twice, and the first answer comes last | The page shows the second answer, and the first `signal` has stopped | `tests/when.test.ts` |
 | `export let n` in one file; one component shows `n`, and another one runs `n++` | The first shows the new number when the click returns | `tests/shared-state.test.ts` |
 | 150 rows that each have a `when`, all changed in one event | Each runs once | `tests/when.test.ts` |

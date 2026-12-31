@@ -1,4 +1,4 @@
-import { buildRow, changes, createEffect, createRow, createScope, disposeRow, logError, onCleanup, updateRow, type Row } from '../core.js';
+import { changes, createEffect, createRow, createScope, disposeRow, logError, onCleanup, updateRow, type Row } from '../core.js';
 import { moveRange, rangeEnd } from '../ranges.js';
 
 export type ListProps = {
@@ -54,10 +54,8 @@ export function List(props: ListProps) {
       let each: any = props.each();
       if (typeof each === 'function') each = each(); // each={getItems}
       if (Array.isArray(each)) items = each;
-      else if (each != null) {
-        if (each[Symbol.iterator]) items = Array.from(each);
-        else if (process.env.NODE_ENV !== 'production') console.warn('[Sokudo] <List each> needs an array or another iterable, and got:', each);
-      }
+      else if (each?.[Symbol.iterator]) items = Array.from(each);
+      else if (process.env.NODE_ENV !== 'production' && each != null) console.warn('[Sokudo] <List each> needs an array or another iterable, and got:', each);
     } catch (error) {
       logError('<List each>', error);
     }
@@ -67,8 +65,7 @@ export function List(props: ListProps) {
     }
 
     const mount = (i: number, server?: Node): Row => {
-      const row = createRow(items[i], i, keys[i]);
-      buildRow(row, children, server);
+      const row = createRow(items[i], i, keys[i], children, server);
       if (onServer && keyOf && isPlainKey(row.key) && row.node.nodeType === 1) (row.node as Element).setAttribute(KEY, String(row.key));
       return row;
     };

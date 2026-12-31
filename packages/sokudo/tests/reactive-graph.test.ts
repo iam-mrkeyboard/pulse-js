@@ -485,7 +485,8 @@ describe('code that fails halfway', () => {
         }
         followErrors(); // Another file.
         createEffect(() => { within(list); });
-        expect(listeners).toHaveLength(2);
+        // Always the same function, so the page has it once for each type.
+        expect(new Set(listeners.map(([, fail]) => fail)).size).toBe(1);
         expect(seen).toEqual([1, 2, 3]);
       } finally {
         stop();

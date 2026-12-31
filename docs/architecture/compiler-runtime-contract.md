@@ -103,6 +103,20 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `onClick={add}` for an import | `_$calling(add)` |
 | `const id = ids.next()` | `_$made(1, () => (_$in(ids, 3).next()))` for an import, and only when it can follow something else |
 
+### Effects
+
+`server/effect-reads.ts`. An effect that somebody wrote runs again when something that it read is different, so the runtime has to know what it read. Every path gets a function at the end of the script.
+
+| In an effect, or in a function of the component | Compiled |
+| --- | --- |
+| `state.room.id` | `_$see(_$g0)`, with `function _$g0() { return _$in(state).room.id; }` |
+| `this.items.length` | `_$see(_$g1, this)`, with `function _$g1(o) { return _$in(o).items.length; }` |
+| `await save(form); form.isSaved = true;` | `const _$for = _$starter();` at the start of the function, and `_$touch(form.isSaved = true, form, _$for)` for what comes after the `await` |
+| `done(await load())`, `load().then(done)`, for a function of the component | `_$work(_$for, done, await load())`, `.then((...a) => _$work(_$for, done, ...a))` |
+| `cart.set(await load())` | `_$touch(_$work(_$for, (...a) => cart.set(...a), await load()), cart, _$for)` |
+
+In a function of another kind, `see` only reads. What a callback changes is not work of the effect, unless it is one for `.then`, `.catch` or `.finally`.
+
 ### `when`
 
 | In the script | Compiled |
@@ -139,11 +153,13 @@ What the first part reads is followed, also in a function that only a handler ca
 | `createState(value)` | A `let` that is state: `[read, write]`. `write` returns the new value. With `1` as its second argument it takes a function of the old value, which is then not followed. The page follows in `flush`, or in a microtask. |
 | `createConst(fn)` | A `const` that follows state: `createMemo`, except that reading it never updates the page at once. Also for the default values of props. Components that use `createSignal` keep `createMemo`. |
 | `within(value, how)` | `value`, and what reads it follows changes inside objects when `value` is one. `how` is 1 for an import, which other code can replace, 2 for what a call out of sight starts with, which a `const` does not follow, and 3 for both. |
-| `touch(value, object)` | `value`. Something may have changed inside an object, and in `object` for sure, if it is given. What follows is marked at the next read of a `const`, or before the page is written. When `value` is a promise, it gives a new one, and does the same again when that ends. |
+| `touch(value, object, by)` | `value`. Something may have changed inside an object, and in `object` for sure, if it is given. What follows is marked at the next read of a `const`, or before the page is written. When `value` is a promise, it gives a new one, and does the same again when that ends. `by` is what started the work that did this. An effect with `see` then takes what is there as known. The page is written, except by expressions that start work themselves. Each look is for the changes of one `by`, so when another one comes, the page looks first. |
 | `followErrors()` | Every file with `touch` or `calling` in it calls this when it is loaded. After an error that nobody caught, the page then looks at objects again: the code can have failed after half of a change. A page that only reads objects does not need `touch`, and so does not load it. |
 | `calling(handler)` | A handler that is not a function of the component, with `touch` after it, also when it fails. |
 | `createMade(made, fn)` | `createConst`, for a `const` that can stay the same after a change inside an object. `made` says how it was made: see `Made` in `core.ts`. |
-| `createWritten(fn)` | `createEffect`, for one that somebody wrote. What it changes inside objects does not start others of its kind. |
+| `createWritten(fn)` | `createEffect`, for one that somebody wrote. At the end of a run it makes one memo for everything it read with `see`, which gives a number that goes up when the content is different (`listOf`). The effect follows those numbers. In `sokudo/runtime/when`. |
+| `see(get, from)` | `get(from)`, and an effect that somebody wrote remembers it. |
+| `starter()`, `workFor(by, fn, ...args)` | What started the work that runs now, and `fn(...args)` as a part of the work of `by`. |
 | `when(watch, run)` | Makes one list of everything in the value (`listOf`), and compares it with the list from after the last run. When it differs, `run` waits until no effect waits any more. Then all that wait run, and the page is updated again. In `sokudo/runtime/when`. |
 | `flush()` | Runs the effects that wait, and then each `when` that waits, until there are none. `delegate` calls it after the handlers of an event, and the server before it reads the HTML. |
 | `tmpl(html, all?, inner?)` | Returns a function that gives a fresh copy of the markup: its first element, or all its nodes. `inner` drops an outer `<svg>` or `<math>` that is only there for the parser. |
@@ -158,7 +174,7 @@ What the first part reads is followed, also in a function that only a handler ca
 | `setField(el, name, value, server?)` | Writes `value`, `checked`, `selected` or `muted` as a property. When hydrating, it leaves a field the server already filled in, because the visitor can have changed it. |
 | `setOption(el, name, value)` | The `value={…}` of an `<option>`: the attribute, and the number it came from, which `bindField` reads. |
 | `bindField(el, name, get, set, server?)` | `bind:value` and `bind:checked`. It listens on the field itself, so the signal is up to date when `on*` handlers run. |
-| `component(node, C, props, server?, row?)` | Renders `C` in place of `node`, or hydrates what starts at `node`. If that fails, it stops what the component started and renders it again. If that fails too, the nodes in the page stay. Returns its first node, and sets `row.end` if it is a range. |
+| `component(node, C, props, server?, row?)` | Each prop is a getter, so the child follows what is in it. A function is a plain value, because a getter would give another one at each look. In a List it follows its row when it is called. Renders `C` in place of `node`, or hydrates what starts at `node`. If that fails, it stops what the component started and renders it again. If that fails too, the nodes in the page stay. Returns its first node, and sets `row.end` if it is a range. |
 | `slot(start, end, children, server?)` | Puts the children a component received, a block or nodes, between two comments |
 | `List({ start, end, … })`, `Show({ start, end, … })` | The rows or the content are between these two comments. `children` (and `fallback`) receive the server's node when there is one. A List row also receives its `row`. `index: true` says that a row shows its index. |
 | `delegate(names, capture?, around?)` | Listens for the events in the component's markup, once per page. `capture` are those that do not bubble. `around` finds ranges, and only components with a reference that ends in `[` bring it. |

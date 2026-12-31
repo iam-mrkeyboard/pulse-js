@@ -82,7 +82,7 @@ export const startOf = (node: any): any => {
   for (node = bare(node); node?.type === 'MemberExpression' || node?.type === 'CallExpression'; node = bare(node.object ?? node.callee));
   return node;
 };
-const methodOf = (callee: any): string => callee?.type === 'MemberExpression' && !callee.computed ? callee.property.name ?? '' : '';
+export const methodOf = (callee: any): string => callee?.type === 'MemberExpression' && !callee.computed ? callee.property.name ?? '' : '';
 const both = (a: Type, b: Type): Type => (a === b ? a : undefined);
 
 /** The type of an expression. */
@@ -218,7 +218,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
     }
     if (!around.length && kind === 'after' && use !== 'script' && use !== 'handler') return;
     const parent = stack[place - 1], isUnused = parent?.type === 'ExpressionStatement' || (isFunction(parent ?? {}) && effects.has(parent));
-    const onlyChanged = isUnused ? objects.map(rootOf).filter((root) => root?.type === 'Identifier') : [];
+    const onlyChanged = isUnused ? objects.map(rootOf).filter((root) => root?.type === 'Identifier' || root?.type === 'ThisExpression') : [];
     const object = objects.length === 1 && isPath(objects[0]) ? objects[0] : undefined;
     const before = done.has(node) && changes.find((change) => change.node === node && change.kind === kind);
     if (before) {
@@ -432,22 +432,44 @@ export function isFresh(node: any, path: null[], names: Names, functionOf: (node
 }
 
 export const TOUCH = '_$touch', CALLING = '_$calling';
+/** Holds what started the work of a function. */
+export const FOR = '_$for', WORK = '_$work';
+/** It can go into a function of its own: `await` cannot. */
+function isMovable(node: any): boolean {
+  let found = true;
+  walk(node, { enter(inner: any) {
+    if (isFunction(inner)) this.skip();
+    else if (/^(Await|Yield)Expression$/.test(inner.type)) found = false;
+  } });
+  return found;
+}
 
-/** The code for changes. `source` gives the code of a node, with reads of state as calls. */
-export function changeEdits(changes: Change[], source: (node: any) => string): Edit[] {
+/**
+ * The code for changes. `source` gives the code of a node, with reads of state as calls, and
+ * `isLater` says which changes come after their function gave back control. Those say who started it.
+ */
+export function changeEdits(changes: Change[], source: (node: any) => string, isLater: (change: Change) => boolean = () => false): Edit[] {
   const edits: Edit[] = [];
   const add = (at: number, text: string, from?: number) => edits.push({ start: at, end: at, text, from });
   // Where several open together, the outer one goes first.
-  for (const { kind, node, object } of [...changes].sort((a, b) => b.node.end - a.node.end)) {
+  for (const change of [...changes].sort((a, b) => b.node.end - a.node.end)) {
+    const { kind, node, object } = change, by = isLater(change), at = by ? `${TOUCH}(void 0, void 0, ${FOR})` : `${TOUCH}()`;
     if (kind === 'after' || kind === 'call') {
-      add(node.start, `${kind === 'call' ? CALLING : TOUCH}(`);
-      add(node.end, `${object ? `, ${source(object)}` : ''})`, node.start);
+      // A method of an object can be code of the component too. In `cart.set(await load())` only `cart.set` can go into a function.
+      const isWork = by && bare(node).type === 'CallExpression', isWhole = isWork && isMovable(node);
+      const isMethod = isWork && !isWhole && node.type === 'CallExpression' && isMovable(node.callee);
+      add(node.start, `${kind === 'call' ? CALLING : TOUCH}(${isWhole || isMethod ? `${WORK}(${FOR}, (${isMethod ? '...a' : ''}) => ` : ''}`);
+      if (isMethod) {
+        const { callee, arguments: [first] } = node;
+        edits.push({ start: callee.end, end: first.start, text: `(...a), ${source({ start: callee.end, end: first.start }).replace(/[^\n]/g, '')}` });
+      }
+      add(node.end, `${isWhole ? ')' : ''}${object ? `, ${source(object)}` : by ? ', void 0' : ''}${by ? `, ${FOR}` : ''})`, node.start);
       continue;
     }
     const body = isFunction(node) ? node.body : node;
-    if (body.type === 'BlockStatement') add(body.start + 1, ` ${TOUCH}();`);
+    if (body.type === 'BlockStatement') add(body.start + 1, ` ${at};`);
     else {
-      add(body.start, isFunction(node) ? `(${TOUCH}(), ` : `{ ${TOUCH}(); `);
+      add(body.start, isFunction(node) ? `(${at}, ` : `{ ${at}; `);
       add(body.end, isFunction(node) ? ')' : ' }', body.start);
     }
   }

@@ -31,7 +31,15 @@ const enum State {
   Hidden = 4,
 }
 
-const enum Kind { Memo, Effect, Selector, Row }
+const enum Kind {
+  Memo = 0,
+  /** One that writes the page, or that calls `createEffect` in a component without plain state. */
+  Effect = 1,
+  Selector = 2,
+  Row = 3,
+  /** `createEffect` in a component with plain state. Its `value` is a `See`. */
+  Written = 5,
+}
 
 /** One subscription: `reader` read `source`. */
 interface Link {
@@ -67,6 +75,8 @@ interface Computation extends Owner, Source {
   fn: ((item?: any, index?: number) => any) | null;
   kind: Kind;
   value: any;
+  /** It starts work that can change something later. Few do, so the others do not have this. */
+  isStarter?: boolean;
 }
 
 /**
@@ -95,20 +105,14 @@ let runs = 0;
 /** Above zero, effects wait: inside batch(), a computation or a flush. */
 let depth = 0;
 let queue: Computation[] = [];
-/** Effects that are caused by other effects run in another round. */
-let round = 0;
 const enum Rounds {
-  /** What `when` changes in objects starts effects only until here. */
-  Few = 10,
   /** More is an endless loop. */
   Max = 100,
 }
-/** Runs what waits until the page is written, and gives false when there is nothing. */
-let after: (() => boolean) | undefined;
+/** Runs what waits until the page is written, and says whether there was something. */
+let after: (() => unknown) | undefined;
 /** @internal */
-export const afterEffects = (fn: () => boolean) => { after = fn; };
-/** @internal Nothing has changed since the page was written. */
-export const isSettled = () => !queue.length;
+export const afterEffects = (fn: () => unknown) => { after = fn; };
 
 // ----------------------------------------------------------------------------
 // Graph
@@ -222,7 +226,7 @@ function execute(node: Computation) {
   depth++;
   try {
     const result = node.fn!();
-    if (node.kind === Kind.Effect && typeof result === 'function') onCleanup(result);
+    if (node.kind & Kind.Effect && typeof result === 'function') onCleanup(result);
     return result;
   } finally {
     depth--;
@@ -294,15 +298,19 @@ export function flush() {
   if (depth || !queue.length) return;
   depth++;
   try {
-    for (round = 0; queue.length || after?.(); round++) {
+    // Effects that are caused by other effects run in another round.
+    for (let round = 0; queue.length || after?.(); round++) {
       const nodes = queue;
       queue = [];
       if (round > Rounds.Max) {
         for (const node of nodes) if (node.state !== State.Disposed) node.state = State.Clean;
+        // It waited here too. Without this, no later change inside an object would show.
+        look = undefined;
         report(new Error('Endless loop: effects keep triggering each other'));
         return;
       }
-      for (const node of nodes) {
+      // One that is gone would only run its owners again, and those are here themselves.
+      for (const node of nodes) if (node.state !== State.Disposed) {
         (refreshFrom(node) as Branch | null)?.waiting.push(node);
       }
     }
@@ -419,16 +427,40 @@ export function createState<T>(value: T): [Accessor<T>, (next: any, update?: 1) 
 const inside: Source = { readers: null, lastReader: null };
 /** @internal How often something may have changed inside an object. A List then looks at every row. */
 export let changes = 0;
-/** Marks everything that reads objects. Set between a change and that moment, so ten changes cost one look. */
-let look: (() => void) | undefined;
-/** The change was not made by an effect or a cleanup. */
-let isOutside = false;
+/** @internal Marks everything that reads objects. Set between a change and that moment, so ten changes cost one look. */
+export let look: (() => void) | undefined;
+/**
+ * What started the work that made these changes. It does not run again for that:
+ * `createEffect(async () => { await save(form); form.isSaved = true; })`.
+ */
+let startedBy: Computation | null | undefined;
 /** Listens to errors, from the first read of an object. Only pages with code that changes one need that. */
 let listen: (() => void) | undefined;
-let isListening = false;
-/** In `value` of an effect that somebody wrote. The others write the page. */
-const WRITTEN = 1;
-const isWritten = (node: Computation) => node.kind === Kind.Effect && node.value === WRITTEN;
+/**
+ * Reads `get(from)` for an effect that somebody wrote, which has this as its `value`. The effect runs
+ * again when that is really different. For a `const`, `from` is `get` too, and only another one counts:
+ * what is used in it is read by itself. Without `get`, what is there now is not new for the effect.
+ */
+export type See = (get?: (from?: any) => any, from?: any) => any;
+/** The effect or `const` that runs now. Only a row can also be the owner of something that is being set up: its state says which it is. */
+const running = () => {
+  const node = owner as Computation | null;
+  return node && (node.kind < Kind.Row || node.state === State.Running) ? node : null;
+};
+/** What the code that runs now works for, after an `await` or in `.then(…)`. */
+let worksFor: Computation | null = null;
+/** @internal At the start of a function that changes something later: what started it. */
+export const starter = () => {
+  const node = running();
+  if (node) node.isStarter = true;
+  return node || worksFor;
+};
+/** @internal Runs a function of the component as part of work that `by` started. */
+export function workFor<A extends any[], T>(by: Computation | null, fn: (...args: A) => T, ...args: A): T {
+  const before = worksFor;
+  worksFor = by;
+  try { return fn(...args); } finally { worksFor = before; }
+}
 
 /** How something is read that can change inside. */
 const enum Read {
@@ -443,24 +475,29 @@ const enum Read {
 
 /** @internal Reads something that can change inside. */
 export function within<T>(value: T, how = 0): T {
-  if (reader && (how & Read.Any || (value !== null && (typeof value === 'object' || typeof value === 'function'))) && !(how & Read.Call && reader.kind === Kind.Memo)) {
+  if (reader && (how & Read.Any || (value !== null && (typeof value === 'object' || typeof value === 'function')))) {
+    if (reader.kind === Kind.Written) return how & Read.Call ? value : reader.value(within, value);
+    if (how & Read.Call && reader.kind === Kind.Memo) return value;
     track(inside);
     listen?.();
   }
   return value;
 }
 
+/** @internal `get(from)`. An effect that somebody wrote looks at that, and not at all of the object it is in. */
+export const see = <T>(get: (from?: any) => T, from?: any): T => (reader?.kind === Kind.Written ? reader.value(get, from) : get(from));
+
 /** @internal For every file with code that changes objects. When that fails halfway, it can have changed something too. */
 export function followErrors() {
   listen = () => {
     listen = undefined;
-    if (isListening || (globalThis as any).__SOKUDO_SSR__) return;
-    isListening = true;
-    for (const type of ['error', 'unhandledrejection']) globalThis.addEventListener?.(type, () => { if (!depth) touch(); });
+    // A second time does nothing, because it is the same function.
+    if (!(globalThis as any).__SOKUDO_SSR__) for (const type of ['error', 'unhandledrejection']) globalThis.addEventListener?.(type, afterError);
   };
   // This file came later than what reads.
   if (inside.readers) listen();
 }
+const afterError = () => { if (!depth) touch(); };
 
 /** Objects that the code of a component changed itself. */
 const edited = new WeakSet<object>();
@@ -469,52 +506,53 @@ const edited = new WeakSet<object>();
  * @internal Something may have changed inside an object, and if `object` is given, in that one. Gives
  * `value`, so it can go around the code that did it.
  */
-export function touch(value?: any, object?: any): any {
-  const node = owner as Computation | null;
-  // Only a row can also be the owner of something that is being set up. Its state says which it is.
-  const isRunning = !!node && (node.kind < Kind.Row || node.state === State.Running);
-  // What a template or a const does while it is worked out is part of what it gives.
-  if (isRunning && !isWritten(node)) return value;
+export function touch(value?: any, object?: any, by?: Computation | null): any {
+  const node = running();
   // Other code goes on after `cart.load()`, so the page looks again when that has ended. This gives a
   // new promise, because an error must reach whoever waits for it, and only them. Some libraries put
   // functions of their own on a promise: `ky.get(url).json()`. Those stay.
-  if (value instanceof Promise && !Object.keys(value).length) value = value.finally(() => { touch(); });
-  if (object !== null && typeof object === 'object') edited.add(object);
+  if (value instanceof Promise && !Object.keys(value).length) {
+    const from = by || starter();
+    value = value.finally(() => workFor(from, touch));
+  }
+  // What a template or a const does while it is worked out is part of what it gives.
+  if (node && node.kind !== Kind.Written) return value;
+  if (Object(object) === object) edited.add(object);
   if (!inside.readers) return value;
   changes++;
-  // A component that is being set up has an owner too, and so has what `when` runs. That could start
-  // effects forever which change what it watches, because they follow objects that it did not change.
-  if (!isRunning && (!depth || (node && round < Rounds.Few))) isOutside = true;
+  // What an effect does while it runs is in what it has seen, at its end.
+  by = node ? null : by || worksFor;
+  // One look is for the changes of one. An effect can read what the other one changed.
+  if (by !== startedBy) look?.();
+  startedBy = by;
   if (!look) {
     look = markAll;
-    // Whatever runs first looks. This is for when nothing else waits.
-    queue.push(createComputation(() => look?.(), Kind.Effect));
+    // Whatever runs first looks. This does nothing else, for when nothing else waits.
+    queue.push({ state: State.Check, fn: touch } as any);
     soon();
   }
   return value;
 }
 
 function markAll() {
-  // What an effect changes inside objects does not start effects that somebody wrote. Which object
-  // it was is not known here, so two of them could start each other forever.
-  const waiting = isOutside ? null : new Set(queue.filter((node) => node.state > State.Clean));
+  const by = startedBy, isWritten = by?.kind === Kind.Written;
   look = undefined;
-  isOutside = false;
-  for (let l = inside.readers; l; l = l.nextReader) if (!stays(l.reader as Computation)) mark(l, State.Dirty);
-  if (!waiting) return;
-  for (const node of queue) {
-    if (!isWritten(node) || waiting.has(node)) continue;
-    // The consts it reads must be new, or the next change would not reach it.
-    for (let l = node.sources; l; l = l.nextSource) if ((l.source as Computation).fn) refresh(l.source as Computation);
-    node.state = State.Clean;
+  // `{load()}` does not load again because that has ended. Neither does `{track()}`: two would start each other forever.
+  for (let l = inside.readers; l; l = l.nextReader) if (!(by && !isWritten && l.reader.isStarter) && !stays(l.reader)) mark(l, State.Dirty);
+  // For what it reads, all of this is not new. The consts in that are marked now.
+  if (isWritten) {
+    depth++;
+    untrack(by!.value);
+    depth--;
   }
 }
 
-/** @internal `createEffect` in a component with plain state. The page follows what it changes inside objects. */
-export function createWritten(fn: () => void | (() => void)) {
-  const node = createComputation(fn, Kind.Effect);
-  node.value = WRITTEN;
+/** @internal An effect that reads with `see`. */
+export function startSeeing(fn: () => void | (() => void), see: See) {
+  const node = createComputation(fn, Kind.Written);
+  node.value = see;
   start(node);
+  return node;
 }
 
 /** How a `const` was made, when that says whether it is made again for a change inside something. */
@@ -582,7 +620,8 @@ export function createMemo<T>(fn: () => T): Accessor<T> {
 export function createConst<T>(fn: () => T): Accessor<T> {
   const node = createComputation(fn, Kind.Memo);
   adopt(node);
-  return () => {
+  const get = (): T => {
+    if (reader?.kind === Kind.Written) return reader.value(get, get);
     look?.();
     if (node.state) {
       refresh(node);
@@ -592,6 +631,7 @@ export function createConst<T>(fn: () => T): Accessor<T> {
     if (node.state === State.Failed) throw node.value;
     return node.value;
   };
+  return get;
 }
 
 /**
@@ -657,24 +697,17 @@ export function attempt<T>(fn: () => T): T {
 }
 
 /** @internal A row owned by the current effect. It stays when that effect reruns, until `disposeRow`. */
-export function createRow(item: any, index: number, key: any): Row {
-  return {
+export function createRow(item: any, index: number, key: any, children: (item: any, index: number, server?: Node, row?: Row) => Node, server?: Node): Row {
+  const row: Row = {
     state: State.Clean, owner, children: null, sibling: null, cleanups: null, sources: null, lastSource: null,
     readers: null, lastReader: null, fn: null, kind: Kind.Row, value: runRow, // Here, so a page without rows does not carry it.
     item, index, key, node: null!, end: null, handlers: null, outer: null,
   };
-}
-
-/**
- * @internal Make the row's nodes, or bind those from the server, with new effects owned by the row.
- * Then write the bindings that `children` set as `row.fn`.
- */
-export function buildRow(row: Row, children: (item: any, index: number, server?: Node, row?: Row) => Node, server?: Node) {
   const prevOwner = owner, prevReader = reader;
   owner = row;
   reader = null;
   try {
-    row.node = children(row.item, row.index, server, row);
+    row.node = children(item, index, server, row);
   } catch (error) {
     row.fn = row.end = null;
     logError('a <List> row', error);
@@ -686,6 +719,7 @@ export function buildRow(row: Row, children: (item: any, index: number, server?:
     reader = prevReader;
   }
   runRow(row);
+  return row;
 }
 
 /** `execute` for a row: its bindings run again, but what it contains stays. */
@@ -722,8 +756,10 @@ export function updateRow(row: Row, item: any, index: number) {
 
 /** @internal Reads of a row's variables outside its own bindings run again when the row changes. */
 export function follow(row: Row) {
-  if (reader) track(row);
+  if (reader?.kind === Kind.Written) reader.value(inRow, row);
+  else if (reader) track(row);
 }
+const inRow = (row: Row) => (follow(row), [row.item, row.index]);
 
 /** @internal */
 export const disposeRow: (row: Row) => void = dispose;

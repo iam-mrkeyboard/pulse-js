@@ -30,6 +30,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 ### Fixed
 
 - **A page gets its JavaScript when something in it can change later without an event.** That is a `let` that changes in the callback of another file, after an `await` or in a `WebSocket` message, and code of another file that runs in an `if` or a function: `if (isLive) track('view')`. Such a page had no JavaScript and kept showing its first value. The other way around, `posts.forEach(…)` on an imported list no longer brings JavaScript to a static page.
+- **An effect that starts a request or a connection no longer starts itself again without end**, in a component with plain `let` state. `createEffect(() => { save(form); })` did, and so did a search that stores its results, a chat connection whose messages go into the same object, and a list of components that each have an effect. An effect now runs again when something that it read is really different, and not for its own work, also after an `await`. `when` had the same problem after an `await` ([0020](docs/decisions/0020-plain-javascript-state.md#effects)).
 - **`style="…" style={…}` keeps both** ([#225](https://github.com/iam-mrkeyboard/pulse-js/issues/225)), as `class` does. The first one was dropped. What `style={…}` sets goes first.
 - **An attribute that is written twice gives a warning.** Only the last one is used, as before.
 - **`<Show fallback="A &amp; B">` shows "A & B"** ([#224](https://github.com/iam-mrkeyboard/pulse-js/issues/224)). It showed `A &amp; B`.
