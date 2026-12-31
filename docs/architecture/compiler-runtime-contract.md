@@ -73,10 +73,29 @@ A template is split into **blocks**: the component's root, each List row, each S
 
 Row variables are function parameters, so nested blocks read outer rows like any other JavaScript variable. Generated names start with `_$`, which component code must not use.
 
+## Plain variables
+
+`server/plain-state.ts` decides which `let`s are state and which `const`s follow it ([0020](../decisions/0020-plain-javascript-state.md)). It needs to know what the template does with each name, so a component with any is compiled twice. When it cannot know, the answer is yes: too much state costs a few bytes, and too little shows old data.
+
+| In the script | Compiled |
+| --- | --- |
+| `let n = 0` | `let [n, _$set_n] = _$state(0)` |
+| `let [a, b = a] = pair` | `let [_$a, b = _$a] = pair, [a, _$set_a] = _$state(_$a)`, when only `a` is state |
+| `n`, and `n()` when `n` holds a function | `n()`, `n()()` |
+| `n = 1`, `n += x` | `_$set_n(1)`, `_$set_n((_$v) => _$v + (x), 1)` |
+| `n += await x` | `_$set_n(n() + (await x))` |
+| `n++` | `_$set_n((_$v) => ++_$v, 1)`. Where the old value is used, it is kept in `_$old` |
+| `[n, m] = pair`, `for (n of all)` | `[_$to.n, _$to.m] = pair`. `_$to` has a setter for each |
+| `const double = n * 2` | `const double = _$const(() => (n() * 2))`. When making it can do something, it is read at once too: `_$now0 = double()` |
+| `const { a, b } = make(n)` | One memo that returns `{ a, b }`, and one for each name |
+
 ## Runtime calls
 
 | Call | Does |
 | --- | --- |
+| `createState(value)` | A `let` that is state: `[read, write]`. `write` returns the new value. With `1` as its second argument it takes a function of the old value, which is then not followed. The page follows in `flush`, or in a microtask. |
+| `createConst(fn)` | A `const` that follows state: `createMemo`, except that reading it never updates the page at once. Also for the default values of props. Components that use `createSignal` keep `createMemo`. |
+| `flush()` | Runs the effects that wait. `delegate` calls it after the handlers of an event, and the server before it reads the HTML. |
 | `tmpl(html, all?, inner?)` | Returns a function that gives a fresh copy of the markup: its first element, or all its nodes. `inner` drops an outer `<svg>` or `<math>` that is only there for the parser. |
 | `textNode(parent, node)` | Returns `node` if it is a text node, otherwise inserts one before it. The server's HTML has no text node where the text was empty. Rows that are not hydrated skip it. |
 | `str(value)` | The text of `{value}`: empty for `null`, `undefined` and `false` |

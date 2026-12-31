@@ -222,9 +222,10 @@ describe('form fields', () => {
 
   test('bind: that cannot work fails the build (#92)', async () => {
     const compiler = new ComponentCompiler(createDefaultConfig({}), new TemplateTransformer());
-    const compile = (template: string) => compiler.compile('X.pulse', `<script>import Y from './Y.pulse'; const [n, setN] = createSignal(1); const plain = 1;</script>${template}`);
+    const compile = (template: string) => compiler.compile('X.pulse', `<script>import Y from './Y.pulse'; const [n, setN] = createSignal(1); const plain = 1; let other = 1;</script>${template}`);
     for (const [template, message] of [
       ['<input bind:value={plain} />', 'bind:value on <input>: it needs a signal from createSignal, and got {plain}'],
+      ['<input bind:value={other} />', 'it needs a signal from createSignal, and got {other}'],
       ['<input type="checkbox" bind:checked={props.on} />', 'got {props.on}'],
       ['<details bind:open={n}></details>', 'only bind:value and bind:checked exist'],
       ['<div bind:value={n}></div>', 'it works on <input>, <textarea> and <select>'],
@@ -234,6 +235,7 @@ describe('form fields', () => {
       ['<select multiple bind:value={n}></select>', 'has several values'],
       ['<Y bind:value={n} />', 'Pass the signal and its setter as props'],
     ]) await expect(compile(template)).rejects.toThrow(message);
+    await expect(compiler.compile('X.pulse', '<script>const plain = 1; var old = 2;</script><input bind:value={plain} />')).rejects.toThrow('bind:value on <input>: it needs a variable declared with let, and got {plain}');
     expect(await compile('<input type={n() ? "text" : "password"} bind:value={n} />')).toContain('export default');
   });
 });

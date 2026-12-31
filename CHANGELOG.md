@@ -12,11 +12,13 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ### Added
 
+- **State is a plain `let`, and a `const` made from it follows.** Write `let count = 0`, `const double = count * 2` and `onClick={() => count++}`. No `createSignal`, `createMemo` or setters. `[a, b] = [b, a]`, `count += 2`, functions that read state and `bind:value={name}` all work, and the script does what the same plain JavaScript does. One event is one change: `a = 1; b = 2` updates the page once ([0020](docs/decisions/0020-plain-javascript-state.md)). A component that calls `createSignal`, `createMemo` or `createSelector` works exactly as before.
 - **`if`, `else if` and `else` on any element or component.** `<p if={open}>…</p> <p else>…</p>` shows one of the two. `<Show>` keeps working. What is shown instead can now be markup ([#73](https://github.com/iam-mrkeyboard/pulse-js/issues/73)).
 - **Component files can end in `.soku`** ([#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86), [decision 0021](docs/decisions/0021-soku-file-extension.md)). `.pulse` works as before, and an app can use both. The same name with both endings in one folder stops the build. For imports in `.ts` files, add `"sokudo/soku"` to `types` in `tsconfig.json`.
 
 ### Changed
 
+- In a component without `createSignal`, a `let` that changes now updates the page, where it gave a warning before. A `const` made from a prop follows that prop, where it kept its first value.
 - **Long lists are faster.** In a list of 1,000 rows, swapping two takes 5% less time than in v0.20.4, and replacing all, adding 1,000 more, removing one and selecting one 4%. Creating 10,000 rows takes 3% less (js-framework-benchmark). Rows go straight into the page, and Chrome keeps them in memory in the order they are shown.
 - A row whose `class={…}` is empty has no `class` attribute, where it had `class=""`.
 - An element inside braces, as in `{open && <b>…</b>}`, still stops the build, and the message now says how to write it.

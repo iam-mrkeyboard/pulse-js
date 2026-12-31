@@ -20,6 +20,7 @@ import { IDENT_RE, type Block, type Op, type Row, type Unit } from './template-t
 const HELPERS: Record<string, [name: string, from: string]> = {
   _$effect: ['createEffect', 'sokudo/runtime'],
   _$memo: ['createMemo', 'sokudo/runtime'],
+  _$const: ['createConst', 'sokudo/runtime'],
   _$prop: ['prop', 'sokudo/runtime/dom'],
   _$tmpl: ['tmpl', 'sokudo/runtime/dom'],
   _$text: ['textNode', 'sokudo/runtime/dom'],

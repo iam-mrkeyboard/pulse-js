@@ -239,11 +239,12 @@ describe('errors say what is wrong and where', () => {
     expect(await compile(`<script>const a = 1;</script><p onClick={() => gtag('event', a)}>{a}</p>`)).toContain("gtag('event', a)");
   });
 
-  test('a plain variable the page shows and an event changes gets a warning', async () => {
+  test('a plain variable next to signals that the page shows and an event changes gets a warning', async () => {
     const warn = spyOn(console, 'warn').mockImplementation(() => {});
     const compiler = new ComponentCompiler(createDefaultConfig({}));
     const code = `<script>
 let n = 0, total = 0, unseen = 0, quoted = 0;
+const [old] = createSignal(0);
 const state = { on: false };
 [1, 2].forEach((x) => { total += x; });
 function count() { n++; unseen++; }
@@ -256,9 +257,9 @@ const up = () => count();
     const messages = warn.mock.calls.map(String);
     warn.mockRestore();
     expect(messages).toEqual([
-      expect.stringMatching(/^⚠ state changes here, but it is not a signal, so the page keeps showing the first value\. .*\(src\/components\/A\.pulse:8:19\)$/),
-      expect.stringMatching(/^⚠ quoted changes here, .*\(src\/components\/A\.pulse:9:1\)$/),
-      expect.stringMatching(/^⚠ n changes here, .*\(src\/components\/A\.pulse:5:20\)$/),
+      expect.stringMatching(/^⚠ state changes here, but it is not a signal, so the page keeps showing the first value\. .*\(src\/components\/A\.pulse:9:19\)$/),
+      expect.stringMatching(/^⚠ quoted changes here, .*\(src\/components\/A\.pulse:10:1\)$/),
+      expect.stringMatching(/^⚠ n changes here, .*\(src\/components\/A\.pulse:6:20\)$/),
     ]);
   });
 });

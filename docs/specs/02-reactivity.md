@@ -44,6 +44,17 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | RX-FR-16 | A memo that throws does so for every reader, and works again once its inputs change. | Met (v0.19) |
 | RX-FR-17 | A write inside an effect reaches other effects after the running effect finishes. | Met (v0.19) |
 
+### Plain state
+
+What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block), [0020](../decisions/0020-plain-javascript-state.md)).
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| RX-FR-40 | One event is one change. The page follows when the event's handlers have run. After other code (a timer, an `await`, the listener of `bind:`) it follows in a microtask, so before the browser paints. | Met (unreleased) |
+| RX-FR-41 | A `const` that follows state is up to date whenever it is read, also in the middle of a handler. | Met (unreleased) |
+| RX-FR-42 | An effect does not run again for what it changes itself. It does when something else changes that. `x += y` and `x++` do not make an effect or a `const` follow `x`. | Met (unreleased) |
+| RX-FR-43 | The server's HTML has every change that the script made while the page was rendered. | Met (unreleased) |
+
 ### Ownership and cleanup
 
 | ID | Requirement | Status |
