@@ -178,7 +178,7 @@ export class TemplateCodegen {
    */
   private body(block: Block, node: string, server: string, nested: boolean, first?: string, row?: string): { code: string; root: string; shared: string } {
     const isRow = row !== undefined;
-    const { code: walk, nodeAt } = this.walk(block.ops, node, first === node ? undefined : first);
+    const { code: walk, nodeAt } = this.walk(block.ops, node, first === node ? undefined : first, isRow ? server : '');
     let root = first ?? node, mounts = '', bindings = '', shared = '';
     const last: string[] = [], sharedCode: string[] = [];
     // Bindings come last: <select value={x}> needs its <option> rows to exist.
@@ -275,6 +275,11 @@ export class TemplateCodegen {
     }
     if (!seen) return { code: `${set(value)};`, last: '' };
     const last = this.id('p');
+    if (op.type === 'attribute' && op.name === 'class' && !op.svg && server !== '_$h') {
+      // Most rows have no class, and a fresh copy of the markup has none yet: nothing to write.
+      seen.push(`${last} = ${server} ? ${target}.className : ''`);
+      return { code: `(_$v = ${value}) !== ${last} && ((${last} = _$v) ? ${target}.className = _$v : ${target}.removeAttribute("class"));`, last };
+    }
     seen.push(last);
     return { code: `(_$v = ${value}) !== ${last} && (${set(`${last} = _$v`)});`, last };
   }
@@ -320,9 +325,10 @@ export class TemplateCodegen {
 
   /**
    * Walk from `root` to every node the operations use, in document order and before
-   * anything changes the tree. A node used once is written in place.
+   * anything changes the tree. A node used once is written in place. `server` is the variable
+   * with the node to hydrate, if a fresh copy of the markup must cost as little as possible.
    */
-  private walk(ops: Op[], root: string, first = `${root}.firstChild`): { code: string; nodeAt: (path: number[]) => string } {
+  private walk(ops: Op[], root: string, first = `${root}.firstChild`, server = ''): { code: string; nodeAt: (path: number[]) => string } {
     interface Step { children: Map<number, Step>; text: boolean; range: boolean; component: boolean; target: boolean; name: string }
     const step = (): Step => ({ children: new Map(), text: false, range: false, component: false, target: false, name: '' });
     const tree = step();
@@ -349,8 +355,8 @@ export class TemplateCodegen {
         const steps = prev ? index - prevIndex : index;
         let node = steps > 4 && countable ? `${from}.childNodes[${index}]`
           : (prev || first) + '.nextSibling'.repeat(steps);
-        // The server's HTML has no text node where the text was empty.
-        if (child.text) node = `${this.use('_$text')}(${from}, ${node})`;
+        // The server's HTML has no text node where the text was empty. A fresh copy of the markup always has one.
+        if (child.text) node = `${server && `${server} ? `}${this.use('_$text')}(${from}, ${node})${server && ` : ${node}`}`;
         if (child.target || child.children.size > 1 || needsParent(child) || i < children.length - 1) {
           child.name = this.id('n');
           code += `const ${child.name} = ${node};\n`;

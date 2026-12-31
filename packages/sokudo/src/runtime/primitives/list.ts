@@ -30,7 +30,7 @@ const isPlainKey = (key: any) => typeof key === 'string' || typeof key === 'numb
 export function List(props: ListProps) {
   const { key: keyOf, children } = props;
   let { start, end } = props;
-  const compiled = !!start;
+  const compiled = !!start, onServer = (globalThis as any).__SOKUDO_SSR__;
   let result = end?.parentNode as Node;
   if (!start || !end) {
     result = document.createDocumentFragment();
@@ -65,19 +65,9 @@ export function List(props: ListProps) {
     }
 
     const mount = (i: number, server?: Node): Row => {
-      const item = items[i], row = createRow(item, i, keys[i]);
-      buildRow(row, () => {
-        try {
-          row.node = children(item, i, server, row);
-        } catch (error) {
-          row.fn = row.end = null;
-          logError('a <List> row', error);
-          row.node = document.createComment('list-error');
-          // The code stops at the first missing node, so that row is built again below.
-          if (server) row.index = -1;
-        }
-      });
-      if ((globalThis as any).__SOKUDO_SSR__ && keyOf && isPlainKey(row.key) && row.node.nodeType === 1) (row.node as Element).setAttribute(KEY, String(row.key));
+      const row = createRow(items[i], i, keys[i]);
+      buildRow(row, children, server);
+      if (onServer && keyOf && isPlainKey(row.key) && row.node.nodeType === 1) (row.node as Element).setAttribute(KEY, String(row.key));
       return row;
     };
 
@@ -115,13 +105,8 @@ export function List(props: ListProps) {
     /** Add rows for items `from` to `to` before `ref`. */
     const fill = (from: number, to: number, ref: Node) => {
       if (from > to) return;
-      const added = from < to ? document.createDocumentFragment() : null;
-      for (let i = from; i <= to; i++) {
-        next[i] = mount(i);
-        if (added) put(next[i], added, null);
-        else put(next[i], parent, ref);
-      }
-      if (added) parent.insertBefore(added, ref);
+      if (to - from >= MANY && start!.nextSibling === end) freshLayout(parent, start!, end!);
+      for (let i = from; i <= to; i++) put((next[i] = mount(i)), parent, ref);
     };
     const clear = () => {
       rows.forEach(disposeRow);
@@ -212,6 +197,22 @@ export function List(props: ListProps) {
   });
 
   return result as DocumentFragment;
+}
+
+/** From here a list is long enough for `freshLayout`. */
+const MANY = 50;
+
+/**
+ * Chrome lays out new children of an element from the last to the first, and a new element with all
+ * that is in it from the first to the last. The second leaves them in memory in the order of the page,
+ * and what the browser does with a long list later is faster. So an empty parent is moved to where it
+ * already is. `moveBefore` keeps focus, animations and open dialogs. A custom element would notice.
+ */
+function freshLayout(parent: any, start: Node, end: Node) {
+  const around = parent.parentNode;
+  if (around?.moveBefore && parent.isConnected && parent !== document.body && !start.previousSibling && !end.nextSibling && !parent.localName?.includes('-')) {
+    around.moveBefore(parent, parent.nextSibling);
+  }
 }
 
 const put = ({ node, end }: Row, parent: Node, ref: Node | null) => {
