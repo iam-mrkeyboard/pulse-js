@@ -200,8 +200,7 @@ function dispose(node: Owner) {
 }
 
 function execute(node: Computation) {
-  const isRow = node.kind === Kind.Row; // Its bindings run again, but what it contains stays.
-  if (!isRow && (node.children || node.cleanups)) reset(node);
+  if (node.children || node.cleanups) reset(node);
   const prevOwner = owner, prevReader = reader, prevRun = run;
   owner = reader = node;
   run = ++runs;
@@ -209,7 +208,7 @@ function execute(node: Computation) {
   node.state = State.Running;
   depth++;
   try {
-    const result = isRow ? node.fn!((node as Row).item, (node as Row).index) : node.fn!();
+    const result = node.fn!();
     if (node.kind === Kind.Effect && typeof result === 'function') onCleanup(result);
     return result;
   } finally {
@@ -217,21 +216,25 @@ function execute(node: Computation) {
     owner = prevOwner;
     reader = prevReader;
     run = prevRun;
-    // Cast: `fn` can change the state.
-    const state = node.state as State;
-    if (state === State.Disposed) dispose(node);
-    else {
-      const last = node.lastSource as Link | null, unread = last ? last.nextSource : node.sources;
-      // Usually there are none. Calling `unlink` anyway made V8 compile it for that case alone, and
-      // drop the compiled code when a list was cleared (#125).
-      if (unread) {
-        unlink(unread);
-        if (last) last.nextSource = null;
-        else node.sources = null;
-      }
-      if (state === State.Running) node.state = State.Clean;
-    }
+    settle(node);
   }
+}
+
+/** After a run: keep only the sources it read. */
+function settle(node: Computation) {
+  if (node.state === State.Disposed) {
+    dispose(node);
+    return;
+  }
+  const last = node.lastSource, unread = last ? last.nextSource : node.sources;
+  // Usually there are none. Calling `unlink` anyway made V8 compile it for that case alone, and
+  // drop the compiled code when a list was cleared (#125).
+  if (unread) {
+    unlink(unread);
+    if (last) last.nextSource = null;
+    else node.sources = null;
+  }
+  if (node.state === State.Running) node.state = State.Clean;
 }
 
 /** Bring `node` up to date. Effects throw; a memo keeps its error for its readers. */
@@ -244,7 +247,8 @@ function refresh(node: Computation) {
   }
   if (node.state !== State.Dirty) return;
   if (node.kind !== Kind.Memo) {
-    execute(node);
+    // For a row, its `runRow`.
+    (node.kind === Kind.Row ? node.value : execute)(node);
     return;
   }
   let value: any, failed = false;
@@ -444,20 +448,53 @@ export function attempt<T>(fn: () => T): T {
 export function createRow(item: any, index: number, key: any): Row {
   return {
     state: State.Clean, owner, children: null, sibling: null, cleanups: null, sources: null, lastSource: null,
-    readers: null, lastReader: null, fn: null, kind: Kind.Row, value: undefined,
+    readers: null, lastReader: null, fn: null, kind: Kind.Row, value: runRow, // Here, so a page without rows does not carry it.
     item, index, key, node: null!, end: null, handlers: null, outer: null,
   };
 }
 
-/** @internal Run `fn` with new effects owned by the row, then write the bindings it set as `row.fn`. */
-export function buildRow(row: Row, fn: () => void) {
-  runOwned(row, fn);
+/**
+ * @internal Make the row's nodes, or bind those from the server, with new effects owned by the row.
+ * Then write the bindings that `children` set as `row.fn`.
+ */
+export function buildRow(row: Row, children: (item: any, index: number, server?: Node, row?: Row) => Node, server?: Node) {
+  const prevOwner = owner, prevReader = reader;
+  owner = row;
+  reader = null;
+  try {
+    row.node = children(row.item, row.index, server, row);
+  } catch (error) {
+    row.fn = row.end = null;
+    logError('a <List> row', error);
+    row.node = document.createComment('list-error');
+    // The code stops at the first missing node, so the List builds that row again.
+    if (server) row.index = -1;
+  } finally {
+    owner = prevOwner;
+    reader = prevReader;
+  }
   runRow(row);
 }
 
+/** `execute` for a row: its bindings run again, but what it contains stays. */
 function runRow(row: Row) {
   if (!row.fn) return;
-  try { execute(row); } catch (error) { report(error); }
+  const prevOwner = owner, prevReader = reader, prevRun = run;
+  owner = reader = row;
+  run = ++runs;
+  row.lastSource = null;
+  row.state = State.Running;
+  depth++;
+  try {
+    row.fn(row.item, row.index);
+  } catch (error) {
+    report(error);
+  }
+  depth--;
+  owner = prevOwner;
+  reader = prevReader;
+  run = prevRun;
+  settle(row);
 }
 
 /** @internal Give the row another item or index: write what differs, then update nested parts. */
