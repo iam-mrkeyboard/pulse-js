@@ -1,0 +1,1 @@
+<script lang="ts">export interface Only { a: 1 } export type Kind = 'x' | 'y';</script>

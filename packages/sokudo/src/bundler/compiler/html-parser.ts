@@ -14,6 +14,8 @@ export interface ParsedNode {
   attributes?: Map<string, string | ParsedExpression>;
   /** Attributes without a value, as in <input disabled>. In `attributes` they are ''. */
   bare?: Set<string>;
+  /** Where the name of each attribute is, and the text of its value. */
+  places?: Map<string, [name: number, value: number]>;
   /** The text of `class="…"` on an element that has `class={…}` too. */
   classText?: string;
   /** The same for `style`. */
@@ -183,8 +185,8 @@ export class HTMLParser {
     const start = this.pos, at = this.indent + start;
     const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = tag.toLowerCase();
     this.pos += tag.length + 1;
-    const bare = new Set<string>(), { attributes, ...texts } = this.parseAttributes(tag, start, bare);
-    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, ...texts, children });
+    const bare = new Set<string>(), places: ParsedNode['places'] = new Map(), { attributes, ...texts } = this.parseAttributes(tag, start, bare, places);
+    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, places, ...texts, children });
     if (this.peek(2) === '/>') {
       this.pos += 2;
       return element([]);
@@ -230,7 +232,7 @@ export class HTMLParser {
   }
 
   /** Attributes up to the `>` or `/>` of a tag that begins at `start`. */
-  private parseAttributes(tag: string, start: number, bare: Set<string>): Pick<ParsedNode, 'classText' | 'styleText'> & { attributes: Map<string, string | ParsedExpression> } {
+  private parseAttributes(tag: string, start: number, bare: Set<string>, places: Map<string, [number, number]>): Pick<ParsedNode, 'classText' | 'styleText'> & { attributes: Map<string, string | ParsedExpression> } {
     const attributes = new Map<string, string | ParsedExpression>();
     // The two forms of these can be combined. A component gets one value for its style.
     const texts: Record<string, string[]> = /^[A-Z]/.test(tag) ? { class: [] } : { class: [], style: [] };
@@ -257,6 +259,8 @@ export class HTMLParser {
         if (this.peek(1) === '{') this.fail(`an expression in <${tag}> needs a name: name={…}`);
         this.fail(`${this.peek(1)} does not belong in the tag <${tag}>`);
       }
+      const at = this.indent + this.pos;
+      places.set(name, [at, at]);
       this.pos += name.length;
       this.skipWhitespace();
       const has = attributes.has(name);
@@ -268,6 +272,7 @@ export class HTMLParser {
       }
       this.pos++;
       this.skipWhitespace();
+      places.set(name, [at, this.indent + this.pos + (/["']/.test(this.peek(1)) ? 1 : 0)]);
       const value = this.parseAttributeValue(name);
       if (Object.hasOwn(texts, name)) {
         const other = isExpression(attributes.get(name));

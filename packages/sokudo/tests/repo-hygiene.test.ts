@@ -65,8 +65,8 @@ test('docs do not document the nonexistent Portal primitive', () => {
 
 test('every source file of the package is used', () => {
   const source = path.join(repo, 'packages/sokudo/src');
-  // What package.json exports, and what the bundler and the runtime build read by path.
-  const pending = ['index', 'compiler/index', 'cli/index', ...['core', 'dom', 'hydration', 'primitives/list', 'primitives/show', 'primitives/when'].map((name) => `runtime/${name}`)]
+  // What package.json exports or names, and what the bundler and the runtime build read by path.
+  const pending = ['index', 'compiler/index', 'cli/index', 'check/mapper', ...['core', 'dom', 'hydration', 'primitives/list', 'primitives/show', 'primitives/when'].map((name) => `runtime/${name}`)]
     .map((name) => path.join(source, `${name}.ts`));
   const used = new Set(pending);
   for (const file of pending) {

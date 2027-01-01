@@ -1,0 +1,14 @@
+<script lang="ts">
+  import type { User } from '../types';
+  const [count, setCount] = createSignal(0), [user, setUser] = createSignal<User | null>(null);
+  const [text, setText] = createSignal('');
+  const double = createMemo(() => count() * 2), half = createMemo(() => count / 2);
+  const isPicked = createSelector(count);
+  createEffect(() => { if (user) setText(String(double + count())); });
+  const pair = { count, half }, twice = (n: number) => n * 2, four = twice(count);
+  let most: number | null = null;
+  const isMost = most !== null && most < count;
+  const keep = () => { most = count; };
+  const add = () => { setCount(count + 1); setCount((n) => n + pair.count); batch(() => setText(untrack(() => text().trim()))); };
+</script>
+<p onClick={add}><i onClick={keep}>{four} {isMost}</i>{count} {count()} {double + 1} {double() + 1} {isPicked(1) ? 'a' : 'b'}<b if={user} onClick={() => setUser({ ...user, name: user.name + count })}>{user.name}</b><input bind:value={text} /></p>

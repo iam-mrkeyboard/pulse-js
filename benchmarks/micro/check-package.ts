@@ -58,6 +58,17 @@ try {
   run(app, 'bun', 'api.ts');
   check(fs.existsSync(path.join(app, 'api/index.html')), 'it builds with the command, and with build() from sokudo');
 
+  // `sokudo check`, with the tsrs of this repository. TypeScript starts the program that package.json names.
+  fs.symlinkSync(fs.realpathSync(path.join(root, 'packages/sokudo/node_modules/tsrs')), path.join(app, 'node_modules/tsrs'));
+  const settings = path.join(app, 'tsconfig.json'), typed = path.join(app, 'src/components/Typed.soku');
+  await Bun.write(settings, JSON.stringify({ ...await Bun.file(settings).json(), contentMappers: [{ package: 'sokudo' }] }));
+  await Bun.write(typed, '<script lang="ts">\n  interface Props { name: string }\n</script>\n<b>{name.trim()}</b>\n');
+  const right = run(app, 'node_modules/.bin/sokudo', 'check');
+  await Bun.write(typed, '<script lang="ts">\n  interface Props { name: string }\n</script>\n<b>{name.trm()}</b>\n');
+  const wrong = Bun.spawnSync(['node_modules/.bin/sokudo', 'check'], { cwd: app, env: { ...process.env, PATH } });
+  check(right.includes('No type errors in 1 component') && wrong.exitCode === 1 && wrong.stdout.includes('src/components/Typed.soku(4,10): error'), 'sokudo check finds a type error in a template');
+  fs.rmSync(typed);
+
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome-stable', headless: true });
   try {
     for (const command of ['preview', 'dev']) {

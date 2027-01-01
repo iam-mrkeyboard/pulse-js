@@ -29,6 +29,7 @@ async function run(command: string, config: SokudoConfig, { port }: Options): Pr
     case 'build': return (await import('./build')).buildCommand(config);
     case 'preview': return (await import('./preview')).previewCommand(config, exactPort);
     case 'analyze': return (await import('./analyze')).analyzeCommand(config);
+    case 'check': return (await import('./check')).checkCommand(config);
     case 'clean': return cleanCommand(config);
   }
 }
@@ -65,6 +66,7 @@ ${row('dev', 'Start the development server, which reloads the page when you save
 ${row('build', 'Build the site')}
 ${row('preview', 'Serve the built site')}
 ${row('analyze', 'Show the sizes of the built site')}
+${row('check', 'Find type errors, also in templates')}
 ${row('clean', 'Delete the built site')}
 ${row('help', 'Show this help')}
 

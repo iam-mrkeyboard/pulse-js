@@ -1,6 +1,6 @@
 # Specs 06: CLI, configuration and scaffolding
 
-**Status** Describes v0.20 (`packages/sokudo/src/cli/`, `bundler/types.ts`, `packages/create-sokudo`). **Updated** 2026-12-23.
+**Status** Describes v0.20 (`packages/sokudo/src/cli/`, `bundler/types.ts`, `packages/create-sokudo`). **Updated** 2027-01-01.
 
 **User story.** I type one short command for each thing I want to do. Every option I set does what it says, and a mistake gets a clear message instead of being ignored.
 
@@ -14,6 +14,7 @@ Requirements are numbered `CLI-FR-n`.
 | `sokudo build` | Builds the site into `dist/` ([specs 05](05-build-output.md)) |
 | `sokudo preview` | Serves `dist/` as a static site, with compressed files, on the dev port |
 | `sokudo analyze` | Prints the size of each page and of its JavaScript, from `dist/manifest.json` |
+| `sokudo check` | Finds type errors, also in templates. Needs `tsrs` in the project, and one line in `tsconfig.json`. |
 | `sokudo clean` | Deletes `dist/` and the cache folder `.sokudo/` |
 | `sokudo help` | Prints usage. `sokudo` with no command does the same. |
 
@@ -33,7 +34,7 @@ Requirements are numbered `CLI-FR-n`.
 | CLI-FR-3 | A port in use: `dev` and `preview` take the next free one and say so. A port given with `--port` has to be that one, so it gives one clear line. | Met (v0.20) |
 | CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Met (v0.20) |
 | CLI-FR-5 | The help text makes no claim the benchmarks don't support. | Met (v0.20) |
-| CLI-FR-6 | `sokudo check` type-checks `.pulse` files and exits non-zero on errors. | Planned for 1.0: [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
+| CLI-FR-6 | `sokudo check` type-checks components that have `lang="ts"`, together with the `.ts` files that `tsconfig.json` includes. It prints each error with its place in the file, exits with 1 when there is one, and says how many components have no types. When `tsrs`, `tsconfig.json` or its `contentMappers` is missing, one line says what to add. It never changes `tsconfig.json`. | Met (unreleased) |
 | CLI-FR-7 | Nothing the commands print, write or serve says Pulse, except the names of `.pulse` files. | Met (v0.20) |
 | CLI-FR-8 | In a terminal, the step that runs is shown with a spinner, and pages that are rendered with a count. What a page prints stays readable. In a pipe, a file or CI, or with `TERM=dumb`, there are only plain lines. `NO_COLOR` turns colors off. | Met (v0.20) |
 

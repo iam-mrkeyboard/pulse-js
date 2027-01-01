@@ -1,0 +1,18 @@
+<script lang="ts">
+  import type { User } from '../types';
+  export interface Filter { text: string; tags: string[] }
+  export let user: User | null = null;
+  export let filter: Filter = { text: '', tags: [] };
+  let secret: string | undefined;
+  export let query = '';
+  /** Only another file changes it. */
+  export let theme: { name: string } | null = null;
+  export const themeName = () => (theme ? theme.name : '');
+  export const name = user?.name ?? 'nobody';
+  export const city = user ? user.address?.city : secret;
+  export function login(next: User) { user = next; secret = next.name.toUpperCase(); }
+  export const logout = (): void => { user = null; };
+  export class Store { items = new Map<string, number>(); }
+  const hidden = 3;
+  export { hidden as three };
+</script>

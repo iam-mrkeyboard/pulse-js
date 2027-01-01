@@ -44,7 +44,7 @@ test('a mistake on the command line gets one line that says what to do', () => {
   expect(problem('dev -p --debug')).toBe('-p needs a value.');
   expect(problem('build --minify=no')).toBe('--minify takes no value.');
   for (const port of ['abc', '3000x', '-1', '70000', '1.5']) expect(problem(`dev --port=${port}`)).toBe(`"${port}" is not a port. A port is a number from 0 to 65535.`);
-  expect(problem('biuld')).toBe('There is no command biuld. Did you mean build? The commands are dev, build, preview, analyze, clean, help.');
+  expect(problem('biuld')).toBe('There is no command biuld. Did you mean build? The commands are dev, build, preview, analyze, check, clean, help.');
   expect(problem('build src')).toBe('sokudo build does not take "src".');
 });
 
