@@ -240,6 +240,18 @@ describe('Adopt-and-bind hydration', () => {
       expect(log).toEqual(['first 0', 'first stopped', 'second 0', 'second 1']);
     });
 
+    test('with several nodes: all that the server rendered for it goes, and nothing else', () => {
+      const Fussy = (props: any) => {
+        if (props._hydrationNode) throw new Error('no such node');
+        const nodes = document.createDocumentFragment();
+        nodes.append(document.createComment('['), 'new', clone('<p>browser</p>'), document.createComment(']'));
+        return nodes;
+      };
+      root.innerHTML = '<!--[-->old<p>server</p><!--[--><i>in it</i><!--]--><!--]--><footer>stays</footer>';
+      expect(logged(() => hydrate(Fussy, root))).toHaveLength(1);
+      expect(root.innerHTML).toBe('<!--[-->new<p>browser</p><!--]--><footer>stays</footer>');
+    });
+
     test('in the browser too: the page keeps what the server rendered', () => {
       root.innerHTML = '<p>server</p>';
       const Broken = () => { throw new Error('always'); };

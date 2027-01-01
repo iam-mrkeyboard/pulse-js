@@ -1,17 +1,18 @@
 /**
  * Puts the Sokudo entry into a checkout of krausest/js-framework-benchmark, compiled from
- * src/App.pulse by the compiler and runtime of this repository.
+ * src/App.soku by the compiler and runtime of this repository.
  *
- *   bun build.ts <checkout> [--name sokudo] [--by-hand] [--source <packages/sokudo/src of another version>]
+ *   bun build.ts <checkout> [--name sokudo] [--app App.soku] [--source <packages/sokudo/src of another version>]
  *
- * --by-hand builds src/by-hand.js instead. --source works for v0.19 and later.
+ * --app WithSignals.pulse is the same app with signals, and by-hand.js has no component. --source works for
+ * v0.19 and later. Before v0.21 it needs --app WithSignals.pulse.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-const { values, positionals } = parseArgs({ args: Bun.argv.slice(2), allowPositionals: true, options: { name: { type: 'string', default: 'sokudo' }, 'by-hand': { type: 'boolean' }, source: { type: 'string' } } });
-if (!positionals[0]) throw new Error('Usage: bun build.ts <js-framework-benchmark checkout> [--name …] [--by-hand] [--source …]');
+const { values, positionals } = parseArgs({ args: Bun.argv.slice(2), allowPositionals: true, options: { name: { type: 'string', default: 'sokudo' }, app: { type: 'string', default: 'App.soku' }, source: { type: 'string' } } });
+if (!positionals[0]) throw new Error('Usage: bun build.ts <js-framework-benchmark checkout> [--name …] [--app …] [--source …]');
 const source = path.resolve(values.source ?? path.join(import.meta.dir, '../../packages/sokudo/src'));
 const name = values.name!, out = path.resolve(positionals[0], 'frameworks/keyed', name);
 
@@ -21,8 +22,10 @@ const { sokudoPlugin } = await import(path.join(source, 'server/sokudo-plugin'))
 const { createDefaultConfig } = await import(path.join(source, 'bundler/types'));
 const { VERSION } = await import(path.join(source, 'version'));
 
+const main = path.join(import.meta.dir, 'src/main.js');
 const result = await Bun.build({
-  entrypoints: [path.join(import.meta.dir, 'src', values['by-hand'] ? 'by-hand.js' : 'main.js')],
+  entrypoints: [main],
+  files: { [main]: values.app!.endsWith('.js') ? `import './${values.app}';` : `import App from './${values.app}';\ndocument.getElementById('main').appendChild(App({}));` },
   target: 'browser',
   format: 'iife',
   minify: true,

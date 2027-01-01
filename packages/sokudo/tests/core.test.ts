@@ -152,6 +152,39 @@ describe('onCleanup', () => {
 });
 
 describe('createState, for a plain let', () => {
+  test('who only compares it with something runs when that gives another answer', () => {
+    const [selected, setSelected] = createState<any>(1), log: string[] = [], keys = [1, 2, null, 'x'];
+    const set = (value: any) => { log.length = 0; setSelected(value); flush(); return log.sort().join(' '); };
+    for (const key of keys) createEffect(() => { log.push(`${key}:${selected(key) === key}`); });
+    // Two in one run, a memo, and one that needs each value too.
+    createEffect(() => { log.push(`either:${selected(2) === 2 || selected('x') === 'x'}`); });
+    const isOne = createMemo(() => selected(1) === 1);
+    createEffect(() => { log.push(`memo:${isOne()}`); });
+    createEffect(() => { log.push(`all:${selected()}${selected(1) === 1}`); });
+    expect(set(2)).toBe('1:false 2:true all:2false either:true memo:false');
+    expect(set('x')).toBe('2:false all:xfalse either:true x:true');
+    expect(set(7)).toBe('all:7false either:false x:false');
+    expect(set(null)).toBe('all:nullfalse null:true');
+    // The same number, and one that is not even the same as itself.
+    expect([set(NaN), set(0), set(-0)]).toEqual(['all:NaNfalse null:false', 'all:0false', '']);
+  });
+
+  test('what it is compared with can be something else in the next run', () => {
+    const [selected, setSelected] = createState(1), [key, setKey] = createState(1);
+    const log: string[] = [], isSelected = createMemo(() => selected(key()) === key());
+    createEffect(() => { log.push(`${key()}:${selected(key()) === key()}`); });
+    setKey(2); flush();
+    setSelected(3); flush(); // Nothing: 2 is not selected, as before.
+    setSelected(2);
+    // Code that reads it before the event has ended gets the new answer too.
+    expect(isSelected()).toBe(true);
+    flush();
+    setSelected(1);
+    expect(isSelected()).toBe(false);
+    flush();
+    expect(log).toEqual(['1:true', '2:false', '2:true', '2:false']);
+  });
+
   test('the setter gives the new value, and the page follows when the code is done', async () => {
     const [count, setCount] = createState(1), log: string[] = [];
     const double = createConst(() => count() * 2);

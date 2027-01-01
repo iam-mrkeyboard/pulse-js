@@ -57,6 +57,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | RX-FR-43 | The server's HTML has every change that the script made while the page was rendered. | Met (unreleased) |
 | RX-FR-44 | After a change inside an object, everything that reads an object is looked at, because it is not known who reads that one. Only what differs is written to the page. Ten changes in one event cost one look. | Met (unreleased) |
 | RX-FR-53 | The page shows what code of another file did later, when a component started that: a promise that a call gives, also in a `const`, and a function that `.then(…)`, a timer, an observer or `forEach` gets. Not when that file started it, and not for a listener that is a function of that file. A page where only such a thing happens gets its JavaScript too. | Met (unreleased) |
+| RX-FR-54 | What the page only compares with a `let` runs again when that gives another answer. After another row is selected, only the one before and the one now do: `row.id === selected`, `index !== current` and `tab === 'home'`, with the state on either side. | Met (unreleased) |
 | RX-FR-45 | An effect does not run again for what it changes itself, also after an `await`, in `.then(…)` and in functions of the component that it calls there. It does when something else changes that: another effect, a handler, a timer or a message. Two that change each other's values forever stop with an error, and the page keeps working. | Met (unreleased) |
 
 ### Doing something after a change
@@ -86,7 +87,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | RX-FR-23 | A disposed effect never runs again, even if it was already queued. | Met |
 | RX-FR-25 | A cleanup that throws is reported and does not stop the others. | Met (v0.19) |
 | RX-FR-26 | Nothing in a `<Show>` branch runs while it is hidden, so its condition protects what is in it: `<Show when={user()}>{user().name}</Show>`. State and what a visitor typed stay. When it shows again, each effect whose values changed runs once. Timers and listeners that a component started itself go on. | Met (v0.20.4), [#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189). Tests: `tests/hidden-content.test.ts`, with 300 random pages |
-| RX-FR-24 | `createSelector` drops a key's subscribers when the reading effect is disposed. | Met |
+| RX-FR-24 | After a `createSelector` reader is gone, or asks about another key, its old key costs nothing. | Met |
 
 ### Async (1.0)
 
@@ -104,6 +105,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | `onCleanup` at the top of `createRoot`, then `dispose()` | The cleanup runs once | `tests/core.test.ts`, `tests/list.test.ts` |
 | `batch(() => { setA(1); setB(2); })` with one effect reading both | The effect runs once, after the batch | `tests/core.test.ts` |
 | `createSelector` read by 20 effects, selection moves | Only the effects for the old and new key rerun | `tests/core.test.ts` |
+| Four rows with `row.id === selected` in a class, an `if` and a prop; another row is clicked | Only the rows before and now read their id again | `tests/plain-state.test.ts` |
 | `when(list, run)`; `list[0].done = true`, then a new list with the same in it | `run` is called once | `tests/when.test.ts` |
 | An effect or `when` that waits for a request and then changes what it read, in each form that we know | It runs once for each change that something else made | `tests/effect-runs.test.ts` |
 | Random components with effects, objects, a store and a child component | After every click each effect has seen the current values, and it ran exactly when something that it reads is different | `tests/effects-fuzz.test.ts` |

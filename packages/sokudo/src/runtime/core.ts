@@ -47,17 +47,17 @@ interface Link {
   reader: Computation;
   /** The run of `reader` that last used this link. */
   run: number;
+  /** What it only compares the value with: `row.id === selected`. Undefined when every other value counts. */
+  key: any;
   nextSource: Link | null;
   prevReader: Link | null;
   nextReader: Link | null;
 }
 
-/** Anything that can be read: a signal, a memo, or one key of a selector. */
+/** Anything that can be read: a signal, a memo, or a selector. */
 interface Source {
   readers: Link | null;
   lastReader: Link | null;
-  /** Called when the last reader leaves. */
-  unused?: () => void;
 }
 
 /** Disposes what was created while it was current: a root, a scope, an effect or a memo. */
@@ -118,19 +118,18 @@ export const afterEffects = (fn: () => unknown) => { after = fn; };
 // Graph
 // ----------------------------------------------------------------------------
 
-function track(source: Source) {
+function track(source: Source, key?: any) {
   const node = reader!;
-  const last = node.lastSource;
-  if (last && last.source === source) return;
+  const last = node.lastSource, tail = source.lastReader;
+  if (last && last.source === source && last.key === key || tail && tail.reader === node && tail.run === run && tail.key === key) return;
   const next = last ? last.nextSource : node.sources;
   if (next && next.source === source) {
     next.run = run;
+    next.key = key;
     node.lastSource = next;
     return;
   }
-  const tail = source.lastReader;
-  if (tail && tail.reader === node && tail.run === run) return;
-  const link: Link = { source, reader: node, run, nextSource: next, prevReader: tail, nextReader: null };
+  const link: Link = { source, reader: node, run, key, nextSource: next, prevReader: tail, nextReader: null };
   if (last) last.nextSource = link;
   else node.sources = link;
   node.lastSource = link;
@@ -146,7 +145,7 @@ function unlink(first: Link) {
     if (nextReader) nextReader.prevReader = prevReader;
     else source.lastReader = prevReader;
     if (prevReader) prevReader.nextReader = nextReader;
-    else if (!(source.readers = nextReader) && source.unused) source.unused();
+    else source.readers = nextReader;
   }
 }
 
@@ -170,8 +169,9 @@ function mark(link: Link, state: State.Check | State.Dirty) {
   else queue.push(node);
 }
 
-function notify(source: Source) {
-  for (let l = source.readers; l; l = l.nextReader) mark(l, State.Dirty);
+/** The value was `old` and is `value` now. Who only compares it with something else gets the same answer again. */
+function notify(source: Source, old?: any, value?: any) {
+  for (let l = source.readers; l; l = l.nextReader) if (l.key === undefined || l.key === old || l.key === value) mark(l, State.Dirty);
 }
 
 // ----------------------------------------------------------------------------
@@ -396,19 +396,19 @@ const soon = () => { if (queue.length) queueMicrotask(flush); };
  * ends, or right after other code. The setter gives the new value, as an assignment does. With
  * `update` it gets a function of the old value, which is then not followed: `count++`.
  */
-export function createState<T>(value: T): [Accessor<T>, (next: any, update?: 1) => T] {
+export function createState<T>(value: T): [(key?: any) => T, (next: any, update?: 1) => T] {
   const node: Source = { readers: null, lastReader: null };
   return [
-    () => {
-      if (reader) track(node);
+    (key) => {
+      if (reader) track(node, key);
       return value;
     },
     (next, update) => {
       if (update) next = next(value);
       if (value !== next) {
+        const old = value, isFirst = !queue.length, writer = reader || {} as Owner, { state } = writer;
         value = next;
-        const isFirst = !queue.length, writer = reader || {} as Owner, { state } = writer;
-        notify(node);
+        notify(node, old, next);
         writer.state = state; // What changes it does not run again for that.
         if (isFirst) soon();
       }
@@ -687,8 +687,8 @@ export function attempt<T>(fn: () => T): T {
     return fn();
   } catch (error) {
     if (node) {
-      const failed = createOwner(), rest = node.cleanups?.splice(cleanups || 0);
-      failed.cleanups = rest || null;
+      const failed = createOwner();
+      failed.cleanups = node.cleanups?.splice(cleanups || 0) || null;
       for (let child = node.children; child && child !== before; child = child.sibling) dispose(child);
       node.children = before || null;
       reset(failed);
@@ -797,39 +797,27 @@ export function untrack<T>(fn: () => T): T {
 }
 
 /**
- * `isSelected(key)` for a source such as a selected id. A change wakes only the keys
- * whose result changed (usually two), found by lookup unless `equals` is given.
- * Inside a batch, a memo that reads `isSelected` updates when the batch ends.
+ * `isSelected(key)` for a source such as a selected id. A change wakes only those who asked about a
+ * key whose answer is another one now, usually two. Inside a batch, a memo that reads `isSelected`
+ * updates when the batch ends.
  */
 export function createSelector<T, U = T>(
   source: Accessor<T>,
-  equals?: (key: U, value: T) => boolean,
+  equals: (key: U, value: T) => boolean = (key, value) => (key as unknown) === value,
 ): (key: U) => boolean {
-  const keys = new Map<U, Source>();
+  const node: Source = { readers: null, lastReader: null };
   let current: T;
   const selector = createComputation(() => {
-    const prev = current, next = source();
-    if (prev === next) return;
-    current = next;
-    if (equals) {
-      for (const [key, node] of keys) if (equals(key, prev) !== equals(key, next)) notify(node);
-    } else {
-      for (const value of [prev, next]) {
-        const node = keys.get(value as unknown as U);
-        if (node) notify(node);
-      }
-    }
+    const old = current;
+    current = source();
+    for (let l = node.readers; l; l = l.nextReader) if (equals(l.key, old) !== equals(l.key, current)) mark(l, State.Dirty);
   }, Kind.Selector);
   start(selector);
 
   return (key) => {
     // The source changed but the queue has not run yet (inside a batch or another effect).
     if (selector.state) refresh(selector);
-    if (reader) {
-      let node = keys.get(key);
-      if (!node) keys.set(key, (node = { readers: null, lastReader: null, unused: () => keys.delete(key) }));
-      track(node);
-    }
-    return equals ? equals(key, current) : (key as unknown as T) === current;
+    if (reader) track(node, key);
+    return equals(key, current);
   };
 }

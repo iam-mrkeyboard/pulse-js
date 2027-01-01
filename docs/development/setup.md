@@ -62,7 +62,7 @@ What each part does at runtime is in [architecture/system.md](../architecture/sy
 
 ## Running the js-framework-benchmark
 
-`bun benchmarks/js-framework-benchmark/build.ts <checkout>` compiles `src/App.pulse` with this repository's compiler and puts it in a [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) checkout. How to compare releases is in [benchmarks](../research/benchmarks.md#js-framework-benchmark).
+`bun benchmarks/js-framework-benchmark/build.ts <checkout>` compiles `src/App.soku` with this repository's compiler and puts it in a [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) checkout. How to compare releases is in [benchmarks](../research/benchmarks.md#js-framework-benchmark).
 
 ## Working on an app against local framework changes
 

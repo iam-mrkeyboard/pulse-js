@@ -42,7 +42,9 @@ function share(seed: number, script: string[], rest: string): { files: Record<st
   const isShared = next() < 0.5, store = `./store${seed}.${isShared ? 'soku' : 'js'}`;
   files[store] = isShared ? `<script>\n${STORE}\n</script>` : STORE;
   const parts: string[][] = [], left = [...script];
-  for (let i = int(3); i; i--) parts.push(left.splice(0, int(4) ? 1 + int(left.length) : left.length));
+  // Work that a file starts when it is loaded has ended before the script of a component begins.
+  const late = script.findIndex((code) => /^const \w+ = .*\blater\(|\.map\(later\)/.test(code)), movable = () => (late < 0 ? left.length : late - script.length + left.length);
+  for (let i = int(3); i; i--) parts.push(left.splice(0, int(4) ? Math.min(1 + int(left.length), movable()) : movable()));
   const names = parts.map((part) => acorn.parse(part.join('\n'), { ecmaVersion: 'latest', sourceType: 'module' }).body.flatMap((node: any) => (node.declarations ?? [node]).flatMap(({ id }: any) => declaredIn(id)).map((id: any) => id.name as string)));
   const uses = (name: string, code: string) => new RegExp(`(?<!\\w|(?<!\\.\\.)\\.)${name}\\b`).test(code);
   /** What code gets from the files before it. */
@@ -73,6 +75,7 @@ function program(seed: number) {
     const inner = () => value(depth - 1, extra);
     return pick([
       () => `(${inner()} + ${inner()})`, () => `(${inner()} * 2)`, () => `(${inner()} ? ${inner()} : ${inner()})`, () => `(${inner()} || ${inner()})`,
+      ...(state.length ? [() => `(${pick(['0', '1', '2', '3', "'x'", "''", 'null'])} ${pick(['===', '!=='])} ${pick(state)})`, () => `(${pick(state)} === ${int(4)} ? ${inner()} : ${inner()})`] : []),
       () => `[1, 2].map((i) => i + ${inner()}).join('')`, () => `[${inner()}, ${inner()}].filter((x) => x !== ${inner()}).length`,
       () => `((x) => x + ${inner()})(${inner()})`, () => `\`\${${inner()}}-\${${inner()}}\``, () => `Object.values({ a: ${inner()}, b: ${inner()} }).join()`,
       () => `Math.max(Number(${inner()}) || 0, 3)`, ...(calls.length ? [() => pick(calls)(inner())] : []),
@@ -155,8 +158,8 @@ function program(seed: number) {
       hasLateWork = true;
       const c = name('c'), o = pick(objects), work = pick([`later(${o})`, `later(${o}).then(bump)`, `Promise.all([${o}, ${pick(objects)}].map(later))`, `[later(${o})]`, `{ work: later(${o}) }`]);
       both(`const ${c} = ${work};`);
-      // The last two are made again after a change when somebody reads them, and that starts it again.
-      if (!/^[[{]/.test(work) && chance(0.5)) readable.push(`typeof ${c}`);
+      // The last two are made again after a change when somebody reads them, and that starts it again. So is one with a const that is another object now.
+      if (!/^[[{]|«/.test(work) && chance(0.5)) readable.push(`typeof ${c}`);
     },
     // Made once, although it reads and changes state.
     () => { const n = name('n'), id = name('id'); both(`let ${n} = 1; const ${id} = ${chance(0.5) ? `${n}++` : `(${n} += 2)`};`); declareState(n); readable.push(id); },
@@ -232,9 +235,11 @@ function program(seed: number) {
   const shown = Array.from({ length: 6 }, () => value());
   const conditions = [value(1), value(1)];
   const rows = pick(lists), item = pick(objects);
+  /** State that rows compare themselves with, and what a click on a row does. */
+  const at = pick(state), other = pick(state), choose = pick(['x.n += 2;', `${at} = x.n;`, `${other} = x.n; ${at} = 1;`]);
   const html = `<main><p>${shown.map((v) => `{${v}}`).join('|')}</p><p title={${shown[0]}}><b if={${conditions[0]}}>one{${shown[1]}}</b><b else if={${conditions[1]}}>two{${shown[2]}}</b><b else>three</b></p>
 <p><Say text={${shown[3]}} /><Ask onText={() => ${shown[4]}} /></p>
-<p><List each={${rows}} as="x"><u onClick={() => { x.n += 2; }}>{x.n}<b if={x.n % 2}>odd</b><List each={x.tags} as="t"><s>{t}</s></List></u></List></p><p><Item of={${item}} /></p>${handlers.map((h) => `<button onClick={${h}}>x</button>`).join('')}</main>`;
+<p><List each={${rows}} as="x"><u onClick={() => { ${choose} }} title={x.n === ${at}}>{x.n}<b if={x.n % 2}>odd</b>{x.n === ${at} ? '=' : ''}{${other} !== index && '#'}<b if={${at} === x.n}>at</b><Say text={x.n !== ${other}} /><List each={x.tags} as="t"><s>{t}{t === ${at} && '!'}{x.n === ${other} && '~'}</s></List></u></List></p><p><Item of={${item}} /></p>${handlers.map((h) => `<button onClick={${h}}>x</button>`).join('')}</main>`;
   const marks = /[«»]/g, shared = share(seed, script.map((code) => code.replace(marks, '')), html.replace(marks, ''));
   const compiled = `<script>\nimport Say from './Say.pulse'; import Ask from './Ask.pulse'; import Item from './Item.pulse';\n${shared.script}</script>\n${html}`.replace(marks, '');
 
@@ -280,8 +285,8 @@ return { runEffects, handlers: [${handlers.join(', ')}], size: () => [${state.jo
   const v = [${shown.map(text).join(', ')}], raw = [${shown.join(', ')}], c = [${conditions.join(', ')}];
   const isSame = raw[4] + raw[4];
   return [v.join('|'), 'title=' + (raw[0] == null || raw[0] === false ? null : raw[0] === true ? '' : String(raw[0])), c[0] ? 'one' + v[1] : c[1] ? 'two' + v[2] : 'three', v[3] + v[4] + (isSame === false || isSame == null ? '' : isSame),
-    ${rows}.map((x) => x.n + (x.n % 2 ? 'odd' : '') + x.tags.map((t) => (t == null || t === false ? '' : String(t))).join('')).join(''), ${item}.n + ':' + ${item}.n * 2 + ':' + ${item}.tags.length].join('\\n');
-}, row: (i) => { ${rows}[i].n += 2; }, item: () => { const of = ${item}; of.n++; of.tags.push(of.n); } };`);
+    ${rows}.map((x, index) => x.n + (x.n % 2 ? 'odd' : '') + (x.n === ${at} ? '=' : '') + (${other} !== index ? '#' : '') + (${at} === x.n ? 'at' : '') + (x.n !== ${other} || '') + [...x.tags].map((t) => (t == null || t === false ? '' : String(t)) + (t === ${at} ? '!' : '') + (x.n === ${other} ? '~' : '')).join('')).join(''), ${item}.n + ':' + ${item}.n * 2 + ':' + ${item}.tags.length].join('\\n');
+}, row: (i) => { const x = ${rows}[i]; ${choose} }, item: () => { const of = ${item}; of.n++; of.tags.push(of.n); } };`);
   return { compiled, files: shared.files, oracle };
 }
 
