@@ -76,17 +76,16 @@ Twenty issues, all fixed ([review](reviews/0.20.4.md)): [#46](https://github.com
 
 ### v0.21 Developer experience (1)
 
-Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it. `if` and `else` (#73), `let` and `const` as state, changes inside objects, `when` and shared state files (#191) are built, the build accepts TypeScript in components, and `sokudo check` finds type errors in them (#68). `sokudo convert` writes older components in the new syntax, with the name `.soku` ([0021](decisions/0021-soku-file-extension.md)), and ours are converted. `.pulse` files give a warning, and new apps are in TypeScript, with a `check` script. More tooling (#28), keeping state when a file is saved (#78) and accessibility warnings (#90) moved to 1.0 on 2027-01-01. Before the release, half an hour goes only into looking for problems and weaknesses, and what it finds is fixed or listed first.
+Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it. `if` and `else` (#73), `let` and `const` as state, changes inside objects, `when` and shared state files (#191) are built, the build accepts TypeScript in components, and `sokudo check` finds type errors in them (#68). `sokudo convert` writes older components in the new syntax, with the name `.soku` ([0021](decisions/0021-soku-file-extension.md)), and ours are converted. `.pulse` files give a warning, and new apps are in TypeScript, with a `check` script. More tooling (#28), keeping state when a file is saved (#78) and accessibility warnings (#90) moved to 1.0 on 2027-01-01. An `if` ends what it hides (#154, [0022](decisions/0022-if-ends-what-it-hides.md)). Before the release, half an hour goes only into looking for problems and weaknesses, and what it finds is fixed or listed first.
 
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 
-### v0.22 App features (13)
+### v0.22 App features (12)
 
 - [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) No head management: page <title>/<meta> can't be set; <head> in a page lands inside <body>
 - [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) Routing: dynamic routes, 404 page, _-prefixed non-page files, base path, layouts
 - [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71) No async data loading: top-level await in a page script fails SSR silently; no build-time loader API
 - [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) SSR runs page code with fake browser globals (window, localStorage, navigator) — typeof window guards fail; HappyDOM UA / 1024px baked into HTML
-- [#154](https://github.com/iam-mrkeyboard/pulse-js/issues/154) A component in a hidden `<Show>` keeps running: timers fire, effects rerun, onCleanup never runs
 - [#155](https://github.com/iam-mrkeyboard/pulse-js/issues/155) Spreading props onto an element (`<dt {...rest}>`) is not supported, and the error doesn't say so
 - [#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157) Static pages keep hydration markers (`<!--[-->`, `<!---->`, data-p-key) though they ship no JavaScript
 - [#161](https://github.com/iam-mrkeyboard/pulse-js/issues/161) Values from .env render on the server, then vanish when the page hydrates; no documented way to use public env values

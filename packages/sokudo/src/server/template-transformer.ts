@@ -339,7 +339,7 @@ export class TemplateTransformer {
       const fallback = attr === undefined ? undefined
         : isExpression(attr) ? compile(expressionIn(attr, node)!, scope) : JSON.stringify(decodeEntities(plain('fallback', attr as string, node, scope)));
       const branch = block(children, scope), otherwise = node.otherwise && block(node.otherwise, scope);
-      if (when) scope.ops.push({ type: 'show', path, when: compile(when, scope), fallback, branch, otherwise });
+      if (when) scope.ops.push({ type: 'show', path, when: compile(when, scope), fallback, branch, otherwise, fresh: !node.places });
       return RANGE;
     };
 
@@ -504,7 +504,8 @@ export type Op =
   | { type: 'attribute'; path: number[]; name: string; code: string; also?: string; svg: boolean; as: WrittenAs }
   | { type: 'bind'; path: number[]; name: 'value' | 'checked'; get: string; set: string }
   | { type: 'list'; path: number[]; each: string; key?: string; row: Row }
-  | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block; otherwise?: Block }
+  /** `fresh`: written as `if={…}`, and not as a <Show>. */
+  | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block; otherwise?: Block; fresh: boolean }
   | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block }
   | { type: 'slot'; path: number[]; fallback?: Block }
   /** An element with handlers, passed to another component: it says whose they are. */

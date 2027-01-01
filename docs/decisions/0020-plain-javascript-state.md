@@ -35,7 +35,7 @@ All eight reactive functions of Sokudo have Solid 1 names, and a component reads
 - **State is a `let`.** Assign to it, or change what is in it: `home.saved = true`, `homes.push(home)`.
 - **A `const` made from state follows it,** also when a function it calls reads the state. For a copy that stays as it is, write `let original = name`.
 - **`when(value, …)` does something after a change.** It names what it watches, and runs only when that is really different. It does not run at the start. What it reads inside is not followed. Its second argument is the browser's own `AbortSignal`, so a slow old answer cannot replace a new one.
-- **`if={…}`, `else if={…}` and `else` go on the element itself.** They replace `<Show when>`, which is Solid's tag.
+- **`if={…}`, `else if={…}` and `else` go on the element itself.** They replace `<Show when>`, which is Solid's tag. What an `if` hides ends, and does not wait as in a `<Show>` ([0022](0022-if-ends-what-it-hides.md)).
 - **A `.pulse` file with only a `<script>` shares state.** It exports `let`, `const` and functions, and other components import, read and change them. On a server each page gets its own copy, so one visitor never sees the state of another.
 - **One event is one change.** The page follows when the handler ends, or right after a timer or `await`. So `a = 1; b = 2` draws once.
 - **One promise.** The script does what the same plain JavaScript does, and the page shows the newest data.

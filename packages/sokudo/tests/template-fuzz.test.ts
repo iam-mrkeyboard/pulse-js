@@ -2,7 +2,8 @@
  * Random components: a page rendered on the server and hydrated must look the same as one
  * rendered in the browser, at first and after every click and update. After each update it
  * must also look like a page rendered from scratch with the same data, and like the same page with
- * every if and else written as a <Show> of its own.
+ * every if and else written as a <Show> of its own, until a component has state of its own: a <Show>
+ * keeps it while it is hidden, and an if does not.
  */
 import { test, expect } from 'bun:test';
 import fs from 'node:fs';
@@ -114,7 +115,7 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
   for (const [name, source] of Object.entries(COMPONENTS)) fs.writeFileSync(`${dir}/${name}.pulse`, source);
   const g = globalThis as any, { error, warn } = console;
   // A part that fails looks the same everywhere, so what is reported counts too.
-  let reported: string[] = [], chains = 0;
+  let reported: string[] = [], chains = 0, sameUntil = 0;
   console.error = console.warn = (...args: any[]) => { reported.push(args.map((a) => a?.stack || String(a)).join(' ').slice(0, 400)); };
   try {
     for (let seed = 1; seed <= PROGRAMS; seed++) {
@@ -145,6 +146,7 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
         } else app.append(Page({}));
         const seen = [view(app)];
         let ownState = false;
+        sameUntil = steps.length + 1;
         for (const [step, x] of steps) {
           const rows = g.__api.rows();
           if (step === 'add') g.__api.setRows([...rows, { id: 10 + rows.length + x, label: 'new', open: true, tags: ['n'] }]);
@@ -157,6 +159,7 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
             ownState ||= !!target?.closest('.own');
             target?.dispatchEvent(new Event('click', { bubbles: true }));
           }
+          if (ownState) sameUntil = Math.min(sameUntil, seen.length);
           seen.push(view(app));
           if (ownState) continue; // A component's own counter is not in the data.
           const api = g.__api;
@@ -174,7 +177,7 @@ test(`${PROGRAMS} random components hydrate to what the browser would render`, a
       expect({ seed, source, seen }).toEqual({ seed, source, seen: run(false, Page) });
       if (shows !== source) {
         // A <Show> can be a word in a sentence, so a space next to it stays. Next to a <div if> it goes.
-        const written = (pages: string[]) => pages.map((page) => page.replace(/\s+/g, ''));
+        const written = (pages: string[]) => pages.slice(0, sameUntil).map((page) => page.replace(/\s+/g, ''));
         expect({ seed, source, seen: written(seen) }).toEqual({ seed, source, seen: written(run(false, await load(shows, `Shows${seed}`))) });
         chains++;
       }

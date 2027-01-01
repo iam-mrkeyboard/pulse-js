@@ -1,4 +1,7 @@
-/** What a <Show> hides waits: nothing in it runs until it shows again (#189, #154). */
+/**
+ * What a <Show> hides waits: nothing in it runs until it shows again (#189). What an `if` hides ends,
+ * which is `fresh` (#154). See conditions.test.ts for that in a page.
+ */
 import { expect, spyOn, test } from 'bun:test';
 import { batch, createEffect, createMemo, createRoot, createSelector, createSignal, onCleanup, type Accessor } from '../src/runtime/core';
 import { List } from '../src/runtime/primitives/list';
@@ -116,8 +119,23 @@ test('a hidden part that is removed stops, and does not come back', () => {
   expect(log).toEqual(['n0', 'cleaned']);
 });
 
-test('300 random pages: nothing hidden runs, and everything shown is right', () => {
-  let seed = 1;
+for (const fresh of [false, true]) test(`a part that fails leaves nothing behind, ${fresh ? 'in an if' : 'in a <Show>'}`, () => createRoot((dispose) => {
+  const errors = spyOn(console, 'error').mockImplementation(() => {}), [n, setN] = createSignal(0), runs: number[] = [];
+  const div = host(Show({ when: () => n() % 2, fresh, children: () => { createEffect(() => { runs.push(n()); }); if (runs.length < 2) throw new Error('not yet'); return live(() => 'done'); } }));
+  setN(1);
+  expect([runs, div.textContent, errors.mock.calls.length]).toEqual([[1], '', 1]);
+  setN(2);
+  expect(runs).toEqual([1]);
+  setN(3);
+  expect([runs, div.textContent, errors.mock.calls.length]).toEqual([[1, 3], 'done', 1]);
+  errors.mockRestore();
+  dispose();
+}));
+
+for (const fresh of [false, true]) test(`300 random pages: nothing hidden ${fresh ? 'is left' : 'runs'}, and everything shown is right`, () => {
+  let seed = 1, alive = 0, most = 0;
+  /** One text, which counts for as long as it can change. */
+  const counted = (get: () => unknown) => { alive++; onCleanup(() => alive--); return live(get); };
   const random = (max: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * max); };
   const errors = spyOn(console, 'error').mockImplementation(() => {});
   for (let run = 0; run < 300; run++) createRoot((dispose) => {
@@ -127,26 +145,31 @@ test('300 random pages: nothing hidden runs, and everything shown is right', () 
     const build = (depth: number, shown: () => boolean): [() => Node, () => string] => {
       const [get] = signals[random(5)]!, kind = depth ? random(4) : 0;
       const [other] = signals[random(5)]!, memo = random(2) ? createMemo(() => other() * 10) : other;
-      if (!kind) return [() => live(() => { if (!shown()) problems.push(`run ${run}: a hidden part ran`); return `${get()}${memo()} `; }), () => `${get()}${memo()} `];
+      if (!kind) return [() => counted(() => { if (!shown()) problems.push(`run ${run}: a hidden part ran`); return `${get()}${memo()} `; }), () => `${get()}${memo()} `];
       if (kind === 1) {
         const [make, expected] = build(depth - 1, shown), [make2, expected2] = build(depth - 1, shown);
         return [() => host(document.createDocumentFragment().appendChild(host(make())).parentNode!.appendChild(host(make2())).parentNode!), () => expected() + expected2()];
       }
-      if (kind === 2) return [() => host(List({ each: () => Array.from({ length: get() }, (_, i) => i), children: (item: any) => host(live(() => { if (!shown()) problems.push(`run ${run}: a hidden row ran`); return `${item}-${memo()} `; })) } as any)), () => Array.from({ length: get() }, (_, i) => `${i}-${memo()} `).join('')];
+      if (kind === 2) return [() => host(List({ each: () => Array.from({ length: get() }, (_, i) => i), children: (item: any) => host(counted(() => { if (!shown()) problems.push(`run ${run}: a hidden row ran`); return `${item}-${memo()} `; })) } as any)), () => Array.from({ length: get() }, (_, i) => `${i}-${memo()} `).join('')];
       // With \`||\`, the second signal is read only some of the time, so in another order than what is in it.
       const when = random(2) ? () => get() > 0 : () => get() === 1 || other() > 1;
       const [make, expected] = build(depth - 1, () => shown() && when()), [make2, expected2] = build(depth - 1, () => shown() && !when());
-      return [() => host(Show({ when, children: make, fallback: make2 })), () => (when() ? expected() : expected2())];
+      return [() => host(Show({ when, children: make, fallback: make2, fresh })), () => (when() ? expected() : expected2())];
     };
     const [make, expected] = build(4, () => true), div = host(make());
+    /** Every text has one space at its end. */
+    const texts = () => expected().split(' ').length - 1;
     for (let step = 0; step < 25; step++) {
       const write = () => signals[random(5)]![1](random(3));
       if (random(3)) write(); else batch(() => { write(); write(); write(); });
       if (div.textContent !== expected()) problems.push(`run ${run}, step ${step}: ${div.textContent} instead of ${expected()}`);
+      if (fresh ? alive !== texts() : alive < texts()) problems.push(`run ${run}, step ${step}: ${alive} texts are alive, and ${texts()} are shown`);
+      most = Math.max(most, alive - texts());
     }
     dispose();
-    expect(problems).toEqual([]);
+    expect([problems, alive]).toEqual([[], 0]);
   });
   expect(errors.mock.calls).toEqual([]);
+  if (!fresh) expect(most).toBeGreaterThan(5); // The test can see hidden parts that are left.
   errors.mockRestore();
 });

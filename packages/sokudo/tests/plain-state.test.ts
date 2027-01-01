@@ -256,12 +256,12 @@ test('it works with objects for class and style, hidden parts, fields, and in .s
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await tick(); // As above: `bind:` has a listener of its own.
     expect([look()[0], $('i')!.textContent]).toEqual(['wide Bo box', 'Bo/3']);
-    // A hidden part keeps its nodes, and shows the newest state when it is back.
+    // A hidden part is made again, with the newest state.
     $('#toggle')!.click();
     expect([look()[0], $('section'), $('em')!.textContent]).toEqual(['wide box', null, 'closed Bo']);
     $('#grow')!.click();
     $('#toggle')!.click();
-    expect([$('input') === input, input.value, $('i')!.textContent, $('em')]).toEqual([true, 'Bo', 'Bo/5', null]);
+    expect([$('input') === input, $<HTMLInputElement>('input')!.value, $('i')!.textContent, $('em')]).toEqual([false, 'Bo', 'Bo/5', null]);
     $('#in')!.click();
     expect(look()).toEqual(['wide Bo box', 'width:6px;color:red;', '6', '6:4']);
   } finally {

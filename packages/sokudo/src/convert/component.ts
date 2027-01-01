@@ -575,16 +575,25 @@ function conditions(sections: Sections, source: string, root: ParsedNode, edits:
       const given = typeof fallback === 'object' ? textOf(fallback.code, fallback.at!) : isExpression(fallback) ? null : quoted(decodeEntities(fallback).replace(/\s*\n\s*/g, ' '));
       if (given === null) return stays('its fallback is in quotes. Write it in braces');
       const shown = typeof fallback === 'object' && isLoose(parseExpression(given)) ? `(${given})` : given;
-      after = `{${isPath(parseExpression(test)) ? `!${test}` : `!(${test})`} && ${shown}}`;
+      after = `{${negated(test)} && ${shown}}`;
     }
     const tagEnd = place(child.at!) + 1 + child.tag!.length, from = place(child.at!), to = place(child.ends!.at);
     found.push({ start: at, end: from, text: '' }, { start: tagEnd, end: tagEnd, text: ` if={${test}}` }, { start: to, end: place(ends!.at), text: after });
+    if (keeps(child)) remarks.push({ message: `what this if hides starts again when it shows, where <Show> kept it. To keep it, put it in an element with hidden={${negated(test)}} instead`, at });
     const inside = source.slice(from, to), indentOf = (end: number) => /(?:^|\n)([ \t]*)$/.exec(source.slice(0, end))?.[1];
     const [outer, inner] = [indentOf(at), indentOf(from)];
     if (outer !== undefined && inner?.startsWith(outer) && !/<pre|<textarea|is:raw/i.test(inside) && !hasLongText(inside)) dedentText(source, found, from, to, inner.length - outer.length);
   };
   read(root);
   return found;
+}
+
+const negated = (test: string) => (isPath(parseExpression(test)) ? `!${test}` : `!(${test})`);
+
+/** Whether something in it has a state of its own: a component, or what a visitor fills in, opens or plays. */
+function keeps(node: ParsedNode): boolean {
+  return (node.type === 'element' && (/^(?!(?:List|Show)$)[A-Z]|^(?:input|textarea|select|details|dialog|audio|video|canvas|iframe)$|-/.test(node.tag!) || !!node.attributes?.has('contenteditable')))
+    || [...node.children ?? [], ...node.otherwise ?? []].some(keeps);
 }
 
 const dedent = ({ code, edits }: Piece, from: number, to: number, size: number) => dedentText(code, edits, from, to, size);

@@ -28,7 +28,7 @@ describe('Sokudo Compiler: TemplateTransformer', () => {
     expect(result.html).toBe('<!--[--><!--]-->');
     expect(result.root).toBe('range');
     expect(result.ops).toEqual([
-      { type: 'show', path: [0], when: 'isOpen()', fallback: undefined, branch: { html: '<div>Content</div>', ops: [], ns: '' } },
+      { type: 'show', path: [0], when: 'isOpen()', fallback: undefined, branch: { html: '<div>Content</div>', ops: [], ns: '' }, fresh: false },
     ]);
   });
 
