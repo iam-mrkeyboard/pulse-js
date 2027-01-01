@@ -63,45 +63,39 @@
   <div class="code-section">
     <h2>Code</h2>
     <pre><code is:raw>&lt;script&gt;
-  const [activeTab, setActiveTab] = createSignal('home');
+  let activeTab = 'home';
 &lt;/script&gt;
 
 &lt;div class="tabs"&gt;
   &lt;button 
     class={activeTab === 'home' ? 'tab active' : 'tab'}
-    onClick={() =&gt; setActiveTab('home')}
+    onClick={() =&gt; activeTab = 'home'}
   &gt;Home&lt;/button&gt;
   &lt;button 
     class={activeTab === 'about' ? 'tab active' : 'tab'}
-    onClick={() =&gt; setActiveTab('about')}
+    onClick={() =&gt; activeTab = 'about'}
   &gt;About&lt;/button&gt;
   &lt;button 
     class={activeTab === 'contact' ? 'tab active' : 'tab'}
-    onClick={() =&gt; setActiveTab('contact')}
+    onClick={() =&gt; activeTab = 'contact'}
   &gt;Contact&lt;/button&gt;
 &lt;/div&gt;
 
 &lt;div class="content"&gt;
-  &lt;Show when={activeTab === 'home'}&gt;
-    &lt;div class="panel"&gt;
-      &lt;h3&gt;Welcome Home&lt;/h3&gt;
-      &lt;p&gt;Home tab content...&lt;/p&gt;
-    &lt;/div&gt;
-  &lt;/Show&gt;
+  &lt;div if={activeTab === 'home'} class="panel"&gt;
+    &lt;h3&gt;Welcome Home&lt;/h3&gt;
+    &lt;p&gt;Home tab content...&lt;/p&gt;
+  &lt;/div&gt;
   
-  &lt;Show when={activeTab === 'about'}&gt;
-    &lt;div class="panel"&gt;
-      &lt;h3&gt;About Us&lt;/h3&gt;
-      &lt;p&gt;About tab content...&lt;/p&gt;
-    &lt;/div&gt;
-  &lt;/Show&gt;
+  &lt;div if={activeTab === 'about'} class="panel"&gt;
+    &lt;h3&gt;About Us&lt;/h3&gt;
+    &lt;p&gt;About tab content...&lt;/p&gt;
+  &lt;/div&gt;
   
-  &lt;Show when={activeTab === 'contact'}&gt;
-    &lt;div class="panel"&gt;
-      &lt;h3&gt;Contact&lt;/h3&gt;
-      &lt;p&gt;Contact tab content...&lt;/p&gt;
-    &lt;/div&gt;
-  &lt;/Show&gt;
+  &lt;div if={activeTab === 'contact'} class="panel"&gt;
+    &lt;h3&gt;Contact&lt;/h3&gt;
+    &lt;p&gt;Contact tab content...&lt;/p&gt;
+  &lt;/div&gt;
 &lt;/div&gt;</code></pre>
   </div>
 
@@ -109,7 +103,7 @@
     <h2>Features Used</h2>
     <div class="feature-list">
       <div class="feature">
-        <h3>Show</h3>
+        <h3>if</h3>
         <p>Only the chosen part is on the page</p>
       </div>
       <div class="feature">

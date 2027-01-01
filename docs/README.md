@@ -5,10 +5,10 @@ These documents describe what Sokudo is, how it works, why it is built this way,
 | Area | Start here | Use it to answer |
 | --- | --- | --- |
 | Product | [specs/00-overview.md](specs/00-overview.md) | Who Sokudo is for, where it must lead, what 1.0 contains, the principles every change is checked against |
-| Specifications | [specs/](specs/) `01`–`07` | What the `.pulse` format, reactivity, rendering, styling, build, CLI and dev server must do, and which issues track the gaps |
+| Specifications | [specs/](specs/) `01`–`07` | What the `.soku` format, reactivity, rendering, styling, build, CLI and dev server must do, and which issues track the gaps |
 | Delivery | [roadmap.md](roadmap.md) | Where we are, the milestones to 1.0, their exit checks, risks and open questions |
 | Decisions | [decisions/README.md](decisions/README.md) | Why the architecture is the way it is, and which choices are still open |
-| Architecture | [architecture/system.md](architecture/system.md) | How a `.pulse` file becomes HTML, CSS and JS, and how the packages fit together |
+| Architecture | [architecture/system.md](architecture/system.md) | How a `.soku` file becomes HTML, CSS and JS, and how the packages fit together |
 | Compiler–runtime contract | [architecture/compiler-runtime-contract.md](architecture/compiler-runtime-contract.md) | The markup, attributes and expression tables the compiler hands to the runtime |
 | Security | [architecture/security.md](architecture/security.md) | The threat model, the CSP guarantees, and how security reports are handled |
 | Research | [research/big-ideas.md](research/big-ideas.md) | The thirteen proposals for getting ahead, with evidence, cost and how to prove each |
@@ -28,7 +28,7 @@ These documents describe what Sokudo is, how it works, why it is built this way,
 ## Keeping these docs true
 
 - Update the relevant spec in the same pull request that changes behavior. A spec describes what the code does; anything the code does wrong is a linked issue, not a spec change.
-- Add a decision record when a choice changes the `.pulse` format, a public API, the compiler–runtime contract, the security guarantees, or the toolchain. Never edit an accepted record's decision: write a new record that supersedes it and update the status column in [decisions/README.md](decisions/README.md).
+- Add a decision record when a choice changes the component format, a public API, the compiler–runtime contract, the security guarantees, or the toolchain. Never edit an accepted record's decision: write a new record that supersedes it and update the status column in [decisions/README.md](decisions/README.md).
 - Every speed or size number states its date, machine, browser and method, and links to how it was measured ([principle 4](specs/00-overview.md#product-principles)).
 - When a milestone closes, update *Where we are* in [roadmap.md](roadmap.md) and the status in the root [README](../README.md) in the same commit.
 - Link issues as full URLs or `#N` in this repository. Never describe an unfixed security problem here: report it privately as [SECURITY.md](../SECURITY.md) says.

@@ -20,24 +20,24 @@
 
     <section id="creating">
       <h2>Creating Components</h2>
-      <p>A component is a <code>.pulse</code> file outside <code>src/pages/</code>, usually in <code>src/components/</code>. To use it, import it.</p>
+      <p>A component is a <code>.soku</code> file outside <code>src/pages/</code>, usually in <code>src/components/</code>. To use it, import it.</p>
       
       <div class="file-tree">
         <div class="file-header">📁 Project Structure</div>
         <div class="file-content">
           <div class="file-item folder">src/</div>
           <div class="file-item folder indent">components/</div>
-          <div class="file-item file indent-2">Button.pulse</div>
-          <div class="file-item file indent-2">Card.pulse</div>
-          <div class="file-item file indent-2">Navbar.pulse</div>
+          <div class="file-item file indent-2">Button.soku</div>
+          <div class="file-item file indent-2">Card.soku</div>
+          <div class="file-item file indent-2">Navbar.soku</div>
           <div class="file-item folder indent">pages/</div>
-          <div class="file-item file indent-2">index.pulse</div>
+          <div class="file-item file indent-2">index.soku</div>
         </div>
       </div>
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">components/Button.pulse</span>
+          <span class="label">components/Button.soku</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
   // Component logic
@@ -113,13 +113,13 @@
           <span class="label">Passing Props</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  import Button from '../components/Button.pulse';
-  import Card from '../components/Card.pulse';
+  import Button from '../components/Button.soku';
+  import Card from '../components/Card.soku';
 
-  const [clicks, setClicks] = createSignal(0);
+  let clicks = 0;
 
   function handleClick() {
-    setClicks(clicks() + 1);
+    clicks++;
   }
 &lt;/script&gt;
 
@@ -127,7 +127,7 @@
 &lt;Button label="Click me" /&gt;
 
 &lt;!-- Any JavaScript value, also a function --&gt;
-&lt;Button label={`Clicked ${clicks()} times`} onClick={handleClick} /&gt;
+&lt;Button label={`Clicked ${clicks} times`} onClick={handleClick} /&gt;
 
 &lt;!-- Without a value: true --&gt;
 &lt;Card title="Welcome" featured /&gt;</code></pre>
@@ -167,10 +167,10 @@ const {
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">components/Card.pulse</span>
+          <span class="label">components/Card.soku</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  import Button from './Button.pulse';
+  import Button from './Button.soku';
   
   const { title, description } = props;
 &lt;/script&gt;
@@ -204,9 +204,9 @@ const {
       <h3>Page Using Components</h3>
       <div class="code-block">
         <pre><code is:raw>&lt;script&gt;
-  import Navbar from '../components/Navbar.pulse';
-  import Card from '../components/Card.pulse';
-  import Button from '../components/Button.pulse';
+  import Navbar from '../components/Navbar.soku';
+  import Card from '../components/Card.soku';
+  import Button from '../components/Button.soku';
 &lt;/script&gt;
 
 &lt;Navbar /&gt;
@@ -234,13 +234,13 @@ const {
       <h2>Children</h2>
       <p>
         Put <code>&lt;slot&gt;</code> where a component should show the markup between its tags.
-        That markup can use the signals and handlers of the page that wrote it.
+        That markup can use the state and handlers of the page that wrote it.
         Content inside <code>&lt;slot&gt;</code> shows when nothing is passed. A component has one slot.
       </p>
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">components/Panel.pulse</span>
+          <span class="label">components/Panel.soku</span>
         </div>
         <pre><code is:raw>&lt;div class="panel"&gt;
   &lt;h3&gt;{title}&lt;/h3&gt;
@@ -253,13 +253,13 @@ const {
           <span class="label">Using it</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  import Panel from '../components/Panel.pulse';
-  const [count, setCount] = createSignal(2);
+  import Panel from '../components/Panel.soku';
+  let count = 2;
 &lt;/script&gt;
 
 &lt;Panel title="Cart"&gt;
   &lt;p&gt;{count} items&lt;/p&gt;
-  &lt;button onClick={() =&gt; setCount(0)}&gt;Empty&lt;/button&gt;
+  &lt;button onClick={() =&gt; count = 0}&gt;Empty&lt;/button&gt;
 &lt;/Panel&gt;</code></pre>
       </div>
     </section>
@@ -277,15 +277,15 @@ const {
           <span class="label">Two handlers</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  const [name, setName] = createSignal('');
+  let name = '';
   function save(event) {
     event.preventDefault();
-    console.log('Saved', name());
+    console.log('Saved', name);
   }
 &lt;/script&gt;
 
 &lt;form onSubmit={save}&gt;
-  &lt;input onInput={(event) =&gt; setName(event.currentTarget.value)} /&gt;
+  &lt;input onInput={(event) =&gt; name = event.currentTarget.value} /&gt;
   &lt;button&gt;Save&lt;/button&gt;
 &lt;/form&gt;</code></pre>
       </div>
@@ -307,7 +307,7 @@ const {
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">components/Row.pulse</span>
+          <span class="label">components/Row.soku</span>
         </div>
         <pre><code is:raw>&lt;tr class={props.class}&gt;
   &lt;td&gt;{props.name}&lt;/td&gt;
@@ -320,7 +320,7 @@ const {
           <span class="label">Using it</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  import Row from '../components/Row.pulse';
+  import Row from '../components/Row.soku';
   import { products } from '../products.json';
 &lt;/script&gt;
 
@@ -376,7 +376,7 @@ const {
         <tbody>
           <tr>
             <td>Import</td>
-            <td><code>import Button from './Button.pulse'</code></td>
+            <td><code>import Button from './Button.soku'</code></td>
           </tr>
           <tr>
             <td>Access Props</td>

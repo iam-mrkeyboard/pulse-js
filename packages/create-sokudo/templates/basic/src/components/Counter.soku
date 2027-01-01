@@ -6,5 +6,5 @@
 <p>
   <button onClick={() => count--} aria-label="One less">−</button>
   <output>{count}</output>
-  <button onClick={() => count += 1} aria-label="One more">+</button>
+  <button onClick={() => count++} aria-label="One more">+</button>
 </p>

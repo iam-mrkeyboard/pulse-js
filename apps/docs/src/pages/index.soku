@@ -63,7 +63,7 @@ bun run dev</code></pre>
       <div class="feature-card">
         <div class="feature-icon">🎯</div>
         <h3>Fine-Grained Reactivity</h3>
-        <p>State lives in signals. When one changes, only the text and attributes that show it are updated. There is no virtual DOM, and a component function runs once.</p>
+        <p>State is a variable. When it changes, only the text and attributes that show it are updated. There is no virtual DOM, and a component function runs once.</p>
       </div>
 
       <div class="feature-card">
@@ -145,7 +145,7 @@ bun run dev</code></pre>
         <tbody>
           <tr>
             <td>How the page updates</td>
-            <td class="own-col highlight">Signals</td>
+            <td class="own-col highlight">Signals, made for you</td>
             <td>Virtual DOM</td>
             <td>Virtual DOM</td>
             <td>Signals</td>

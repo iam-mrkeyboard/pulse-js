@@ -15,8 +15,8 @@
       <List each={pages} as="page" key={page.path}>
         <a href={page.path} aria-current={page.path === path ? 'page' : null}>{page.name}</a>
         <List if={page.path === path} each={sections} as="section" key={section[0]}>
-            <a class="section" href={`${path}#${section[0]}`}>{section[1]}</a>
-          </List>
+          <a class="section" href={`${path}#${section[0]}`}>{section[1]}</a>
+        </List>
       </List>
     </nav>
   </aside>

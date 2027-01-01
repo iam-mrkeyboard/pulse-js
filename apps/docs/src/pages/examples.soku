@@ -30,10 +30,10 @@
     <a href="/features/show" class="example-card featured">
       <div class="card-icon">👁️</div>
       <div class="card-content">
-        <h2>Show</h2>
+        <h2>if</h2>
         <p>Lines that open and close</p>
         <div class="tags">
-          <span>Show</span>
+          <span>if</span>
           <span>List</span>
         </div>
       </div>
@@ -60,10 +60,10 @@
       <div class="card-icon">🔢</div>
       <div class="card-content">
         <h2>Interactive Counter</h2>
-        <p>Signals, memos and effects in one small component</p>
+        <p>State, values that follow it, and an effect in one small component</p>
         <div class="tags">
-          <span>createSignal</span>
-          <span>createMemo</span>
+          <span>let</span>
+          <span>const</span>
           <span>createEffect</span>
         </div>
       </div>
@@ -89,7 +89,7 @@
         <h2>Tabs Component</h2>
         <p>Buttons that choose which part of the page shows</p>
         <div class="tags">
-          <span>Show</span>
+          <span>if</span>
           <span>Dynamic Classes</span>
           <span>Navigation</span>
         </div>

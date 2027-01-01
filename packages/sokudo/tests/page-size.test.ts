@@ -32,9 +32,9 @@ const inPage = (page: string) => bundle(hydrate('./Page.pulse'), page);
 
 // When one of these fails, find out what was added and to which pages. Raise a limit only when that is worth it.
 test('size: the counter page and the whole runtime stay small', async () => {
-  const counter = await bundle(hydrate(path.resolve(import.meta.dir, '../../../examples/counter/src/pages/counter.pulse')));
+  const counter = await bundle(hydrate(path.resolve(import.meta.dir, '../../../examples/counter/src/pages/counter.soku')));
   expect(counter.gzip).toBeLessThan(2_950);
-  // The same with plain state. It should fit in 2,950 too before the example itself is written this way.
+  // What a page with plain state may load more than the same with signals.
   const plain = await inPage('<script>let count = 0; const doubled = count * 2;</script><main><p>Count: {count}</p><p>Doubled: {doubled}</p><button onClick={() => count--}>-</button><button onClick={() => count++}>+</button></main>');
   const signals = await inPage('<script>const [count, setCount] = createSignal(0); const doubled = createMemo(() => count() * 2);</script><main><p>Count: {count}</p><p>Doubled: {doubled}</p><button onClick={() => setCount(count() - 1)}>-</button><button onClick={() => setCount(count() + 1)}>+</button></main>');
   expect(plain.gzip - signals.gzip).toBeLessThan(75);

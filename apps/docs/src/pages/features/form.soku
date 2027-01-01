@@ -29,7 +29,7 @@
 <main class="page">
   <div class="header">
     <h1>Form Elements</h1>
-    <p>Every field is tied to a signal, and the signals are shown on the right.</p>
+    <p>Every field is tied to a variable, and the variables are shown on the right.</p>
   </div>
 
   <div class="grid">

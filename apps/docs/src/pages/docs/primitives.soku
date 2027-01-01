@@ -4,7 +4,7 @@
   const sections = [
     ['list', 'List'],
     ['if', 'if and else'],
-    ['show', 'Show'],
+    ['hidden', 'While It Is Hidden'],
     ['reference', 'Quick Reference'],
   ];
 
@@ -14,26 +14,22 @@
     { id: 1, name: 'Apple', price: 1.2 },
     { id: 2, name: 'Banana', price: 0.8 },
   ];
-  let open = false;
+  let isOpen = false;
 
   function addFruit() {
     const name = names[nextId % 3];
-    fruits = [...fruits, { id: nextId, name, price: nextId / 2 }];
+    fruits.push({ id: nextId, name, price: nextId / 2 });
     nextId++;
   }
 
   function remove(id) {
     fruits = fruits.filter((fruit) => fruit.id !== id);
   }
-
-  function turnAround() {
-    fruits = fruits.toReversed();
-  }
 </script>
 
 <DocsPage path="/docs/primitives" sections={sections}>
-    <h1>List and Show</h1>
-    <p class="lead">Two built-in components for what HTML has no tag for: something repeated, and something that is only there some of the time. You do not import them.</p>
+    <h1>Lists and Conditions</h1>
+    <p class="lead">For what HTML has no tag for: something repeated, and something that is only there some of the time. You do not import anything.</p>
 
     <section id="list">
       <h2>List</h2>
@@ -54,7 +50,7 @@
             </List>
           </ul>
           <button onClick={addFruit}>Add a fruit</button>
-          <button onClick={turnAround}>Turn around</button>
+          <button onClick={() => fruits.reverse()}>Turn around</button>
         </div>
       </div>
 
@@ -66,23 +62,19 @@
   const names = ['Mango', 'Papaya', 'Guava'];
   let nextId = 3;
 
-  const [fruits, setFruits] = createSignal([
+  let fruits = [
     { id: 1, name: 'Apple', price: 1.2 },
     { id: 2, name: 'Banana', price: 0.8 },
-  ]);
+  ];
 
   function addFruit() {
     const name = names[nextId % 3];
-    setFruits([...fruits(), { id: nextId, name, price: nextId / 2 }]);
+    fruits.push({ id: nextId, name, price: nextId / 2 });
     nextId++;
   }
 
   function remove(id) {
-    setFruits(fruits().filter((fruit) =&gt; fruit.id !== id));
-  }
-
-  function turnAround() {
-    setFruits(fruits().toReversed());
+    fruits = fruits.filter((fruit) =&gt; fruit.id !== id);
   }
 &lt;/script&gt;
 
@@ -95,14 +87,14 @@
   &lt;/List&gt;
 &lt;/ul&gt;
 &lt;button onClick={addFruit}&gt;Add a fruit&lt;/button&gt;
-&lt;button onClick={turnAround}&gt;Turn around&lt;/button&gt;</code></pre>
+&lt;button onClick={() =&gt; fruits.reverse()}&gt;Turn around&lt;/button&gt;</code></pre>
       </div>
 
-      <div class="warning-box">
-        <p class="box-title">Give the setter a new array</p>
+      <div class="info-box">
+        <p class="box-title">Change it as you like</p>
         <p>
-          <code>fruits().push(fruit)</code> changes the array, but the signal still holds the same one, so nothing on the page
-          changes. Write <code is:raw>setFruits([...fruits(), fruit])</code>.
+          <code>fruits.push(fruit)</code>, <code>fruits.sort(byName)</code> and <code>fruits[0].price = 2</code> all work, and so
+          does a new array.
         </p>
       </div>
 
@@ -152,76 +144,74 @@
           <span class="label">One of three</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  import Dashboard from '../components/Dashboard.pulse';
-  const [user, setUser] = createSignal(null);
-  const [blocked, setBlocked] = createSignal(false);
+  import Dashboard from '../components/Dashboard.soku';
+  let user = null;
+  let blocked = false;
 &lt;/script&gt;
 
-&lt;Dashboard if={user()} name={user().name} /&gt;
-&lt;p else if={blocked()}&gt;Please try again tomorrow.&lt;/p&gt;
-&lt;button else onClick={() =&gt; setUser({ name: 'Ana' })}&gt;Sign in&lt;/button&gt;</code></pre>
+&lt;Dashboard if={user} name={user.name} /&gt;
+&lt;p else if={blocked}&gt;Please try again tomorrow.&lt;/p&gt;
+&lt;button else onClick={() =&gt; user = { name: 'Ana' }}&gt;Sign in&lt;/button&gt;</code></pre>
       </div>
       <p>
         Only spaces and comments can be between the parts. For more than one element, put them in one, such as a
-        <code>&lt;div&gt;</code>, or use <code>&lt;Show&gt;</code>.
+        <code>&lt;div&gt;</code>.
       </p>
     </section>
 
-    <section id="show">
-      <h2>Show</h2>
-      <p><code>&lt;Show&gt;</code> renders its content while <code>when</code> is true.</p>
+    <section id="hidden">
+      <h2>While It Is Hidden</h2>
+      <p>
+        A hidden part keeps its state, and what a visitor typed in it. Open the answer, type something, and close and open it
+        again:
+      </p>
 
       <div class="demo-box">
         <div class="demo-label">Live Example</div>
         <div class="demo-content">
-          <button onClick={() => open = !open} aria-expanded={open}>{open ? 'Hide' : 'Show'} the answer</button>
-          <p if={open} class="answer">Forty-two. <input aria-label="Yours" placeholder="And yours?" /></p>{!open && 'Think first…'}
+          <button onClick={() => isOpen = !isOpen} aria-expanded={isOpen}>{isOpen ? 'Hide' : 'Show'} the answer</button>
+          <p if={isOpen} class="answer">Forty-two. <input aria-label="Yours" placeholder="And yours?" /></p>
+          <p else>Think first…</p>
         </div>
       </div>
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">Show</span>
+          <span class="label">An answer</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  const [open, setOpen] = createSignal(false);
+  let isOpen = false;
 &lt;/script&gt;
 
-&lt;button onClick={() =&gt; setOpen(!open())} aria-expanded={open()}&gt;
-  {open() ? 'Hide' : 'Show'} the answer
+&lt;button onClick={() =&gt; isOpen = !isOpen} aria-expanded={isOpen}&gt;
+  {isOpen ? 'Hide' : 'Show'} the answer
 &lt;/button&gt;
-&lt;Show when={open()} fallback="Think first…"&gt;
-  &lt;p&gt;Forty-two. &lt;input aria-label="Yours" placeholder="And yours?" /&gt;&lt;/p&gt;
-&lt;/Show&gt;</code></pre>
+&lt;p if={isOpen}&gt;
+  Forty-two. &lt;input aria-label="Yours" placeholder="And yours?" /&gt;
+&lt;/p&gt;
+&lt;p else&gt;Think first…&lt;/p&gt;</code></pre>
       </div>
-      <p>
-        <code>fallback</code> is the text that shows the rest of the time. You can leave it out. For HTML instead of text, use
-        <a href="#if"><code>if</code> and <code>else</code></a>.
-      </p>
 
-      <h3>While It Is Hidden</h3>
       <p>
-        This is the same for <code>if</code> and <code>&lt;Show&gt;</code>. Nothing in a hidden part runs, so the condition protects what is behind it. Here <code>user().name</code> is only read
-        while there is a user:
+        Nothing in a hidden part runs, so the condition protects what is behind it. Here <code>user.name</code> is only read while
+        there is a user:
       </p>
       <div class="code-block">
         <div class="code-header">
           <span class="label">Protected by its condition</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  const [user, setUser] = createSignal(null);
+  let user = null;
 &lt;/script&gt;
 
-&lt;Show when={user()} fallback="Signed out"&gt;
-  &lt;p&gt;{user().name}&lt;/p&gt;
-  &lt;button onClick={() =&gt; setUser(null)}&gt;Sign out&lt;/button&gt;
-&lt;/Show&gt;
-&lt;button onClick={() =&gt; setUser({ name: 'Ana' })}&gt;Sign in&lt;/button&gt;</code></pre>
+&lt;p if={user}&gt;
+  {user.name} &lt;button onClick={() =&gt; user = null}&gt;Sign out&lt;/button&gt;
+&lt;/p&gt;
+&lt;button else onClick={() =&gt; user = { name: 'Ana' }}&gt;Sign in&lt;/button&gt;</code></pre>
       </div>
       <p>
-        The part keeps its state and what a visitor typed in it: try it with the answer above. When it shows again, it catches up
-        with what changed in the meantime. A timer that a component in it started goes on while it is hidden, and stops when the
-        <code>&lt;Show&gt;</code> itself is removed.
+        When the part shows again, it catches up with what changed in the meantime. A timer that a component in it started goes on
+        while it is hidden.
       </p>
     </section>
 
@@ -232,16 +222,16 @@
           <tr><th>Attribute</th><th>What it takes</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>&lt;List each&gt;</code></td><td>An array or anything else you can loop over, or a signal that holds one</td></tr>
+          <tr><td><code>&lt;List each&gt;</code></td><td>An array, or anything else you can loop over</td></tr>
           <tr><td><code>&lt;List as&gt;</code></td><td>The name of the item in a row. Without it: <code>item</code></td></tr>
           <tr><td><code>&lt;List key&gt;</code></td><td>The name of a property (<code>"id"</code>), or an expression</td></tr>
           <tr><td><code>if</code>, <code>else if</code>, <code>else</code></td><td>On any element or component: one of them is on the page</td></tr>
-          <tr><td><code>&lt;Show when&gt;</code></td><td>A condition, or a signal</td></tr>
-          <tr><td><code>&lt;Show fallback&gt;</code></td><td>Text for when the condition is false</td></tr>
         </tbody>
       </table>
       <p>
-        If you import a component of your own that is called <code>List</code> or <code>Show</code>, the tag means yours.
+        If you import a component of your own that is called <code>List</code>, the tag means yours. Components from before v0.21 can
+        have <code>&lt;Show when&gt;</code> in them. It still works in v0.21, and <a href="/docs/reactivity#upgrade"><code>sokudo convert</code></a>
+        makes an <code>if</code> of it.
       </p>
     </section>
 </DocsPage>

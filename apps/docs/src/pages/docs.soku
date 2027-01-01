@@ -12,7 +12,7 @@
     <!-- Introduction -->
     <section id="introduction">
       <h1>Getting Started with Sokudo</h1>
-      <p class="lead">Sokudo is a web framework for Bun. You write components in <code>.pulse</code> files, and it builds them into HTML pages with only the JavaScript they need.</p>
+      <p class="lead">Sokudo is a web framework for Bun. You write components in <code>.soku</code> files, and it builds them into HTML pages with only the JavaScript they need.</p>
       
       <div class="info-box">
           <p class="box-title">Why Sokudo?</p>
@@ -39,38 +39,38 @@ bun run dev</code></pre></div>
 ├── public/              files to copy as they are
 ├── src/
 │   ├── components/
-│   │   └── Counter.pulse
+│   │   └── Counter.soku
 │   └── pages/
-│       ├── index.pulse    /
-│       └── counter.pulse  /counter
+│       ├── index.soku    /
+│       └── counter.soku  /counter
 ├── sokudo.config.ts     settings
 └── tsconfig.json</code></pre></div>
-      <p>Each file in <code>src/pages/</code> is a page: <code>about.pulse</code> is <code>/about</code>, and <code>blog/first.pulse</code> is <code>/blog/first</code>. More: <a href="/docs/routing">pages and routing</a>.</p>
+      <p>Each file in <code>src/pages/</code> is a page: <code>about.soku</code> is <code>/about</code>, and <code>blog/first.soku</code> is <code>/blog/first</code>. More: <a href="/docs/routing">pages and routing</a>.</p>
     </section>
 
     <section id="first-component">
       <h2>Your First Component</h2>
-      <p>A component is a script, HTML and CSS in one file. Save this as <code>src/components/Likes.pulse</code>:</p>
+      <p>A component is a script, HTML and CSS in one file. Save this as <code>src/components/Likes.soku</code>:</p>
       <div class="code-block"><pre><code is:raw>&lt;script&gt;
   const { start = 0 } = props;
-  const [likes, setLikes] = createSignal(start);
+  let likes = start;
 &lt;/script&gt;
 
-&lt;button onClick={() =&gt; setLikes(likes() + 1)}&gt;♥ {likes}&lt;/button&gt;
+&lt;button onClick={() =&gt; likes++}&gt;♥ {likes}&lt;/button&gt;
 
 &lt;style&gt;
   button { color: crimson; }
 &lt;/style&gt;</code></pre></div>
-      <p>Then use it in <code>src/pages/index.pulse</code>:</p>
+      <p>Then use it in <code>src/pages/index.soku</code>:</p>
       <div class="code-block"><pre><code is:raw>&lt;script&gt;
-  import Likes from '../components/Likes.pulse';
+  import Likes from '../components/Likes.soku';
 &lt;/script&gt;
 
 &lt;main&gt;
   &lt;h1&gt;Hello&lt;/h1&gt;
   &lt;Likes start={5} /&gt;
 &lt;/main&gt;</code></pre></div>
-      <p>In the script, <code>likes()</code> reads the signal and <code>setLikes</code> changes it. In the HTML, <code is:raw>{likes}</code> is enough. Next: <a href="/docs/reactivity">reactivity</a> and <a href="/docs/components">components</a>.</p>
+      <p><code>likes</code> is a variable. When a click changes it, the page shows the new number. Next: <a href="/docs/reactivity">state</a> and <a href="/docs/components">components</a>.</p>
     </section>
   
 </DocsPage>

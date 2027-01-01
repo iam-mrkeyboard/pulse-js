@@ -1,4 +1,4 @@
-/* Every page of the documentation. DocsPage.pulse imports it. */
+/* Every page of the documentation. DocsPage.soku imports it. */
 body { background: #f8fafc; font-family: system-ui, sans-serif; margin: 0; }
 .docs-page { display: flex; min-height: 100vh; }
 

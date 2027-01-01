@@ -5,7 +5,7 @@
 ## Overview
 
 ```text
-  src/pages/*.pulse, src/components/*.pulse
+  src/pages/*.soku, src/components/*.soku
         │
         ▼
  ┌──────────────────────── packages/sokudo (Bun) ─────────────────────────┐
@@ -42,10 +42,10 @@
 | --- | --- | --- |
 | `packages/sokudo` | `sokudo` | Compiler, runtime, SSR, dev server, build and CLI. Subpath exports: `sokudo`, `sokudo/runtime`, `sokudo/runtime/dom`, `sokudo/runtime/list`, `sokudo/runtime/show`, `sokudo/runtime/when`, `sokudo/runtime/hydration`, `sokudo/compiler`, `sokudo/cli`. |
 | `packages/create-sokudo` | `create-sokudo` | `bun create sokudo` scaffolder, one template (`templates/basic`) |
-| `packages/vscode-extension` | (Marketplace) | Language server and grammar for `.pulse`. Own lockfile and version; not a workspace ([0008](../decisions/0008-monorepo-layout.md)). |
+| `packages/vscode-extension` | (Marketplace) | Language server and grammar for `.pulse`, and not yet for `.soku`. Own lockfile and version; not a workspace ([0008](../decisions/0008-monorepo-layout.md)). |
 | `apps/docs` | private | The documentation website, built with Sokudo. Its pages are the main integration test. |
 | `examples/counter` | private | The smallest app: one static page, one interactive page |
-| `benchmarks/js-framework-benchmark` | — | Keyed entry for krausest/js-framework-benchmark: a normal `.pulse` component |
+| `benchmarks/js-framework-benchmark` | — | Keyed entry for krausest/js-framework-benchmark: a normal `.soku` component |
 | `benchmarks/micro` | private | Headless-Chrome micro benchmarks |
 
 Inside `packages/sokudo/src`:
@@ -74,7 +74,7 @@ The output format is specified in the [compiler–runtime contract](compiler-run
 
 `SokudoBundler.build()` in `bundler/index.ts`, in order:
 
-1. Glob `**/*.pulse` and build the dependency graph. Mark each page static or interactive ([0007](../decisions/0007-zero-js-static-pages-page-level-hydration.md)).
+1. Find all `.soku` files, and the older `.pulse` ones, and build the dependency graph. Mark each page static or interactive ([0007](../decisions/0007-zero-js-static-pages-page-level-hydration.md)).
 2. Write one entry per interactive page (`import Page …; hydrate(Page, document.getElementById('app'))`) and bundle all of them in one `Bun.build` call with `sokudoPlugin`, splitting on, into `assets/page-<route>-<hash>.js` and `chunk-<hash>.js`.
 3. Render every page with `renderPageStrict` (`server/ssr.ts`): bundle the page for Bun, register happy-dom globals, render into `#app`, serialize ([0005](../decisions/0005-ssr-at-build-time-with-happy-dom.md)).
 4. Write `assets/page-<route>-<hash>.css` per page: component CSS, generated classes ([0010](../decisions/0010-strict-style-csp.md)).

@@ -2,8 +2,8 @@
 export const pages = [
   { path: '/docs', name: 'Getting Started' },
   { path: '/docs/components', name: 'Components' },
-  { path: '/docs/reactivity', name: 'Reactivity' },
-  { path: '/docs/primitives', name: 'List and Show' },
+  { path: '/docs/reactivity', name: 'State' },
+  { path: '/docs/primitives', name: 'Lists and Conditions' },
   { path: '/docs/forms', name: 'Forms' },
   { path: '/docs/styling', name: 'Styling' },
   { path: '/docs/routing', name: 'Pages and Routing' },

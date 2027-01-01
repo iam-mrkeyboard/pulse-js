@@ -13,15 +13,8 @@
     const text = newTodo.trim();
     if (!text) return;
     
-    const id = Date.now();
-    todos = [...todos, { id, text, done: false }];
+    todos.push({ id: Date.now(), text, done: false });
     newTodo = '';
-  }
-  
-  function toggleTodo(id) {
-    todos = todos.map(t => 
-      t.id === id ? { ...t, done: !t.done } : t
-    );
   }
   
   function deleteTodo(id) {
@@ -68,7 +61,7 @@
             <input 
               type="checkbox" 
               checked={todo.done}
-              onChange={() => toggleTodo(todo.id)}
+              onChange={() => todo.done = !todo.done}
               aria-label={`Done: ${todo.text}`}
             />
             <span class="todo-text">{todo.text}</span>
@@ -82,33 +75,25 @@
   <div class="code-section">
     <h2>Code</h2>
     <pre><code is:raw>&lt;script&gt;
-  const [todos, setTodos] = createSignal([
+  let todos = [
     { id: 1, text: 'Learn Sokudo', done: false }
-  ]);
-  const [newTodo, setNewTodo] = createSignal('');
+  ];
+  let newTodo = '';
   
   function addTodo(e) {
     e.preventDefault();
     const text = newTodo.trim();
     if (!text) return;
     
-    setTodos([...todos, { id: Date.now(), text, done: false }]);
-    setNewTodo('');
-  }
-  
-  function toggleTodo(id) {
-    setTodos(todos.map(t =&gt; 
-      t.id === id ? { ...t, done: !t.done } : t
-    ));
+    todos.push({ id: Date.now(), text, done: false });
+    newTodo = '';
   }
   
   function deleteTodo(id) {
-    setTodos(todos.filter(t =&gt; t.id !== id));
+    todos = todos.filter(t =&gt; t.id !== id);
   }
   
-  const remaining = createMemo(() =&gt; 
-    todos.filter(t =&gt; !t.done).length
-  );
+  const remaining = todos.filter(t =&gt; !t.done).length;
 &lt;/script&gt;
 
 &lt;form onSubmit={addTodo}&gt;
@@ -127,7 +112,7 @@
     &lt;input 
       type="checkbox" 
       checked={todo.done}
-      onChange={() =&gt; toggleTodo(todo.id)}
+      onChange={() =&gt; todo.done = !todo.done}
       aria-label={`Done: ${todo.text}`}
     /&gt;
     &lt;span&gt;{todo.text}&lt;/span&gt;
@@ -148,11 +133,11 @@
       </div>
       <div class="feature">
         <h3>bind:value</h3>
-        <p>Keeps the field and the signal the same</p>
+        <p>Keeps the field and the variable the same</p>
       </div>
       <div class="feature">
-        <h3>createMemo</h3>
-        <p>Counts what is left to do again when the todos change</p>
+        <h3>const</h3>
+        <p>Counts what is left, and follows the todos</p>
       </div>
     </div>
   </div>

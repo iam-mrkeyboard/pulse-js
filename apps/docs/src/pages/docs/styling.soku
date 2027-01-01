@@ -36,7 +36,7 @@
         <div class="code-header">
           <span class="label">Scoped CSS Example</span>
         </div>
-        <pre><code is:raw>&lt;!-- ComponentA.pulse --&gt;
+        <pre><code is:raw>&lt;!-- ComponentA.soku --&gt;
 &lt;button class="btn"&gt;Click Me&lt;/button&gt;
 
 &lt;style&gt;
@@ -46,7 +46,7 @@
   }
 &lt;/style&gt;
 
-&lt;!-- ComponentB.pulse --&gt;
+&lt;!-- ComponentB.soku --&gt;
 &lt;button class="btn"&gt;Different Button&lt;/button&gt;
 
 &lt;style&gt;
@@ -70,10 +70,10 @@
         on one of its elements. Then your rules for that class apply there.
       </p>
       <div class="code-block">
-        <pre><code is:raw>&lt;!-- Card.pulse --&gt;
+        <pre><code is:raw>&lt;!-- Card.soku --&gt;
 &lt;div class={`card ${props.class ?? ''}`}&gt;&lt;slot /&gt;&lt;/div&gt;
 
-&lt;!-- index.pulse --&gt;
+&lt;!-- index.soku --&gt;
 &lt;Card class="wide"&gt;Hello&lt;/Card&gt;
 
 &lt;style&gt;
@@ -176,27 +176,27 @@
           <span class="label">Dynamic Classes</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
-  const [isActive, setIsActive] = createSignal(false);
-  const [size, setSize] = createSignal('medium');
+  let isActive = false;
+  let size = 'medium';
 &lt;/script&gt;
 
 &lt;!-- Ternary for conditional class --&gt;
-&lt;button class={isActive() ? 'btn active' : 'btn'}&gt;
+&lt;button class={isActive ? 'btn active' : 'btn'}&gt;
   Toggle Me
 &lt;/button&gt;
 
 &lt;!-- A fixed class, and an object with a condition for each name --&gt;
-&lt;button class="btn" class={{ active: isActive(), idle: !isActive() }}&gt;
+&lt;button class="btn" class={{ active: isActive, idle: !isActive }}&gt;
   Toggle Me
 &lt;/button&gt;
 
 &lt;!-- An array joins names, and leaves out empty ones --&gt;
-&lt;button class={['btn', isActive() && 'active']}&gt;
+&lt;button class={['btn', isActive &amp;&amp; 'active']}&gt;
   Toggle Me
 &lt;/button&gt;
 
 &lt;!-- Template literal for dynamic class --&gt;
-&lt;button class={`btn btn-${size()}`}&gt;
+&lt;button class={`btn btn-${size}`}&gt;
   Sized Button
 &lt;/button&gt;
 
@@ -217,20 +217,20 @@
       </p>
       <div class="code-block">
         <pre><code is:raw>&lt;script&gt;
-  const [width, setWidth] = createSignal(50);
-  const [color, setColor] = createSignal('#6b46c1');
+  let width = 50;
+  let color = '#6b46c1';
 &lt;/script&gt;
 
 &lt;!-- An object --&gt;
 &lt;div
   class="progress-bar"
-  style={{ width: `${width()}%`, backgroundColor: color(), '--gap': '4px' }}
+  style={{ width: `${width}%`, backgroundColor: color, '--gap': '4px' }}
 &gt;&lt;/div&gt;
 
 &lt;!-- Text --&gt;
 &lt;div
   class="progress-bar"
-  style={`width: ${width()}%; background: ${color()}`}
+  style={`width: ${width}%; background: ${color}`}
 &gt;&lt;/div&gt;
 
 &lt;input 

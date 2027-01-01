@@ -6,8 +6,8 @@
   const benefits = [
     { id: 1, title: '⚡ No Virtual DOM', content: 'Sokudo compiles a component to code that updates only what changed.' },
     { id: 2, title: '🍔 Bun Native', content: 'Bun installs, builds, serves and tests. There is no other tool to set up.' },
-    { id: 3, title: '🎯 Fine-Grained', content: 'A signal updates only the places that show it. A component function runs once.' },
-    { id: 4, title: '🧩 Built-in Components', content: '<Show> and <List> are there in every component, without an import.' }
+    { id: 3, title: '🎯 Fine-Grained', content: 'A change updates only the places that show it. A component function runs once.' },
+    { id: 4, title: '🧩 Nothing to Import', content: 'State is a variable, if is an attribute, and <List> is there in every component.' }
   ];
   
   function toggle(id) {
@@ -22,7 +22,7 @@
     <div class="header-section">
       <span class="icon">👁️</span>
       <div>
-        <h1>Show</h1>
+        <h1>if</h1>
         <p>Click a line to open it. Only the open one is on the page.</p>
       </div>
     </div>

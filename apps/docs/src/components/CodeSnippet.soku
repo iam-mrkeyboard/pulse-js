@@ -1,16 +1,15 @@
 <script>
   const code = 
     '<script>\n' +
-    '  const [count, setCount] = createSignal(0);\n' +
-    '  \n' +
-    '  const doubled = createMemo(() => count * 2);\n' +
+    '  let count = 0;\n' +
+    '  const doubled = count * 2;\n' +
     '<\/script>\n' +
     '\n' +
     '<div class="counter">\n' +
     '  <h2>Count: {count}</h2>\n' +
     '  <p>Doubled: {doubled}</p>\n' +
     '  \n' +
-    '  <button onClick={() => setCount(c => c + 1)}>\n' +
+    '  <button onClick={() => count++}>\n' +
     '    Increment\n' +
     '  </button>\n' +
     '</div>\n' +
@@ -34,7 +33,7 @@
     <span class="dot red"></span>
     <span class="dot yellow"></span>
     <span class="dot green"></span>
-    <span class="filename">Counter.pulse</span>
+    <span class="filename">Counter.soku</span>
   </div>
   <pre><code>{code}</code></pre>
 </div>

@@ -19,7 +19,7 @@
     <span class="icon">🔢</span>
     <div>
       <h1>Interactive Counter</h1>
-      <p class="desc">Signals, memos and effects in one small component</p>
+      <p class="desc">State, values that follow it, and an effect in one small component</p>
     </div>
   </div>
 
@@ -52,20 +52,20 @@
   <div class="code-section">
     <h2>Code</h2>
     <pre><code is:raw>&lt;script&gt;
-  const [count, setCount] = createSignal(0);
+  let count = 0;
   
   // Made from count, so they change with it
-  const doubled = createMemo(() => count * 2);
-  const tripled = createMemo(() => count * 3);
+  const doubled = count * 2;
+  const tripled = count * 3;
   
   // Runs now, and each time count changes
-  createEffect(() => {
+  createEffect(() =&gt; {
     console.log('Count changed to:', count);
   });
   
-  function increment() { setCount(c => c + 1); }
-  function decrement() { setCount(c => c - 1); }
-  function reset() { setCount(0); }
+  function increment() { count++; }
+  function decrement() { count--; }
+  function reset() { count = 0; }
 &lt;/script&gt;
 
 &lt;div class="counter"&gt;
@@ -88,12 +88,12 @@
     <h2>Features Used</h2>
     <div class="feature-list">
       <div class="feature">
-        <h3>createSignal</h3>
-        <p>Holds a value that can change</p>
+        <h3>let</h3>
+        <p>State: a value that can change</p>
       </div>
       <div class="feature">
-        <h3>createMemo</h3>
-        <p>A value made from other values</p>
+        <h3>const</h3>
+        <p>A value made from state, which follows it</p>
       </div>
       <div class="feature">
         <h3>createEffect</h3>

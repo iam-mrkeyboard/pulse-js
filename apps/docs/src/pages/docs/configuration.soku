@@ -89,6 +89,6 @@ export default createDefaultConfig({
   }
 }</code></pre>
       </div>
-      <p>Then <code>import Card from '@/components/Card.pulse'</code> works in every file.</p>
+      <p>Then <code>import Card from '@/components/Card.soku'</code> works in every file.</p>
     </section>
 </DocsPage>
