@@ -86,7 +86,7 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 
 Six older problems that the test of v0.21 found, and one that the random tests found, all fixed ([review](reviews/0.21.1.md)): [#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252), [#253](https://github.com/iam-mrkeyboard/pulse-js/issues/253), [#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254), [#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255), [#256](https://github.com/iam-mrkeyboard/pulse-js/issues/256), [#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257). Seven more came in after v0.21 was out, and are fixed too: [#273](https://github.com/iam-mrkeyboard/pulse-js/issues/273), [#274](https://github.com/iam-mrkeyboard/pulse-js/issues/274), [#275](https://github.com/iam-mrkeyboard/pulse-js/issues/275), [#277](https://github.com/iam-mrkeyboard/pulse-js/issues/277), [#278](https://github.com/iam-mrkeyboard/pulse-js/issues/278), [#279](https://github.com/iam-mrkeyboard/pulse-js/issues/279), [#280](https://github.com/iam-mrkeyboard/pulse-js/issues/280).
 
-### v0.22 App features (13)
+### v0.22 App features (12)
 
 - [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) No head management: page <title>/<meta> can't be set; <head> in a page lands inside <body>
 - [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) Routing: dynamic routes, 404 page, _-prefixed non-page files, base path, layouts
@@ -98,7 +98,6 @@ Six older problems that the test of v0.21 found, and one that the random tests f
 - [#165](https://github.com/iam-mrkeyboard/pulse-js/issues/165) Named slots: `<slot name>` is written out as a literal element and named content lands in the default slot, with no error
 - [#188](https://github.com/iam-mrkeyboard/pulse-js/issues/188) Large builds still run out of memory in 0.20.3: Bun crashes after about 4,300 pages (#151 is only fixed for dev)
 - [#192](https://github.com/iam-mrkeyboard/pulse-js/issues/192) Silent component mistakes: a lowercase import renders as an unknown element, and onClick on a component tag is dropped
-- [#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201) [enhancement] `<List>` silently ignores index="i" attribute (and nested lists shadow built-in index)
 - [#258](https://github.com/iam-mrkeyboard/pulse-js/issues/258) A way to get hold of an element of a component
 - [#259](https://github.com/iam-mrkeyboard/pulse-js/issues/259) A way to show HTML from Markdown or a CMS
 

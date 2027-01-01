@@ -54,6 +54,9 @@ function meant(name: string, value: Value, isElement: boolean): string | undefin
   return known && as(known)(short, written, [] as any);
 }
 
+/** What Sokudo's own tags take. An `if` and an `else` are not there anymore. */
+const TAKES = { List: ['each', 'as', 'index', 'key'], Show: ['when', 'fallback'] };
+
 /** The component that `tag` was meant to be: one with another capital, or with a letter wrong. */
 const closest = (tag: string, components: string[]) => components.find((name) => name.toLowerCase() === tag.toLowerCase()) ?? components.find((name) => isTypo(tag, name));
 
@@ -89,6 +92,15 @@ export function templateMistakes(root: ParsedNode, source: string, components: s
       found.push(new SourceError(`there is no component ${tag} here, so the page has an empty <${tag.toLowerCase()}>. ${advice}`, at));
     }
     if (isList && attributes?.get('each') === undefined) found.push(new SourceError('<List> shows nothing without each. Write <List each={items} as="item">', at));
+    if (builtIn) {
+      const own = isList ? 'List' : 'Show', takes = TAKES[own];
+      for (const name of node.places?.keys() ?? []) {
+        if (!attributes!.has(name) || takes.includes(name)) continue;
+        const near = takes.find((other) => isTypo(name, other));
+        const advice = near ? `Did you mean ${near}?` : /^(class|id|style|on[A-Z]\w*)$/.test(name) ? 'Put it on the element in it' : `It takes ${takes.slice(0, -1).join(', ')} and ${takes.at(-1)}`;
+        found.push(new SourceError(`${name} on <${own}> does nothing. ${advice}`, node.places!.get(name)![0]));
+      }
+    }
     // A custom element can have any attribute.
     if (!attributes || others || builtIn || tag.includes('-')) continue;
     for (const [name, value] of attributes) {

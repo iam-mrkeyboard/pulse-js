@@ -31,7 +31,8 @@ function filesUnder(dir: string, ext: RegExp): string[] {
 }
 
 describe('compileHandler', () => {
-  const code = (src: string, rows: string[] = []) => compileHandler(src, rows).code;
+  const named = (...rows: string[]) => rows.map((as) => ({ as, index: 'index' }));
+  const code = (src: string, rows: string[] = []) => compileHandler(src, named(...rows)).code;
 
   test('top-level handlers', () => {
     expect(code('increment')).toBe('() => (increment)');
@@ -41,11 +42,11 @@ describe('compileHandler', () => {
   });
 
   test('row handlers get item/index and enclosing rows', () => {
-    expect(compileHandler('() => remove(row.id)', ['row']))
+    expect(compileHandler('() => remove(row.id)', named('row')))
       .toEqual({ code: '(e, row) => (() => remove(row.id))', usesRow: true, usesOuterRows: false });
-    expect(compileHandler('() => pick(group, tag)', ['group', 'tag']))
-      .toEqual({ code: '(e, tag, index, $p) => { const group = $p[0]; return (() => pick(group, tag)); }', usesRow: true, usesOuterRows: true });
-    expect(compileHandler('reset', ['row'])).toEqual({ code: '() => (reset)', usesRow: false, usesOuterRows: false });
+    expect(compileHandler('() => pick(group, tag)', named('group', 'tag')))
+      .toEqual({ code: '(e, tag, index, $p) => { const group = $p[0].item; return (() => pick(group, tag)); }', usesRow: true, usesOuterRows: true });
+    expect(compileHandler('reset', named('row'))).toEqual({ code: '() => (reset)', usesRow: false, usesOuterRows: false });
     expect(code('() => move(index + 1)', ['row'])).toBe('(e, row, index) => (() => move(index + 1))');
     // A row used only through a spread counts, a property with its name does not.
     expect(code('() => save({ ...row, done: true })', ['row'])).toBe('(e, row) => (() => save({ ...row, done: true }))');
@@ -53,9 +54,12 @@ describe('compileHandler', () => {
     // `row` aliases the row item in handlers (as before), whatever `as` is.
     expect(code('pick(row)', ['todo'])).toBe('(e, todo) => { const row = todo; return (pick(row)); }');
     // An enclosing row really named `row` wins over the alias.
-    expect(code('pick(row, tag)', ['row', 'tag'])).toBe('(e, tag, index, $p) => { const row = $p[0]; return (pick(row, tag)); }');
+    expect(code('pick(row, tag)', ['row', 'tag'])).toBe('(e, tag, index, $p) => { const row = $p[0].item; return (pick(row, tag)); }');
     // Inner as-name shadows an outer one with the same name.
     expect(code('pick(item.x)', ['item', 'item'])).toBe('(e, item) => (pick(item.x))');
+    // So does an inner index. One with another name leaves the outer one (#201).
+    expect(code('pick(index)', ['a', 'b'])).toBe('(e, b, index) => (pick(index))');
+    expect(compileHandler('pick(index, i)', [{ as: 'a', index: 'index' }, { as: 'b', index: 'i' }]).code).toBe('(e, b, i, $p) => { const index = $p[0].index; return (pick(index, i)); }');
   });
 
   test('invalid expressions fail the build instead of the page', async () => {
@@ -88,7 +92,7 @@ describe('compileHandler', () => {
     expect(markup).toHaveLength(4);
     expect(markup.join('')).not.toMatch(/=>|todo|remove|pick/);
     expect(r.ops[0]).toMatchObject({ key: 'todo.id' }); // key="id" shorthand
-    expect(r.handlers).toContain('(e, tag, index, $p) => { const todo = $p[0]; return (() => pick(todo, tag)); }');
+    expect(r.handlers).toContain('(e, tag, index, $p) => { const todo = $p[0].item; return (() => pick(todo, tag)); }');
   });
 });
 

@@ -92,7 +92,7 @@ export interface Row extends Computation {
   end: Node | null;
   /** For event handlers: those of the component, and the rows around this one. */
   handlers: object | null;
-  outer: { item: any }[] | null;
+  outer: { item: any; index: number }[] | null;
 }
 
 /** The computation that reads subscribe to. */
