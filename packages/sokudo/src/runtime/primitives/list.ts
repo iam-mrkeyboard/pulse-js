@@ -1,5 +1,5 @@
 import { changes, createEffect, createRow, createScope, disposeRow, logError, onCleanup, updateRow, type Row } from '../core.js';
-import { moveRange, rangeEnd } from '../ranges.js';
+import { moveRange, range, rangeEnd } from '../ranges.js';
 
 export type ListProps = {
   /** The items: an array, or anything else that can be iterated. */
@@ -29,13 +29,7 @@ const isPlainKey = (key: any) => typeof key === 'string' || typeof key === 'numb
 
 export function List(props: ListProps) {
   const { key: keyOf, children } = props;
-  let { start, end } = props;
-  const compiled = !!start, onServer = (globalThis as any).__SOKUDO_SSR__;
-  let result = end?.parentNode as Node;
-  if (!start || !end) {
-    result = document.createDocumentFragment();
-    (result as DocumentFragment).append((start = document.createComment('[')), (end = document.createComment(']')));
-  }
+  const compiled = !!props.start, onServer = (globalThis as any).__SOKUDO_SSR__, [start, end, result] = range(props);
 
   let rows: Row[] = [];
   let hydrating = true;
@@ -46,7 +40,7 @@ export function List(props: ListProps) {
   createScope()(() => onCleanup(() => rows.forEach(disposeRow)));
 
   createEffect(() => {
-    const parent = end!.parentNode;
+    const parent = end.parentNode;
     if (!parent) return;
 
     let items: any[] = [];
@@ -73,7 +67,7 @@ export function List(props: ListProps) {
     if (hydrating) {
       hydrating = false;
       const nodes: Node[] = [];
-      for (let n = start!.nextSibling; n && n !== end; n = rangeEnd(n).nextSibling) nodes.push(n);
+      for (let n = start.nextSibling; n && n !== end; n = rangeEnd(n).nextSibling) nodes.push(n);
       if (nodes.length) rows = hydrate(nodes, parent, items.length, keyOf && keys, mount);
     }
 
@@ -107,20 +101,20 @@ export function List(props: ListProps) {
     /** Add rows for items `from` to `to` before `ref`. */
     const fill = (from: number, to: number, ref: Node) => {
       if (from > to) return;
-      if (to - from >= MANY && start!.nextSibling === end) freshLayout(parent, start!, end!);
+      if (to - from >= MANY && start.nextSibling === end) freshLayout(parent, start, end);
       for (let i = from; i <= to; i++) put((next[i] = mount(i)), parent, ref);
     };
     const clear = () => {
       rows.forEach(disposeRow);
       // Much faster than one by one, when the rows are all there is.
-      if (start!.previousSibling || end!.nextSibling) rows.forEach(remove);
-      else parent.replaceChildren(start!, end!);
+      if (start.previousSibling || end.nextSibling) rows.forEach(remove);
+      else parent.replaceChildren(start, end);
     };
 
     // Most updates leave the start and the end of the list as they are, or exchange two rows.
     let first = 0, lastOld = rows.length - 1, last = items.length - 1;
     /** What follows the rows that are left. */
-    let after = end!;
+    let after = end;
     while (first <= lastOld && first <= last) {
       const head = rows[first], tail = rows[lastOld];
       if (head.key === keys[first]) keep(head, first++);
@@ -198,7 +192,7 @@ export function List(props: ListProps) {
     rows = next;
   });
 
-  return result as DocumentFragment;
+  return result;
 }
 
 /** From here a list is long enough for `freshLayout`. */
@@ -224,7 +218,7 @@ const put = ({ node, end }: Row, parent: Node, ref: Node | null) => {
 
 const remove = ({ node, end }: Row) => {
   if (end) moveRange(node, end);
-  else node.parentNode?.removeChild(node);
+  else (node as ChildNode).remove();
 };
 
 /**

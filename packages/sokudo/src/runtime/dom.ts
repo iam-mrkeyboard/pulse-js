@@ -107,15 +107,14 @@ export function slot(start: Node, end: Node, children: any, server?: unknown) {
   if (children && !server) (end as ChildNode).before(...[].concat(children));
 }
 
-/** Attributes where true and false are words. In all others they mean present and absent. */
-const WORDS = /^(aria-|data-|(contenteditable|draggable|spellcheck|writingsuggestions|focusable|preserveAlpha|autoReverse|externalResourcesRequired)$)/i;
-
 /** Set an attribute. `null`, `undefined` and `false` remove it. */
 export function setAttr(el: Element, name: string, value: any) {
-  if (typeof value === 'boolean' && !WORDS.test(name)) value = value ? '' : null;
-  if (value == null) el.removeAttribute(name);
-  else el.setAttribute(name, String(value));
+  if (value == null || value === false) el.removeAttribute(name);
+  else el.setAttribute(name, value === true ? '' : value);
 }
+
+/** The same for an attribute such as `aria-expanded`, where true and false are words. */
+export const setWord = (el: Element, name: string, value: any) => setAttr(el, name, value == null ? value : String(value));
 
 /**
  * Set an element's style, from text or from an object such as `{ color: 'red', '--gap': gap }`.
@@ -193,21 +192,29 @@ export function setSelect(el: any, name: string, value: any, server?: Node | nul
   el.$ask = () => setField(el, name, value);
 }
 
+/** A form says that it is reset before it does it, and says nothing to its fields. */
+const onReset = (event: any) => setTimeout(() => { if (!event.defaultPrevented) for (const el of event.target.elements) el.$reset?.(); });
+
 /** `bind:value` and `bind:checked`: the field and a signal follow each other. */
 export function bindField(el: any, name: 'value' | 'checked', get: () => any, set: (value: any) => void, server?: Node | null) {
   const read = () => {
     if (name === 'checked' || !/^(number|range)$/.test(el.type)) return el.options?.[el.selectedIndex]?.$number ?? el[name];
-    return Number.isNaN(el.valueAsNumber) ? null : el.valueAsNumber;
+    return isNaN(el.valueAsNumber) ? null : el.valueAsNumber;
   };
+  const take = () => set(read()), first = untrack(get);
   // Changed while the page's code was still loading.
-  if (server && el[name] !== initial(el, name)) set(read());
-  el.addEventListener(name === 'value' ? 'input' : 'change', () => set(read()));
+  if (server && el[name] !== initial(el, name)) take();
+  el.addEventListener(name === 'value' ? 'input' : 'change', take);
   const write = () => {
     const value = get();
     // Half-typed numbers ("-") read as null. Writing that back would clear the field.
     if (read() !== value) setField(el, name, value);
   };
   createEffect(write);
+  // A field that is made in the browser has no value of its own to go back to.
+  el.$reset = () => { set(first); write(); };
+  // Once for all, as it is the same function.
+  document.addEventListener('reset', onReset, true);
   // Options that come later can be the ones the signal asks for.
   if (el.options) withOptions(el, () => untrack(write));
 }

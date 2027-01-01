@@ -173,11 +173,13 @@ What the first part reads is followed, also in a function that only a handler ca
 | `bind(fn, text?)` | An effect in a row or branch. An error is logged and blanks `text`, and the rest keeps working. |
 | `fail(error, text?)` | Logs an error in a shared run, blanks `text`, and returns the error as the last value, so the next one is written |
 | `row.fn`, `follow(row)` | A row's own bindings, and what nested code calls to run again when the row gets another item or index |
-| `setAttr(el, name, value)` | Writes an attribute. `null`, `undefined` and `false` remove it, `true` sets it empty, except where true and false are words (`aria-*`, `data-*`, `draggable`, …). `style` goes through `style.cssText`. |
+| `setAttr(el, name, value)` | Writes an attribute. `null`, `undefined` and `false` remove it, and `true` sets it empty. `style` goes through `style.cssText`. |
+| `setWord(el, name, value)` | The same for an attribute where true and false are words (`aria-*`, `data-*`, `draggable`, …). The compiler knows which those are. |
 | `safeUrl(value)` | Around the value of `href`, `src`, `action`, `formaction` and `data`. A `javascript:` URL becomes `about:blank#blocked`. |
 | `setField(el, name, value, server?)` | Writes `value`, `checked`, `selected` or `muted` as a property. When hydrating, it leaves a field the server already filled in, because the visitor can have changed it. |
+| `setSelect(el, name, value, server?)` | The `value={…}` of a `<select>`. It writes it again when its options are different, until the visitor chooses one. |
 | `setOption(el, name, value)` | The `value={…}` of an `<option>`: the attribute, and the number it came from, which `bindField` reads. |
-| `bindField(el, name, get, set, server?)` | `bind:value` and `bind:checked`. It listens on the field itself, so the signal is up to date when `on*` handlers run. |
+| `bindField(el, name, get, set, server?)` | `bind:value` and `bind:checked`. It listens on the field itself, so the signal is up to date when `on*` handlers run. After a reset of the form, both are what the signal was at first. |
 | `component(node, C, props, server?, row?)` | Each prop is a getter, so the child follows what is in it. A function is a plain value, because a getter would give another one at each look. In a List it follows its row when it is called. Renders `C` in place of `node`, or hydrates what starts at `node`. If that fails, it stops what the component started and renders it again. If that fails too, the nodes in the page stay. Returns its first node, and sets `row.end` if it is a range. |
 | `slot(start, end, children, server?)` | Puts the children a component received, a block or nodes, between two comments |
 | `List({ start, end, … })`, `Show({ start, end, … })` | The rows or the content are between these two comments. `children` (and `fallback`) receive the server's node when there is one. A List row also receives its `row`. `index: true` says that a row shows its index. |
