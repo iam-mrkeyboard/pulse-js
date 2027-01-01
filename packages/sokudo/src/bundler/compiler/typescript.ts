@@ -81,7 +81,9 @@ export interface PlainCode {
  * `isUsed` says whether the template uses it.
  */
 export function withoutTypes(code: string, { isExpression = false, isUsed = (_name: string): boolean => false } = {}): PlainCode {
-  const ast = isExpression ? (TypeScriptParser as any).parseExpressionAt(code, 0, OPTIONS) : (TypeScriptParser as any).parse(code, OPTIONS);
+  // `onClick={return save()}` is the body of a function.
+  const ast = !isExpression ? (TypeScriptParser as any).parse(code, OPTIONS) : /^\s*return\b/.test(code) ? (TypeScriptParser as any).parse(code, { ...OPTIONS, allowReturnOutsideFunction: true })
+    : (TypeScriptParser as any).parseExpressionAt(code, 0, OPTIONS);
   const out = code.split(''), values = new Set<string>(), typeNames = new Set<string>(), imports: any[] = [], exported: any[] = [];
 
   const clear = (start: number, end: number) => { for (let i = start; i < end; i++) if (out[i] !== '\n' && out[i] !== '\r') out[i] = ' '; };

@@ -114,7 +114,7 @@ describe('in a component', () => {
 <p title={(picked as Item | null)?.name}>{first!}{title}{items.length satisfies number}{items.length! / 2}{pick as unknown ? (first) : x => x}</p>
 <input bind:value={query!} />
 <List each={items as Item[]} as="item" by={(item: Item) => item.id}><b class={{ on: picked! === item }}>{item.name!}</b></List>
-<button onClick={(event: MouseEvent) => pick(items[event.detail]!)}>+</button>`);
+<button onClick={(event: MouseEvent) => pick(items[event.detail]!)}>+</button><a onClick={return pick(items[0] as Item);}>1</a>`);
     const plain = await compile(`<script>
   const { title = 'none', onPick } = props;
   let items = [], picked = null, query;
@@ -124,7 +124,7 @@ describe('in a component', () => {
 <p title={(picked)?.name}>{first}{title}{items.length}{items.length / 2}{pick ? (first) : x => x}</p>
 <input bind:value={query} />
 <List each={items} as="item" by={(item) => item.id}><b class={{ on: picked === item }}>{item.name}</b></List>
-<button onClick={(event) => pick(items[event.detail])}>+</button>`);
+<button onClick={(event) => pick(items[event.detail])}>+</button><a onClick={return pick(items[0]);}>1</a>`);
     expect(plain).toContain('_$touch(');
     expect(same(typed)).toBe(same(plain));
   });
