@@ -16,10 +16,10 @@ import { splitSections, stripRawContent } from '../bundler/compiler/sections';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
 import { isComponentFile, twinProblem, withoutEnding } from '../bundler/component-files';
 import { SourceError, findLine, shownPath } from '../bundler/compiler/errors';
-import { findState, type PlainState } from './plain-state';
+import { findState, type PlainState, type TemplateExpression, type TemplateUse } from './plain-state';
 import { canRunLater } from './later';
 import { resolveFile } from './packages';
-import { OLD, TARGETS, isImported, isShared, runtimeApi, type Bindings } from './scope';
+import { OLD, TARGETS, declaredIn, isImported, isShared, runtimeApi, type Bindings } from './scope';
 import { sharedModule, sharedNames, usedOutside, type SharedFile } from './shared-state';
 import { isRuntime } from './sokudo-plugin';
 import type { ComponentAST } from '../bundler/types/ast';
@@ -146,15 +146,33 @@ ${server ? `export default ${server.component(name)};\n` : ''}`;
         if (!script.usesSignals && !canRunLater(program, script, findState(program, script.references, script.bindings, script.declarations, [], [], true), [], named)) return false;
       }
     }
+    const found = this.read(filePath, content);
+    if (!found) return false;
+    const { program, script, expressions } = found;
+    return script.usesSignals || canRunLater(program, script, findState(program, script.references, script.bindings, script.declarations, found.uses, expressions, true), expressions);
+  }
+
+  /** The names in a script that follow state or props, for `sokudo convert`. */
+  public namesThatFollow(filePath: string, content: string): Set<string> {
+    const found = this.read(filePath, content);
+    if (!found) return new Set();
+    const { program, script, expressions } = found, uses = [...found.uses, ...[...script.bindings.keys()].map((name) => ({ name, seen: true, write: false }))];
+    const { follows } = findState(program, script.references, script.bindings, script.declarations, uses, expressions, true);
+    return new Set([...follows.keys()].flatMap(({ id }) => declaredIn(id).map(({ name }) => name)));
+  }
+
+  /** What `findState` needs to know about a file. */
+  private read(filePath: string, content: string): { program: any; script: CompiledScript; uses: TemplateUse[]; expressions: TemplateExpression[] } | undefined {
     const ast = this.unifiedParser.parse(content, filePath);
-    if (ast.script.type !== 'valid') return false;
+    if (ast.script.type !== 'valid') return;
     const { code, ast: program } = ast.script, files: OtherFiles = { shares: sharedNames(ast), from: (statement) => this.sharedBy(statement, filePath) };
     const script = compileScript(code, program, undefined, files), { bindings, components, usesSignals } = script;
-    if (usesSignals) return true;
-    const { uses, expressions } = files.shares ? { uses: usedOutside(files.shares), expressions: [] } : this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
+    if (usesSignals) return { program, script, uses: [], expressions: [] };
+    if (files.shares) return { program, script, uses: usedOutside(files.shares), expressions: [] };
+    const { uses, expressions } = this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
       bindings, tag: '', components, usesSignals, scope: '', declarations: (css) => css, namesAreProps: false,
     });
-    return canRunLater(program, script, findState(program, script.references, bindings, script.declarations, uses, expressions, true), expressions);
+    return { program, script, uses, expressions };
   }
 
   /** The module of a file with only a <script> that shares state. */

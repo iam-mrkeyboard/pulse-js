@@ -21,7 +21,7 @@ async function main() {
   await run(command, config, options);
 }
 
-async function run(command: string, config: SokudoConfig, { port }: Options): Promise<void> {
+async function run(command: string, config: SokudoConfig, { port, ...options }: Options): Promise<void> {
   // Each command loads only the code it needs. Only a port the user asked for has to be that one.
   const exactPort = port !== undefined;
   switch (command) {
@@ -30,6 +30,7 @@ async function run(command: string, config: SokudoConfig, { port }: Options): Pr
     case 'preview': return (await import('./preview')).previewCommand(config, exactPort);
     case 'analyze': return (await import('./analyze')).analyzeCommand(config);
     case 'check': return (await import('./check')).checkCommand(config);
+    case 'convert': return (await import('./convert')).convertCommand(config, options);
     case 'clean': return cleanCommand(config);
   }
 }
@@ -67,6 +68,7 @@ ${row('build', 'Build the site')}
 ${row('preview', 'Serve the built site')}
 ${row('analyze', 'Show the sizes of the built site')}
 ${row('check', 'Find type errors, also in templates')}
+${row('convert', 'Write components from before v0.21 in the new syntax')}
 ${row('clean', 'Delete the built site')}
 ${row('help', 'Show this help')}
 
@@ -76,6 +78,8 @@ ${row('-p, --port <number>', 'Port for dev and preview (default: 3000, or the ne
 ${row('--host [address]', 'Open dev and preview to your network, or listen on one address')}
 ${row('-m, --minify', 'Minify the build (default)')}
 ${row('--no-minify', 'Do not minify the build')}
+${row('--dry-run', 'With convert: only show what would change')}
+${row('--force', 'With convert: also when git cannot bring the files back')}
 ${row('-d, --debug', 'Show stack traces, and what each component contains')}
 ${row('-h, --help', 'Show this help')}
 ${row('-v, --version', 'Show the version')}

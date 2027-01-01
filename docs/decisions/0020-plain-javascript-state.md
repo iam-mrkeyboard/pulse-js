@@ -1,6 +1,6 @@
 # 0020 State is plain JavaScript, and signals are hidden
 
-**Status** Accepted (owner, 2026-12-28), for v0.21, built: `if` and `else`, `let` and `const`, changes inside objects, `when`, shared state files, TypeScript in the build, and `sokudo check`. Still to come: the command that converts components. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
+**Status** Accepted (owner, 2026-12-28), for v0.21, built: `if` and `else`, `let` and `const`, changes inside objects, `when`, shared state files, TypeScript in the build, `sokudo check`, and `sokudo convert` for components from before. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
 
 ## Context
 
@@ -174,10 +174,19 @@ The compiler writes down the path that an effect reads, and the runtime compares
 
 ## Consequence
 
-- Every component changes. A script converted the docs site, the examples and the template, and can ship as a command.
+- Every component changes. `sokudo convert` does it, see [Converting](#converting).
 - It is a breaking change, so it needs a minor release with a migration note ([0013](0013-versioning-before-1-0.md)). Old components keep working on the same runtime, so both can work for one release.
 - It comes before #68 in v0.21. Ten bugs moved from there to v0.20.3 to make room.
 - `<List>` and `bind:` stay as they are. `<Show>` keeps working for one release.
+
+## Converting
+
+`sokudo convert` writes old components in this syntax: `setCount((c) => c + 1)` becomes `count++`, `createMemo(() => count() * 2)` becomes `count * 2`, `isSelected(row.id)` becomes `row.id === selected`, and `<Show when={open()}><p>` becomes `<p if={open}>`. Comments, spaces and everything else stay as they were.
+
+- **The page shows the same.** So `const first = count();`, which was read once, becomes a `let`. To test this, random components are built before and after, and 9 random clicks on both must show the same.
+- **A script is converted whole, or not at all.** With one signal left, a component works as before v0.21, all of it. What is in the way is listed with its line: a signal made in a function, `createMemo` with its old value, another way to compare, a parameter with the name of the state, and a memo of signals in a `.js` file.
+- **Three things are different, and the command says where.** With signals the page changed in the middle of a function. Now it does when the event ends, so `open = true; field.focus()` finds the page as it was before, and an effect that sets state does that later. And other code that gets `setItems` cannot give it a function any more.
+- **Signals in `.js` files stay.** A converted component can read them. A `const` made with one follows it, where it kept its first value.
 
 ## TypeScript
 

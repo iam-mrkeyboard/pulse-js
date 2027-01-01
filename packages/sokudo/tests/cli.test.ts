@@ -44,7 +44,8 @@ test('a mistake on the command line gets one line that says what to do', () => {
   expect(problem('dev -p --debug')).toBe('-p needs a value.');
   expect(problem('build --minify=no')).toBe('--minify takes no value.');
   for (const port of ['abc', '3000x', '-1', '70000', '1.5']) expect(problem(`dev --port=${port}`)).toBe(`"${port}" is not a port. A port is a number from 0 to 65535.`);
-  expect(problem('biuld')).toBe('There is no command biuld. Did you mean build? The commands are dev, build, preview, analyze, check, clean, help.');
+  expect(problem('biuld')).toBe('There is no command biuld. Did you mean build? The commands are dev, build, preview, analyze, check, convert, clean, help.');
+  expect(problem('build --force')).toBe('--force is only for sokudo convert.');
   expect(problem('build src')).toBe('sokudo build does not take "src".');
 });
 
@@ -53,6 +54,7 @@ test('options', () => {
   expect(readArgs(['dev', '-p', '8080', '--host'])).toEqual({ command: 'dev', options: { port: 8080, host: '0.0.0.0' } });
   expect(readArgs(['dev', '--host', '--debug'])).toEqual({ command: 'dev', options: { host: '0.0.0.0', debug: true } });
   expect(readArgs(['dev', '--host', '192.168.1.5'])).toEqual({ command: 'dev', options: { host: '192.168.1.5' } });
+  expect(readArgs(['convert', '--dry-run'])).toEqual({ command: 'convert', options: { dryRun: true } });
   expect(readArgs(['build', '-m'])).toEqual({ command: 'build', options: { minify: true } });
   expect(readArgs(['build', '--no-minify', '-c', 'a.ts'])).toEqual({ command: 'build', options: { minify: false, config: 'a.ts' } });
 });
