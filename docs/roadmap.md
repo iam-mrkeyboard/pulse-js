@@ -74,17 +74,11 @@ Three bugs that stopped npm packages, CSS files and `tsconfig.json` aliases from
 
 Twenty issues, all fixed ([review](reviews/0.20.4.md)): [#46](https://github.com/iam-mrkeyboard/pulse-js/issues/46), [#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70), [#119](https://github.com/iam-mrkeyboard/pulse-js/issues/119), [#134](https://github.com/iam-mrkeyboard/pulse-js/issues/134), [#149](https://github.com/iam-mrkeyboard/pulse-js/issues/149), [#156](https://github.com/iam-mrkeyboard/pulse-js/issues/156), [#159](https://github.com/iam-mrkeyboard/pulse-js/issues/159), [#160](https://github.com/iam-mrkeyboard/pulse-js/issues/160), [#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189), [#190](https://github.com/iam-mrkeyboard/pulse-js/issues/190), [#193](https://github.com/iam-mrkeyboard/pulse-js/issues/193), [#194](https://github.com/iam-mrkeyboard/pulse-js/issues/194), [#195](https://github.com/iam-mrkeyboard/pulse-js/issues/195), [#196](https://github.com/iam-mrkeyboard/pulse-js/issues/196), [#197](https://github.com/iam-mrkeyboard/pulse-js/issues/197), [#198](https://github.com/iam-mrkeyboard/pulse-js/issues/198), [#199](https://github.com/iam-mrkeyboard/pulse-js/issues/199), [#200](https://github.com/iam-mrkeyboard/pulse-js/issues/200), [#202](https://github.com/iam-mrkeyboard/pulse-js/issues/202), [#203](https://github.com/iam-mrkeyboard/pulse-js/issues/203).
 
-### v0.21 Developer experience (7)
+### v0.21 Developer experience (1)
 
-Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it. `if` and `else` (#73), `let` and `const` as state, changes inside objects, `when` and shared state files (#191) are built, the build accepts TypeScript in components, and `sokudo check` finds type errors in them (#68). `sokudo convert` writes older components in the new syntax, with the name `.soku` ([0021](decisions/0021-soku-file-extension.md)), and ours are converted. `.pulse` files give a warning, and new apps are in TypeScript, with a `check` script. Before the release, half an hour goes only into looking for problems and weaknesses, and what it finds is fixed or listed first.
+Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it. `if` and `else` (#73), `let` and `const` as state, changes inside objects, `when` and shared state files (#191) are built, the build accepts TypeScript in components, and `sokudo check` finds type errors in them (#68). `sokudo convert` writes older components in the new syntax, with the name `.soku` ([0021](decisions/0021-soku-file-extension.md)), and ours are converted. `.pulse` files give a warning, and new apps are in TypeScript, with a `check` script. More tooling (#28), keeping state when a file is saved (#78) and accessibility warnings (#90) moved to 1.0 on 2027-01-01. Before the release, half an hour goes only into looking for problems and weaknesses, and what it finds is fixed or listed first.
 
-- [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
-- [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) TypeScript in .pulse <script> (annotations, lang="ts") fails the build
-- [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) "HMR" is a full page reload for every .pulse edit (even style-only); hot-update client path is dead code
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
-- [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
-- [#185](https://github.com/iam-mrkeyboard/pulse-js/issues/185) Build: a component imported through an index.ts (re-export) gets no script, so its buttons do nothing
-- [#191](https://github.com/iam-mrkeyboard/pulse-js/issues/191) bind:value refuses a signal imported from another module (shared state such as the language)
 
 ### v0.22 App features (13)
 
@@ -102,12 +96,15 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 - [#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201) [enhancement] `<List>` silently ignores index="i" attribute (and nested lists shadow built-in index)
 - [#204](https://github.com/iam-mrkeyboard/pulse-js/issues/204) A `<List>` that is removed while it builds a row leaves that row's effects running
 
-### 1.0 (4)
+### 1.0 (7)
 
 - [#20](https://github.com/iam-mrkeyboard/pulse-js/issues/20) Restructure packages/sokudo: split runtime / compiler / server / build / cli; move compiler out of src/server
 - [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25) Write a .pulse single-file component spec (syntax, expression rules, compiler↔runtime contract) with conformance tests
 - [#26](https://github.com/iam-mrkeyboard/pulse-js/issues/26) Project docs: ARCHITECTURE.md, versioning/release policy, browser support matrix, RFC process, governance, 1.0 criteria
 - [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) "Islands architecture" claim: a page with one interactive component ships & hydrates the entire page (static markup duplicated in JS)
+- [#28](https://github.com/iam-mrkeyboard/pulse-js/issues/28) Tooling: lint/format, real-browser e2e (Playwright), coverage, CI matrix, release automation, vscode-extension in CI
+- [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) "HMR" is a full page reload for every .pulse edit (even style-only); hot-update client path is dead code
+- [#90](https://github.com/iam-mrkeyboard/pulse-js/issues/90) Accessibility: docs/examples have unlabeled inputs, nameless icon buttons, broken heading order; no compile-time a11y warnings
 
 ### VS Code extension (6)
 

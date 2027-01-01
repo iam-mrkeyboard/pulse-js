@@ -1,5 +1,5 @@
 // ============================================================================
-// FILE: src/bundler/analyzer/dependency-analyzer.ts - FULLY FIXED
+// FILE: src/bundler/dependency-analyzer.ts
 // ============================================================================
 
 import { ComponentCompiler } from '../server/component-compiler';
@@ -19,6 +19,7 @@ import type {
 import { PropsAnalyzer } from './compiler/props-analyzer';
 import { splitSections, stripRawContent } from './compiler/sections';
 import { isComponentFile, twinOf, withoutEnding } from './component-files';
+import { ComponentsInCode } from './components-in-code';
 import { findLine } from './compiler/errors';
 import { resolveFile } from '../server/packages';
 
@@ -73,6 +74,7 @@ export class DependencyAnalyzer {
   private processing = new Set<string>();
   private propsAnalyzer: PropsAnalyzer; // ADD THIS
   private compiler: ComponentCompiler;
+  private code: ComponentsInCode;
 
   constructor(private config: SokudoConfig) {
     this.graph = {
@@ -83,6 +85,7 @@ export class DependencyAnalyzer {
     };
     this.propsAnalyzer = new PropsAnalyzer(); // ADD THIS
     this.compiler = new ComponentCompiler(config);
+    this.code = new ComponentsInCode(path.resolve(config.root));
   }
 
   async analyze(entryPoint: string): Promise<DependencyGraph> {
@@ -119,9 +122,9 @@ export class DependencyAnalyzer {
       this.visited.add(absPath);
 
       for (const imp of node.imports) {
-        const depPath = this.componentFile(absPath, imp);
-        if (depPath) {
-          const depNode = await this.analyzeFile(depPath);
+        const component = this.componentFile(absPath, imp);
+        for (const depPath of component ? [component] : this.behind(absPath, imp)) {
+          await this.analyzeFile(depPath);
 
           if (!this.graph.edges.has(absPath)) {
             this.graph.edges.set(absPath, new Set());
@@ -397,6 +400,13 @@ export class DependencyAnalyzer {
     if (file && existsSync(file)) return file;
     const name = path.relative(root, from), at = findLine(from, source), twin = file && twinOf(file);
     throw Object.assign(new Error(`there is no ${source}${twin ? `, but there is ${path.basename(twin)}` : ''}${at ? ` (${name}:${at.line}:${at.column})` : ''}`), { file: name });
+  }
+
+  /** The components that an import of code gives: `import { Counter } from '../components'`. */
+  private behind(from: string, { source, specifiers }: ImportDeclaration): Set<string> {
+    const found = new Set<string>();
+    for (const { imported } of specifiers) this.code.find(from, { source, name: imported }, found);
+    return found;
   }
 
   private generateId(filePath: string): string {
