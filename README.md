@@ -87,10 +87,10 @@ Open `http://localhost:3000`, and edit `src/pages/index.soku`.
 
 | | Time |
 | --- | ---: |
-| Astro 7.5.5, a script written by hand | 1.02× |
-| **Sokudo 0.20.4** | **1.07×** |
-| Solid 2.0.6 | 1.12× |
-| Svelte 5.63.1 | 1.20× |
+| Astro 7.5.8, a script written by hand | 1.02× |
+| **Sokudo 0.21.0** | **1.06×** |
+| Solid 2.0.6 | 1.11× |
+| Svelte 5.64.0 | 1.22× |
 
 **Size.** Minified and compressed with gzip.
 
@@ -100,7 +100,7 @@ Open `http://localhost:3000`, and edit `src/pages/index.soku`.
 | A page with a counter | 2.9 KB |
 | The whole runtime, every feature | 7.5 KB |
 
-<sub>Our own measurements, not the official leaderboard: 30 December 2026, Intel i5-5300U, Linux, Chrome 159, Bun 1.5.0, all frameworks in the same run. Astro has no components of its own that run in the browser, so its entry is plain JavaScript. <a href="docs/research/benchmarks.md">Every test and the method</a>.</sub>
+<sub>Our own measurements, not the official leaderboard: 2 January 2027, Intel i5-5300U, Linux, Chrome 159, Bun 1.5.0, all frameworks in the same run. Astro has no components of its own that run in the browser, so its entry is plain JavaScript. <a href="docs/research/benchmarks.md">Every test and the method</a>.</sub>
 
 ## Status
 

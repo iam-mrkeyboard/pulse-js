@@ -137,6 +137,14 @@ bunx sokudo convert</code></pre>
       give a warning. The release after it reads only <code>.soku</code>. The command above changes the names too.
     </p>
 
+    <h2>How fast is it?</h2>
+    <p>
+      In js-framework-benchmark, v0.21 takes 1.06 times as long as plain JavaScript, and v0.20.4 takes 1.08 times in the
+      same run. Solid 2.0.6 takes 1.11 times as long, and Svelte 5.64.0 takes 1.22 times. A list of 1,000 rows needs 15%
+      less memory than before. These are our own measurements, with
+      <a href="https://github.com/iam-mrkeyboard/pulse-js/blob/master/docs/research/benchmarks.md">every test and the method</a>.
+    </p>
+
     <h2>How much JavaScript?</h2>
     <p>
       A page with a counter loads 2.9 KB (gzip), as before, and a page that only shows something still loads none. All

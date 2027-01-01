@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.21.0] - 2027-01-02
+
+State is a plain variable. You write `count++`, and the page shows it. Components can be written in TypeScript, and their files end in `.soku`. **An app for v0.20 keeps working.** `bunx sokudo convert` writes it in the new syntax. What can work differently without that is under *Changed*.
+
 ### Added
 
 - **State is a plain `let`, and a `const` made from it follows.** Write `let count = 0`, `const double = count * 2` and `onClick={() => count++}`. No `createSignal`, `createMemo` or setters. `[a, b] = [b, a]`, `count += 2`, functions that read state and `bind:value={name}` all work, and the script does what the same plain JavaScript does. One event is one change: `a = 1; b = 2` updates the page once. Selecting another row with `class={row.id === selected ? 'on' : ''}` only looks at the two rows that differ, so it needs no `createSelector` ([0020](docs/decisions/0020-plain-javascript-state.md)). A component that calls `createSignal`, `createMemo` or `createSelector` works exactly as before.
@@ -659,7 +663,8 @@ Reconstructed from blog post *Sokudo v0.6 Initial*.
 Only **v0.16.0** is expected to receive a Git tag when this release is cut.
 Older versions (**v0.6.0–v0.15.0**) were never tagged on this repository; compare links for them are omitted.
 
-[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.4...HEAD
+[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.4...v0.21.0
 [0.20.4]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.2...v0.20.3
 [0.20.2]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.1...v0.20.2

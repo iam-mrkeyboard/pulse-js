@@ -51,31 +51,31 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RX-FR-40 | One event is one change. The page follows when the event's handlers have run. After other code (a timer, an `await`, the listener of `bind:`) it follows in a microtask, so before the browser paints. | Met (unreleased) |
-| RX-FR-41 | A `const` that follows state is up to date whenever it is read, also in the middle of a handler. | Met (unreleased) |
-| RX-FR-42 | An effect runs again when something that it read is different: `state.room.id`, and not when another part of `state` changes. Two values are compared as in RX-FR-47. `x += y` and `x++` do not make an effect or a `const` follow `x`. `list.push(x)` and other calls whose value nobody uses do not make them follow `list`, and neither does a function that gives back what `push`, `unshift`, `add`, `set`, `delete` or `clear` gives. | Met (unreleased) |
-| RX-FR-43 | The server's HTML has every change that the script made while the page was rendered. | Met (unreleased) |
-| RX-FR-44 | After a change inside an object, everything that reads an object is looked at, because it is not known who reads that one. Only what differs is written to the page. Ten changes in one event cost one look. | Met (unreleased) |
-| RX-FR-53 | The page shows what code of another file did later, when a component started that: a promise that a call gives, also in a `const`, and a function that `.then(…)`, a timer, an observer or `forEach` gets. Not when that file started it, and not for a listener that is a function of that file. A page where only such a thing happens gets its JavaScript too. | Met (unreleased) |
-| RX-FR-54 | What the page only compares with a `let` runs again when that gives another answer. After another row is selected, only the one before and the one now do: `row.id === selected`, `index !== current` and `tab === 'home'`, with the state on either side. | Met (unreleased) |
-| RX-FR-45 | An effect does not run again for what it changes itself, also after an `await`, in `.then(…)` and in functions of the component that it calls there. It does when something else changes that: another effect, a handler, a timer or a message. Two that change each other's values forever stop with an error, and the page keeps working. | Met (unreleased) |
+| RX-FR-40 | One event is one change. The page follows when the event's handlers have run. After other code (a timer, an `await`, the listener of `bind:`) it follows in a microtask, so before the browser paints. | Met (v0.21) |
+| RX-FR-41 | A `const` that follows state is up to date whenever it is read, also in the middle of a handler. | Met (v0.21) |
+| RX-FR-42 | An effect runs again when something that it read is different: `state.room.id`, and not when another part of `state` changes. Two values are compared as in RX-FR-47. `x += y` and `x++` do not make an effect or a `const` follow `x`. `list.push(x)` and other calls whose value nobody uses do not make them follow `list`, and neither does a function that gives back what `push`, `unshift`, `add`, `set`, `delete` or `clear` gives. | Met (v0.21) |
+| RX-FR-43 | The server's HTML has every change that the script made while the page was rendered. | Met (v0.21) |
+| RX-FR-44 | After a change inside an object, everything that reads an object is looked at, because it is not known who reads that one. Only what differs is written to the page. Ten changes in one event cost one look. | Met (v0.21) |
+| RX-FR-53 | The page shows what code of another file did later, when a component started that: a promise that a call gives, also in a `const`, and a function that `.then(…)`, a timer, an observer or `forEach` gets. Not when that file started it, and not for a listener that is a function of that file. A page where only such a thing happens gets its JavaScript too. | Met (v0.21) |
+| RX-FR-54 | What the page only compares with a `let` runs again when that gives another answer. After another row is selected, only the one before and the one now do: `row.id === selected`, `index !== current` and `tab === 'home'`, with the state on either side. | Met (v0.21) |
+| RX-FR-45 | An effect does not run again for what it changes itself, also after an `await`, in `.then(…)` and in functions of the component that it calls there. It does when something else changes that: another effect, a handler, a timer or a message. Two that change each other's values forever stop with an error, and the page keeps working. | Met (v0.21) |
 
 ### Doing something after a change
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RX-FR-46 | `when(value, run)` calls `run` when `value` differs from what it was after the last run, and not at the start or on the server. A change that is undone in the same event does not count. | Met (unreleased) |
-| RX-FR-47 | Two arrays, objects, Maps, Sets or Dates are the same when they have the same in them, and the same object in the same places. Objects of a class, elements and functions are only the same as themselves, and what is in an object of a class counts too, except its private `#names`. | Met (unreleased) |
-| RX-FR-48 | The page shows the value that `run` gets, with what other effects made of it. Several run in the order they were made. When one changes what a later one watches, the later one runs after the page shows that too. | Met (unreleased) |
-| RX-FR-49 | What `run` reads is not followed. What it changes in the value does not run it again, also after an `await` (RX-FR-45). Two that change each other's value forever stop with an error. | Met (unreleased) |
-| RX-FR-50 | `signal` is an `AbortSignal`. It stops, and what `onCleanup` got in `run` is called, before the next run and when the component goes. An error or a failed promise is reported and stops nothing else, and nothing is reported for work whose signal stopped. | Met (unreleased) |
+| RX-FR-46 | `when(value, run)` calls `run` when `value` differs from what it was after the last run, and not at the start or on the server. A change that is undone in the same event does not count. | Met (v0.21) |
+| RX-FR-47 | Two arrays, objects, Maps, Sets or Dates are the same when they have the same in them, and the same object in the same places. Objects of a class, elements and functions are only the same as themselves, and what is in an object of a class counts too, except its private `#names`. | Met (v0.21) |
+| RX-FR-48 | The page shows the value that `run` gets, with what other effects made of it. Several run in the order they were made. When one changes what a later one watches, the later one runs after the page shows that too. | Met (v0.21) |
+| RX-FR-49 | What `run` reads is not followed. What it changes in the value does not run it again, also after an `await` (RX-FR-45). Two that change each other's value forever stop with an error. | Met (v0.21) |
+| RX-FR-50 | `signal` is an `AbortSignal`. It stops, and what `onCleanup` got in `run` is called, before the next run and when the component goes. An error or a failed promise is reported and stops nothing else, and nothing is reported for work whose signal stopped. | Met (v0.21) |
 
 ### Shared state
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RX-FR-51 | State of a file that shares it lives as long as the page in the browser. It has no owner, so its effects and each `when` in it run until then. | Met (unreleased) |
-| RX-FR-52 | On the server every page starts with new state, so no page and no visitor sees what another one changed. The script runs there as a component does: timers do not fire, requests get no answer, and `when` does not run. | Met (unreleased) |
+| RX-FR-51 | State of a file that shares it lives as long as the page in the browser. It has no owner, so its effects and each `when` in it run until then. | Met (v0.21) |
+| RX-FR-52 | On the server every page starts with new state, so no page and no visitor sees what another one changed. The script runs there as a component does: timers do not fire, requests get no answer, and `when` does not run. | Met (v0.21) |
 
 ### Ownership and cleanup
 
@@ -87,7 +87,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | RX-FR-23 | A disposed effect never runs again, even if it was already queued. | Met |
 | RX-FR-25 | A cleanup that throws is reported and does not stop the others. | Met (v0.19) |
 | RX-FR-26 | Nothing in a `<Show>` branch runs while it is hidden, so its condition protects what is in it: `<Show when={user()}>{user().name}</Show>`. State and what a visitor typed stay. When it shows again, each effect whose values changed runs once. Timers and listeners that a component started itself go on. | Met (v0.20.4), [#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189). Tests: `tests/hidden-content.test.ts`, with 300 random pages |
-| RX-FR-55 | What an `if={…}` hides ends: its effects stop, and what they returned and what `onCleanup` got is called while its elements are still on the page. When it shows again it is made again, with new state. Nothing in it runs in between, so the condition protects what is in it: `<p if={user}>{user.name}</p>`. A condition that is true before and after a change does nothing. | Met (unreleased), [0022](../decisions/0022-if-ends-what-it-hides.md), [#154](https://github.com/iam-mrkeyboard/pulse-js/issues/154). Tests: `tests/conditions.test.ts`, and `tests/hidden-content.test.ts` with 300 random pages |
+| RX-FR-55 | What an `if={…}` hides ends: its effects stop, and what they returned and what `onCleanup` got is called while its elements are still on the page. When it shows again it is made again, with new state. Nothing in it runs in between, so the condition protects what is in it: `<p if={user}>{user.name}</p>`. A condition that is true before and after a change does nothing. | Met (v0.21), [0022](../decisions/0022-if-ends-what-it-hides.md), [#154](https://github.com/iam-mrkeyboard/pulse-js/issues/154). Tests: `tests/conditions.test.ts`, and `tests/hidden-content.test.ts` with 300 random pages |
 | RX-FR-24 | After a `createSelector` reader is gone, or asks about another key, its old key costs nothing. | Met |
 
 ### Async (1.0)

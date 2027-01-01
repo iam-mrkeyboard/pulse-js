@@ -4,19 +4,19 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2026-12-30.** v0.20 is on npm: `bun create sokudo my-app`. Components work inside tables and lists, their CSS stays inside, and the runtime is a third smaller than in v0.19 ([review](reviews/0.20.0.md)). Four releases with fixes followed. Since v0.20.3 npm packages, CSS files and aliases can be imported everywhere, and since v0.20.4 also images and other files, mistakes are named with their file and line, and the docs site describes the current version ([review](reviews/0.20.4.md)). It is a little ahead of Solid 2 in js-framework-benchmark ([progress](#progress)).
+**2027-01-02.** v0.21 is ready: state is a plain `let`, changes inside objects update the page, and components can be written in TypeScript, in files that end in `.soku` ([review](reviews/0.21.0.md)). `sokudo convert` moves an app to the new syntax, and `sokudo check` finds type errors in the script and in the HTML. In js-framework-benchmark it is ahead of Solid 2 ([progress](#progress)).
 
 - **What works today:**
-  - `.pulse` components with signals, List and Show
-  - server rendering at build time with adopt-and-bind hydration
-  - zero JS for static pages
-  - strict CSP in production
-  - per-page stylesheets
-  - a dev server with live reload
+  - `.soku` components with plain state, shared state, `if` and List, in JavaScript or TypeScript
+  - server rendering at build time, and zero JavaScript for static pages
+  - npm packages, CSS, images and other files, and aliases
+  - strict CSP in production, and a stylesheet per page
+  - a dev server that reloads, with errors that name the file and line
 - **What blocks real use:**
-  - no TypeScript in `.pulse` files ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68))
-  - no dynamic routes or layouts ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44))
-- **Next:** v0.21, Developer experience: state as plain variables ([0020](decisions/0020-plain-javascript-state.md)), and then TypeScript and `sokudo check` ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)).
+  - no pages with a parameter in their address ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)), and no titles and meta tags per page ([#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41))
+  - no way to load data while the site is built ([#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71))
+  - one interactive component makes its whole page load as JavaScript ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77))
+- **Next:** v0.21.1 with fixes, and then v0.22, App features.
 
 ## Milestones
 
@@ -43,8 +43,9 @@ Where we come from and where we are going, on the same benchmark. Every release 
 | **v0.20** (2026-12-23) | **1.05×**, v0.19 in the same run 1.07× | 1.08× (2.0.6) | 5,580 B | 2,913 B | **A normal `.pulse` component** |
 | **v0.20.3** (2026-12-29) | **1.06×**, v0.20.2 in the same run 1.06× | 1.10× (2.0.6) | 5,629 B | 2,913 B | **A normal `.pulse` component** |
 | **v0.20.4** (2026-12-30) | **1.07×**, v0.20.3 in the same run 1.06× | 1.12× (2.0.6) | 5,928 B | 2,934 B | **A normal `.pulse` component** |
-| v0.21 and v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.pulse` component |
-| **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.pulse` component |
+| **v0.21** (2027-01-02) | **1.06×**, v0.20.4 in the same run 1.08× | 1.11× (2.0.6) | 7,517 B | 2,895 B | **A normal `.soku` component** |
+| v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.soku` component |
+| **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.soku` component |
 
 v0.20.1 and v0.20.2 have no row: the code of the benchmark is the same as in v0.20. It is the same in v0.20.3 too, so the step from 1.05× to 1.06× is chance. The step from 1.06× to 1.07× in v0.20.4 is smaller than the difference between two identical copies in that run, and a longer test of only the two versions found no test more than 1.1% apart.
 
@@ -149,11 +150,11 @@ If the review fails, fix the failures and repeat the failed parts.
 
 | Budget | 1.0 target | Now | Measured |
 | --- | --- | --- | --- |
-| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.07× vanilla (Solid 2.0.6: 1.12× in the same run) | 2026-12-30 |
-| All runtime modules, min + gzip | ≤ 6 KB | 5,928 B (14,242 B minified). v0.20.3: 5,629 B | 2026-12-30 |
-| JS on a static page | 0 bytes | 0 bytes (25 of 34 docs pages) | 2026-12-30 |
-| JS on `examples/counter`'s counter page | Tracked, no target | 6,961 B (2,934 B gzip) | 2026-12-30 |
-| Docs site build time, 34 pages | Tracked, no target | 2.0 s | 2026-12-30 |
+| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.06× vanilla (Solid 2.0.6: 1.11× in the same run) | 2027-01-02 |
+| All runtime modules, min + gzip | ≤ 6 KB | 7,517 B (18,420 B minified). v0.20.4: 5,928 B. The limit for v0.21 is 7,600 B | 2027-01-02 |
+| JS on a static page | 0 bytes | 0 bytes (27 of 36 docs pages) | 2027-01-02 |
+| JS on `examples/counter`'s counter page | Tracked, no target | 6,808 B (2,895 B gzip) | 2027-01-02 |
+| Docs site build time, 36 pages | Tracked, no target | 1.5 s (1.4 to 1.6 in 4 runs) | 2027-01-02 |
 
 How each number is measured is in [benchmarks](research/benchmarks.md).
 
