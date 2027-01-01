@@ -31,6 +31,13 @@ const docs = [...new Bun.Glob('apps/docs/src/**/*.soku').scanSync(repo)].sort();
 
 test('the tests below have files to look at', () => expect(docs.length).toBeGreaterThan(30));
 
+test('a new app and the examples do not say .pulse', () => {
+  const files = ['packages/create-sokudo/templates', 'examples'].flatMap((folder) => [...new Bun.Glob(`${folder}/**/*`).scanSync({ cwd: repo, dot: true })])
+    .filter((file) => !/\/(?:node_modules|dist|\.sokudo)\//.test(file));
+  expect(files.length).toBeGreaterThan(10);
+  for (const file of files) expect({ file, old: read(file).match(/.*\.pulse\b.*/g) }).toEqual({ file, old: null });
+});
+
 test('docs footer GitHub link points to the project repo', () => {
   const footer = read('apps/docs/src/components/Footer.soku');
   expect(footer).toContain('href="https://github.com/iam-mrkeyboard/pulse-js"');

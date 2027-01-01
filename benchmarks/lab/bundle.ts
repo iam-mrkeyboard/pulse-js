@@ -1,4 +1,4 @@
-// Shared bundling for the lab folders: compiles .pulse with the real compiler, plus Solid and Svelte.
+// Shared bundling for the lab folders: compiles components with the real compiler, plus Solid and Svelte.
 import { compile } from 'svelte/compiler'; import babel from '@babel/core';
 const L=import.meta.dir, SOKUDO=Bun.fileURLToPath(new URL('../../packages/sokudo/src/',import.meta.url));
 /** The compiler in `src`, a copy of packages/sokudo/src (default: this checkout), as a production build uses it. */
@@ -13,7 +13,7 @@ export async function bundle(entry: string, o: { target?: 'browser'|'bun', forma
   const c = await compiler(source);
   const r = await Bun.build({ entrypoints:[entry], target:o.target||'browser', minify:!o.ssr, format:o.format||'iife', conditions:o.ssr?['node','production']:['browser','production'], define:{'process.env.NODE_ENV':'"production"'}, plugins:[{name:'lab',setup(b){
     b.onResolve({filter:/^sokudo\/runtime/},a=>({path:RT+(a.path.endsWith('/dom')?'dom.ts':a.path.endsWith('/list')?'primitives/list.ts':a.path.endsWith('/show')?'primitives/show.ts':a.path.endsWith('/hydration')?'hydration.ts':'core.ts')}));
-    b.onLoad({filter:/\.pulse$/},async a=>({contents:await c.compile(a.path,await Bun.file(a.path).text()),loader:'js'}));
+    b.onLoad({filter:/\.(?:soku|pulse)$/},async a=>({contents:await c.compile(a.path,await Bun.file(a.path).text()),loader:'js'}));
     b.onLoad({filter:/\.svelte$/},async a=>({contents:compile(await Bun.file(a.path).text(),{generate:o.ssr?'server':'client',dev:false,filename:a.path}).js.code,loader:'js'}));
     b.onLoad({filter:/\.jsx$/},async a=>({contents:(await babel.transformAsync(await Bun.file(a.path).text(),{presets:[['babel-preset-solid',{generate:o.ssr?'ssr':'dom',hydratable:!!o.hydratable}]],filename:a.path,configFile:false}))!.code!,loader:'js'}));
   }}]});
