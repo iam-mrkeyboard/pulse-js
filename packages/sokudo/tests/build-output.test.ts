@@ -1,9 +1,10 @@
 /**
  * Regressions: stale hashed outputs are removed on rebuild (other files are kept).
  */
-import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
+import { describe, test, expect, beforeAll, afterAll, spyOn } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ComponentCompiler } from '../src/server/component-compiler';
 import { buildFixture, writeFiles, type Fixture } from './helpers/fixture';
 
 const page = (n: number) => `<script>
@@ -63,3 +64,21 @@ describe('stale outputs', () => {
     expect(fs.existsSync(path.join(fx.dist, 'robots.txt'))).toBe(true);
   });
 });
+
+test('a build compiles a component once for the server, however many pages use it', async () => {
+  const compile = spyOn(ComponentCompiler.prototype, 'compile'), onServer = new Map<string, number>();
+  const pages = Object.fromEntries(['index', 'b', 'c'].map((name, i) => [`src/pages/${name}.soku`, `<script>\n  import Row from '../Row.soku';\n  let n = ${i};\n</script>\n<Row n={n} /><button onClick={() => n++}>${name}</button>\n`]));
+  const site = await buildFixture({ 'src/Row.soku': '<script>\n  const { n } = props;\n</script>\n<p class="row">row {n}</p>\n<style>.row { color: red }</style>\n', ...pages });
+  try {
+    for (const [file, , server] of compile.mock.calls) if (server) onServer.set(path.basename(file), (onServer.get(path.basename(file)) ?? 0) + 1);
+    expect(Object.fromEntries(onServer)).toEqual({ 'Row.soku': 1, 'index.soku': 1, 'b.soku': 1, 'c.soku': 1 });
+    for (const [i, name] of ['', 'b/', 'c/'].entries()) {
+      const html = fs.readFileSync(path.join(site.dist, name, 'index.html'), 'utf8');
+      expect(html).toMatch(new RegExp(`<p class="row [^"]*">row (<!---->)?${i}</p>`));
+      expect(html).toContain('stylesheet');
+    }
+  } finally {
+    compile.mockRestore();
+    site.cleanup();
+  }
+}, 30_000);

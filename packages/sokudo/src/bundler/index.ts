@@ -136,7 +136,7 @@ export class SokudoBundler {
       this.progress.done(interactive.length ? `Bundled the scripts of ${count(interactive.length, 'page')}` : 'No page needs a script');
 
       this.progress.start('Rendering pages');
-      const ssr = new SSRRenderer(this.ctx.config, compiler, 'production', { folder: ASSETS, add: (name, content) => this.assets.set(name, content), urlOf: (file) => this.asset(file) });
+      const ssr = new SSRRenderer(this.ctx.config, compiler, 'production', { folder: ASSETS, add: (name, content) => this.assets.set(name, content), urlOf: (file) => this.asset(file) }, new Map());
 
       // Every page, before any is written: a build that fails leaves the old pages alone.
       const rendered: { page: (typeof pages)[number]; body: string; css: string }[] = [];

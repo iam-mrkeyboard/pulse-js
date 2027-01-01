@@ -274,9 +274,10 @@ export interface Assets {
 export class SSRRenderer {
   /**
    * `mode` is what a page reads from process.env.NODE_ENV, as in the browser. Bun's own choice
-   * depends on its version.
+   * depends on its version. `done` keeps the code of each component, for a build: no file changes
+   * in one, and most components are on many pages.
    */
-  constructor(private config: SokudoConfig, private compiler: ComponentCompiler, private mode: 'development' | 'production' = 'production', private assets: Assets = { folder: '/assets/', add() {}, urlOf: (file) => file }) {
+  constructor(private config: SokudoConfig, private compiler: ComponentCompiler, private mode: 'development' | 'production' = 'production', private assets: Assets = { folder: '/assets/', add() {}, urlOf: (file) => file }, private done?: Map<string, Promise<string>>) {
     this.cssFiles = new CssFiles(path.resolve(config.root), (file) => assets.urlOf(file), (message) => {
       if (this.warned.has(message)) return;
       this.warned.add(message);
@@ -322,7 +323,7 @@ export class SSRRenderer {
         plugins: [sokudoPlugin(this.compiler, (file) => ({
           component: (name) => `globalThis.__SOKUDO_COMPONENT__(${name}, ${JSON.stringify(path.relative(this.config.root, file))})`,
           shared: 'globalThis.__SOKUDO_SHARED__',
-        }))],
+        }), {}, this.done)],
       });
     } catch (error) {
       // "Bundle failed", with the reasons inside.
