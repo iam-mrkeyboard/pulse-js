@@ -38,7 +38,7 @@ dist/
 | ID | Requirement | Status |
 | --- | --- | --- |
 | BLD-FR-1 | Each page `src/pages/<path>.pulse` becomes `dist/<path>/index.html` (`index.pulse` becomes the folder's `index.html`). A name can have spaces, accents and letters of any alphabet, and `sokudo dev` shows the page at the same address. | Met. Tests: `tests/page-names.test.ts` |
-| BLD-FR-2 | A static page's HTML references no JavaScript file. | Met (v0.17) |
+| BLD-FR-2 | A static page's HTML references no JavaScript file. A page is static when nothing in it can happen after the server ran it: no events, signals, effects or browser APIs, and no change that comes later, from a promise, a callback or another file ([0007](../decisions/0007-zero-js-static-pages-page-level-hydration.md)). | Met (v0.17, changes that come later: unreleased) |
 | BLD-FR-3 | Asset file names carry a content hash, so they can be cached forever. HTML file names do not. | Met |
 | BLD-FR-4 | Files from the previous build that this build did not write are deleted. Files the build never wrote (a `dist/CNAME` you added) are never touched. | Met (v0.18) |
 | BLD-FR-5 | Every file in `public/` is copied to the root of `dist/` unchanged, except names that start with a dot (`.well-known` is copied). If the build writes a file with the same name, that one wins and the build warns. | Met (v0.19) |
@@ -74,6 +74,7 @@ dist/
 | Situation | Observable result | Test |
 | --- | --- | --- |
 | Build a fixture app with a static and an interactive page | The static page ships no JS; the interactive page has SSR values, markers and one hydration script; nested routes land at `dist/<path>/index.html` | `tests/ssr-build.test.ts` |
+| 435 pages that each change something later, in another way, without an event; 165 that do it at once | The first show the change. The others have no JavaScript, unless they call another file for what it does | `tests/pages-without-javascript.test.ts` |
 | Rebuild after deleting a page | Its HTML and assets are gone from `dist`; an unrelated file in `dist` survives | `tests/build-output.test.ts` |
 | `sourcemap: true` and `false` | An external `.map` per JS asset, or none | `tests/ssr-build.test.ts` |
 | `public/robots.txt`, and an `index.html` in `public/` | The first is in `dist/`, the second is not, with a warning. Deleting a file from `public/` removes it from `dist/` | `tests/public-files.test.ts` |

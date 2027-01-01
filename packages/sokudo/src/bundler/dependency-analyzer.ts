@@ -2,6 +2,7 @@
 // FILE: src/bundler/analyzer/dependency-analyzer.ts - FULLY FIXED
 // ============================================================================
 
+import { ComponentCompiler } from '../server/component-compiler';
 import { isRuntime } from '../server/sokudo-plugin';
 import path from 'node:path';
 import * as acorn from 'acorn';
@@ -16,7 +17,7 @@ import type {
 } from './types';
 
 import { PropsAnalyzer } from './compiler/props-analyzer';
-import { splitSections } from './compiler/sections';
+import { splitSections, stripRawContent } from './compiler/sections';
 import { isComponentFile, twinOf, withoutEnding } from './component-files';
 import { findLine } from './compiler/errors';
 import { resolveFile } from '../server/packages';
@@ -29,7 +30,8 @@ const REACTIVE_CALLS = new Set([
 const CLIENT_GLOBALS = new Set([
   'window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'location', 'history',
   'setTimeout', 'setInterval', 'requestAnimationFrame', 'fetch', 'addEventListener',
-  'IntersectionObserver', 'ResizeObserver', 'MutationObserver',
+  'IntersectionObserver', 'ResizeObserver', 'MutationObserver', 'WebSocket', 'EventSource', 'BroadcastChannel',
+  'matchMedia', 'queueMicrotask', 'requestIdleCallback', 'indexedDB', 'customElements',
 ]);
 
 /**
@@ -57,36 +59,6 @@ export function usesReactiveScript(code: string): boolean {
   return false;
 }
 
-/**
- * True when a script runs imported code for its effect: `import './analytics.js'`, or
- * `track('view')` as a statement with `track` from another file. What that code does is
- * unknown here, so it runs in the browser too.
- */
-export function runsImportedCode(code: string): boolean {
-  const imported = new Set<string>();
-  let body: any[];
-  try {
-    body = (acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) as any).body;
-  } catch {
-    return true;
-  }
-  for (const node of body) {
-    if (node.type !== 'ImportDeclaration' || isComponentFile(node.source.value) || node.source.value.endsWith('.css')) continue;
-    if (!node.specifiers.length) return true;
-    if (!isRuntime(node.source.value)) node.specifiers.forEach((s: any) => imported.add(s.local.name));
-  }
-  return body.some((node) => {
-    let called = node.type === 'ExpressionStatement' && node.expression.type === 'CallExpression' ? node.expression.callee : null;
-    while (called?.type === 'MemberExpression' || called?.type === 'CallExpression') called = called.object ?? called.callee;
-    return called?.type === 'Identifier' && imported.has(called.name);
-  });
-}
-
-/** Drop the contents of `is:raw` elements (literal code samples) before scanning markup. */
-function stripRawContent(template: string): string {
-  return template.replace(/<([A-Za-z][\w-]*)([^>]*\sis:raw\b[^>]*)>[\s\S]*?<\/\1>/g, '<$1$2></$1>');
-}
-
 /** A page needs a script if it or any component it imports is interactive. */
 export function isInteractive(graph: DependencyGraph, file: string, seen = new Set<string>()): boolean {
   if (seen.has(file)) return false;
@@ -100,6 +72,7 @@ export class DependencyAnalyzer {
   private visited = new Set<string>();
   private processing = new Set<string>();
   private propsAnalyzer: PropsAnalyzer; // ADD THIS
+  private compiler: ComponentCompiler;
 
   constructor(private config: SokudoConfig) {
     this.graph = {
@@ -109,6 +82,7 @@ export class DependencyAnalyzer {
       staticPages: new Set(),
     };
     this.propsAnalyzer = new PropsAnalyzer(); // ADD THIS
+    this.compiler = new ComponentCompiler(config);
   }
 
   async analyze(entryPoint: string): Promise<DependencyGraph> {
@@ -213,7 +187,7 @@ export class DependencyAnalyzer {
     // load: signals/state/effects, browser side effects in the script, or event
     // handlers / two-way bindings in the template. Plain `let`/`const` data, and
     // List/Show over that data, render completely on the server.
-    if (logic && (usesReactiveScript(logic) || runsImportedCode(logic))) {
+    if (logic && (usesReactiveScript(logic) || this.canRunLater(filePath, content))) {
       node.usesState = true;
       node.isStatic = false;
       node.reactivity = this.analyzeReactivity(logic);
@@ -236,6 +210,17 @@ export class DependencyAnalyzer {
     }
 
     return node;
+  }
+
+  /** As in `canRunLater` of the compiler. A file that it cannot read has a mistake, and the build stops for that. */
+  private canRunLater(file: string, content: string): boolean {
+    // Most static pages import components and have data.
+    if (!/=>|\bfunction\b|\)\s*\{|\bimport\b/.test(content)) return false;
+    try {
+      return this.compiler.canRunLater(file, content);
+    } catch {
+      return true;
+    }
   }
 
   private extractImports(code: string): ImportDeclaration[] {

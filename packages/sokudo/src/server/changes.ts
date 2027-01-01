@@ -77,6 +77,11 @@ export const bare = (node: any): any => {
   while (node?.type === 'ParenthesizedExpression' || node?.type === 'ChainExpression') node = node.expression;
   return node;
 };
+/** The object at the start, also through calls: `document.querySelector('p')!.style`. */
+export const startOf = (node: any): any => {
+  for (node = bare(node); node?.type === 'MemberExpression' || node?.type === 'CallExpression'; node = bare(node.object ?? node.callee));
+  return node;
+};
 const methodOf = (callee: any): string => callee?.type === 'MemberExpression' && !callee.computed ? callee.property.name ?? '' : '';
 const both = (a: Type, b: Type): Type => (a === b ? a : undefined);
 
@@ -164,11 +169,6 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
 
   /** What a handler gets, and in the template also `this`, its element. */
   const isEvent = (node: any) => (node?.type === 'Identifier' && names.events.has(node.name)) || (node?.type === 'ThisExpression' && names.events.has('this'));
-  /** The object at the start, also through calls: `document.querySelector('p')!.style`. */
-  const startOf = (node: any): any => {
-    for (node = bare(node); node?.type === 'MemberExpression' || node?.type === 'CallExpression'; node = bare(node.object ?? node.callee));
-    return node;
-  };
   /** Part of the page or of the browser, which the page does not follow. What somebody put in an event is not. */
   const isBrowsers = (node: any) => {
     const start = startOf(node), path: string[] = [];

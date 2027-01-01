@@ -197,3 +197,8 @@ export function splitSections(file: string): Sections {
     offsetIn: (section, at) => (section === 'script' ? script.offset(at) : section === 'style' ? start + (style?.from ?? 0) + at : template.offset(skipped + at)),
   };
 }
+
+/** Drop the contents of `is:raw` elements (literal code samples) before scanning markup. */
+export function stripRawContent(template: string): string {
+  return template.replace(/<([A-Za-z][\w-]*)([^>]*\sis:raw\b[^>]*)>[\s\S]*?<\/\1>/g, '<$1$2></$1>');
+}

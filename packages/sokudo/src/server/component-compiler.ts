@@ -7,15 +7,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { SokudoConfig } from '../bundler/types';
-import { compileScript, type CompiledScript, type OtherFiles } from './script-compiler';
+import { compileScript, scriptFunctions, type CompiledScript, type OtherFiles } from './script-compiler';
 import { constantText } from './expression';
 import { TemplateTransformer, type Block, type TransformedTemplate } from './template-transformer';
 import { TemplateCodegen } from './template-codegen';
 import { scopeCss, scopeDeclarations, type ScopedCss } from '../bundler/compiler/scope-css';
+import { splitSections, stripRawContent } from '../bundler/compiler/sections';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
 import { isComponentFile, twinProblem, withoutEnding } from '../bundler/component-files';
 import { SourceError, findLine, shownPath } from '../bundler/compiler/errors';
 import { findState, type PlainState } from './plain-state';
+import { canRunLater } from './later';
 import { resolveFile } from './packages';
 import { OLD, TARGETS, isImported, isShared, runtimeApi, type Bindings } from './scope';
 import { sharedModule, sharedNames, usedOutside, type SharedFile } from './shared-state';
@@ -127,6 +129,32 @@ ${server ? '' : 'export default '}function ${name}(props) {
 ${helpers}${script.body.trim() ? `${script.body}\n;` : ''}${table}${root.code}${onRoot}  return ${root.result};
 }
 ${server ? `export default ${server.component(name)};\n` : ''}`;
+  }
+
+  /** Whether something in this file can happen after its script ran, without an event of the page. */
+  public canRunLater(filePath: string, content: string): boolean {
+    const { script: setup, template: markup } = splitSections(content);
+    // Reading the markup takes most of the time, and it only matters when a function can come from it.
+    if (markup && !/=>|\bfunction\b/.test(markup)) {
+      const program: any = acorn.parse(setup, { ecmaVersion: 'latest', sourceType: 'module' });
+      const wordsIn = (text: string) => new Set(text.match(/(?<![\w$.])[A-Za-z_$][\w$]*/g));
+      // `<Card run={go} />`: a component gets the function. In `{go()}` it runs now.
+      const given = wordsIn(markup.replace(/[\w$]+\s*\(/g, ''));
+      if (!scriptFunctions(program).some(([name]) => given.has(name))) {
+        const named = wordsIn((stripRawContent(markup).match(/\{[^{}]*\}/g) ?? []).join('\n').replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, ''));
+        const script = compileScript(setup, program, undefined, { shares: null, from: (statement) => this.sharedBy(statement, filePath) });
+        if (!script.usesSignals && !canRunLater(program, script, findState(program, script.references, script.bindings, script.declarations, [], [], true), [], named)) return false;
+      }
+    }
+    const ast = this.unifiedParser.parse(content, filePath);
+    if (ast.script.type !== 'valid') return false;
+    const { code, ast: program } = ast.script, files: OtherFiles = { shares: sharedNames(ast), from: (statement) => this.sharedBy(statement, filePath) };
+    const script = compileScript(code, program, undefined, files), { bindings, components, usesSignals } = script;
+    if (usesSignals) return true;
+    const { uses, expressions } = files.shares ? { uses: usedOutside(files.shares), expressions: [] } : this.templateTransformer.transform(ast.template.type === 'valid' ? ast.template.ast : { type: 'element', tag: 'root', children: [] }, {
+      bindings, tag: '', components, usesSignals, scope: '', declarations: (css) => css, namesAreProps: false,
+    });
+    return canRunLater(program, script, findState(program, script.references, bindings, script.declarations, uses, expressions, true), expressions);
   }
 
   /** The module of a file with only a <script> that shares state. */
