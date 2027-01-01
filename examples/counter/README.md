@@ -8,6 +8,7 @@ You need [Bun](https://bun.sh) 1.4 or newer. In this folder, or in a copy of it 
 ```bash
 bun install
 bun run dev        # http://localhost:3001
+bun run check      # finds type errors, in the templates too
 bun run build      # the finished site, in dist/
 bun run preview    # look at the finished site
 ```

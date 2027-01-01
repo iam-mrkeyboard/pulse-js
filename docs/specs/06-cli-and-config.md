@@ -14,7 +14,7 @@ Requirements are numbered `CLI-FR-n`.
 | `sokudo build` | Builds the site into `dist/` ([specs 05](05-build-output.md)) |
 | `sokudo preview` | Serves `dist/` as a static site, with compressed files, on the dev port |
 | `sokudo analyze` | Prints the size of each page and of its JavaScript, from `dist/manifest.json` |
-| `sokudo check` | Finds type errors, also in templates. Needs `tsrs` in the project, and one line in `tsconfig.json`. |
+| `sokudo check` | Finds type errors, also in templates. Needs `tsrs` in the project, and one line in `tsconfig.json`. New apps have both, and `bun run check`. |
 | `sokudo convert` | Writes components from before v0.21 in the new syntax, and gives their files names that end in `.soku` |
 | `sokudo clean` | Deletes `dist/` and the cache folder `.sokudo/` |
 | `sokudo help` | Prints usage. `sokudo` with no command does the same. |
@@ -37,7 +37,7 @@ Requirements are numbered `CLI-FR-n`.
 | CLI-FR-3 | A port in use: `dev` and `preview` take the next free one and say so. A port given with `--port` has to be that one, so it gives one clear line. | Met (v0.20) |
 | CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Met (v0.20) |
 | CLI-FR-5 | The help text makes no claim the benchmarks don't support. | Met (v0.20) |
-| CLI-FR-6 | `sokudo check` type-checks components that have `lang="ts"`, together with the `.ts` files that `tsconfig.json` includes. It prints each error with its place in the file, exits with 1 when there is one, and says how many components have no types. When `tsrs`, `tsconfig.json` or its `contentMappers` is missing, one line says what to add. It never changes `tsconfig.json`. | Met (unreleased) |
+| CLI-FR-6 | `sokudo check` type-checks components that have `lang="ts"`, together with the `.ts` files that `tsconfig.json` includes. It prints each error with its place in the file, exits with 1 when there is one, and says how many components with a script have no types. When `tsrs`, `tsconfig.json` or its `contentMappers` is missing, one line says what to add. It never changes `tsconfig.json`. | Met (unreleased) |
 | CLI-FR-9 | `sokudo convert` changes a project to plain state ([0020](../decisions/0020-plain-javascript-state.md)) and `.soku` ([0021](../decisions/0021-soku-file-extension.md)): the components, their names, the imports of them, and `sokudo/pulse` in `tsconfig.json`. The page shows the same as before. What the command cannot convert stays as it was, and is listed with its line and the reason. So are places where the order of things is different now, and those that still say `.pulse`, such as a text on a page or a pattern in a config file. It changes no file that has changes which are not in git. | Met (v0.21) |
 | CLI-FR-10 | While a project has `.pulse` files, `sokudo build` and `sokudo dev` say once that the ending stops working after v0.21, how many files there are, and that `sokudo convert` changes them. | Met (unreleased) |
 | CLI-FR-7 | Nothing the commands print, write or serve says Pulse, except the names of `.pulse` files. | Met (v0.20) |

@@ -28,8 +28,8 @@ cd my-app
 bun run dev</code></pre></div>
       <p>
         The page reloads when you save a file. <code>bun run build</code> writes the finished site to <code>dist/</code>, and
-        <code>bun run preview</code> shows it. More about these: <a href="/docs/commands">commands</a> and
-        <a href="/docs/deploying">build and deploy</a>.
+        <code>bun run preview</code> shows it. <code>bun run check</code> finds type errors. More about these:
+        <a href="/docs/commands">commands</a>, <a href="/docs/deploying">build and deploy</a> and <a href="/docs/typescript">TypeScript</a>.
       </p>
     </section>
 

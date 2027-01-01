@@ -5,6 +5,7 @@ You need [Bun](https://bun.sh) 1.4 or newer.
 ```bash
 bun install
 bun run dev       # http://localhost:3000, reloads when you save
+bun run check     # finds type errors, in the templates too
 bun run build     # the finished site, in dist/
 bun run preview   # look at the finished site
 ```

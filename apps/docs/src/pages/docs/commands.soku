@@ -10,7 +10,7 @@
 
 <DocsPage path="/docs/commands" sections={sections}>
     <h1>Commands</h1>
-    <p class="lead">What the <code>sokudo</code> command does. A new app has the first three as scripts: <code>bun run dev</code>, <code>bun run build</code> and <code>bun run preview</code>.</p>
+    <p class="lead">What the <code>sokudo</code> command does. A new app has the first four as scripts, such as <code>bun run dev</code>.</p>
 
     <section id="list">
       <h2>Commands</h2>
@@ -18,6 +18,7 @@
         <thead><tr><th>Command</th><th>What it does</th></tr></thead>
         <tbody>
           <tr><td><code>sokudo dev</code></td><td>Starts the development server on <code>http://localhost:3000</code>. When you save CSS, the page takes it over at once. When you save anything else, the page reloads.</td></tr>
+          <tr><td><code>sokudo check</code></td><td>Finds type errors in your components and <code>.ts</code> files. More: <a href="/docs/typescript#check">TypeScript</a></td></tr>
           <tr><td><code>sokudo build</code></td><td>Writes the finished site to <code>dist/</code></td></tr>
           <tr><td><code>sokudo preview</code></td><td>Shows the finished site, as a host would send it</td></tr>
           <tr><td><code>sokudo analyze</code></td><td>Prints the size of each page of the last build, and of its JavaScript</td></tr>

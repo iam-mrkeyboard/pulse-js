@@ -163,7 +163,7 @@ bun run dev</code></pre>
           </tr>
           <tr>
             <td>TypeScript in the component</td>
-            <td class="own-col highlight">Planned</td>
+            <td class="own-col highlight">✓ Yes</td>
             <td>✓ Yes</td>
             <td>✓ Yes</td>
             <td>✓ Yes</td>

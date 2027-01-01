@@ -4,7 +4,6 @@
  */
 import { afterAll, describe, expect, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import manifest from '../package.json';
 import { checkedFile } from '../src/check/component';
@@ -14,36 +13,15 @@ import { parseTypeScript } from '../src/bundler/compiler/typescript';
 import { createDefaultConfig } from '../src/bundler/types';
 import { ComponentCompiler } from '../src/server/component-compiler';
 import { writeFiles } from './helpers/fixture';
+import { checkApp as run, removeApps, sokudo, tsrs, typedApp as project } from './helpers/typed-app';
 
-const app = path.join(import.meta.dir, 'fixtures/typed'), sokudo = path.join(import.meta.dir, '..');
-const tsrs = path.dirname(Bun.resolveSync('tsrs/package.json', import.meta.dir));
-const folders: string[] = [];
-afterAll(() => folders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true })));
+const app = path.join(import.meta.dir, 'fixtures/typed');
+afterAll(removeApps);
 
 const STRICTEST = {
   strict: true, noUnusedLocals: true, noUnusedParameters: true, noImplicitReturns: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
   noPropertyAccessFromIndexSignature: true, allowUnreachableCode: false,
 };
-
-/** A project that has this package and tsrs installed. `mapper` is the program that reads components. */
-function project(compilerOptions: object = {}, mapper = path.join(sokudo, 'src/check/mapper.ts')): string {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-check-')));
-  folders.push(root);
-  const { contentMapper } = manifest.typescript;
-  writeFiles(root, {
-    'node_modules/sokudo/package.json': JSON.stringify({ ...manifest, typescript: { contentMapper: { ...contentMapper, exec: [process.execPath, mapper] } } }),
-    ...Object.fromEntries(['files', 'soku', 'pulse'].map((name) => [`node_modules/sokudo/${name}.d.ts`, fs.readFileSync(path.join(sokudo, `${name}.d.ts`), 'utf8')])),
-    'node_modules/sokudo/dist/runtime/primitives/list.d.ts': 'export declare function List(props: object): Element;',
-    'node_modules/sokudo/dist/runtime/primitives/show.d.ts': 'export declare function Show(props: object): Element;',
-    'tsconfig.json': JSON.stringify({
-      compilerOptions: { target: 'esnext', module: 'esnext', moduleResolution: 'bundler', noEmit: true, types: ['sokudo/files'], ...compilerOptions },
-      include: ['src'],
-      contentMappers: [{ package: 'sokudo' }],
-    }),
-  });
-  fs.symlinkSync(tsrs, path.join(root, 'node_modules/tsrs'));
-  return root;
-}
 
 interface Problem { file: string; line: number; column: number; message: string }
 async function check(root: string): Promise<Problem[]> {
@@ -380,16 +358,11 @@ test('messages can arrive in any pieces', async () => {
 }, 30_000);
 
 describe('sokudo check', () => {
-  const run = async (root: string, env = {}) => {
-    const child = Bun.spawn([process.execPath, path.join(sokudo, 'src/cli/index.ts'), 'check'], { cwd: root, stdout: 'pipe', stderr: 'pipe', env: { ...process.env, NO_COLOR: '1', ...env } });
-    const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-    return { out: out.replace(/\(\d+(\.\d+)? m?s\)/, '(time)'), err: err.trim(), code };
-  };
   const typed = '<script lang="ts">let a = 1;</script><b>{a.toFixed()}</b>';
 
   test('says what it checked', async () => {
     const root = project();
-    writeFiles(root, { 'sokudo.config.ts': 'export default {};', 'src/a.soku': typed, 'src/b.pulse': typed, 'src/c.soku': '<b>c</b>' });
+    writeFiles(root, { 'sokudo.config.ts': 'export default {};', 'src/a.soku': typed, 'src/b.pulse': typed, 'src/c.soku': '<script>let c = 1;</script><b>{c}</b>', 'src/markup.soku': '<b>only markup</b>' });
     const right = await run(root);
     expect(right).toMatchObject({ code: 0, err: '' });
     expect(right.out).toContain('✓ No type errors in 2 components (time)\n    1 component has no <script lang="ts">, and is not checked');

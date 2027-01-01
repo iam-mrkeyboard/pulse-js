@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   // Plain data only: this page is rendered on the server and ships no JavaScript.
   const links = [
     { id: 1, href: '/counter', label: 'Interactive counter' },
