@@ -10,7 +10,7 @@ import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
 import { changeEdits, findChanges } from './changes';
 import { followsInside, templateNames, type PlainState, type TemplateExpression, type TemplateUse } from './plain-state';
-import { GLOBALS, INSIDE, RUNTIME, applyEdits, isFunction, outerReferences, parseExpression, readEdits, runtimeApi, shorten, type Bindings, type Edit, type Reference } from './scope';
+import { GLOBALS, INSIDE, RUNTIME, applyEdits, isFunction, newEdits, outerReferences, parseExpression, readEdits, runtimeApi, shorten, type Bindings, type Edit, type Reference } from './scope';
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
 import { createHash } from 'node:crypto';
@@ -118,7 +118,7 @@ export class TemplateTransformer {
         if (namesAreProps && !write) {
           const prop = state?.followsInside && isSeen ? `${INSIDE}(props.${name})` : `props.${name}`;
           const value = !handler || id === node ? prop : `("${name}" in props ? ${prop} : ${name})`;
-          edits.push({ start: id.start, end: id.end, text: parent?.type === 'Property' && parent.shorthand ? `${name}: ${value}` : value });
+          edits.push(...newEdits(reference), { start: id.start, end: id.end, text: parent?.type === 'Property' && parent.shorthand ? `${name}: ${value}` : value });
         } else if (!handler) {
           fail(`{${shorten(source)}} uses ${name}, which the script does not declare. For a prop, write props.${name}, and for a global, window.${name}. For the text itself, write {'{${name}}'}, or put is:raw on the element`, id.start);
         }

@@ -34,6 +34,7 @@ describe('an effect looks at', () => {
     // It is not known what these read.
     ['seen(store.count(1), store.a.count(), props.count(), props.user.count())', ''],
     ['state.count()', ''],
+    ['seen(new state.a.Box(state.n).b, new (state.a.Box)(), new store.Box)', 'state.n'],
     ['seen(items, items.length)', 'items() | items().length'],
     ['seen(count, text.length)', ''],
     ['store.save(state.a)', 'state.a'],

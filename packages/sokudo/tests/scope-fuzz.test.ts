@@ -32,6 +32,10 @@ function random(seed: number) {
       () => `\`\${${e()}}-${n}\``,
       () => `{ ${n}, k: ${e()}, ${pick(NAMES)}: ${e()}, [${n}]: 1 }`,
       () => `[...[${e()}], ${e()}]`,
+      () => `new Box(${e()}).v`,
+      () => `new settings.in.Box(${e()}).v`,
+      () => `new settings['in'][${e()} && 'Box'](${e()}).v`,
+      () => `new (${n} ? settings.in.Box : Box)().v`,
       () => `({ ${n}: ${e()} }).${n}`,
       () => `[${e()}].map(${n} => ${e()})`,
       () => `[{ ${n}: ${e()} }].map(({ ${n} }) => ${e()})`,
@@ -57,7 +61,8 @@ function random(seed: number) {
   return { expression, statements };
 }
 
-const signals = "const [a, setA] = createSignal('A'), [settings, setSettings] = createSignal({ x: 1 }); const b = createMemo(() => 2);";
+const values = 'class Made { constructor(v) { this.v = v; } } const inner = { Made, in: { Box: Made } };';
+const signals = `${values} const [a, setA] = createSignal('A'), [Box, setBox] = createSignal(Made), [settings, setSettings] = createSignal(inner); const b = createMemo(() => 2);`;
 const run = (code: string) => {
   try {
     return new Function('createSignal', 'createMemo', `const out = [];\n${code}\nreturn JSON.stringify(out);`)((v: any) => [() => v, () => {}], (f: any) => f);
@@ -73,7 +78,7 @@ test('reads of state match plain variables, in scripts and templates', () => {
   for (let seed = 1; seed <= 1500; seed++) {
     const { expression, statements } = random(seed);
     const script = `(() => { ${statements(3)} })(); out.push(${expression(3)});`, shown = `(${expression(3)})`;
-    const plain = run(`const a = 'A', b = 2, settings = { x: 1 };\n${script}\nout.push(${shown});`);
+    const plain = run(`${values} const a = 'A', b = 2, Box = Made, settings = inner;\n${script}\nout.push(${shown});`);
     if (plain === 'SyntaxError') continue; // A name declared twice.
     const { body, bindings } = compileScript(`${signals}\n${script}`, parse(`${signals}\n${script}`));
     const { ops } = new TemplateTransformer().transform(new HTMLParser().parse(`<p title={${shown}}></p>`), { bindings: bindings.set('out', { kind: 'value' }) });
