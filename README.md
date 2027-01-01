@@ -26,18 +26,18 @@
 
 ---
 
-A component is one `.pulse` file: a script, HTML and CSS.
+A component is one `.soku` file: a script, HTML and CSS. State is a plain variable.
 
 ```html
 <script>
-  const [count, setCount] = createSignal(0);
-  const doubled = createMemo(() => count() * 2);
+  let count = 0;
+  const doubled = count * 2;
 </script>
 
 <div class="counter">
   <h2>Count: {count}</h2>
   <p>Doubled: {doubled}</p>
-  <button onClick={() => setCount(count() + 1)}>Increment</button>
+  <button onClick={() => count++}>Increment</button>
 </div>
 
 <style>
@@ -45,7 +45,7 @@ A component is one `.pulse` file: a script, HTML and CSS.
 </style>
 ```
 
-The page arrives as finished HTML. Its script attaches to that HTML, and a click updates only the two texts that changed.
+The page arrives as finished HTML. Its script attaches to that HTML, and a click updates only the two texts that changed. `doubled` follows `count` by itself.
 
 ## Quick start
 
@@ -57,7 +57,7 @@ cd my-app
 bun run dev
 ```
 
-Open `http://localhost:3000`, and edit `src/pages/index.pulse`.
+Open `http://localhost:3000`, and edit `src/pages/index.soku`.
 
 | Command | What it does |
 | --- | --- |
@@ -65,12 +65,16 @@ Open `http://localhost:3000`, and edit `src/pages/index.pulse`.
 | `sokudo build` | Writes the finished site to `dist/`, ready for any static host |
 | `sokudo preview` | Serves the finished site |
 | `sokudo analyze` | Shows the size of each page and its JavaScript |
+| `sokudo check` | Finds type errors, also in the HTML of a component |
+| `sokudo convert` | Writes components from before v0.21 in the new syntax |
 | `sokudo clean` | Deletes the finished site |
 
 ## Why Sokudo
 
 - **No JavaScript where none is needed.** A page without state or event handlers is HTML and CSS only. Sokudo decides this for each page, with nothing to configure.
-- **Direct updates.** State lives in signals. When one changes, only the text and attributes that show it are updated, and a component function runs once.
+- **State is JavaScript you know.** `let` is state, a `const` made from it follows, and `todos.push(todo)` updates the page. There are no setters and no hooks.
+- **Direct updates.** When something changes, only the text and attributes that show it are updated. The script of a component runs once.
+- **TypeScript, also in the HTML.** `sokudo check` knows that `user` is there inside `<p if={user}>`, and which props a component takes.
 - **HTML first.** Every page is rendered when you build. An interactive page keeps that HTML instead of drawing it again.
 - **Secure by default.** Production pages work under `Content-Security-Policy: default-src 'self'`, without a nonce, a hash or a setting. Nothing uses `eval`.
 - **Styles stay inside.** The `<style>` of a component applies to that component only.
@@ -94,7 +98,7 @@ Open `http://localhost:3000`, and edit `src/pages/index.pulse`.
 | --- | ---: |
 | A static page | 0 KB |
 | A page with a counter | 2.9 KB |
-| The whole runtime, every feature | 5.9 KB |
+| The whole runtime, every feature | 7.5 KB |
 
 <sub>Our own measurements, not the official leaderboard: 30 December 2026, Intel i5-5300U, Linux, Chrome 159, Bun 1.5.0, all frameworks in the same run. Astro has no components of its own that run in the browser, so its entry is plain JavaScript. <a href="docs/research/benchmarks.md">Every test and the method</a>.</sub>
 
@@ -106,17 +110,17 @@ What is not there yet:
 
 | | Planned for |
 | --- | --- |
-| TypeScript in `.pulse` files ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)). Importing `.ts` files works. | v0.21 |
-| Editing a component without losing its state ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)) | v0.21 |
 | Layouts and dynamic routes ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)) | v0.22 |
 | Titles and meta tags for each page ([#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41)), and loading data ([#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71)) | v0.22 |
+| A way to get hold of an element ([#258](https://github.com/iam-mrkeyboard/pulse-js/issues/258)), and to show HTML from Markdown ([#259](https://github.com/iam-mrkeyboard/pulse-js/issues/259)) | v0.22 |
 | Islands: only the interactive components of a page load ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)) | 1.0 |
+| Editing a component without losing its state ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)) | 1.0 |
 
 ## Documentation
 
 - **[User guide](apps/docs):** how to build with Sokudo. It is a site made with Sokudo, in this repository.
 - **[Package reference](packages/sokudo/README.md):** what `sokudo` exports, its commands, and the rules of the template.
-- **[Component format](docs/specs/01-sfc-format.md):** everything a `.pulse` file can contain.
+- **[Component format](docs/specs/01-sfc-format.md):** everything a `.soku` file can contain.
 - **[Engineering docs](docs/README.md):** how Sokudo works inside, and why it is built this way.
 - **[Roadmap](docs/roadmap.md):** what comes next, and what 1.0 must be.
 

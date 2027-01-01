@@ -29,15 +29,31 @@ To add it to a project you have: `bun add sokudo`.
 
 ```html
 <script>
-  const [count, setCount] = createSignal(0);
+  let count = 0;
+  const doubled = count * 2;
 </script>
 
-<button onClick={() => setCount(count() + 1)}>Clicked {count} times</button>
+<button onClick={() => count++}>Clicked {count} times</button>
+<p>Doubled: {doubled}</p>
 
 <style>
   button { padding: 0.5rem 1rem; }
 </style>
 ```
+
+This is `Counter.soku`. A `let` is state, and a `const` made from state follows it. Changes inside
+objects count too: `todos.push(todo)` updates the page. For TypeScript, write `<script lang="ts">`.
+
+| To | Write |
+| --- | --- |
+| show something or something else | `<p if={user}>Hello</p> <p else>Log in</p>` |
+| show a list | `<List each={todos} as="todo" key="id"><li>{todo.title}</li></List>` |
+| keep a field and a variable the same | `<input bind:value={name} />` |
+| do something after a change | `when(query, async (text, signal) => { … })` |
+| share state between components | `export let user = null` in a `.soku` file with only a script |
+
+**Coming from v0.20?** `bunx sokudo convert` writes your components in this syntax. Components with
+`createSignal` keep working, and so do `.pulse` files in v0.21.
 
 ## Commands
 
@@ -46,6 +62,8 @@ sokudo dev       # dev server on port 3000; CSS edits apply live, other edits re
 sokudo build     # SSR every page, bundle client JS only where needed
 sokudo preview   # serve dist/
 sokudo analyze   # the size of each built page and its JavaScript
+sokudo check     # type errors, also in the HTML of a component (needs: bun add -d tsrs)
+sokudo convert   # writes components from before v0.21 in the new syntax
 sokudo clean     # delete the built site
 ```
 
@@ -58,12 +76,13 @@ example to test on a phone. Behind a tunnel or a proxy with its own name, add th
 | Specifier | Contents |
 |-----------|----------|
 | `sokudo` | In a page and the files it imports: the names of `sokudo/runtime`, `List`, `Show`, `hydrate` and `renderToString`. In Bun also `build`, `SokudoBundler`, `createDefaultConfig`, `DependencyAnalyzer`, `ComponentCompiler`, `TemplateTransformer`, `DevServer`, `SSRRenderer` and `VERSION` |
-| `sokudo/runtime` | `createSignal`, `createEffect`, `createMemo`, `createSelector`, `createRoot`, `batch`, `untrack`, `onCleanup` |
+| `sokudo/runtime` | `when`, `createEffect`, `onCleanup`, `untrack`, `batch`, `createRoot`, and for components from before v0.21 `createSignal`, `createMemo` and `createSelector` |
 | `sokudo/runtime/dom` | Helpers for compiled components |
-| `sokudo/runtime/list` / `sokudo/runtime/show` | `List`, `Show` primitives |
+| `sokudo/runtime/list`, `sokudo/runtime/show`, `sokudo/runtime/when` | `List`, `Show`, `when` |
 | `sokudo/runtime/hydration` | `hydrate`, `renderToString` |
 | `sokudo/compiler` | `ComponentCompiler`, `TemplateTransformer` |
 | `sokudo/cli` | CLI entry |
+| `sokudo/files`, `sokudo/soku` | For `types` in `tsconfig.json`: imports of images, CSS and other files, and of `.soku` files in `.ts` files |
 
 ## Template syntax notes
 
@@ -98,13 +117,16 @@ fails the build.
 
 ## When does a page ship JavaScript?
 
-A component is interactive when its script uses the reactive API
-(`createSignal`, `createMemo`, `createEffect`, `createSelector`, `createRoot`,
-`onCleanup`, `batch`, `untrack`), or browser APIs
-(`window`, `document`, `localStorage`, timers, `fetch`, observers, …), or when its
-markup has event handlers (`onClick={…}`) or `bind:`. Interactivity is inherited from imported components.
-Everything else, including `let`/`const` data rendered with `List`/`Show`, is
-rendered on the server and ships no JS.
+When something in it can happen after the server has rendered it:
+
+- an event handler (`onClick={…}`) or `bind:`
+- an effect, `when` or `onCleanup`
+- a browser API (`window`, `document`, `localStorage`, timers, `fetch`, observers, …)
+- a change that comes later, from a promise or a callback
+
+A page needs JavaScript when one of its components does. Everything else is rendered on the
+server and ships no JavaScript, also lists, conditions and a `let` that only the script changes
+while it runs.
 
 ## Source maps
 
