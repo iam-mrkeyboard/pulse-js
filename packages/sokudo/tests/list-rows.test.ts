@@ -142,10 +142,10 @@ describe('a list without a key', () => {
   });
 
   test('rows of text, and of several elements, hydrate and go away', () => {
-    expect($('.words')!.textContent).toBe('one,two,three,');
+    expect($('.words')!.textContent).toBe('one, two, three, ');
     expect(texts('dt, dd')).toEqual(['one', 'one!', 'two', 'two!', 'three', 'three!']);
     api().setWords(['three', 'four']);
-    expect($('.words')!.textContent).toBe('three,four,');
+    expect($('.words')!.textContent).toBe('three, four, ');
     expect(texts('dt, dd')).toEqual(['three', 'three!', 'four', 'four!']);
   });
 

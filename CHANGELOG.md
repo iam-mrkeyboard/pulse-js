@@ -14,6 +14,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 - **Every event reaches its handler** ([#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252)). Those that do not bubble and were not on a list never did: `onEnded` and `onPlay` of a video, `onClose` of a dialog, `onBeforeToggle`, `onScrollEnd`, and a `CustomEvent` without `bubbles`. There is no list any more, and a page with a button loads 14 bytes less.
 - **A component can have the name of an HTML element.** `<Link>text</Link>` stopped the build, because it was taken for a `<link>`, which has no end. So did `Input`, `Img`, `Base`, `Meta`, `Source` and `Col`. `Title`, `Textarea`, `Script` and `Style` showed their tags as text or broke the page.
+- **A space at the edge of a word is kept** ([#253](https://github.com/iam-mrkeyboard/pulse-js/issues/253)): `<b>Hello </b><b>world</b>`, `<span> </span>`, `{count} items<Show when={selected}> selected</Show>` and `<List each={tags} as="tag"> <b>{tag}</b></List>` ran words together. A line break there still only lays out the source, so `<a>`, a line break and `docs` shows no space. 3,000 random pieces of markup look in Chrome as the same HTML does. SVG text with a `<tspan>` keeps its spaces too, and a comment no longer leaves two.
 
 ## [0.21.0] - 2027-01-02
 
