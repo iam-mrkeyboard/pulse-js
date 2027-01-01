@@ -119,6 +119,43 @@ test('state with components, conditions, lists, form fields and later changes', 
   }
 });
 
+test('when another row is selected, only that one and the one before run again', async () => {
+  const fx = await buildFixture({
+    'src/components/Row.soku': '<script>const text = props.active ? "on" : "off";</script><i>{text}</i>',
+    // Each row says when something in it reads its number.
+    'src/row.js': 'export const row = (n) => ({ n, get id() { globalThis.ran?.push(n); return n; } });',
+    'src/pages/index.soku': `<script>
+  import Row from '../components/Row.soku';
+  import { row } from '../row.js';
+  let selected = 1, at = 0, picked = null;
+  const rows = [row(1), row(2), row(3), row(4)], tabs = ['a', 'b', 'c'].map((name) => ({ name }));
+</script>
+<main>
+  <ul><List each={rows} as="row"><li class={row.id === selected ? 'on' : ''} onClick={() => { selected = row.n; }}>{row.n}</li></List></ul>
+  <ol><List each={rows} as="row"><li><b if={selected === row.id}>{row.n}</b><Row active={row.id === selected} /></li></List></ol>
+  <nav><List each={tabs} as="tab"><a class={{ now: index === at, other: tab !== picked }} onClick={() => { at = index; picked = tab; }}>{tab.name}</a></List></nav>
+  <p if={selected === 4}>four</p>
+</main>`,
+  });
+  const ran: number[] = (globalThis as any).ran = [];
+  try {
+    expect((await fx.hydrate()).errors).toEqual([]);
+    const shown = () => [...document.querySelectorAll('li.on, ol li, a.now, a:not(.other), p')].map((el) => el.textContent).join(' ');
+    const click = (sel: string) => { ran.length = 0; $(sel)!.click(); return [...new Set(ran)].sort().join(' '); };
+    expect(shown()).toBe('1 1on off off off a');
+    expect(click('ul li:nth-child(3)')).toBe('1 3');
+    expect(shown()).toBe('3 off off 3on off a');
+    expect(click('ul li:nth-child(4)')).toBe('3 4');
+    expect(shown()).toBe('4 off off off 4on a four');
+    expect(click('ul li:nth-child(4)')).toBe('');
+    expect(click('a:nth-child(2)')).toBe('');
+    expect(shown()).toBe('4 off off off 4on b four');
+  } finally {
+    delete (globalThis as any).ran;
+    fx.cleanup();
+  }
+});
+
 test('the HTML has what the script changed after it was shown', async () => {
   const error = spyOn(console, 'error').mockImplementation(() => {});
   const fx = await buildFixture({
@@ -217,6 +254,23 @@ describe('what becomes state', () => {
     const steps = (handler: string) => compile(`<script>let a = 0, b = 0;</script><p onClick={${handler}}>{a}{b}</p>`);
     for (const handler of ['() => a++', '() => { a++; for (b++; b < 3; b++, a++); a++, b--; }', '() => { b = ++a; }']) expect(await steps(handler)).not.toContain('_$old');
     for (const handler of ['() => { b = a++; }', '() => { b = (a++, a++); }', '() => { while (a++ < 3); }']) expect(await steps(handler)).toContain('let _$old;');
+  });
+
+  test('state that is only compared with a part of a row, or with a text or number', async () => {
+    const reads = async (expression: string, state = 'let selected = 1') => {
+      const code = await compile(`<script>${state}, other = 2; const list = [], make = (x) => x;</script><List each={list} as="row"><i title={${expression}} onClick={() => { ${state.startsWith('let selected') ? 'selected = 5;' : 'n++;'} other = 6; }}>x</i></List>`);
+      return [...new Set(code.match(/(?<!_\$set_)\bselected\([^()]*\)/g))].join(' ');
+    };
+    for (const [expression, read] of Object.entries({
+      'row.id === selected': 'selected(row.id)', 'selected !== row.user.id ? 1 : 2': 'selected(row.user.id)', 'row === selected && "on"': 'selected(row)', 'index === selected': 'selected(index)',
+      "selected === 'a' ? 1 : selected === 2": "selected('a') selected(2)", '`${row.id === selected} ${selected}`': 'selected(row.id) selected()',
+      // `==` also counts "1" as 1. The others are not read, or not for this alone.
+      'row.id == selected': 'selected()', 'row[0] === selected': 'selected()', 'make(row) === selected': 'selected()', 'other === selected': 'selected()', 'row.id === selected + 1': 'selected()',
+      'row.ids.some((id) => id === selected)': 'selected()', 'row.all.some((row) => row.id === selected)': 'selected()', 'list === selected': 'selected()',
+    })) expect(`${expression}: ${await reads(expression)}`).toBe(`${expression}: ${read}`);
+    // Only a `let` knows who compares it with what.
+    expect(await reads('row.id === selected', 'const [selected, setSelected] = createSignal(1); let n = 1')).toBe('selected()');
+    expect(await reads('row.id === selected', 'let n = 1; const selected = n + 1; n++; let last = 1')).toBe('selected()');
   });
 
   test('a const that starts something is made once', async () => {

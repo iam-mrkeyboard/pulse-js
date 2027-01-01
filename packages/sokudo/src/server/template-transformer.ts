@@ -123,7 +123,20 @@ export class TemplateTransformer {
           fail(`{${shorten(source)}} uses ${name}, which the script does not declare. For a prop, write props.${name}, and for a global, window.${name}. For the text itself, write {'{${name}}'}, or put is:raw on the element`, id.start);
         }
       }
-      edits.push(...readEdits(references, bindings, 'template', code, start, (r) => (inEvent.has(r) ? null : isInside?.(r) ?? null)));
+      /**
+       * In `row.id === selected`, the other side. Then a row that is not the one before or the one now
+       * does not run again. An object is the same one or not, whatever changes in it. A function can
+       * compare many things, so there each change counts.
+       */
+      const comparedWith = ({ node: id, parent, around }: Reference): string => {
+        if (around.length || parent?.type !== 'BinaryExpression' || !/^[!=]==$/.test(parent.operator)) return '';
+        const other = parent.left === id ? parent.right : parent.left;
+        let start = other;
+        while (start.type === 'MemberExpression' && !start.computed) start = start.object;
+        const isPlain = other.type === 'Literal' || (start.type === 'Identifier' && inRow(start.name));
+        return isPlain ? code.slice(other.start, other.end) : '';
+      };
+      edits.push(...readEdits(references, bindings, 'template', code, start, (r) => (inEvent.has(r) ? null : isInside?.(r) ?? null), comparedWith));
       if (use === 'handler') edits.push(...elementReads(isBody ? node.expression.body : node));
       edits.push(...changeEdits(changes, (part) => applyEdits(code, edits, part.start, part.end)));
       const result = applyEdits(code, edits, node.start, node.end);

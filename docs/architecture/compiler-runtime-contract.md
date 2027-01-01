@@ -82,6 +82,7 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `let n = 0` | `let [n, _$set_n] = _$state(0)` |
 | `let [a, b = a] = pair` | `let [_$a, b = _$a] = pair, [a, _$set_a] = _$state(_$a)`, when only `a` is state |
 | `n`, and `n()` when `n` holds a function | `n()`, `n()()` |
+| `{row.id === n}` in the page, not in a function in it | `{row.id === n(row.id)}`. The other side is a part of the row, `index`, a text or a number |
 | `n = 1`, `n += x` | `_$set_n(1)`, `_$set_n((_$v) => _$v + (x), 1)` |
 | `n += await x` | `_$set_n(n() + (await x))` |
 | `n++` | `_$set_n((_$v) => ++_$v, 1)`. Where the old value is used, it is kept in `_$old` |
@@ -153,7 +154,7 @@ What the first part reads is followed, also in a function that only a handler ca
 
 | Call | Does |
 | --- | --- |
-| `createState(value)` | A `let` that is state: `[read, write]`. `write` returns the new value. With `1` as its second argument it takes a function of the old value, which is then not followed. The page follows in `flush`, or in a microtask. |
+| `createState(value)` | A `let` that is state: `[read, write]`. With `read(key)`, its reader runs again only when the value was `key` or is `key` now. `write` returns the new value. With `1` as its second argument it takes a function of the old value, which is then not followed. The page follows in `flush`, or in a microtask. |
 | `createConst(fn)` | A `const` that follows state: `createMemo`, except that reading it never updates the page at once. Also for the default values of props. Components that use `createSignal` keep `createMemo`. |
 | `within(value, how)` | `value`, and what reads it follows changes inside objects when `value` is one. `how` is 1 for an import, which other code can replace, 2 for what a call out of sight starts with, which a `const` does not follow, and 3 for both. |
 | `touch(value, object, by)` | `value`. Something may have changed inside an object, and in `object` for sure, if it is given. What follows is marked at the next read of a `const`, or before the page is written. When `value` is a promise, it gives a new one, and does the same again when that ends. `by` is what started the work that did this. An effect with `see` then takes what is there as known. The page is written, except by expressions that start work themselves. Each look is for the changes of one `by`, so when another one comes, the page looks first. |

@@ -80,9 +80,9 @@ export function component(node: Node, Component: (props: any) => Node, props: an
     const root = attempt(() => Component(props));
     if (root && root !== node) {
       if (process.env.NODE_ENV !== 'production' && props._hydrationNode) console.warn(`[Sokudo] <${Component.name}> did not use the nodes the server rendered.`);
-      const first = root.nodeType === 11 ? root.firstChild! : root, last = rangeEnd(node);
-      if (last !== node) moveRange(node.nextSibling!, last);
-      (node as ChildNode).replaceWith(root);
+      const first = root.nodeType === 11 ? root.firstChild! : root;
+      (node as ChildNode).before(root);
+      moveRange(node, rangeEnd(node));
       node = first;
     }
   } catch (error) {

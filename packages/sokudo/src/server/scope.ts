@@ -286,9 +286,11 @@ function assignEdits({ name, node, parent, unused, shorthand }: Reference, sette
  * Turn reads of state, signals, memos and destructured props into calls: `count + 1` becomes
  * `count() + 1`. A call the author wrote (`count()`) stays, except on a plain variable: that calls
  * the function in it. Assignments to state call its setter. `followsInside` says which reads also follow
- * changes inside the object, and how.
+ * changes inside the object, and how. `comparedWith` gives the code of what a state is only compared
+ * with, if it is.
  */
-export function readEdits(references: Reference[], bindings: Bindings, section: Section, code: string, offset = 0, followsInside: (reference: Reference) => number | null = () => null): Edit[] {
+export function readEdits(references: Reference[], bindings: Bindings, section: Section, code: string, offset = 0,
+  followsInside: (reference: Reference) => number | null = () => null, comparedWith: (reference: Reference) => string = () => ''): Edit[] {
   const outer = new Set(references.map((r) => r.node));
   const edits: Edit[] = [];
   for (const reference of references) {
@@ -312,7 +314,8 @@ export function readEdits(references: Reference[], bindings: Bindings, section: 
       if (parent.callee === node && binding.kind !== 'prop' && !binding.plain) continue;
       if (parent.arguments[0] === node && outer.has(parent.callee) && TAKES_SIGNAL.has(runtimeApi(parent.callee, bindings)!)) continue;
     }
-    edits.push(...newEdits(reference), { start: node.start, end: node.end, text: `${shorthand ? `${name}: ` : ''}${inside(`${name}()`)}` });
+    const key = binding.kind === 'signal' && binding.plain ? comparedWith(reference) : '';
+    edits.push(...newEdits(reference), { start: node.start, end: node.end, text: `${shorthand ? `${name}: ` : ''}${key ? `${name}(${key})` : inside(`${name}()`)}` });
   }
   return edits;
 }

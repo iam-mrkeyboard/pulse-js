@@ -417,6 +417,21 @@ describe('createSelector', () => {
     expect([...new Set(asked)]).toEqual([2]);
   });
 
+  test('a reader that asks again, also after another one, is there once', () => {
+    const [id, setId] = createSignal(1);
+    let asked: number[] = [];
+    const isSelected = createSelector(id, (key: number, value) => { asked.push(key); return key === value; });
+    createEffect(() => {
+      for (let i = 0; i < 3; i++) isSelected(1);
+      createEffect(() => { isSelected(2); });
+      for (let i = 0; i < 3; i++) isSelected(1);
+    });
+    asked = [];
+    setId(3);
+    // With the value before and the one now, and then six times by the effect itself.
+    expect(asked.filter((key) => key === 1)).toHaveLength(2 + 6);
+  });
+
   test('custom equality wakes only the keys whose match changed', () => {
     const [range, setRange] = createSignal({ from: 1, to: 2 });
     const inRange = createSelector(range, (key: number, r) => key >= r.from && key <= r.to);
