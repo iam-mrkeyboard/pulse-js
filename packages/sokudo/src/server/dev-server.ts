@@ -225,8 +225,9 @@ export class DevServer {
       }
 
       // Before the browser asks for the first module: one that is found later would change the URL of all.
-      const [{ html: ssrHtml, css, restyle, misplaced = [] }] = await Promise.all([this.render(pathname, pagePath), this.findPackages(pagePath)]);
+      const [{ html: ssrHtml, css, restyle, misplaced = [], withoutText = [] }] = await Promise.all([this.render(pathname, pagePath), this.findPackages(pagePath)]);
       for (const problem of misplaced) logEvent(pathname, `${problem}. Browsers move or drop it, and a build of a page with a script fails.`, 'error');
+      for (const problem of withoutText) logEvent(pathname, problem, 'warning');
 
       const pageBasename = path.basename(pagePath);
       const relativePath = path.relative(this.config.root, pagePath);

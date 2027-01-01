@@ -11,6 +11,7 @@ import { compileScript, scriptFunctions, type CompiledScript, type OtherFiles } 
 import { constantText } from './expression';
 import { TemplateTransformer, type Block, type TransformedTemplate } from './template-transformer';
 import { TemplateCodegen } from './template-codegen';
+import { templateMistakes } from './template-mistakes';
 import { scopeCss, scopeDeclarations, type ScopedCss } from '../bundler/compiler/scope-css';
 import { splitSections, stripRawContent } from '../bundler/compiler/sections';
 import { UnifiedParser } from '../bundler/compiler/unified-parser';
@@ -84,6 +85,11 @@ export class ComponentCompiler {
       // {title} means {props.title} in a component whose script declares nothing. Nothing passes props to a page.
       namesAreProps: !this.isPage(filePath) && [...bindings.values()].every((binding) => isImported(binding) || binding.kind === 'runtime'),
     });
+    if (ast.template.type === 'valid') {
+      // First, as they can be the reason for an error.
+      const runtime = [...script.bindings].flatMap(([name, { kind }]) => (kind === 'runtime' ? name : []));
+      for (const warning of [...ast.template.warnings, ...templateMistakes(ast.template.ast, ast.template.code, [...script.components, ...runtime])]) this.warn(ast.metadata.locate(warning) as Error);
+    }
     let compiled = template(script);
     // Which plain variables are state depends on what the template does with them.
     const plain = script.usesSignals ? null : findState(source.ast, script.references, script.bindings, script.declarations, compiled.uses, compiled.expressions, passesValues(compiled));
@@ -95,7 +101,7 @@ export class ComponentCompiler {
     const { handlers, events, eventsInRanges, styleRules } = compiled;
     this.warnAboutStaleNames(ast, script, compiled);
     this.warnAboutPageTags(ast);
-    for (const warning of [...(ast.template.type === 'valid' ? ast.template.warnings : []), ...compiled.warnings, ...script.warnings]) this.warn(ast.metadata.locate(warning) as Error);
+    for (const warning of [...compiled.warnings, ...script.warnings]) this.warn(ast.metadata.locate(warning) as Error);
 
     this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
 

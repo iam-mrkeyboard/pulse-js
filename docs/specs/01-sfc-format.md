@@ -89,6 +89,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-43 | `bind:` on something that is not a `let` or a signal, or on a field or property it cannot work with, fails the build and says what to use instead. | Met (v0.19) |
 | SFC-FR-44 | An expression in quotes (`onclick="save(&quot;a&quot;)"`, `title="{…}"`) is HTML text: its character references are decoded first. In `{…}` without quotes they are code. | Met (v0.20.4). Tests: `tests/handler-mistakes.test.ts` |
 | SFC-FR-45 | `on…` with a name that is almost a browser event (`onChnage`, `onDoubleClick`, `on:click`) gives a warning with the right name and its file, line and column. Other names are for events of your own. Custom elements get no warning. | Met (v0.20.4). Tests: `tests/handler-mistakes.test.ts` |
+| SFC-FR-72 | What does nothing in a template gives a warning with its file, line and column, and what to write instead: a component that the script does not import, an attribute of another framework (`className`, `v-if`, `@click`), `{{ name }}`, `<>`, `key` on a row's element, a `<List>` without `each`. Custom elements, and the props of a component, are left alone. A page that shows `[object Object]` or a promise gives a warning with its element. | Met (unreleased). Tests: `tests/template-mistakes.test.ts` |
 
 ## Conditions and lists
 

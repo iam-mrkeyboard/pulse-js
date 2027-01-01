@@ -21,10 +21,10 @@ const KNOWN = new Set(EVENTS);
 const ELSEWHERE: Record<string, string> = { doubleclick: 'dblclick' };
 
 /**
- * Whether `name` is `event` with one letter missing, wrong or too many, or two that changed places.
+ * Whether `name` is `event`, or another name, with one letter missing, wrong or too many, or two that changed places.
  * A letter too many at the end can be a name of one's own, such as `closed`.
  */
-function isTypo(name: string, event: string): boolean {
+export function isTypo(name: string, event: string): boolean {
   let start = 0, end = 0;
   while (start < name.length && name[start] === event[start]) start++;
   while (end < Math.min(name.length, event.length) - start && name[name.length - 1 - end] === event[event.length - 1 - end]) end++;
