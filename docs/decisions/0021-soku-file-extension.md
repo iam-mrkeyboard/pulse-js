@@ -1,6 +1,6 @@
 # 0021 Component files end in `.soku`
 
-**Status** Accepted (owner, 2026-12-29), planned for v0.21. Both endings work in `master`. The warning, the command and the new names of our own files come at the end of v0.21. Replaces "The `.pulse` file extension stays" in [0012](0012-rename-to-sokudo.md).
+**Status** Accepted (owner, 2026-12-29), planned for v0.21. Both endings work in `master`, and `sokudo convert` changes an app. The warning and the new names of our own files come at the end of v0.21. Replaces "The `.pulse` file extension stays" in [0012](0012-rename-to-sokudo.md).
 
 **Context.** The framework has been called Sokudo since v0.20, but every component file still carries the old name. Each new app makes that harder to change ([#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86)). v0.21 changes how people write state ([0020](0020-plain-javascript-state.md)), so they have to go through their files anyway.
 

@@ -5,7 +5,7 @@ import { createDefaultConfig } from '../bundler/types';
 /** A mistake the user can correct. It is shown without a stack trace. */
 export class UsageError extends Error {}
 
-export const COMMANDS = ['dev', 'build', 'preview', 'analyze', 'check', 'clean', 'help'];
+export const COMMANDS = ['dev', 'build', 'preview', 'analyze', 'check', 'convert', 'clean', 'help'];
 
 const OPTIONS = {
   config: { type: 'string', short: 'c' },
@@ -14,6 +14,8 @@ const OPTIONS = {
   debug: { type: 'boolean', short: 'd' },
   minify: { type: 'boolean', short: 'm' },
   'no-minify': { type: 'boolean' },
+  'dry-run': { type: 'boolean' },
+  force: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const;
@@ -24,6 +26,8 @@ export interface Options {
   host?: string;
   debug?: boolean;
   minify?: boolean;
+  dryRun?: boolean;
+  force?: boolean;
   help?: boolean;
   version?: boolean;
 }
@@ -46,8 +50,11 @@ export function readArgs(argv: string[]): { command: string; options: Options } 
   if (!COMMANDS.includes(command)) throw new UsageError(`There is no command ${command}.${meant(closest(command, COMMANDS))} The commands are ${COMMANDS.join(', ')}.`);
   if (extra !== undefined) throw new UsageError(`sokudo ${command} does not take "${extra}".`);
 
-  const { port, 'no-minify': noMinify, ...options } = values as Record<string, any>;
+  for (const name of ['dry-run', 'force']) if (name in values && command !== 'convert') throw new UsageError(`--${name} is only for sokudo convert.`);
+
+  const { port, 'no-minify': noMinify, 'dry-run': dryRun, ...options } = values as Record<string, any>;
   if (noMinify) options.minify = false;
+  if (dryRun) options.dryRun = true;
   if (port !== undefined) {
     options.port = Number(port);
     if (!/^\d+$/.test(port) || options.port > 65535) throw new UsageError(`"${port}" is not a port. A port is a number from 0 to 65535.`);

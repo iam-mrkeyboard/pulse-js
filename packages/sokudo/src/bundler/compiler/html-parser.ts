@@ -29,6 +29,8 @@ export interface ParsedNode {
   raw?: string;
   /** Where an element or an expression's code starts, in the parsed text. */
   at?: number;
+  /** Where an element ends, and where its content starts and ends. */
+  ends?: { at: number; from: number; to: number };
 }
 
 export interface ParsedExpression {
@@ -186,12 +188,16 @@ export class HTMLParser {
     const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = tag.toLowerCase();
     this.pos += tag.length + 1;
     const bare = new Set<string>(), places: ParsedNode['places'] = new Map(), { attributes, ...texts } = this.parseAttributes(tag, start, bare, places);
-    const element = (children: ParsedNode[]): ParsedNode => ({ type: 'element', at, tag, attributes, bare, places, ...texts, children });
+    let from = this.pos, to = -1;
+    const element = (children: ParsedNode[]): ParsedNode => {
+      const end = this.indent + this.pos;
+      return { type: 'element', at, tag, attributes, bare, places, ...texts, children, ends: { at: end, from: this.indent + from, to: to < 0 ? end : this.indent + to } };
+    };
     if (this.peek(2) === '/>') {
       this.pos += 2;
       return element([]);
     }
-    this.pos++; // >
+    from = ++this.pos; // >
     if (VOID_ELEMENTS.has(lowerTag)) return element([]);
 
     // Raw-text content: <script>/<style>, or any element marked `is:raw`
@@ -217,6 +223,7 @@ export class HTMLParser {
     this.open.push(lowerTag);
     const children = this.parseChildren();
     this.open.pop();
+    to = this.pos;
     const [closing, name] = this.match(/<\/([A-Za-z][^\s\/>]*)/y) ?? [];
     if (name?.toLowerCase() === lowerTag) this.closeTag();
     else if (!(lowerTag in OPTIONAL_END)) this.fail(`<${tag}> is never closed${closing ? `, and ${closing}> comes after it` : ''}`, start);

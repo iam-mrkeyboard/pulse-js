@@ -15,6 +15,7 @@ Requirements are numbered `CLI-FR-n`.
 | `sokudo preview` | Serves `dist/` as a static site, with compressed files, on the dev port |
 | `sokudo analyze` | Prints the size of each page and of its JavaScript, from `dist/manifest.json` |
 | `sokudo check` | Finds type errors, also in templates. Needs `tsrs` in the project, and one line in `tsconfig.json`. |
+| `sokudo convert` | Writes components from before v0.21 in the new syntax, and gives their files names that end in `.soku` |
 | `sokudo clean` | Deletes `dist/` and the cache folder `.sokudo/` |
 | `sokudo help` | Prints usage. `sokudo` with no command does the same. |
 
@@ -24,6 +25,8 @@ Requirements are numbered `CLI-FR-n`.
 | `-p, --port <n>` | Port for `dev` and `preview` |
 | `--host [address]` | Open `dev` and `preview` to your network, or listen on one address |
 | `-m, --minify` / `--no-minify` | Turn minification on or off for `build` |
+| `--dry-run` | With `convert`: only show what would change |
+| `--force` | With `convert`: also when git cannot bring the files back |
 | `-d, --debug` | Print stack traces, and what each component contains |
 | `-h, --help`, `-v, --version` | Usage, version |
 
@@ -35,6 +38,7 @@ Requirements are numbered `CLI-FR-n`.
 | CLI-FR-4 | Every number the CLI prints is correct and meaningful (timings, sizes, rates). | Met (v0.20) |
 | CLI-FR-5 | The help text makes no claim the benchmarks don't support. | Met (v0.20) |
 | CLI-FR-6 | `sokudo check` type-checks components that have `lang="ts"`, together with the `.ts` files that `tsconfig.json` includes. It prints each error with its place in the file, exits with 1 when there is one, and says how many components have no types. When `tsrs`, `tsconfig.json` or its `contentMappers` is missing, one line says what to add. It never changes `tsconfig.json`. | Met (unreleased) |
+| CLI-FR-9 | `sokudo convert` changes a project to plain state ([0020](../decisions/0020-plain-javascript-state.md)) and `.soku` ([0021](../decisions/0021-soku-file-extension.md)): the components, their names, the imports of them, and `sokudo/pulse` in `tsconfig.json`. The page shows the same as before. What the command cannot convert stays as it was, and is listed with its line and the reason. So are places where the order of things is different now. It changes no file that has changes which are not in git. | Met (v0.21) |
 | CLI-FR-7 | Nothing the commands print, write or serve says Pulse, except the names of `.pulse` files. | Met (v0.20) |
 | CLI-FR-8 | In a terminal, the step that runs is shown with a spinner, and pages that are rendered with a count. What a page prints stays readable. In a pipe, a file or CI, or with `TERM=dumb`, there are only plain lines. `NO_COLOR` turns colors off. | Met (v0.20) |
 

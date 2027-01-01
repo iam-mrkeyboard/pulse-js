@@ -106,7 +106,7 @@ export function varNames(body: any): any[] {
 }
 
 /** The names a node declares for what is inside it. */
-function namesInside(node: any): any[] | null {
+export function namesInside(node: any): any[] | null {
   if (isFunction(node)) {
     return [...node.params.flatMap(declaredIn), ...(node.type === 'FunctionExpression' && node.id ? [node.id] : []), ...varNames(node.body)];
   }
