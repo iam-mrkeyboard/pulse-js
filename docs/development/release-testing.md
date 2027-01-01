@@ -73,8 +73,10 @@ git fetch origin tag v0.19.0
 git worktree add $BENCH/v0.19.0 v0.19.0
 (cd $BENCH/v0.19.0 && bun install --frozen-lockfile)
 bun benchmarks/js-framework-benchmark/build.ts $BENCH/jsfb --name sokudo-now
-bun benchmarks/js-framework-benchmark/build.ts $BENCH/jsfb --name sokudo-last --source $BENCH/v0.19.0/packages/sokudo/src
+bun benchmarks/js-framework-benchmark/build.ts $BENCH/jsfb --name sokudo-last --app WithSignals.pulse --source $BENCH/v0.19.0/packages/sokudo/src
 ```
+
+A version before v0.21 has no plain state, so it gets the same app with signals: `--app WithSignals.pulse`.
 
 This prints `12370 B` for v0.20 and `14479 B` for v0.19. Another size means that another version was built.
 

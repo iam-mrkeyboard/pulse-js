@@ -1,7 +1,7 @@
 /**
  * The same page written by hand against the runtime API. It shows how much of a result comes from the
  * runtime and how much from the compiler, and it is how v0.18 was measured: its compiler could not
- * put rows in a table. The entry itself is App.pulse.
+ * put rows in a table. The entry itself is App.soku.
  */
 import { createSignal, createEffect, batch, createSelector } from "sokudo/runtime";
 import { List } from "sokudo/runtime/list";
