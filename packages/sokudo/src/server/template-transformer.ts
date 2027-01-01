@@ -129,6 +129,12 @@ export class TemplateTransformer {
       const result = applyEdits(code, edits, node.start, node.end);
       return isBody ? result.slice(before.length, -3).trim() : result;
     };
+    /** One that is text, an attribute or the items of a List. */
+    const compileShown = (expression: Source, scope: Scope): string => {
+      const code = compile(expression, scope);
+      expressions.at(-1)!.isShown = true;
+      return code;
+    };
     /** Compile a handler and return its attribute. */
     const handler = (event: string, source: Source, scope: Scope): string => {
       const rows = scope.rows.map((r) => r.as);
@@ -231,7 +237,7 @@ export class TemplateTransformer {
     const textCode = ({ content = '', at }: ParsedNode, scope: Scope): string => {
       const kind = scope.rows.some((r) => r.as === content) ? undefined : bindings.get(content)?.kind;
       if (kind === 'function' || kind === 'selector') throw new SourceError(`${content} is a function. To show its result, write {${content}(${kind === 'function' ? '' : '…'})}`, at);
-      return compile({ code: content, at }, scope);
+      return compileShown({ code: content, at }, scope);
     };
 
     /**
@@ -305,7 +311,7 @@ export class TemplateTransformer {
       const rowScope: Scope = { ...scope, ops: row.ops, nested: true, rows: [...scope.rows, row] };
       fill(row, children, rowScope);
       if (each) {
-        const items = compile(each, scope);
+        const items = compileShown(each, scope);
         // The list itself can be anywhere in the expression: `each={user.tags}`.
         const isWrapped = !state?.followsInside || /^_\$in\([\w$.]+(\(\))?(, \d)?\)$/.test(items);
         scope.ops.push({ type: 'list', path, each: isWrapped ? items : `${INSIDE}(${items})`, key: key && compile(key, rowScope), row });
@@ -406,7 +412,7 @@ export class TemplateTransformer {
           return;
         }
         if (expression) {
-          const code = compile(expression, scope);
+          const code = compileShown(expression, scope);
           const also = key !== 'class' ? '' : [node.classText && decodeEntities(plain(key, node.classText, node, scope)), added].filter(Boolean).join(' ');
           scope.ops.push({ type: 'attribute', path, name: key, code, ...(also && { also }), svg: ns !== '', as: writtenAs(tagName, key) });
           return;

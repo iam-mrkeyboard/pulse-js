@@ -101,6 +101,9 @@ Row variables are function parameters, so nested blocks read outer rows like any
 | `save(todo)`, `await load()` | `_$touch(save(todo))`, `_$touch(await _$touch(load()))` when `save` and `load` are not in the component |
 | `store.listen(() => { … })`, `catch { … }` | `_$touch();` at the start: other code ran before |
 | `onClick={add}` for an import | `_$calling(add)` |
+| `setTimeout(add)`, `ids.forEach(add)` for an import | `setTimeout(_$calling(add))`, `_$touch(ids.forEach(_$calling(add)))`. A listener gets `add` itself, so it can be removed |
+| `load().then(add)` for an import | `_$touch(_$touch(load()).then(add))` |
+| `const ready = load(user)` for an import | `_$made(1, () => (_$touch(_$in(load, 3)(_$in(user)))))`. Without `_$touch` when something uses `ready` as a value that is not a promise, as in `{ready}` or `ready.name`: see `server/promises.ts` |
 | `const id = ids.next()` | `_$made(1, () => (_$in(ids, 3).next()))` for an import, and only when it can follow something else |
 
 ### Effects
@@ -155,7 +158,7 @@ What the first part reads is followed, also in a function that only a handler ca
 | `within(value, how)` | `value`, and what reads it follows changes inside objects when `value` is one. `how` is 1 for an import, which other code can replace, 2 for what a call out of sight starts with, which a `const` does not follow, and 3 for both. |
 | `touch(value, object, by)` | `value`. Something may have changed inside an object, and in `object` for sure, if it is given. What follows is marked at the next read of a `const`, or before the page is written. When `value` is a promise, it gives a new one, and does the same again when that ends. `by` is what started the work that did this. An effect with `see` then takes what is there as known. The page is written, except by expressions that start work themselves. Each look is for the changes of one `by`, so when another one comes, the page looks first. |
 | `followErrors()` | Every file with `touch` or `calling` in it calls this when it is loaded. After an error that nobody caught, the page then looks at objects again: the code can have failed after half of a change. A page that only reads objects does not need `touch`, and so does not load it. |
-| `calling(handler)` | A handler that is not a function of the component, with `touch` after it, also when it fails. |
+| `calling(handler)` | A handler that is not a function of the component, with `touch` after it, also when it fails. It gets the same `this`. |
 | `createMade(made, fn)` | `createConst`, for a `const` that can stay the same after a change inside an object. `made` says how it was made: see `Made` in `core.ts`. |
 | `createWritten(fn)` | `createEffect`, for one that somebody wrote. At the end of a run it makes one memo for everything it read with `see`, which gives a number that goes up when the content is different (`listOf`). The effect follows those numbers. In `sokudo/runtime/when`. |
 | `see(get, from)` | `get(from)`, and an effect that somebody wrote remembers it. |

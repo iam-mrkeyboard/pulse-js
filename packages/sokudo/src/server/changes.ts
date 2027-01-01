@@ -51,6 +51,8 @@ export interface Change {
 const words = (text: string) => new Set(text.split(' '));
 const SCALAR_CALLS = words('Number String Boolean BigInt Symbol parseInt parseFloat isNaN isFinite encodeURI encodeURIComponent decodeURI decodeURIComponent escape unescape atob btoa confirm prompt');
 const SAFE_CALLS = new Set([...SCALAR_CALLS, ...words('structuredClone setTimeout setInterval clearTimeout clearInterval requestAnimationFrame cancelAnimationFrame requestIdleCallback cancelIdleCallback queueMicrotask fetch alert matchMedia getComputedStyle scrollTo scrollBy scroll open close print focus addEventListener removeEventListener')]);
+/** They call what they get later. */
+const TIMERS = words('setTimeout setInterval requestAnimationFrame requestIdleCallback queueMicrotask');
 /** `new` of these runs no other code, and what it gives is new. */
 const SAFE_NEW = words('Array Object Date Map Set WeakMap WeakSet WeakRef RegExp Error TypeError RangeError URL URLSearchParams Promise AbortController FormData Headers Request Response Blob File FileReader Image Audio Event CustomEvent TextEncoder TextDecoder IntersectionObserver ResizeObserver MutationObserver Intl');
 const SAFE_METHODS: Record<string, RegExp> = {
@@ -71,6 +73,11 @@ const READERS = words('at concat entries every filter find findIndex findLast fi
 /** Only text and numbers have these, or it gives text on anything. */
 const GIVES_SCALAR = words('charAt charCodeAt codePointAt endsWith localeCompare padEnd padStart startsWith substring toFixed toISOString toLocaleDateString toLocaleLowerCase toLocaleString toLocaleTimeString toLocaleUpperCase toLowerCase toPrecision toString toUpperCase trim trimEnd trimStart');
 const LIST_SCALAR = words('push unshift join indexOf lastIndexOf includes some every findIndex findLastIndex');
+
+/** `resolve` and `reject` of a promise. They do nothing to the page themselves. */
+const SETTLES = { type: 'ArrowFunctionExpression' };
+/** Methods of a promise. */
+export const THEN = /^(then|catch|finally)$/;
 
 /** Without the parentheses around it. */
 export const bare = (node: any): any => {
@@ -163,8 +170,8 @@ function isPath(node: any): boolean {
 export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'script' | 'value' | 'callback' | 'handler'): Change[] {
   const changes: Change[] = [], stack: any[] = [], done = new Set<any>();
   let around: any[] = [];
-  /** What the names in each function around were made with. Null for one that can be anything. */
-  const scopes: Map<string, { init: any; isConst: boolean } | null>[] = [], given = new Map<any, any>();
+  /** What the names in each function around were made with, and the functions around that. Null for one that can be anything. */
+  const scopes: Map<string, { init: any; isConst: boolean; around: any[] } | null>[] = [], given = new Map<any, any>();
   const localOf = (name: string) => [...scopes].reverse().find((scope) => scope.has(name))?.get(name);
 
   /** What a handler gets, and in the template also `this`, its element. */
@@ -199,14 +206,21 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
     const binding = node.type === 'Identifier' && !names.isLocal(node) ? bindings.get(node.name) : undefined;
     return binding ? binding.kind === 'runtime' : names.isGlobal(node) && RUNTIME.has(node.name);
   };
+  /** A function that is declared in a function: `const done = () => { … }`. */
+  const localFunction = (node: any) => {
+    const local = node?.type === 'Identifier' && names.isLocal(node) ? localOf(node.name) : null;
+    return local?.isConst && isFunction(bare(local.init) ?? {}) ? local : null;
+  };
   /** It cannot bring in a function from elsewhere. */
   const isHarmless = (node: any): boolean => {
     node = bare(node);
-    return isFunction(node) || names.isOwn(node) || !!typeOf(node, names) || node.type === 'ArrayExpression' || node.type === 'ObjectExpression'
-      || (names.isGlobal(node) && SAFE_CALLS.has(node.name));
+    return isFunction(node) || !!localFunction(node) || names.isOwn(node) || !!typeOf(node, names) || node.type === 'ArrayExpression' || node.type === 'ObjectExpression'
+      || (names.isGlobal(node) && SAFE_CALLS.has(node.name)) || (!!methodOf(node) && isSafeMethod(bare(node.object), methodOf(node)));
   };
+  /** `Math.max`, `console.log`. */
+  const isSafeMethod = (object: any, method: string) => names.isGlobal(object) && (SAFE_METHODS[object.name]?.test(method) || BROWSER.has(object.name) || (object.name === 'window' && SAFE_CALLS.has(method)));
 
-  const add = (kind: Change['kind'], node: any, acts: boolean, { objects = [], caller, passed, isMaybe }: { objects?: any[] } & Pick<Change, 'caller' | 'passed' | 'isMaybe'> = {}) => {
+  const add = (kind: Change['kind'], node: any, acts: boolean, { objects = [], caller, passed, isMaybe, around: inside = around }: { objects?: any[]; around?: any[] } & Pick<Change, 'caller' | 'passed' | 'isMaybe'> = {}) => {
     // Parentheses in the middle of `a?.b.c()` would end its chain, so it is marked as a whole.
     let place = stack.length - 1;
     if (kind === 'after') for (let i = place, at = node; i >= 0; i--) {
@@ -216,7 +230,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       if (!((parent.type === 'MemberExpression' && parent.object === at) || (parent.type === 'CallExpression' && parent.callee === at))) break;
       at = parent;
     }
-    if (!around.length && kind === 'after' && use !== 'script' && use !== 'handler') return;
+    if (!around.length && kind !== 'start' && use !== 'script' && use !== 'handler') return;
     const parent = stack[place - 1], isUnused = parent?.type === 'ExpressionStatement' || (isFunction(parent ?? {}) && effects.has(parent));
     const onlyChanged = isUnused ? objects.map(rootOf).filter((root) => root?.type === 'Identifier' || root?.type === 'ThisExpression') : [];
     const object = objects.length === 1 && isPath(objects[0]) ? objects[0] : undefined;
@@ -228,20 +242,26 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       return;
     }
     done.add(node);
-    changes.push({ kind, node, around, acts, object, onlyChanged, caller, passed, isMaybe });
+    changes.push({ kind, node, around: inside, acts, object, onlyChanged, caller, passed, isMaybe });
   };
   /** Functions in `args` that code elsewhere now has. */
   const giveAway = (args: any[]): string[] => {
     const passed: string[] = [];
     const give = (node: any) => {
       node = bare(node);
+      const local = localFunction(node);
       if (isFunction(node)) add('start', node, false);
+      else if (local && local.init !== SETTLES) add('start', bare(local.init), false, { around: local.around });
       else if (names.isOwn(node)) passed.push(node.name);
       else if (node?.type === 'ObjectExpression') node.properties.forEach((p: any) => p.value && give(p.value));
       else if (node?.type === 'ArrayExpression') node.elements.forEach((e: any) => e && give(e));
     };
     args.forEach(give);
     return passed;
+  };
+  /** `setTimeout(refresh)` calls a function that is not in sight. */
+  const callLater = (fn: any) => {
+    if (fn && fn.type !== 'SpreadElement' && !isHarmless(fn)) add('call', fn, true);
   };
   /** In an object that this function made. */
   const isOwnWork = (node: any) => {
@@ -260,7 +280,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       const isWhen = runtimeApi(callee, bindings) === 'when', run = args[isWhen ? 1 : 0];
       effects.add(run);
       // `when(query, store.search)`
-      if (isWhen && run && !isHarmless(run)) add('call', run, true);
+      if (isWhen) callLater(run);
     }
     // `list.reduce((sums, item) => …, {})` works on the object it starts with.
     if (/^reduce(Right)?$/.test(methodOf(callee)) && isFunction(args[0]) && args[1]) given.set(args[0].params[0], args[1]);
@@ -268,12 +288,16 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
     if (isFunction(callee) || names.isOwn(callee) || runtimeName(callee)) return;
     if (node.type === 'NewExpression') {
       if (!isBuiltIn(node, names)) add('after', node, true, { caller: startOf(callee), passed: giveAway(args) });
-      else if (/Observer$/.test(callee.name)) giveAway(args);
+      else if (/Observer$/.test(callee.name)) {
+        giveAway(args);
+        callLater(args[0]);
+      } else if (callee.name === 'Promise' && isFunction(args[0] ?? {})) args[0].params.forEach((param: any) => given.set(param, SETTLES));
       return;
     }
     if (callee.type === 'Identifier') {
       const isSafe = names.isGlobal(callee) && SAFE_CALLS.has(callee.name);
       if (isSafe && callee.name === 'addEventListener') giveAway(args);
+      if (isSafe && TIMERS.has(callee.name)) callLater(args[0]);
       if (!isSafe) add('after', node, true, { caller: callee, passed: giveAway(args) });
       return;
     }
@@ -281,6 +305,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
     if (!method || object.type === 'Super') return add('after', node, true, { caller: startOf(callee), passed: giveAway(args) });
     if (names.isGlobal(object) && (SAFE_METHODS[object.name]?.test(method) || (object.name === 'window' && SAFE_CALLS.has(method)))) {
       if (method === 'addEventListener') giveAway(args);
+      if (object.name === 'window' && TIMERS.has(method)) callLater(args[0]);
       return;
     }
     if (EVENT_METHODS.has(method)) return;
@@ -288,10 +313,12 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       giveAway(args);
       return;
     }
-    if (/^(then|catch|finally)$/.test(method)) {
+    if (THEN.test(method)) {
       // A promise calls them later, when other code has run.
       if (!isAnswer(object)) giveAway(args);
       else for (const arg of args) if (isFunction(arg)) given.set(arg.params[0], object);
+      // `load().then(store.set)`
+      if (!args.every(isHarmless)) add('after', node, true);
       return;
     }
     if (isAnswer(node)) return;
@@ -302,6 +329,8 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       if (!(type === 'list' && isPure && isNew(object, names))) add('after', node, !isPure || !isOwnWork(object), { objects: [object], passed });
     } else if (READERS.has(method)) {
       // Only an array or text surely has this one, and the functions that it gets can do anything.
+      // `files.forEach(upload)` and `ids.map(load)` can start something for each one.
+      if (/^(forEach|map)$/.test(method) && args.length === 1) callLater(args[0]);
       if (!type || !isPlain) add('after', node, !isPlain, { passed: isPlain ? undefined : giveAway(args) });
     } else {
       add('after', node, true, { objects: [object], caller: startOf(callee), passed: giveAway(args) });
@@ -318,10 +347,14 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       stack.push(node);
       if (isFunction(node)) {
         around = [...around, node];
-        scopes.push(new Map(node.params.flatMap(declaredIn).map((id: any) => [id.name, given.has(id) ? { init: given.get(id), isConst: true } : null])));
+        scopes.push(new Map(node.params.flatMap(declaredIn).map((id: any) => [id.name, given.has(id) ? { init: given.get(id), isConst: true, around } : null])));
+        // Code above it can use it too.
+        for (const inner of node.body.type === 'BlockStatement' ? node.body.body : []) {
+          for (const { id, init } of inner.type === 'FunctionDeclaration' ? [{ id: inner.id, init: inner }] : inner.kind === 'const' ? inner.declarations : []) if (id.type === 'Identifier') scopes.at(-1)!.set(id.name, { init, isConst: true, around });
+        }
       }
       switch (node.type) {
-        case 'VariableDeclarator': if (around.length) declaredIn(node.id).forEach((id) => scopes.at(-1)!.set(id.name, id === node.id ? { init: node.init, isConst: stack.at(-2).kind === 'const' } : null)); break;
+        case 'VariableDeclarator': if (around.length) declaredIn(node.id).forEach((id) => scopes.at(-1)!.set(id.name, id === node.id ? { init: node.init, isConst: stack.at(-2).kind === 'const', around } : null)); break;
         case 'AssignmentExpression':
           write(membersIn(bare(node.left)), node);
           if (bare(node.left).type === 'MemberExpression' && !names.isLocal(rootOf(node.left))) giveAway([node.right]);

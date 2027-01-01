@@ -31,19 +31,22 @@ export let version = 0;
 export const push = (n) => { store.list.push({ n, tags: [n] }); version++; return store.list.length; };
 export const change = (item) => { item.n += 2; store.n++; };
 export const total = () => store.list.reduce((sum, item) => sum + item.n, store.n);
-export function fail(item) { item.tags.push('f'); throw new Error('on purpose'); }`;
+export function fail(item) { item.tags.push('f'); throw new Error('on purpose'); }
+export const bump = () => { store.more.n++; };
+export const later = async (item) => { await null; item.n += 3; version++; };`;
+const SHARED = 'store, version, push, change, total, fail, bump, later';
 
 /** Move the first statements of a script to files that share state. `rest` is what comes after the script. */
 function share(seed: number, script: string[], rest: string): { files: Record<string, string>; script: string } {
   const next = random(seed + 0.25), files: Record<string, string> = {}, int = (n: number) => Math.floor(next() * n);
-  const isShared = next() < 0.5, store = `./store${seed}.${isShared ? 'soku' : 'js'}`, all = 'store, version, push, change, total, fail';
+  const isShared = next() < 0.5, store = `./store${seed}.${isShared ? 'soku' : 'js'}`;
   files[store] = isShared ? `<script>\n${STORE}\n</script>` : STORE;
   const parts: string[][] = [], left = [...script];
   for (let i = int(3); i; i--) parts.push(left.splice(0, int(4) ? 1 + int(left.length) : left.length));
   const names = parts.map((part) => acorn.parse(part.join('\n'), { ecmaVersion: 'latest', sourceType: 'module' }).body.flatMap((node: any) => (node.declarations ?? [node]).flatMap(({ id }: any) => declaredIn(id)).map((id: any) => id.name as string)));
   const uses = (name: string, code: string) => new RegExp(`(?<!\\w|(?<!\\.\\.)\\.)${name}\\b`).test(code);
   /** What code gets from the files before it. */
-  const imports = (code: string, count: number) => [`import { ${all} } from '${store}';`, ...names.slice(0, count).flatMap((from, i) => {
+  const imports = (code: string, count: number) => [`import { ${SHARED} } from '${store}';`, ...names.slice(0, count).flatMap((from, i) => {
     const used = from.filter((name) => uses(name, code));
     return [used.length ? `import { ${used.join(', ')} } from './part${seed}-${i}.soku';` : `import './part${seed}-${i}.soku';`];
   })].join('\n');
@@ -81,6 +84,7 @@ function program(seed: number) {
   /** Code that gives an object `{ n, tags }`, and code that gives a list of them. */
   const objects = ['store.more', 'store.list[0]'], lists = ['store.list'];
   const whens: string[] = [];
+  let hasLateWork = false;
   const both = (code: string) => { script.push(code); plain.push(code); };
   const follow = (id: string, init: string, uses: string[], names: string[] = [id]) => {
     script.push(`const ${id} = ${init};`);
@@ -145,6 +149,15 @@ function program(seed: number) {
     () => { const c = name('c'); follow(c, value(3), [`«${c}»`]); },
     () => { const c = name('c'), d = name('d'); follow(`{ ${c}, p: [${d} = ${c}] }`, `{ ${c}: ${value()}, p: [${chance(0.5) ? value(1) : ''}] }`, [`«${c}»`, `«${d}»`], [c, d]); },
     () => { const c = name('c'), d = name('d'); follow(`[${c}, ...${d}]`, `[${value()}, ${value(1)}, 7]`, [`«${c}»`, `«${d}».length`], [c, d]); },
+    // Work that goes on when the script has ended. With a `when`, it would matter how often the page looks meanwhile.
+    () => {
+      if (whens.length) return;
+      hasLateWork = true;
+      const c = name('c'), o = pick(objects), work = pick([`later(${o})`, `later(${o}).then(bump)`, `Promise.all([${o}, ${pick(objects)}].map(later))`, `[later(${o})]`, `{ work: later(${o}) }`]);
+      both(`const ${c} = ${work};`);
+      // The last two are made again after a change when somebody reads them, and that starts it again.
+      if (!/^[[{]/.test(work) && chance(0.5)) readable.push(`typeof ${c}`);
+    },
     // Made once, although it reads and changes state.
     () => { const n = name('n'), id = name('id'); both(`let ${n} = 1; const ${id} = ${chance(0.5) ? `${n}++` : `(${n} += 2)`};`); declareState(n); readable.push(id); },
     () => {
@@ -164,7 +177,7 @@ function program(seed: number) {
       readable.push(s);
     },
     // Statements need all names, so they come later.
-    () => { whens.push(pick([value(), value(1), `[${value(1)}, ${value(1)}]`, pick(objects), pick(lists)])); },
+    () => { if (!hasLateWork) whens.push(pick([value(), value(1), `[${value(1)}, ${value(1)}]`, pick(objects), pick(lists)])); },
   ])();
 
   const statement = (depth = 2): string => {
@@ -193,7 +206,13 @@ function program(seed: number) {
     const body = Array.from({ length: 1 + int(3) }, () => statement()).join(' ');
     if (chance(0.15)) return `async () => { ${body} await null; /* effects */ ${statement()} ${pick(state)} += await /* during( */ ${value(1)} /* ) */; }`;
     if (chance(0.2)) return `() => ${pick([`${pick(state)}++`, `(${pick(state)} = ${value(1)})`, `${pick(state)} += 1`])}`;
-    return `() => { ${body} }`;
+    // What goes on later.
+    const o = pick(objects);
+    const late = whens.length || chance(0.5) ? '' : pick([
+      `later(${o});`, `later(${o}).then(bump);`, `later(${o}).finally(bump);`, 'Promise.resolve().then(bump);', 'setTimeout(bump);', 'queueMicrotask(bump);', `[${o}, ${pick(objects)}].forEach(later);`, `Promise.all([${o}].map(later));`,
+      `{ const done = () => { ${pick(state)}++; bump(); }; later(${o}).then(done); }`, 'new Promise((done) => setTimeout(done)).then(bump);', `(async () => { await later(${o}); ${statement()} })();`,
+    ]);
+    return `() => { ${body} ${late} }`;
   };
 
   for (const watched of whens) {
@@ -266,7 +285,8 @@ return { runEffects, handlers: [${handlers.join(', ')}], size: () => [${state.jo
   return { compiled, files: shared.files, oracle };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** Two timers of the same moment can run right after each other, and the page follows a little later. */
+const settle = async (timers = 1) => { while (timers--) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
 test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-plain-'));
@@ -284,6 +304,7 @@ test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => 
       for (const [name, code] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), code);
       const built = await Bun.build({ entrypoints: [file], target: 'bun', plugins: [sokudoPlugin(new ComponentCompiler(createDefaultConfig({ root: dir })))] });
       fs.writeFileSync(`${file}.mjs`, await built.outputs[0].text());
+      const isLate = /\b(bump|later)\b/.test(oracle.split('const effects')[1]!);
       /** With the store as it is at first. */
       const load = async (copy: string) => (forgetEvents(), (await import(`${file}.mjs?${copy}`)).default);
 
@@ -301,6 +322,10 @@ test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => 
         } else app.append((await load('new'))({}));
         await settle();
         model = plain();
+        if (isLate) {
+          await settle(2);
+          model.runEffects();
+        }
         const page = () => {
           const [a, b, c, rows, item] = app.querySelectorAll('p');
           return [a.textContent, `title=${b.getAttribute('title')}`, b.textContent, c.textContent, rows.textContent, item.textContent].join('\n');
@@ -317,10 +342,10 @@ test(`${PROGRAMS} random scripts show what plain JavaScript gives`, async () => 
           const before = expected, rows = app.querySelectorAll('u'), at = Math.floor(next() * (model.handlers.length + rows.length + 1)), row = at - model.handlers.length;
           log.push(row < 0 ? `button ${at}` : row < rows.length ? `row ${row}` : 'item');
           let waits: any;
-          try { waits = row < 0 ? model.handlers[at]() : row < rows.length ? model.row(row) : model.item(); await waits; model.runEffects(); } catch { break; }
+          try { waits = row < 0 ? model.handlers[at]() : row < rows.length ? model.row(row) : model.item(); await waits; if (isLate) await settle(2); model.runEffects(); } catch { break; }
           (row < 0 ? app.querySelectorAll('button')[at] : rows[row] ?? app.querySelectorAll('p')[4].querySelector('i')).click();
           // Without an await in the handler, the page is new when the click returns.
-          if (waits instanceof Promise) await settle();
+          if (waits instanceof Promise || isLate) await settle(isLate ? 2 : 1);
           if (model.page() !== before) changes++;
         }
       }

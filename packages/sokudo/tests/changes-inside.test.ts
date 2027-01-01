@@ -24,7 +24,9 @@ export const upper = (list) => list.map((x) => x.toUpperCase());`,
   'src/components/Setup.soku': '<script>props.log.push(props.name);</script><s>{props.name}</s>',
   'src/components/New.soku': '<b>{new Kind(n).v}{new kit.Kind(n).v}</b><button onClick={() => onUp(new Kind(n).v)}>+</button>',
   'src/components/Bare.soku': '<b>{item.n}</b><button onClick={() => item.n++}>+</button>',
-  'src/lib/shop.js': 'export const shop = { items: [], async load() { await null; this.items.push(1); }, async fail() { await null; throw 1; } }; export const request = () => Object.assign(Promise.resolve(), { json: async () => 5 }); export const loadShop = () => shop.load();',
+  'src/lib/shop.js': `export const shop = { items: [], async load() { await null; this.items.push(1); }, async fail() { await null; throw 1; } }; export const request = () => Object.assign(Promise.resolve(), { json: async () => 5 }); export const loadShop = () => shop.load(); export const five = async () => 5; export const buy = () => { shop.items.push(2); };
+const heard = []; export const hear = (fn) => { heard.push(fn); }; globalThis.shopTells = () => { setTimeout(() => { shop.items.push(3); heard.forEach((fn) => fn()); }); };
+export const each = { map(fn) { return fn.call({ size: 7 }); } }; export function size() { shop.size = this.size; }`,
   'src/lib/basket.js': 'export const basket = { items: [1], get size() { return this.items.length; } }; export const put = () => { basket.items.push(1); };',
   'src/components/Buy.soku': `<script>import { put } from '../lib/basket.js';</script><button onClick={() => put()}>buy</button>`,
   'src/components/Old.soku': '<script>const [open, setOpen] = createSignal(true);</script><i>{open() && props.item.name}</i>',
@@ -190,6 +192,7 @@ describe('attributes that show an object', () => {
 });
 
 /** Script, template, and what <b> shows at first and some time after each of three clicks. */
+const shop = "import { shop, five, buy, loadShop, hear } from '../lib/shop.js'; let n = 0, first = shop.items.length;";
 const LATER: Record<string, [script: string, template: string, shown: string]> = {
   'a timer': ['const list = [];', '<b>{list.length}</b><button onClick={() => setTimeout(() => list.push(1))}>+</button>', '0 1 2 3'],
   'after an await': ['const list = []; async function load() { await null; list.push(1); await null; list.push(2); }', '<b>{list.join("")}</b><button onClick={load}>+</button>', '- 12 1212 121212'],
@@ -203,6 +206,20 @@ const LATER: Record<string, [script: string, template: string, shown: string]> =
   'a promise that fails, with somebody who waits for it later': [`import { shop } from '../lib/shop.js'; let n = 0; const go = () => { const work = shop.fail(); work.catch(() => { n++; }); };`, '<b>{n}{shop.items.length * 0}</b><button onClick={go}>+</button>', '00 10 20 30'],
   'the same as the handler itself': [`import { shop, loadShop } from '../lib/shop.js'; let first = shop.items.length;`, '<b>{shop.items.length - first}</b><button onClick={loadShop}>+</button>', '0 1 2 3'],
   'the same through a function of the script': [`import { shop } from '../lib/shop.js'; let first = shop.items.length; const load = () => shop.load(); function go() { load(); }`, '<b>{shop.items.length - first}</b><button onClick={go}>+</button>', '0 1 2 3'],
+  // Another file goes on with something that this one started.
+  'work that a const started': [`${shop} const work = loadShop([n][0]);`, '<b>{shop.items.length - first}{n}{typeof work}</b><button onClick={() => { n++; }}>+</button>', '10object 21object 32object 43object'],
+  'work in an object that a const has': [`${shop} const work = { of: [loadShop([n][0])] };`, '<b>{shop.items.length - first}{n}</b><button onClick={() => { n++; }}>+</button>', '10 11 12 13'],
+  'then': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { five().then(buy); }}>+</button>', '0 1 2 3'],
+  'then, with a method': [`${shop} shop.add = (x) => { shop.items.push(x); };`, '<b>{shop.items.length - first}</b><button onClick={() => { Promise.resolve(1).then(shop.add); }}>+</button>', '0 1 2 3'],
+  'then, for something that takes time': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { five().then(loadShop); }}>+</button>', '0 1 2 3'],
+  'finally': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { five().finally(buy); }}>+</button>', '0 1 2 3'],
+  'a timer that gets a function of another file': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { setTimeout(buy); }}>+</button>', '0 1 2 3'],
+  'the same with window': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { window.setTimeout(loadShop); }}>+</button>', '0 1 2 3'],
+  'queueMicrotask': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { queueMicrotask(buy); }}>+</button>', '0 1 2 3'],
+  'forEach': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { [1, 2].forEach(loadShop); }}>+</button>', '0 2 4 6'],
+  'Promise.all': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { Promise.all([1, 2].map(loadShop)); }}>+</button>', '0 2 4 6'],
+  'a function that uses this': [`import { each, size } from '../lib/shop.js'; ${shop}`, '<b>{shop.size}</b><button onClick={() => { each.map(size); }}>+</button>', '- 7 7 7'],
+  'another file calls a function in a function': [`${shop} function start() { const on = () => {}; hear(on); } start();`, '<b>{shop.items.length - first}</b><button onClick={() => { window.shopTells(); }}>+</button>', '0 1 2 3'],
   'an event that code sends': ['const list = []; let box; createEffect(() => { document.addEventListener("later", () => { list.push(1); }); });', '<b>{list.length}</b><button onClick={() => document.dispatchEvent(new Event("later"))}>+</button>', '0 1 2 3'],
 };
 
@@ -255,7 +272,24 @@ const MARKS: [code: string, marked: string][] = [
   ['await fetch("/x").then((answer) => save(answer));', '[await fetch("/x").then((answer) => [save(answer)])]'],
   ['list.sort(save);', '[list.sort(save), list]'],
   ['[...list].sort(save);', '[[...list].sort(save)]'],
-  ['list.forEach(save);', '[list.forEach(save)]'],
+  ['list.forEach(save);', '[list.forEach(_$calling(save))]'],
+  ['list.map(save); list.map(own);', '[list.map(_$calling(save))]; list.map(own);'],
+  ['list.map(save, store); list.filter(save);', '[list.map(save, store)]; [list.filter(save)];'],
+  ['setTimeout(save, 5); window.setInterval(store.tick, 5); window.setTimeout(own);', 'setTimeout(_$calling(save), 5); window.setInterval(_$calling(store.tick), 5); window.setTimeout(own);'],
+  ['requestAnimationFrame(save); requestIdleCallback(save); queueMicrotask(save ?? own);', 'requestAnimationFrame(_$calling(save)); requestIdleCallback(_$calling(save)); queueMicrotask(_$calling(save ?? own));'],
+  ['new ResizeObserver(save); new IntersectionObserver(store.seen, {});', 'new ResizeObserver(_$calling(save)); new IntersectionObserver(_$calling(store.seen), {});'],
+  ['setTimeout(...list);', ''],
+  ['await new Promise((done) => setTimeout(done, 9));', '[await new Promise((done) => setTimeout(done, 9))]'],
+  ['new Promise((done, fail) => { setTimeout(done, 9); fetch("/x").then(done, fail); });', ''],
+  ['const tick = () => { n++; }; setTimeout(tick); setTimeout(tock); function tock() { n--; }', ''],
+  ['{ let tick = () => {}; tick = save; setTimeout(tick); }', 'setTimeout(_$calling(tick));'],
+  ['save().then(store.set);', '[[save()].then(store.set)]'],
+  ['save().then(own).catch(own);', '[save()].then(own).catch(own);'],
+  ['fetch("/x").then(save, own);', '[fetch("/x").then(save, own)]'],
+  ['fetch("/x").then(console.log).then(own).then(String).then(Math.round).then(window.alert).finally(location.reload);', ''],
+  ['const hear = () => { text; }; save(hear);', 'const hear = () => { []; text; }; [save(hear)]'],
+  ['save(hear); save({ hear }); function hear() { text; }', '[save(hear)]; [save({ hear })]; function hear() { []; text; }'],
+  ['const go = () => save(hear), hear = () => { text; }; go();', 'hear = () => { []; text; };'],
   ['let a = fetch("/x"); a = save(); await a;', '[await a]'],
   ['store.get(1);', '[store.get(1)]'],
   ['store?.items.push(1).toString();', '[store?.items.push(1).toString()]'],
@@ -324,6 +358,87 @@ function deep(x) { return x.next ? deep(x.next) : { x }; }
 function ping(x) { return x.n ? pong(x) : x.map((y) => ({ y })); }
 function pong(x) { return ping(x[0]); }
 const it = ${code};</script><p onClick={() => list.push(1)}>{it}</p>`)).toContain(`const it = ${compiled}`);
+  });
+});
+
+/** A call in a const, what uses the const, and whether the page looks again when its work ends. That costs a simple page 0.7 KB, so not when it surely is no promise. */
+const WORK: [code: string, use: string, isFollowed: boolean][] = [
+  ['load(n)', '', true],
+  ['load(n)', '{it}', false],
+  ['load(n)', '<b title={it}>x</b>', false],
+  ['load(n)', '<List each={it} as="x"><i>{x}</i></List>', false],
+  ['load(n)', '<b if={it}>x</b>', true],
+  ['load(n)', '<Say text={it} />', true],
+  ['load(n)', '<Say text={it.name} />', false],
+  ['load(n)', '{it.name}', false],
+  ['load(n)', '{it[0]}', false],
+  ['load(n)', '{`${it}`}', false],
+  ['load(n)', '{html`${it}`}', true],
+  ['load(n)', '{it + 1}', false],
+  ['load(n)', '{-it}', false],
+  ['load(n)', '{it() && 1}', false],
+  ['load(n)', '{[...it]}', false],
+  ['load(n)', '{String(it)}', false],
+  ['load(n)', '{it && it.length}', false],
+  ['load(n)', "{it || 'none'}", false],
+  ['load(n)', '{n && it}', false],
+  ['load(n)', '{(it ?? 1)}', false],
+  // These say nothing: a promise can be there or not.
+  ['load(n)', '{it === 1}', true],
+  ['load(n)', '{!it}', true],
+  ['load(n)', "{it && 'busy'}", true],
+  ['load(n)', '<Show when={it}>x</Show>', true],
+  ['load(n)', "{it ? 'busy' : ''}", true],
+  ['load(n)', '{(it, 1)}', true],
+  ['load(n)', '{format(it)}', true],
+  ['load(n)', "{it instanceof Promise}", true],
+  // Somebody waits for it.
+  ['load(n)', "{it.name}<script>async function go() { await it; } go();</script>", true],
+  ['load(n)', '{it.name}<script>it.then(() => {});</script>', true],
+  // Through another name.
+  ['load(n)', '{other}<script>const other = it;</script>', false],
+  ['load(n)', '<script>const other = it;</script>', true],
+  ['load(n)', '<script>const { name } = it;</script>', false],
+  ['load(n)', '<script>for (const x of it) n;</script>', false],
+  ['load(n)', "<script>function go() { const other = it; return other.name; } go();</script>", true],
+  // What is around the call.
+  ['load(n).name', '', false],
+  ['load(n) + 1', '', false],
+  ['load(n) === 1', '', false],
+  ['!load(n)', '', false],
+  ['load(n) && 1', '', false],
+  ['(load(n) ? 1 : 2)', '', false],
+  ['String(load(n))', '', false],
+  ['`${load(n)}`', '', false],
+  ['[...load(n)]', '', false],
+  ['load(n)()', '', true],
+  ['load(n)()', '{it}', false],
+  ['void load(n)', '', true],
+  ['(load(n), 1)', '', true],
+  ['(1, load(n))', '', true],
+  ['n && load(n)', '', true],
+  ['(n ? load(n) : null)', '', true],
+  ['[load(n)]', '{it[0]}', true],
+  ['{ of: load(n) }', '{it.of}', true],
+  ['store.load(n)', '', true],
+  ['html`${n}`', '', true],
+  ['html`${n}`', '{it}', false],
+  ['load(n).then((x) => x.name)', '{typeof it}', true],
+  ['load(n).catch(() => null)', '', true],
+  ['fetch(`/${n}`).then(load)', '', true],
+  ['Promise.all([load(n)])', '', true],
+  ['Promise.all([n].map(load))', '', true],
+  ['[n].map(load)', '', false],
+  // Not a promise.
+  ['[new Job(n)]', '', false],
+  ['[n].filter(load)', '', false],
+];
+describe('work that a const starts', () => {
+  for (const [code, use, isFollowed] of WORK) test(`${code} ${use}: ${isFollowed}`, async () => {
+    const [, template, script = ''] = /^(.*?)(?:<script>(.*)<\/script>)?$/.exec(use)!;
+    const js = await compile(`<script>import Say from './Say.soku'; import { load, store, html, format, Job } from './load.js'; let n = 0;\nconst it = ${code};\n${script}</script><main onClick={() => { n++; }}>${template}{n}</main>`);
+    const made = /^const it = (.*)$/m.exec(js)![1]!;
+    expect(made.includes('_$touch(') || made.includes('_$calling(')).toBe(isFollowed);
   });
 });
 

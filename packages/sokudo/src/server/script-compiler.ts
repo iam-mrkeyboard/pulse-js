@@ -216,7 +216,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
     new SourceError(`this when never runs: ${shorten(code.slice(watch.start, watch.end))} is not state, and is not made from state`, watch.start, 'script'))));
   if (plain) {
     // What a const does while it is made is part of what it gives.
-    const changes = plain.changes.filter(({ node, around, kind }) => around.length || kind === 'start' || !isMadeAgain(node.start));
+    const changes = plain.changes.filter((change) => change.around.length || change.kind === 'start' || !isMadeAgain(change.node.start) || plain.goesOn.has(change));
     const later = laterWork(ast, (fn) => plain.onlyInHandlers.has(functionNames.get(fn)!));
     const calls = plain.isChanging ? references.filter((r) => bindings.get(r.name)?.kind === 'function' && !r.write && r.parent.type === 'CallExpression' && later(r)) : [];
     edits.push(...[...new Set([...changes, ...calls].map(later))].flatMap((fn) => (fn ? starterEdits(fn, code) : [])));
