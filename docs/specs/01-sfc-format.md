@@ -135,7 +135,8 @@ The script runs once per component instance. The template reads its top-level na
 | `const base = 5; const [n, setN] = createSignal(base)`, and signals that start from a memo or a function | The server renders the right values, and the page hydrates | `tests/script-order.test.ts` |
 | JSON-LD in the markup, with and without setup code | It is in the page unchanged | `tests/sections.test.ts` |
 | A script with `createEffect(() => …)`, `if`, loops and calls at top level | They run in order, and the effect reruns on change | `tests/script.test.ts` |
-| Random scripts with plain `let` and `const`, functions, patterns, effects, handlers, and changes in objects, lists, a store file and a child component | The page always shows what the same plain JavaScript gives, from the server and in the browser | `tests/plain-state-fuzz.test.ts` |
+| Random scripts with plain `let` and `const`, functions, patterns, effects, handlers, and changes in objects, lists, a store file that also changes them later, and a child component | The page always shows what the same plain JavaScript gives, from the server and in the browser | `tests/plain-state-fuzz.test.ts` |
+| Random scripts with functions that call each other, promises, timers, `new` and parentheses | The compiled code is valid JavaScript | `tests/compile-fuzz.test.ts` |
 | `list.push(x)`, `list[0].done = true`, `for (o.a of all)`, `cart.add(x)` from a file, a child that changes a prop | The page follows, the same in a list, a condition, a `const` and another component | `tests/changes-inside.test.ts` |
 | `await fetch(url)`, `text.trim()`, `[...list].sort()`, `document.title = x` | Not a change inside an object, so nothing is looked at | `tests/changes-inside.test.ts` |
 | `const id = nextId++`, `const get = make()`, `[a, b] = [b, a]`, `old = text++` | As in JavaScript, and the page follows | `tests/plain-state.test.ts` |

@@ -494,6 +494,17 @@ describe('code that fails halfway', () => {
     }
   });
 
+  test('a function of another file that fails after a change, when somebody catches that', async () => {
+    const { createEffect, within, calling, stop } = await load('calling'), list = [1], seen: number[] = [];
+    const add = calling(function (this: any, by: number) { list.push(this.n + by); throw new Error('on purpose'); });
+    createEffect(() => { seen.push(within(list).length); });
+    expect(() => add.call({ n: 1 }, 2)).toThrow('on purpose');
+    await later();
+    expect([list, seen]).toEqual([[1, 3], [1, 2]]);
+    expect(calling('not a function')()).toBe('not a function');
+    stop();
+  });
+
   test('a page without such code does not listen, and neither does the server', async () => {
     const page = await load('none');
     try {

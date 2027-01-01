@@ -9,7 +9,7 @@
 Since plain `let` is state (v0.21, [0020](0020-plain-javascript-state.md)), a list of names is not enough. A component also needs client code when something in it can happen after the server ran its script (`server/later.ts`):
 
 - **A function that changes something can run later:** other code gets it (`subscribe((n) => { count = n; })`, `socket.onmessage = …`, `load().then(…)`), or it is `async`. Array methods, and functions named like `sortBy`, call theirs at once, so `posts.forEach((post) => { words += post.words; })` needs no client code.
-- **Code of another file runs for what it does,** and nothing uses what it gives: `track('view')`.
+- **Code of another file runs for what it does,** and nothing uses what it gives: `track('view')`. So does one that runs later or for each item: `setInterval(refresh, 5000)`, `load().then(save)`, `files.forEach(send)`.
 
 When the compiler cannot know, the component gets its client code. There is one exception, because nearly every static page would get it: a function from elsewhere that is called for its value, as in `groupBy(posts, (post) => yearOf(post.date))`. It counts only when it can change something that the page shows: it comes from the same file, or it gets that object.
 

@@ -39,7 +39,7 @@ export function callsThatGoOn(changes: Change[], script: Place, template: Place[
         case 'ConditionalExpression': if (up.test === at) return sure(isCall); continue;
         case 'SequenceExpression': if (up.expressions.at(-1) !== at) return 'not known'; continue;
         case 'AwaitExpression': return 'as a promise';
-        case 'MemberExpression': return up.object === at && THEN.test(methodOf(up)) ? 'as a promise' : 'as another value';
+        case 'MemberExpression': return THEN.test(methodOf(up)) ? 'as a promise' : 'as another value';
         case 'SpreadElement': case 'ForOfStatement': return 'as another value';
         case 'TemplateLiteral': return sure(parents.get(up)?.type !== 'TaggedTemplateExpression');
         case 'BinaryExpression': return sure(isCall || /^([-+*/%<>]|\*\*|[<>]=)$/.test(up.operator));

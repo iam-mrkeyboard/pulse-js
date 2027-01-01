@@ -24,7 +24,7 @@ export const upper = (list) => list.map((x) => x.toUpperCase());`,
   'src/components/Setup.soku': '<script>props.log.push(props.name);</script><s>{props.name}</s>',
   'src/components/New.soku': '<b>{new Kind(n).v}{new kit.Kind(n).v}</b><button onClick={() => onUp(new Kind(n).v)}>+</button>',
   'src/components/Bare.soku': '<b>{item.n}</b><button onClick={() => item.n++}>+</button>',
-  'src/lib/shop.js': `export const shop = { items: [], async load() { await null; this.items.push(1); }, async fail() { await null; throw 1; } }; export const request = () => Object.assign(Promise.resolve(), { json: async () => 5 }); export const loadShop = () => shop.load(); export const five = async () => 5; export const buy = () => { shop.items.push(2); };
+  'src/lib/shop.js': `export const shop = { items: [], async load() { await null; this.items.push(1); }, async fail() { await null; throw 1; } }; export const request = () => Object.assign(Promise.resolve(), { json: async () => 5 }); export const loadShop = () => shop.load(); export const five = async () => 5; export const kinds = (list) => Object.groupBy(list, (x) => (x % 2 ? "odd" : "even")); export const counter = () => { let i = 0; return () => ++i; }; export const big = (list) => list.find((x) => x > 900) ?? null; export const buy = () => { shop.items.push(2); };
 const heard = []; export const hear = (fn) => { heard.push(fn); }; globalThis.shopTells = () => { setTimeout(() => { shop.items.push(3); heard.forEach((fn) => fn()); }); };
 export const each = { map(fn) { return fn.call({ size: 7 }); } }; export function size() { shop.size = this.size; }`,
   'src/lib/basket.js': 'export const basket = { items: [1], get size() { return this.items.length; } }; export const put = () => { basket.items.push(1); };',
@@ -192,7 +192,7 @@ describe('attributes that show an object', () => {
 });
 
 /** Script, template, and what <b> shows at first and some time after each of three clicks. */
-const shop = "import { shop, five, buy, loadShop, hear } from '../lib/shop.js'; let n = 0, first = shop.items.length;";
+const shop = "import { shop, five, buy, loadShop, hear, big, kinds, counter } from '../lib/shop.js'; let n = 0, first = shop.items.length;";
 const LATER: Record<string, [script: string, template: string, shown: string]> = {
   'a timer': ['const list = [];', '<b>{list.length}</b><button onClick={() => setTimeout(() => list.push(1))}>+</button>', '0 1 2 3'],
   'after an await': ['const list = []; async function load() { await null; list.push(1); await null; list.push(2); }', '<b>{list.join("")}</b><button onClick={load}>+</button>', '- 12 1212 121212'],
@@ -209,6 +209,9 @@ const LATER: Record<string, [script: string, template: string, shown: string]> =
   // Another file goes on with something that this one started.
   'work that a const started': [`${shop} const work = loadShop([n][0]);`, '<b>{shop.items.length - first}{n}{typeof work}</b><button onClick={() => { n++; }}>+</button>', '10object 21object 32object 43object'],
   'work in an object that a const has': [`${shop} const work = { of: [loadShop([n][0])] };`, '<b>{shop.items.length - first}{n}</b><button onClick={() => { n++; }}>+</button>', '10 11 12 13'],
+  'a const that is nothing': [`${shop} const found = big(shop.items);`, '<b>{found ? found.n : "none"}{found === null ? "" : "!"}{shop.items.length - first}</b><button onClick={() => { buy(n); }}>+</button>', 'none0 none1 none2 none3'],
+  'a const that is an object without a prototype': [`${shop} const all = kinds(shop.items); let before = kinds(shop.items).even?.length ?? 0;`, '<b>{(all.even?.length ?? 0) - before}{shop.items.length - first}</b><button onClick={() => { buy(n); }}>+</button>', '00 11 22 33'],
+  'a const that is a function stays': [`${shop} const next = counter(shop.items);`, '<b>{shop.items.length - first}{shop.last}</b><button onClick={() => { shop.last = next(); buy(); }}>+</button>', '0 11 22 33'],
   'then': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { five().then(buy); }}>+</button>', '0 1 2 3'],
   'then, with a method': [`${shop} shop.add = (x) => { shop.items.push(x); };`, '<b>{shop.items.length - first}</b><button onClick={() => { Promise.resolve(1).then(shop.add); }}>+</button>', '0 1 2 3'],
   'then, for something that takes time': [shop, '<b>{shop.items.length - first}</b><button onClick={() => { five().then(loadShop); }}>+</button>', '0 1 2 3'],
@@ -278,7 +281,12 @@ const MARKS: [code: string, marked: string][] = [
   ['setTimeout(save, 5); window.setInterval(store.tick, 5); window.setTimeout(own);', 'setTimeout(_$calling(save), 5); window.setInterval(_$calling(store.tick), 5); window.setTimeout(own);'],
   ['requestAnimationFrame(save); requestIdleCallback(save); queueMicrotask(save ?? own);', 'requestAnimationFrame(_$calling(save)); requestIdleCallback(_$calling(save)); queueMicrotask(_$calling(save ?? own));'],
   ['new ResizeObserver(save); new IntersectionObserver(store.seen, {});', 'new ResizeObserver(_$calling(save)); new IntersectionObserver(_$calling(store.seen), {});'],
-  ['setTimeout(...list);', ''],
+  ['setTimeout(...list); setTimeout(...list, 5);', ''],
+  ['window.alert(store.text); window.open(store.url);', ''],
+  ['const setTimeout = own; setTimeout(store.tick);', '[setTimeout(store.tick)]'],
+  ['const go = () => setTimeout(tick); let tick = () => {}; tick = save; go();', 'setTimeout(_$calling(tick));'],
+  ['const console = store; fetch("/x").then(console.log);', '[fetch("/x").then(console.log)]'],
+  ['new Promise((done) => { save(done); });', 'new Promise((done) => { [save(done)]; });'],
   ['await new Promise((done) => setTimeout(done, 9));', '[await new Promise((done) => setTimeout(done, 9))]'],
   ['new Promise((done, fail) => { setTimeout(done, 9); fetch("/x").then(done, fail); });', ''],
   ['const tick = () => { n++; }; setTimeout(tick); setTimeout(tock); function tock() { n--; }', ''],
@@ -323,7 +331,7 @@ function own() { return 1; }</script><p onClick={run}>{list}{store.x}{text}{n}</
     const open: string[] = [];
     const out = inside.replaceAll('_$touch(', '\u0001').replace(/[\u0001()]/g, (char) => (char === ')' ? open.pop()! : (open.push(char === '(' ? ')' : ']'), char === '(' ? '(' : '[')));
     if (marked) expect(out).toContain(marked);
-    else expect(out).toBe(inside);
+    else expect(out.replaceAll('_$calling(', '<calling>(')).toBe(inside);
   });
 });
 
@@ -391,6 +399,7 @@ const WORK: [code: string, use: string, isFollowed: boolean][] = [
   ['load(n)', "{it ? 'busy' : ''}", true],
   ['load(n)', '{(it, 1)}', true],
   ['load(n)', '{format(it)}', true],
+  ['load(n)', '{[n].includes(it)}', true],
   ['load(n)', "{it instanceof Promise}", true],
   // Somebody waits for it.
   ['load(n)', "{it.name}<script>async function go() { await it; } go();</script>", true],
@@ -401,6 +410,8 @@ const WORK: [code: string, use: string, isFollowed: boolean][] = [
   ['load(n)', '<script>const { name } = it;</script>', false],
   ['load(n)', '<script>for (const x of it) n;</script>', false],
   ['load(n)', "<script>function go() { const other = it; return other.name; } go();</script>", true],
+  ['other || load(n)', '<script>const other = it;</script>', true],
+  ['load(n)', '{other.name}<script>const other = { name: n }; function go() { const other = it; return 1; } go();</script>', true],
   // What is around the call.
   ['load(n).name', '', false],
   ['load(n) + 1', '', false],

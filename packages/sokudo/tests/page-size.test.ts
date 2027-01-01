@@ -59,6 +59,7 @@ test('only a page where something can change inside an object pays for that', as
   // What another file gives, unless it can be a promise.
   const more = '<button onClick={() => { n++; }}>+</button>';
   expect(await has("import { format, load } from 'store'; let n = 0; const label = format(n), user = load(n);", `{label}{user.name}${more}`)).toBe(false);
+  expect(await has("import { format } from 'store'; let n = 0;", `{[1, n].map(format).join()}${more}`)).toBe(false);
   expect(await has("import { load } from 'store'; let n = 0; const ready = load(n);", `{n}${more}`)).toBe(true);
 });
 

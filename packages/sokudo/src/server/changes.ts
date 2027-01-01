@@ -170,8 +170,8 @@ function isPath(node: any): boolean {
 export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'script' | 'value' | 'callback' | 'handler'): Change[] {
   const changes: Change[] = [], stack: any[] = [], done = new Set<any>();
   let around: any[] = [];
-  /** What the names in each function around were made with, and the functions around that. Null for one that can be anything. */
-  const scopes: Map<string, { init: any; isConst: boolean; around: any[] } | null>[] = [], given = new Map<any, any>();
+  /** What the names in each function around were made with. Null for one that can be anything. */
+  const scopes: Map<string, { init: any; isConst: boolean } | null>[] = [], given = new Map<any, any>();
   const localOf = (name: string) => [...scopes].reverse().find((scope) => scope.has(name))?.get(name);
 
   /** What a handler gets, and in the template also `this`, its element. */
@@ -220,7 +220,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
   /** `Math.max`, `console.log`. */
   const isSafeMethod = (object: any, method: string) => names.isGlobal(object) && (SAFE_METHODS[object.name]?.test(method) || BROWSER.has(object.name) || (object.name === 'window' && SAFE_CALLS.has(method)));
 
-  const add = (kind: Change['kind'], node: any, acts: boolean, { objects = [], caller, passed, isMaybe, around: inside = around }: { objects?: any[]; around?: any[] } & Pick<Change, 'caller' | 'passed' | 'isMaybe'> = {}) => {
+  const add = (kind: Change['kind'], node: any, acts: boolean, { objects = [], caller, passed, isMaybe }: { objects?: any[] } & Pick<Change, 'caller' | 'passed' | 'isMaybe'> = {}) => {
     // Parentheses in the middle of `a?.b.c()` would end its chain, so it is marked as a whole.
     let place = stack.length - 1;
     if (kind === 'after') for (let i = place, at = node; i >= 0; i--) {
@@ -242,7 +242,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       return;
     }
     done.add(node);
-    changes.push({ kind, node, around: inside, acts, object, onlyChanged, caller, passed, isMaybe });
+    changes.push({ kind, node, around, acts, object, onlyChanged, caller, passed, isMaybe });
   };
   /** Functions in `args` that code elsewhere now has. */
   const giveAway = (args: any[]): string[] => {
@@ -251,7 +251,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       node = bare(node);
       const local = localFunction(node);
       if (isFunction(node)) add('start', node, false);
-      else if (local && local.init !== SETTLES) add('start', bare(local.init), false, { around: local.around });
+      else if (local && local.init !== SETTLES) add('start', bare(local.init), false);
       else if (names.isOwn(node)) passed.push(node.name);
       else if (node?.type === 'ObjectExpression') node.properties.forEach((p: any) => p.value && give(p.value));
       else if (node?.type === 'ArrayExpression') node.elements.forEach((e: any) => e && give(e));
@@ -347,14 +347,14 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       stack.push(node);
       if (isFunction(node)) {
         around = [...around, node];
-        scopes.push(new Map(node.params.flatMap(declaredIn).map((id: any) => [id.name, given.has(id) ? { init: given.get(id), isConst: true, around } : null])));
+        scopes.push(new Map(node.params.flatMap(declaredIn).map((id: any) => [id.name, given.has(id) ? { init: given.get(id), isConst: true } : null])));
         // Code above it can use it too.
         for (const inner of node.body.type === 'BlockStatement' ? node.body.body : []) {
-          for (const { id, init } of inner.type === 'FunctionDeclaration' ? [{ id: inner.id, init: inner }] : inner.kind === 'const' ? inner.declarations : []) if (id.type === 'Identifier') scopes.at(-1)!.set(id.name, { init, isConst: true, around });
+          for (const { id, init } of inner.type === 'FunctionDeclaration' ? [{ id: inner.id, init: inner }] : inner.kind === 'const' ? inner.declarations : []) if (id.type === 'Identifier') scopes.at(-1)!.set(id.name, { init, isConst: true });
         }
       }
       switch (node.type) {
-        case 'VariableDeclarator': if (around.length) declaredIn(node.id).forEach((id) => scopes.at(-1)!.set(id.name, id === node.id ? { init: node.init, isConst: stack.at(-2).kind === 'const', around } : null)); break;
+        case 'VariableDeclarator': if (around.length) declaredIn(node.id).forEach((id) => scopes.at(-1)!.set(id.name, id === node.id ? { init: node.init, isConst: stack.at(-2).kind === 'const' } : null)); break;
         case 'AssignmentExpression':
           write(membersIn(bare(node.left)), node);
           if (bare(node.left).type === 'MemberExpression' && !names.isLocal(rootOf(node.left))) giveAway([node.right]);
