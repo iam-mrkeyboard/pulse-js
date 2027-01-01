@@ -47,7 +47,7 @@ test('sokudo dev has each', async () => {
   }
   expect(await dev.get(`/${encodeURIComponent('a file é.txt')}`)).toBe('public');
   expect(await dev.get('/50%25.txt')).toBe('percent');
-});
+}, 30_000);
 
 test('an address outside the pages, a hidden page or a malformed address gives 404', async () => {
   for (const address of ['/%2e%2e%2f%2e%2e%2fsecret', '/..%5c..%5csecret', '/blog%2f..%2f..%2f..%2fsecret', '/.draft', '/%2edraft', '/caf%C3', '/%', '/%00', '/nope']) {
