@@ -20,6 +20,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **`<List index="i">` names the index of a row** ([#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201)), so that a list in a list can show both: `<List each={rows} as="row" index="y">`. Any other attribute on a `<List>` or `<Show>`, such as `class`, now gives a warning.
 - **A prop that the component never reads gives a warning** ([#192](https://github.com/iam-mrkeyboard/pulse-js/issues/192)): an `onClick` or `class` that nobody puts on an element, or a name with a letter wrong. So does a component that is imported with a small letter, as `<card />` is an element of HTML.
 - **A page without a script has no markers in its HTML** ([#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157)): no `<!--[-->`, no `<!---->` and no `data-p-key`. They are for the script that takes over a page.
+- **Named slots** ([#165](https://github.com/iam-mrkeyboard/pulse-js/issues/165)). A component has a place for each part, `<slot name="title">Default</slot>`, and who uses it says what goes where: `<h1 slot="title">News</h1>`. `<template slot="title">` is for text, or for several elements. Content for a slot that the component does not have gives a warning.
 
 ## [0.21.1] - 2027-01-02
 

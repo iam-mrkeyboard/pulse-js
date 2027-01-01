@@ -257,6 +257,7 @@ export class TemplateCodegen {
             : functionIn(code) ? `${JSON.stringify(name)}: ${this.callback(code)}`
             : `get ${JSON.stringify(name)}() { return ${this.following(also ? this.classOf(code, also) : scope ? `((_$c) => _$c && ${this.classOf('_$c', scope, givesText(code))})(${code})` : code)}; }`));
           if (op.children) props.push(`children: ${this.fragment(op.children)}`);
+          if (op.slots) props.push(`$slots: { ${op.slots.map(([name, content]) => `${JSON.stringify(name)}: ${this.fragment(content)}`).join(', ')} }`);
           const call = `${this.use('_$component')}(${target}, ${op.name}, {${props.length ? ` ${props.join(', ')} ` : ''}}, ${server}${op.path.length ? '' : `, ${row}`});\n`;
           if (op.path.length) mounts += call;
           else {
@@ -267,7 +268,7 @@ export class TemplateCodegen {
           break;
         }
         case 'slot':
-          mounts += `${this.use('_$slot')}(${target}, ${this.rangeEnd(target)}, props.children${op.fallback ? ` || (${this.fragment(op.fallback)})` : ''}, ${server});\n`;
+          mounts += `${this.use('_$slot')}(${target}, ${this.rangeEnd(target)}, ${op.name ? `props.$slots?.[${JSON.stringify(op.name)}]` : 'props.children'}${op.fallback ? ` || (${this.fragment(op.fallback)})` : ''}, ${server});\n`;
           break;
         case 'owner': {
           const around = this.rows[this.rows.length - 1];

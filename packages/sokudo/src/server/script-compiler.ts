@@ -260,7 +260,7 @@ function liveProps({ id, init }: any, source: (node: any, inside?: string[]) => 
   return id.properties.map((p: any) => {
     if (p.type === 'RestElement') {
       const { name } = p.argument;
-      const others = [...taken, '_hydrationNode'].map((key, i) => `${JSON.stringify(key)}: _$${i}, `).join('');
+      const others = [...taken, '_hydrationNode', '$slots'].map((key, i) => `${JSON.stringify(key)}: _$${i}, `).join('');
       return `${name} = () => { const { ${others}...${name} } = props; return ${name}; }`;
     }
     const fallback = p.value.type === 'AssignmentPattern' ? p.value.right : undefined, target = fallback ? p.value.left : p.value;

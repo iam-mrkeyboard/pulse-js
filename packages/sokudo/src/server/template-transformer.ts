@@ -57,7 +57,7 @@ export class TemplateTransformer {
     /** Runtime functions the template calls. */
     const runtime = new Set<string>();
     /** Script names whose value the page shows, names that handlers use, and plain ones they change. */
-    const readProps = new Set<string>(), givenProps: TransformedTemplate['givenProps'] = [];
+    const slots = new Set<string>(), readProps = new Set<string>(), givenProps: TransformedTemplate['givenProps'] = [];
     const shown = new Set<string>(), handlerNames = new Set<string>(), changed = new Map<string, number>(), uses: TemplateUse[] = [], expressions: TemplateExpression[] = [];
 
     /**
@@ -192,7 +192,7 @@ export class TemplateTransformer {
       let prevText = false;
       for (const c of withConstants(children, scope)) {
         if (c.type === 'text' && !c.content) continue;
-        const isRange = !!c.builtIn || isSlotNode(c) || isSlot(c);
+        const isRange = !!c.builtIn || isSlotNode(c, scope.ancestors) || isSlot(c);
         const isText = c.type === 'text' || (c.type === 'expression' && !isRange);
         if (isText && prevText) {
           out += '<!---->';
@@ -238,7 +238,7 @@ export class TemplateTransformer {
       const content = children.filter((c) => c.type !== 'comment' && !isLayout(c));
       const only = content.length === 1 && content[0].type === 'element' ? content[0] : null;
       const isComponent = !!only && components.includes(only.tag!);
-      if (only && (only.builtIn || isSlotNode(only))) {
+      if (only && (only.builtIn || isSlotNode(only, scope.ancestors))) {
         // It is a range already.
         unit.html = serialize(only, scope, [0]);
       } else if (only && !(isComponent && !scope.nested)) {
@@ -287,6 +287,7 @@ export class TemplateTransformer {
       if (node.type === 'expression') {
         const content = node.content || '';
         if (isSlot(node)) {
+          slots.add('');
           scope.ops.push({ type: 'slot', path });
           return RANGE;
         }
@@ -302,9 +303,11 @@ export class TemplateTransformer {
       if (node.builtIn === 'List') return serializeList(node, children, scope, path);
       if (node.builtIn === 'Show') return serializeShow(node, children, scope, path);
       if (components.includes(tagName)) return serializeComponent(node, children, scope, path);
-      if (isSlotNode(node)) {
+      if (isSlotNode(node, scope.ancestors)) {
         // <slot>fallback</slot>: the fallback is a block, used when the parent passes nothing.
-        scope.ops.push({ type: 'slot', path, fallback: children.length ? block(children, scope) : undefined });
+        const name = slotName(node, 'name');
+        slots.add(name);
+        scope.ops.push({ type: 'slot', path, fallback: children.length ? block(children, scope) : undefined, ...(name && { name }) });
         return RANGE;
       }
       return serializeElement(node, children, scope, path);
@@ -354,6 +357,7 @@ export class TemplateTransformer {
         if (key.startsWith('bind:')) {
           throw new SourceError(`${key} on <${node.tag}>: bind: works on form fields. Pass the signal and its setter as props.`, node.at);
         }
+        if (key === 'slot') return;
         givenProps.push({ tag: node.tag!, prop: key, at: node.places?.get(key)?.[0] ?? node.at });
         // The child puts the class on an element of its own, where rules of this component must reach it.
         const suffix = key === 'class' && scopeClass ? ` ${scopeClass}` : '';
@@ -368,10 +372,18 @@ export class TemplateTransformer {
           props.push({ name: key, text: decodeEntities(plain(key, val as string, node, scope)) + suffix });
         }
       });
+      // Where the child puts them is unknown here.
+      const passed = (nodes: ParsedNode[]) => block(nodes, { ...scope, ancestors: [], ns: '', passed: { outermost: true } });
+      const named = bySlot(children), others = named.get('') ?? [];
+      named.delete('');
+      for (const [name, nodes] of named) givenProps.push({ tag: node.tag!, slot: name, at: nodes.find(({ at }) => at !== undefined)?.at ?? node.at });
+      // Between <h1 slot="title"> and <p slot="text"> is only space.
+      const isEmpty = named.size ? others.every(({ type, content = '' }) => type === 'comment' || (type === 'text' && !/\S/.test(content))) : !others.length;
+      if (!isEmpty) givenProps.push({ tag: node.tag!, slot: '', at: node.at });
       scope.ops.push({
         type: 'component', path, name: node.tag!, props,
-        // Where the child puts them is unknown here.
-        children: children.length ? block(children, { ...scope, ancestors: [], ns: '', passed: { outermost: true } }) : undefined,
+        children: isEmpty ? undefined : passed(others),
+        ...(named.size && { slots: [...named].map(([name, nodes]) => [name, passed(nodes)]) }),
       });
       return '<!---->';
     };
@@ -467,7 +479,7 @@ export class TemplateTransformer {
       if (root.ops.length) throw new SourceError(`${message}, so the page would not match this component`, misplaced.at);
       warnings.push(new SourceError(message, misplaced.at));
     }
-    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, readProps, givenProps, shown, handlerNames, changed, uses, expressions };
+    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, readProps, givenProps, slots, shown, handlerNames, changed, uses, expressions };
   }
 }
 
@@ -511,8 +523,8 @@ export type Op =
   | { type: 'list'; path: number[]; each: string; key?: string; row: Row }
   /** `fresh`: written as `if={…}`, and not as a <Show>. */
   | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block; otherwise?: Block; fresh: boolean }
-  | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block }
-  | { type: 'slot'; path: number[]; fallback?: Block }
+  | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block; slots?: [name: string, content: Block][] }
+  | { type: 'slot'; path: number[]; fallback?: Block; name?: string }
   /** An element with handlers, passed to another component: it says whose they are. */
   | { type: 'owner'; path: number[] };
 
@@ -528,8 +540,10 @@ export interface TransformedTemplate extends Unit {
   runtime: Set<string>;
   /** Props it reads by their name alone: `{title}`. */
   readProps: Set<string>;
-  /** Props it gives to other components. */
-  givenProps: { tag: string; prop: string; at?: number }[];
+  /** Props it gives to other components, and what it puts in their slots. */
+  givenProps: { tag: string; prop?: string; slot?: string; at?: number }[];
+  /** The names of its slots. '' is the one without a name. */
+  slots: Set<string>;
   /** Names of the script whose value the page shows. */
   shown: Set<string>;
   /** Names of the script that handlers use. */
@@ -571,8 +585,36 @@ export function rowNames({ attributes }: ParsedNode): [as: string, index: string
 
 /** The place of a List, a Show or a component's children: its nodes come between two comments. */
 const RANGE = '<!--[--><!--]-->';
-/** `<slot>`, for the children a parent passes. One with a name is an element for a shadow root. */
-const isSlotNode = (node: ParsedNode) => node.tag === 'slot' && !node.attributes?.has('name');
+/** `<slot>`, for the children a parent passes. One with a name in a <template> is an element for a shadow root. */
+const isSlotNode = (node: ParsedNode, ancestors: string[]) => node.tag === 'slot' && !(node.attributes?.has('name') && ancestors.includes('template'));
+
+/** The name in `<slot name="title">`, or in `slot="title"`. */
+function slotName(node: ParsedNode, attribute: 'name' | 'slot'): string {
+  const name = node.attributes?.get(attribute);
+  if (isExpression(name)) throw new SourceError(`${attribute} on <${node.tag}> has to be text, because the page is made before the value is known: ${attribute}="title"`, node.places?.get(attribute)?.[0] ?? node.at);
+  return (name as string | undefined)?.trim() ?? '';
+}
+
+/**
+ * What a component gets for each of its slots: `<h1 slot="title">`, and under '' what has no name. A
+ * `<template slot="title">` is not there itself, so that a slot can get text, or several elements.
+ */
+function bySlot(children: ParsedNode[]): Map<string, ParsedNode[]> {
+  const found = new Map<string, ParsedNode[]>();
+  /** An `if` is around its element. */
+  const nameOf = (node: ParsedNode): string => (node.builtIn === 'Show' && node.children?.[0] ? nameOf(node.children[0]) : node.type === 'element' ? slotName(node, 'slot') : '');
+  const content = (node: ParsedNode): ParsedNode[] => {
+    if (node.builtIn === 'Show') return [{ ...node, children: node.children!.flatMap(content), otherwise: node.otherwise?.flatMap(content) }];
+    if (!node.attributes?.has('slot')) return [node];
+    if (node.tag === 'template') return node.children!;
+    return [{ ...node, attributes: new Map([...node.attributes].filter(([name]) => name !== 'slot')) }];
+  };
+  for (const child of children) {
+    const name = nameOf(child);
+    found.set(name, [...found.get(name) ?? [], ...(name ? content(child) : [child])]);
+  }
+  return found;
+}
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);

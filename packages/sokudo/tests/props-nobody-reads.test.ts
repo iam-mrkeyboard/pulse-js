@@ -28,8 +28,15 @@ test('one that is read, in any way', async () => {
     '<script>const all = Object.keys(props);</script><b>{all.join()}</b>', '<script>const has = "onClick" in props, one = (name) => props[name];</script><b>{has}{one("title")}</b>',
     '<script>function go() { props.onClick?.(props.title); }</script><b onClick={go}>a</b>', '<b if={title}>a</b><List each={[1]}><i onClick={onClick}>{item}</i></List>',
   ]) expect([component, await said(component, '<Card onClick={() => n++} title="a" />')]).toEqual([component, []]);
-  // What is between the tags is another matter.
-  expect(await said('<b>a</b>', '<Card>text</Card>')).toEqual([]);
+});
+
+test('content that has no place', async () => {
+  const [place] = ['(src/pages/index.soku:5:1)'];
+  expect(await said('<b>a</b>', '<Card>text</Card>')).toEqual([`what is between <Card> and </Card> is not shown, because Card.soku has no <slot /> ${place}`]);
+  expect(await said('<b>a</b><slot name="title" />', '<Card><h1 slot="titel">A</h1></Card>')).toEqual(['slot="titel" is not shown, because Card.soku has no <slot name="titel" />. Did you mean title? (src/pages/index.soku:5:7)']);
+  for (const component of ['<b>{children}</b>', '<b>{props.children}</b>', '<b><slot>None</slot></b>', '<script>const { children } = props;</script><b>{children}</b>', '<b><slot if={props.open} /></b>']) {
+    expect([component, await said(component, '<Card open>text</Card>')]).toEqual([component, component.includes('open') ? [] : [expect.stringContaining('open on <Card>')]]);
+  }
 });
 
 test('a component with a small letter', async () => {
