@@ -1,6 +1,6 @@
 /** `todos.push(todo)` and `todo.done = true` update the page. Random scripts are in plain-state-fuzz. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { buildFixture, $, tick, type Fixture } from './helpers/fixture';
+import { buildFixture, $, tick, type Fixture, until } from './helpers/fixture';
 import { ComponentCompiler } from '../src/server/component-compiler';
 import { createDefaultConfig } from '../src/bundler/types';
 
@@ -235,14 +235,17 @@ describe('changes that come later', () => {
   afterAll(() => fx.cleanup());
   names.forEach((name, i) => test(name, async () => {
     const { errors } = await fx.hydrate(`l${i}`);
-    const seen = [$('b')!.textContent];
-    for (let click = 0; click < 3; click++) {
+    const text = () => $('b')!.textContent, right = LATER[name]![2].split(' ').map((text) => (text === '-' ? '' : text));
+    await until(text, right[0]!);
+    const seen = [text()];
+    for (let click = 1; click <= 3; click++) {
       $('button')!.click();
       await tick();
       await tick();
-      seen.push($('b')!.textContent);
+      await until(text, right[click]!);
+      seen.push(text());
     }
-    expect({ seen, errors }).toEqual({ seen: LATER[name]![2].split(' ').map((text) => (text === '-' ? '' : text)), errors: [] });
+    expect({ seen, errors }).toEqual({ seen: right, errors: [] });
   }));
 });
 
