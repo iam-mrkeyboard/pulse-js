@@ -59,7 +59,7 @@
   const tripled = count * 3;
   
   // Runs now, and each time count changes
-  createEffect(() =&gt; {
+  always(() =&gt; {
     console.log('Count changed to:', count);
   });
   
@@ -96,8 +96,8 @@
         <p>A value made from state, which follows it</p>
       </div>
       <div class="feature">
-        <h3>createEffect</h3>
-        <p>Code that runs again when a value changes</p>
+        <h3>always</h3>
+        <p>Code that runs now, and again when a value changes</p>
       </div>
     </div>
   </div>

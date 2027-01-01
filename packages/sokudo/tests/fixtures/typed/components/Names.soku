@@ -1,0 +1,6 @@
+<script lang="ts">
+  /** Names that Sokudo uses in a script can be props. */
+  interface Props { always: number; when: string }
+</script>
+
+<p>{always.toFixed()} {when.trim()}</p>

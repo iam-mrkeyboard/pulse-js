@@ -18,7 +18,7 @@ import { HTMLParser, isExpression, type ParsedNode } from '../bundler/compiler/h
 import { splitSections, type Sections } from '../bundler/compiler/sections';
 import { parseTypeScript, withoutTypes } from '../bundler/compiler/typescript';
 import { isComponentFile } from '../bundler/component-files';
-import { GLOBALS, RUNTIME, TAKES_SIGNAL, declaredIn, isFunction, outerReferences, parseExpression, type Edit, type Reference } from '../server/scope';
+import { GLOBALS, ONLY_IN_SCRIPT, RUNTIME, TAKES_SIGNAL, declaredIn, isFunction, outerReferences, parseExpression, type Edit, type Reference } from '../server/scope';
 import { isRuntime } from '../server/sokudo-plugin';
 import { decodeEntities, expressionIn, type Source } from '../server/template-transformer';
 import { HELPERS, RUNTIME_TYPES } from './helpers';
@@ -274,7 +274,7 @@ class TemplateCode {
       // `count()` and `count` are the same here.
       if (this.script.signals.includes(name) && parent?.type === 'CallExpression' && parent.callee === node) edits.push({ start: node.end, end: parent.end, text: '' });
       const isGiven = isHandler && /^(e|event|row)$/.test(name);
-      if (this.namesAreProps && !write && name !== 'props' && !isGiven && this.isOurs(name) && !GLOBALS.has(name) && !RUNTIME.has(name) && !(parent?.type === 'UnaryExpression' && parent.operator === 'typeof') && !this.names.has(name)) this.names.set(name, at === undefined ? undefined : this.place(at + node.start));
+      if (this.namesAreProps && !write && name !== 'props' && !isGiven && this.isOurs(name) && !GLOBALS.has(name) && (!RUNTIME.has(name) || ONLY_IN_SCRIPT.has(name)) && !(parent?.type === 'UnaryExpression' && parent.operator === 'typeof') && !this.names.has(name)) this.names.set(name, at === undefined ? undefined : this.place(at + node.start));
     }
     if (known.length) edits.push(...this.functions(ast, plain, known));
     return { code, at, near, ast, references, edits: edits.sort((a, b) => a.start - b.start) };

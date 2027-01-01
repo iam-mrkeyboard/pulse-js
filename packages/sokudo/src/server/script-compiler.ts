@@ -11,7 +11,7 @@ import { effectReads, laterWork, starterEdits, workEdits } from './effect-reads'
 import { followsInside, type Declaration, type PlainState } from './plain-state';
 import { importShared, type SharedFile, type SharedNames } from './shared-state';
 import { isRuntime } from './sokudo-plugin';
-import { RUNTIME, applyEdits, declaredIn, isShared, outerReferences, readEdits, runtimeApi, shorten, varNames, whenCalls, type Binding, type Bindings, type Edit, type Reference } from './scope';
+import { RUNTIME, TAUGHT, applyEdits, declaredIn, isShared, outerReferences, readEdits, runtimeApi, shorten, varNames, whenCalls, type Binding, type Bindings, type Edit, type Reference } from './scope';
 
 export interface CompiledScript {
   /** Import statements, as written. */
@@ -147,7 +147,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
   const missing = references.find((r) => MISSING.has(r.name) && !bindings.has(r.name));
   const props = files.shares && (references.find(({ name }) => name === 'props')?.node ?? fromProps[0]);
   if (props) fail('props is what a parent gives to a component, and this file is not a component. Give what a function needs to that function', props);
-  if (missing) fail(`${missing.name} does not exist. Sokudo has ${[...RUNTIME].join(', ')}, and runs the script once, when the component starts`, missing.node);
+  if (missing) fail(`${missing.name} does not exist. Sokudo has ${TAUGHT.join(', ')}, and runs the script once, when the component starts`, missing.node);
   const runtime = new Set(references.map((r) => r.name).filter((name) => RUNTIME.has(name) && !bindings.has(name)));
   /** Uses of a name in the pattern that declares it, as in `{ a, b = a }`. There it is an ordinary variable. */
   const inPattern = new Set<Reference>();
@@ -206,7 +206,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
     if (whens.some(({ arguments: [, run] }) => isIn(node, run))) return false;
     return around.length ? !plain?.onlyInHandlers.has(functionNames.get(around[0])!) : isMadeAgain(node.start);
   };
-  const effects = plain?.followsInside ? references.filter(({ node }) => runtimeApi(node, bindings) === 'createEffect') : [];
+  const effects = plain?.followsInside ? references.filter(({ node }) => runtimeApi(node, bindings) === 'always') : [];
   const plainReads = readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code, 0, (r) => (follows(r) ? isInside?.(r) ?? null : null));
   // An effect elsewhere can call the functions of a file that shares state.
   const { reads, getters } = effects.length || (files.shares && plain?.followsInside) ? effectReads(ast, code, references, plainReads, plain!.changes) : { reads: plainReads, getters: '' };

@@ -112,7 +112,7 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
   // A `let` that only one effect changes is its own note, like the id of its timer.
   const effects = new Set<any>();
   walk(ast, { enter(node: any) {
-    if (node.type === 'CallExpression' && /^create(Effect|Memo)$/.test(runtimeApi(node.callee, bindings) ?? '')) effects.add(node.arguments[0]);
+    if (node.type === 'CallExpression' && /^(always|createMemo)$/.test(runtimeApi(node.callee, bindings) ?? '')) effects.add(node.arguments[0]);
   } });
   const isNote = (r: Reference) => changing.has(r.name) && r.around.some((fn) => effects.has(fn) && !uses.some((u) => u.name === r.name && u.write)
     && references.every((other) => other.name !== r.name || !other.write || !other.around.length || other.around.includes(fn)));

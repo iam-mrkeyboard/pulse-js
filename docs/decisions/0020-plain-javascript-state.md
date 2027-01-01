@@ -131,9 +131,9 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 *Changed on 2027-01-01, before the first release with plain state.* An effect ran again after every change inside any object, and other effects did not follow what one changed. That went wrong in ordinary code. The end of a request counts as a change, because it may have changed something. So an effect that started one started itself again, forever:
 
 ```js
-createEffect(() => { save(form); });
-createEffect(async () => { state.list = await search(state.query); });
-createEffect(() => {
+always(() => { save(form); });
+always(async () => { state.list = await search(state.query); });
+always(() => {
   const socket = connect(state.room.id);
   socket.onmessage = (event) => { state.messages.push(event.data); };
   return () => socket.close();
@@ -157,7 +157,7 @@ The compiler writes down the path that an effect reads, and the runtime compares
 
 ## Limits
 
-- **`createEffect` stays for what must follow everything it reads.** It should be needed rarely. See [Effects](#effects) for when it runs again.
+- **An effect stays for what must follow everything it reads.** It should be needed rarely. It is written `always(() => { … })` ([0023](0023-always.md)). See [Effects](#effects) for when it runs again.
 - **`when` compares everything in the value,** after each change of an object on the page. In Chrome, with a list of 1,000 rows of four values, that takes 3 ms, and 4 ms when the change is in the list. With 10,000 rows it is 9 and 12 ms. Watching less costs less: `homes.length`, or `homes.map((home) => home.saved)`. A version that looked only at the changed object took 0.05 ms, and that can come back.
 - **`when` sees what JavaScript shows.** The private `#items` of a class are hidden from it: watch a getter, `when(cart.total, …)`.
 - **Selecting in a long list takes a little time for each row.** With `row.id === selected` a row does not run again, but what it compares with is looked at: 0.05 ms for 1,000 rows and 0.3 ms for 10,000, in Chrome. When every row ran again it was 0.2 and 1.9 ms. An index would make it 2 µs, and the rows slower to make and remove, so there is none. Only the page does this, for a row's own parts, its number, and texts and numbers. With `selected` from a parent, or `selected?.id === row.id`, every row runs again.

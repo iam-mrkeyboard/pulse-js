@@ -39,9 +39,9 @@
   when(picked, (now) => { error = now ? now.name : undefined; });
   when(mode, (now) => { mode = now === 'list' ? 'grid' : 'list'; });
   when(picked ? picked.name : '', (now) => now.length);
-  createEffect(() => { const timer = setInterval(() => age++, 1000); onCleanup(() => clearInterval(timer)); });
-  createEffect(() => () => el?.remove());
-  createEffect(async () => { await Promise.resolve(); age = 1; });
+  always(() => { const timer = setInterval(() => age++, 1000); onCleanup(() => clearInterval(timer)); });
+  always(() => () => el?.remove());
+  always(async () => { await Promise.resolve(); age = 1; });
   function save(event: SubmitEvent) { event.preventDefault(); user = { id: 1, name: text }; look = { name: 'dark' }; filter.text = ''; found.user = user; }
   async function pick(one: User): Promise<void> { picked = one; [text, day] = [day, text]; ({ age } = { age: 4 }); await 0; if (picked) picked.name = 'x'; }
   function click(e: MouseEvent) { el = e.currentTarget as HTMLElement; return e.clientX; }

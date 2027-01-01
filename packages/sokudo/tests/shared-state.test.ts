@@ -90,7 +90,7 @@ const CASES: Record<string, Case> = {
   'a shared file that uses another one': one("import { n } from './other.soku'; export const double = n * 2; export const up = () => { n++; };", 'double, up', '{double}', 'up', '2 4 6 8', { 'other.soku': '<script>export let n = 1;</script>' }),
   'two that use each other': one("import { b, upB } from './other.soku'; export let a = 1; export const sum = a + b; export const up = () => { a++; upB(); };", 'sum, up', '{sum}', 'up', '11 22 33 44', { 'other.soku': "<script>import { a } from './state.soku'; export let b = 10; export const upB = () => { b = a * 10; };</script>" }),
   'an ordinary file that gets it': one("import { sum } from './sum.js'; export const items = [1]; export const total = sum(items);", 'items, total', '{total}', '() => items.push(1)', '1 2 3 4', { 'sum.js': 'export const sum = (list) => list.reduce((a, b) => a + b, 0);' }),
-  'an effect in the shared file': one('export let n = 1, double = 0; createEffect(() => { double = n * 2; });', 'n, double', '{double}', '() => n++', '2 4 6 8'),
+  'an effect in the shared file': one('export let n = 1, double = 0; always(() => { double = n * 2; });', 'n, double', '{double}', '() => n++', '2 4 6 8'),
 };
 
 describe('what the page shows', () => {
@@ -243,7 +243,7 @@ describe('on the server', () => {
         fetch('http://localhost:1/none').then(() => {}, () => sharedLog.push('request'));
         queueMicrotask(() => { n = 5; });
         when(n, () => sharedLog.push('when'));
-        createEffect(() => { seen = n; });
+        always(() => { seen = n; });
       </script>`,
       'src/pages/index.soku': page("import { n, seen, isServer } from '../state.soku'; n++;", '<b>{n}:{seen}:{isServer ? 1 : 0}</b>'),
     });

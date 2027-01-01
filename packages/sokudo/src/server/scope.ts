@@ -31,10 +31,17 @@ export type Bindings = Map<string, Binding>;
 export const isShared = (binding?: Binding) => !!binding && 'shared' in binding;
 export const isImported = (binding?: Binding) => binding?.kind === 'import' || isShared(binding);
 
-/** Runtime functions that need no import. */
-export const RUNTIME = new Set(['createSignal', 'createEffect', 'createMemo', 'batch', 'onCleanup', 'untrack', 'createSelector', 'createRoot', 'when']);
+/** Runtime functions that a component is written with. */
+export const TAUGHT = ['when', 'always', 'onCleanup', 'untrack'];
+/** Runtime functions that need no import. `createEffect` is what `always` was called before v0.21. */
+export const RUNTIME = new Set([...TAUGHT, 'batch', 'createRoot', 'createSignal', 'createEffect', 'createMemo', 'createSelector']);
+/**
+ * They belong in a script, and when they run there. A component can have a prop with that name, and use it
+ * in its template without declaring it.
+ */
+export const ONLY_IN_SCRIPT = new Map([['when', 'each time the value is different'], ['always', 'now, and again when something that it read is different']]);
 /** They call their first argument, so a signal there is passed itself: `createSelector(count)`. */
-export const TAKES_SIGNAL = new Set(['createEffect', 'createMemo', 'createSelector', 'untrack']);
+export const TAKES_SIGNAL = new Set(['always', 'createEffect', 'createMemo', 'createSelector', 'untrack']);
 
 /**
  * Names a template can use without declaring them. Window properties that are more often a
@@ -211,11 +218,12 @@ export function applyEdits(code: string, edits: Edit[], start = 0, end = code.le
   return out + code.slice(at, end);
 }
 
-/** The runtime function a call uses, when it is one. */
+/** The runtime function a call uses, when it is one. `createEffect` is `always` here, because they are the same. */
 export function runtimeApi(callee: any, bindings: Bindings): string | null {
   if (callee?.type !== 'Identifier') return null;
   const binding = bindings.get(callee.name);
-  return binding ? (binding.kind === 'runtime' ? binding.api : null) : RUNTIME.has(callee.name) ? callee.name : null;
+  const api = binding ? (binding.kind === 'runtime' ? binding.api : null) : RUNTIME.has(callee.name) ? callee.name : null;
+  return api === 'createEffect' ? 'always' : api;
 }
 
 /** Code in a message. */

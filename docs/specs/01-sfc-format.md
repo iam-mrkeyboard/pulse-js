@@ -38,7 +38,7 @@ The script runs once per component instance. The template reads its top-level na
 | ID | Requirement | Status |
 | --- | --- | --- |
 | SFC-FR-10 | `import` statements are kept as written: default, named, renamed, namespace and side-effect imports. Components are imported by default import from the path of their file, and shared state by name (SFC-FR-28). | Met (v0.19) |
-| SFC-FR-11 | The runtime functions `createSignal`, `createEffect`, `createMemo`, `batch`, `onCleanup`, `untrack`, `createSelector`, `createRoot` and `when` are available without an import. Importing them from `sokudo` or `sokudo/runtime` also works. | Met |
+| SFC-FR-11 | The runtime functions `when`, `always`, `onCleanup`, `untrack`, `batch`, `createRoot`, `createSignal`, `createMemo` and `createSelector` are available without an import. So is `createEffect`, the name of `always` before v0.21. Importing them from `sokudo` or `sokudo/runtime` also works. | Met |
 | SFC-FR-12 | `const [value, setValue] = createSignal(initial)` declares state. The name is its value: `value` and `value()` mean the same in the script and in the template. Assigning to it fails the build and names the setter. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-13 | `const name = createMemo(() => …)` declares derived state, read in the same two ways. | Met |
 | SFC-FR-21 | A top-level `let` that changes after the script ran is state: what shows it follows. The script does what the same plain JavaScript does, with any way to declare (patterns too) and to assign (`+=`, `++`, `[a, b] = [b, a]`, `for (a of …)`). A `let` that only event handlers use, or only one effect changes, stays an ordinary variable. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)) |
@@ -48,7 +48,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-25 | A `const` keeps what the component changed in an object that the `const` made: `const form = { name: user.name }` and `form.name = text`. It is made again when `user` is another object. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)) |
 | SFC-FR-26 | A `const` does not follow what a call out of sight reads by itself, or `const id = ids.next()` would be another id after every change. It does follow what the call gets: `const text = format(list)`. What a store works out follows as a getter: `get total() { … }`, and then `cart.total` in the template or a `const`. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)) |
 | SFC-FR-14 | Everything the script declares or imports is available to the template and to handlers: functions, constants, classes, JSON. | Met (v0.19) |
-| SFC-FR-15 | Every top-level statement runs in source order, including bare calls (`createEffect(…)`, `console.log(…)`, `if` blocks). | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
+| SFC-FR-15 | Every top-level statement runs in source order, including bare calls (`always(…)`, `console.log(…)`, `if` blocks). | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md)) |
 | SFC-FR-16 | Any valid name works for state, including names that start with `set` (`settings`). | Met (v0.19) |
 | SFC-FR-17 | A local name that shadows state (a parameter, an inner `const`, a caught error) is never rewritten as state, in the script and in the template. | Met (v0.19) |
 | SFC-FR-18 | The script is parsed as JavaScript, with a real parser, so any valid syntax works. | Met (v0.19). `await` works in async functions, not at the top |
@@ -61,7 +61,7 @@ The script runs once per component instance. The template reads its top-level na
 | SFC-FR-69 | Shared names are imported by name, at the top of a component or of another file that shares state. The build stops, with the place and what to write, for a name that is not exported, a default or `* as` import, `import()`, an import in a `.js` or `.ts` file, and a component that also calls `createSignal`, `createMemo` or `createSelector`. | Met (unreleased, [0020](../decisions/0020-plain-javascript-state.md)) |
 | SFC-FR-20 | `<script server>` runs only at build time, never ships to the browser, and can export `load()` and `paths()` for data and dynamic routes. | Proposed for 1.0: [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71), [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44). Design sketch in the developer-flow mockups. |
 
-**Passing a signal itself.** The first argument of `createSelector`, `createMemo`, `createEffect` and `untrack` may be a signal's name, because they call it: `createSelector(selected)`. For any other function, write `() => count`. Signals created inside functions are ordinary JavaScript, read with `count()`.
+**Passing a signal itself.** The first argument of `createSelector`, `createMemo`, `always` and `untrack` may be a signal's name, because they call it: `createSelector(selected)`. For any other function, write `() => count`. Signals created inside functions are ordinary JavaScript, read with `count()`.
 
 **The `state` object is gone** ([0018](../decisions/0018-scripts-as-javascript.md)). `const state = { … }` used to become signals because of its name. It is an ordinary object now.
 
@@ -136,7 +136,7 @@ The script runs once per component instance. The template reads its top-level na
 | `{a +}` in a template, an unclosed `{` or tag, a script with a syntax error | Build fails, naming the file, line, column and reason | `tests/script.test.ts` |
 | `const base = 5; const [n, setN] = createSignal(base)`, and signals that start from a memo or a function | The server renders the right values, and the page hydrates | `tests/script-order.test.ts` |
 | JSON-LD in the markup, with and without setup code | It is in the page unchanged | `tests/sections.test.ts` |
-| A script with `createEffect(() => …)`, `if`, loops and calls at top level | They run in order, and the effect reruns on change | `tests/script.test.ts` |
+| A script with an effect, `if`, loops and calls at top level | They run in order, and the effect reruns on change | `tests/script.test.ts` |
 | Random scripts with plain `let` and `const`, functions, patterns, effects, handlers, and changes in objects, lists, a store file that also changes them later, and a child component | The page always shows what the same plain JavaScript gives, from the server and in the browser | `tests/plain-state-fuzz.test.ts` |
 | Random scripts with functions that call each other, promises, timers, `new` and parentheses | The compiled code is valid JavaScript | `tests/compile-fuzz.test.ts` |
 | The TypeScript files of this package, with and without semicolons, and each form where a line could join the next one when its type is gone | The same code as from Bun's transpiler, and every line as long as before | `tests/typescript.test.ts` |

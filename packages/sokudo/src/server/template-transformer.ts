@@ -10,7 +10,7 @@ import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
 import { changeEdits, findChanges } from './changes';
 import { followsInside, templateNames, type PlainState, type TemplateExpression, type TemplateUse } from './plain-state';
-import { GLOBALS, INSIDE, RUNTIME, applyEdits, isFunction, newEdits, outerReferences, parseExpression, readEdits, runtimeApi, shorten, type Bindings, type Edit, type Reference } from './scope';
+import { GLOBALS, INSIDE, ONLY_IN_SCRIPT, RUNTIME, applyEdits, isFunction, newEdits, outerReferences, parseExpression, readEdits, runtimeApi, shorten, type Bindings, type Edit, type Reference } from './scope';
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
 import { createHash } from 'node:crypto';
@@ -99,7 +99,8 @@ export class TemplateTransformer {
         const { name, node: id, parent, write, changesLater, around } = reference, kind = bindings.get(name)?.kind;
         // Itself, or a function that it calls. One that it passes on can be used for anything.
         const isDirect = !around.length || (around.length === 1 && around[0] === run);
-        if (runtimeApi(id, bindings) === 'when' && !(namesAreProps && !kind)) fail('when(…) belongs in the script. There it runs each time the value is different', id.start);
+        const binding = bindings.get(name), api = binding ? (binding.kind === 'runtime' ? binding.api : '') : namesAreProps ? '' : name;
+        if (ONLY_IN_SCRIPT.has(api)) fail(`${api}(…) belongs in the script. There it runs ${ONLY_IN_SCRIPT.get(api)}`, id.start);
         const isSeen = use !== 'handler' || !isDirect || (kind === 'function' && id !== node && !(parent?.type === 'CallExpression' && parent.callee === id));
         if (!isSeen) inEvent.add(reference);
         if (kind) {
@@ -110,7 +111,7 @@ export class TemplateTransformer {
           continue;
         }
         if (name === 'props' || given(name) || GLOBALS.has(name)) continue;
-        if (RUNTIME.has(name) && name !== 'when') {
+        if (RUNTIME.has(name) && !ONLY_IN_SCRIPT.has(name)) {
           runtime.add(name);
           continue;
         }

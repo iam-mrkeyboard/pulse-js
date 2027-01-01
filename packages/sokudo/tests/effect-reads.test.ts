@@ -59,7 +59,7 @@ describe('an effect looks at', () => {
     ['seen({ x: state.a.n = 3 } = {})', ''],
     ['seen([...state.a.rest] = [1])', ''],
   ])('%s: %s', async (code, looksAt) => {
-    const compiled = await compile(`createEffect(() => { ${code}; })`);
+    const compiled = await compile(`always(() => { ${code}; })`);
     const getters = compiled.match(/^function _\$g\d+\(.*$/gm) ?? [];
     // Each follows what is in there, also in a const.
     for (const getter of getters) expect(getter).toContain('_$in(');
@@ -79,7 +79,7 @@ describe('an effect looks at', () => {
     ['add() { this.n = this.m; }', 'o.m'],
     ['add() { return (this.a.b = 2); }', ''],
   ])('this in a method: %s: %s', async (method, looksAt) => {
-    const compiled = await compile(`const box = { ${method} }; createEffect(() => { seen(box.size); })`);
+    const compiled = await compile(`const box = { ${method} }; always(() => { seen(box.size); })`);
     expect([...compiled.matchAll(/^function _\$g\d+\(o\) \{ return _\$in\(o\)(.*); \}$/gm)].map(([, path]) => `o${path}`).join(' | ')).toBe(looksAt);
     expect(compiled.includes('_$in(this)')).toBe(method.startsWith('send'));
   });
@@ -88,7 +88,7 @@ describe('an effect looks at', () => {
 const START = 'const _$for = _$starter();', OTHER = '_$touch(void 0, void 0, _$for)', WAIT = '_$touch(await null, void 0, _$for)';
 
 test.each([
-  ['createEffect(async () => { state.n = 1; await null; state.n = 2; })', `async () => { ${START} _$touch(state.n = 1, state, _$for); ${WAIT}; _$touch(state.n = 2, state, _$for); }`],
+  ['always(async () => { state.n = 1; await null; state.n = 2; })', `async () => { ${START} _$touch(state.n = 1, state, _$for); ${WAIT}; _$touch(state.n = 2, state, _$for); }`],
   ['async function go() { await null; done(); }', `{ ${START} ${WAIT}; _$work(_$for, done); }`],
   ['async function go() { await null; done(1, ...state.list); }', `{ ${START} ${WAIT}; _$work(_$for, done, 1, ..._$see(_$g0)); }`],
   ['async function go() { done(await null); }', `{ ${START} _$work(_$for, done, ${WAIT}); }`],
@@ -115,12 +115,12 @@ test.each([
   ['async function go() { await null; listen(() => { state.n++; done(); }); }', '=> { _$touch(); _$touch(state.n++, state); done(); })'],
   ['async function go() { await null; listen(done); }', '_$in(listen, 3)(done)), void 0, _$for); }'],
 ])('its own work: %s', async (script, compiled) => {
-  const found = (await compile(`${script}; createEffect(() => { ${/ go\b/.test(script) ? 'go(state.list)' : ''}; })`)).split('state.n = 9, state); } ')[1]!.split('; _$written(() => { ')[0];
+  const found = (await compile(`${script}; always(() => { ${/ go\b/.test(script) ? 'go(state.list)' : ''}; })`)).split('state.n = 9, state); } ')[1]!.split('; _$written(() => { ')[0];
   expect(found).toContain(compiled);
 });
 
 test('what only a handler calls, or what runs at once, does not ask who started it', async () => {
-  const compiled = await compiler.compile('src/Page.soku', "<script>import { seen } from './lib.js'; const state = { n: 0, list: [] }; async function go() { await null; state.n++; } createEffect(() => { seen(state.n); state.list.forEach((row) => { row.n++; }); });</script><button onClick={go}>{state.n}</button>");
+  const compiled = await compiler.compile('src/Page.soku', "<script>import { seen } from './lib.js'; const state = { n: 0, list: [] }; async function go() { await null; state.n++; } always(() => { seen(state.n); state.list.forEach((row) => { row.n++; }); });</script><button onClick={go}>{state.n}</button>");
   expect(compiled).not.toContain('_$starter');
 });
 
