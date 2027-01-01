@@ -475,7 +475,7 @@ const enum Read {
 
 /** @internal Reads something that can change inside. */
 export function within<T>(value: T, how = 0): T {
-  if (reader && (how & Read.Any || (value !== null && (typeof value === 'object' || typeof value === 'function')))) {
+  if (reader && (how & Read.Any || (value && (typeof value === 'object' || typeof value === 'function')))) {
     if (reader.kind === Kind.Written) return how & Read.Call ? value : reader.value(within, value);
     if (how & Read.Call && reader.kind === Kind.Memo) return value;
     track(inside);
@@ -570,14 +570,14 @@ type Maker = (() => any) & { made?: Made };
 function stays({ fn, value }: Computation): boolean {
   const made = (fn as Maker | null)?.made;
   if (!made) return false;
-  if (value === null || typeof value !== 'object') return typeof value === 'function';
-  if (made & (Made.Object | Made.Elsewhere) && edited.has(value)) return true;
+  if (!value || typeof value !== 'object') return typeof value === 'function';
+  if (edited.has(value)) return true;
   const isList = Array.isArray(value) || value instanceof Map || value instanceof Set;
   const parts: any[] = isList ? Array.from(value as any[]) : Object.values(value);
   if (made & Made.Items && parts.some((part) => edited.has(part))) return true;
   if (!(made & Made.Elsewhere) || isList || value instanceof Date) return false;
   const proto = Object.getPrototypeOf(value);
-  return (proto !== null && proto !== Object.prototype) || parts.some((part) => typeof part === 'function');
+  return (proto && proto !== Object.prototype) || parts.some((part) => typeof part === 'function');
 }
 
 /** @internal A plain `const` that follows state, but not everything. */
@@ -587,13 +587,14 @@ export function createMade<T>(made: Made, fn: () => T): Accessor<T> {
 }
 
 /** @internal For `onClick={save}` and `when(query, search)`, where that is not a function of this component. */
-export const calling = (handler: any) => (...given: any[]) => {
+export const calling = (handler: any) => function (this: any, ...given: any[]) {
+  let value = handler;
   try {
-    return touch(typeof handler === 'function' ? handler(...given) : handler);
-  } catch (error) {
-    touch();
-    throw error;
+    if (typeof handler === 'function') value = handler.apply(this, given);
+  } finally {
+    value = touch(value); // Also when it failed.
   }
+  return value;
 };
 
 /** Runs `fn` now, and again after a signal or memo it read changes. */

@@ -1,6 +1,6 @@
 /** `when(value, …)` runs after a change, and only when the value is really different (docs/decisions/0020). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { buildFixture, $, tick, type Fixture } from './helpers/fixture';
+import { buildFixture, $, tick, type Fixture, until } from './helpers/fixture';
 import { ComponentCompiler } from '../src/server/component-compiler';
 import { createDefaultConfig } from '../src/bundler/types';
 
@@ -151,13 +151,14 @@ describe('what comes later, and errors', () => {
     try {
       await fx.hydrate(`v${i}`);
       console.error = (...parts: unknown[]) => { errors.push(parts.map(String).join(' ')); };
-      const seen = [$('b')!.textContent];
-      for (let click = 0; click < 3; click++) {
+      const text = () => $('b')!.textContent, seen = [text()], right = shown.split(' ').map((text) => (text === '-' ? '' : text));
+      for (let click = 1; click <= 3; click++) {
         $('button')!.click();
         await Bun.sleep(15);
-        seen.push($('b')!.textContent);
+        await until(text, right[click]!);
+        seen.push(text());
       }
-      expect(seen).toEqual(shown.split(' ').map((text) => (text === '-' ? '' : text)));
+      expect(seen).toEqual(right);
       expect(errors.length, errors.join('\n')).toBe(expected.length);
       expected.forEach((text, n) => expect(errors[n]).toContain(text));
     } finally {

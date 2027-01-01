@@ -7,7 +7,7 @@
 // unless something can still happen:
 // - Other code has a function that changes something: `subscribe((n) => { count = n; })`,
 //   `socket.onmessage = …`, `load().then(…)`. An async function goes on later too.
-// - Code of another file runs for what it does, and not for a value: `track('view')`.
+// - Code of another file runs for what it does, and not for a value: `track('view')`, `setInterval(refresh, 5000)`.
 //
 // A wrong "no" here gives a page that never changes, and a wrong "yes" one with JavaScript that it does
 // not need. So the answer is yes when this file cannot know, except where nearly every static page would
@@ -15,7 +15,7 @@
 
 import { walk } from 'estree-walker';
 import { isComponentFile } from '../bundler/component-files';
-import { bare, findChanges, startOf, type Change } from './changes';
+import { THEN, bare, findChanges, methodOf, startOf, type Change } from './changes';
 import { templateNames, type PlainState, type TemplateExpression } from './plain-state';
 import { isFunction, isShared, runtimeApi, type Reference } from './scope';
 import { scriptFunctions, type CompiledScript } from './script-compiler';
@@ -49,6 +49,7 @@ export function canRunLater(ast: any, { references: inScript, bindings, declarat
   const above = (node: any) => { do node = parents.get(node); while (/^(Parenthesized|Chain)Expression$/.test(node?.type)); return node; };
   const isExported = (name: string) => ast.body.some((s: any) => s.type === 'ExportNamedDeclaration' && ((s.declaration && [s.declaration, ...(s.declaration.declarations ?? [])].some(({ id }) => id?.name === name)) || s.specifiers.some((p: any) => p.local.name === name)));
 
+  const isOfPromise = (call: any) => call?.type === 'CallExpression' && startOf(call.callee)?.name === 'Promise';
   /** Nobody uses what it gives: `track('view')`, `isIn && track('view')`, and `const stop = track('view')` when nothing uses `stop`. */
   const isUnused = (node: any): boolean => {
     const parent = above(node);
@@ -58,6 +59,9 @@ export function canRunLater(ast: any, { references: inScript, bindings, declarat
       case 'LogicalExpression': return bare(parent.right) === node && isUnused(parent);
       case 'ConditionalExpression': return bare(parent.test) !== node && isUnused(parent);
       case 'SequenceExpression': return bare(parent.expressions.at(-1)) !== node || isUnused(parent);
+      // `Promise.all([load(1), load(2)])`
+      case 'ArrayExpression': return isOfPromise(above(parent)) && isUnused(above(parent));
+      case 'CallExpression': return isOfPromise(parent) && isUnused(parent);
       case 'VariableDeclarator': return parent.id.type === 'Identifier' && isTop(parent) && !usesOf(parent.id.name).length && !named?.has(parent.id.name) && !isExported(parent.id.name);
       default: return false;
     }
@@ -98,6 +102,16 @@ export function canRunLater(ast: any, { references: inScript, bindings, declarat
   /** With what comes from the same file: `add(item)` can change `cart`. */
   const files: string[][] = ast.body.filter((s: any) => s.type === 'ImportDeclaration').map((s: any) => s.specifiers.map(({ local }: any) => local.name));
   const isShown = (name: string) => !!named || shown.has(name) || files.some((names) => names.includes(name) && names.some((other) => shown.has(other)));
+
+  // `setInterval(refresh, 5000)` and `files.forEach(send)` run it for what it does. `posts.map(yearOf)` gives a value.
+  if (changes.some(({ kind, node }) => {
+    if (kind !== 'call' || isWaiting(node)) return false;
+    const call = above(node);
+    return !isAtOnce(call) || methodOf(bare(call.callee)) === 'forEach' || isUnused(call);
+  })) return true;
+  // `load().then(save)`
+  if (calls.some((node) => THEN.test(methodOf(bare(node.callee))) && !isWaiting(node)
+    && node.arguments.some((fn: any) => imported.has(startOf(fn)) && (isUnused(node) || isShown(startOf(fn).name))))) return true;
 
   // ---- Functions that change something ----
 

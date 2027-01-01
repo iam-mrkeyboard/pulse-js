@@ -56,6 +56,11 @@ test('only a page where something can change inside an object pays for that', as
   expect(await has("let name = ''; async function load() { const answer = await fetch('/name'); name = await answer.text(); }", '<p title={name}>{name.trim()}</p><button onClick={load}>+</button>')).toBe(false);
   expect(await has('let list = [];', '{list.length}<button onClick={() => { list = [...list, 1]; }}>+</button>')).toBe(false);
   expect(await has('let list = [];', '{list.length}<button onClick={() => { list.push(1); }}>+</button>')).toBe(true);
+  // What another file gives, unless it can be a promise.
+  const more = '<button onClick={() => { n++; }}>+</button>';
+  expect(await has("import { format, load } from 'store'; let n = 0; const label = format(n), user = load(n);", `{label}{user.name}${more}`)).toBe(false);
+  expect(await has("import { format } from 'store'; let n = 0;", `{[1, n].map(format).join()}${more}`)).toBe(false);
+  expect(await has("import { load } from 'store'; let n = 0; const ready = load(n);", `{n}${more}`)).toBe(true);
 });
 
 test('only a page with code that can change an object listens for errors', async () => {

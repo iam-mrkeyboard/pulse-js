@@ -83,3 +83,8 @@ export async function buildFixture(files: Record<string, string>, prefix = 'soku
 
 export const $ = (sel: string) => document.querySelector(sel) as HTMLElement | null;
 export const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/** Waits until `read` gives `value`, for a second at most. How long a timer takes depends on how busy the computer is. */
+export async function until<T>(read: () => T, value: T) {
+  for (let i = 0; i < 100 && read() !== value; i++) await Bun.sleep(10);
+}

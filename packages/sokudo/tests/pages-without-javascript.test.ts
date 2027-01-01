@@ -236,6 +236,20 @@ describe('one page at a time', () => {
     }).toEqual({ 'the page shows something else': false, 'the page only calls a function of that file': false, 'a name in a function of a const': false, 'it gets an object that nothing shows': false, 'it waits for a value': false });
   });
 
+  test('a function of another file that runs later', () => {
+    const look = ([script, markup]: readonly [string, string?]) => canRunLater(`import { store, bump } from './store.js'; import { load, track, yearOf, posts } from './lib.js'; ${script}`, markup ?? '{store.n}');
+    for (const way of [
+      ['setTimeout(bump, 5);'], ['window.setInterval(bump, 5);'], ['setTimeout(store.add);'], ['const kept = [setInterval(bump, 5)];'], ['setTimeout(track);', 'text'], ['new ResizeObserver(bump).observe(document.body);'],
+      ['function go() { setTimeout(bump); } go();'], ['const kept = [posts.map(() => setTimeout(bump))];'], ['const { add } = store; setTimeout(add);'], ['setTimeout(props.onDone);', 'text'],
+      ['posts.forEach(track);', 'text'], ['const go = () => posts.forEach(track); go();', 'text'], ['posts.map(track);', 'text'], ['Promise.all(posts.map(track));', 'text'], ['Promise.all([track(1), track(2)]);', 'text'], ['const done = Promise.all([track(1)]);', 'text'],
+      ["track('view').catch(() => {});", 'text'], ["track('view').then(() => {}).finally(() => {});", 'text'], ["fetch('/x').then(track);", 'text'], ["const kept = [fetch('/x').then(bump)];"], ["const kept = [fetch('/x').then(yearOf, store.fail)];"],
+    ] as const) expect([way, look(way)]).toEqual([way, true]);
+    for (const way of [
+      ['const years = posts.map(yearOf);', '{years.length}'], ['const years = [...posts].sort(yearOf);', '{years.length}'], ["const kept = [fetch('/x').then(yearOf)];"], ["const kept = [Promise.all([load(1)])];"], ['console.log(yearOf(1));', 'text'], ['console.log([yearOf(1)]);', 'text'],
+      ['when(store.n, bump);'], ['function never() { setTimeout(bump); }'], ["function never() { fetch('/x').then(bump); }"], ['setTimeout(console.log);'], ["fetch('/x').then(console.log);"], ['const size = load(1).then.length;', '{size}'],
+    ] as const) expect([way, look(way)]).toEqual([way, false]);
+  });
+
   test('a method that changes something, and what the script does with its object', () => {
     const cart = 'const cart = { items: [], add() { this.items.push(1); }, size() { return this.items.length; } };';
     const look = (script: string) => canRunLater(`import { subscribe, connect } from './lib.js'; ${script}`, '{cart.items.length}');

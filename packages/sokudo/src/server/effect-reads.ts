@@ -13,13 +13,12 @@
 // Such a function has no names of the code around it, so it can run at any time.
 
 import { walk } from 'estree-walker';
-import { FOR, WORK, bare, methodOf, type Change } from './changes';
+import { FOR, THEN, WORK, bare, methodOf, type Change } from './changes';
 import { AT_ONCE_METHOD } from './later';
 import { INSIDE, applyEdits, isFunction, withoutComments, type Edit, type Reference } from './scope';
 
 export const SEE = '_$see', STARTER = '_$starter';
 
-const THEN = /^(then|catch|finally)$/;
 const isParens = (node: any) => node?.type === 'ParenthesizedExpression' || node?.type === 'ChainExpression';
 
 /**

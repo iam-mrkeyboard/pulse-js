@@ -56,6 +56,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | RX-FR-42 | An effect runs again when something that it read is different: `state.room.id`, and not when another part of `state` changes. Two values are compared as in RX-FR-47. `x += y` and `x++` do not make an effect or a `const` follow `x`. | Met (unreleased) |
 | RX-FR-43 | The server's HTML has every change that the script made while the page was rendered. | Met (unreleased) |
 | RX-FR-44 | After a change inside an object, everything that reads an object is looked at, because it is not known who reads that one. Only what differs is written to the page. Ten changes in one event cost one look. | Met (unreleased) |
+| RX-FR-53 | The page shows what code of another file did later, when a component started that: a promise that a call gives, also in a `const`, and a function that `.then(…)`, a timer, an observer or `forEach` gets. Not when that file started it, and not for a listener that is a function of that file. A page where only such a thing happens gets its JavaScript too. | Met (unreleased) |
 | RX-FR-45 | An effect does not run again for what it changes itself, also after an `await`, in `.then(…)` and in functions of the component that it calls there. It does when something else changes that: another effect, a handler, a timer or a message. Two that change each other's values forever stop with an error, and the page keeps working. | Met (unreleased) |
 
 ### Doing something after a change

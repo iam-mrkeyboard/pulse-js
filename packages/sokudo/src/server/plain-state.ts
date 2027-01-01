@@ -13,6 +13,7 @@
 
 import { walk } from 'estree-walker';
 import { findChanges, givenBy, isFresh, namesIn, typeOf, type Change, type Names, type Type } from './changes';
+import { callsThatGoOn } from './promises';
 import { declaredIn, isFunction, isImported, isShared, runtimeApi, whenCalls, type Bindings, type Reference } from './scope';
 
 export interface Declaration { declaration: any; kind: string }
@@ -37,6 +38,8 @@ export interface TemplateExpression {
   use: 'value' | 'handler' | 'callback';
   /** Names that a handler gets, and `this`: the event, and the item of the row. */
   given: string[];
+  /** It is text, an attribute or the items of a List. */
+  isShown?: boolean;
 }
 
 export interface PlainState {
@@ -53,6 +56,8 @@ export interface PlainState {
   onlyInHandlers: Set<string>;
   /** Changes in the script. */
   changes: Change[];
+  /** Of these, calls in a `const` that can have started something that goes on. */
+  goesOn: Set<Change>;
   /** Names that calls out of sight start with: `ids` in `ids.next()`. */
   callers: Set<any>;
 }
@@ -203,7 +208,9 @@ export function findState(ast: any, references: Reference[], bindings: Bindings,
     }
   }
   const onlyInHandlers = new Set([...functions.keys()].filter((name) => !seen.has(name)));
-  return { state, follows, followsInside, isChanging, types, onlyInHandlers, changes: isChanging ? changes : [], callers };
+  const inConsts = changes.filter(({ node, around }) => !around.length && [...follows.keys()].some(({ start, end }) => node.start >= start && node.end <= end));
+  const goesOn = inConsts.length ? callsThatGoOn(inConsts, { node: ast, references, names: own }, expressions.map((expression) => ({ ...expression, names: templateNames(expression, bindings, types) }))) : new Set<Change>();
+  return { state, follows, followsInside, isChanging, types, onlyInHandlers, changes: isChanging ? changes : [], goesOn, callers };
 }
 
 /**
