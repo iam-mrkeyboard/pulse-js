@@ -59,6 +59,7 @@ const SCRIPTS: Record<string, [before: string, after: string]> = {
   'batch with a comment before its function': ['function go() { batch(/* both */ () => { setN(1); }); }', 'function go() { batch(/* both */ () => { n = 1; }); }'],
   'batch after an if': ["function go() { if (n()) batch(() => { setN(1); setText('a'); }); }", "function go() { if (n) batch(() => { n = 1; text = 'a'; }); }"],
   'batch that can end early': ['function go() { batch(() => { if (n()) return; setN(1); }); setText(text()); }', 'function go() { batch(() => { if (n) return; n = 1; }); text = text; }'],
+  'batch with text in backticks on one line': ['function go() {\n  batch(() => {\n    setText(`a`);\n    setN(1);\n  });\n}', 'function go() {\n  text = `a`;\n  n = 1;\n}'],
   'batch with text over several lines': ['function go() {\n  batch(() => {\n    setText(`a\n      b`);\n  });\n}', 'function go() {\n  text = `a\n      b`;\n}'],
   'text is not counted': ["const [a, setA] = createSignal(0); const go = () => setA(a() + 1), put = (e) => setA(e.target.value);", 'let a = 0; const go = () => a += 1, put = (e) => a = e.target.value;'],
 };
@@ -130,6 +131,10 @@ describe('a template', () => {
 
   test('the lines in it move, and not where spaces can be seen', () => {
     expect(template('<Show when={n}>\n  <div>\n    <pre>\n      a</pre>\n  </div>\n</Show>')).toEqual(['<div if={n}>\n    <pre>\n      a</pre>\n  </div>']);
+    expect(template('<Show when={n}>\n  <div>\n    <b title={`a`}>{`b`}</b>\n  </div>\n</Show>')).toEqual(['<div if={n}>\n  <b title={`a`}>{`b`}</b>\n</div>']);
+    expect(template('<Show when={n}>\n  <div>\n    {`a\n    b`}\n  </div>\n</Show>')).toEqual(['<div if={n}>\n    {`a\n    b`}\n  </div>']);
+    // One backtick is not the start of text, so it is not known where text is.
+    expect(template('<Show when={n}>\n  <div>\n    ` {`a`}\n  </div>\n</Show>')).toEqual(['<div if={n}>\n    ` {`a`}\n  </div>']);
   });
 
   test('what a fallback shows comes after it', () => {

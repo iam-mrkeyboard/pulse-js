@@ -482,7 +482,7 @@ class ScriptConverter {
     const indent = /[ \t]*$/.exec(code.slice(0, parent.start))![0], after = code.slice(call.end, parent.end);
     piece.replace(parent.start, lines ? first + lines[0].length : first + inside.search(/\S/), '');
     piece.replace(first + inside.trimEnd().length, call.end + after.length, '');
-    if (lines && lines[1].startsWith(indent) && !/`/.test(inside)) dedent(piece, first + lines[0].length, last, lines[1].length - indent.length);
+    if (lines && lines[1].startsWith(indent) && !hasLongText(inside)) dedent(piece, first + lines[0].length, last, lines[1].length - indent.length);
   }
 
   private replaceIn(piece: Piece, call: any, inner: any, before = '', after = '') {
@@ -581,7 +581,7 @@ function conditions(sections: Sections, source: string, root: ParsedNode, edits:
     found.push({ start: at, end: from, text: '' }, { start: tagEnd, end: tagEnd, text: ` if={${test}}` }, { start: to, end: place(ends!.at), text: after });
     const inside = source.slice(from, to), indentOf = (end: number) => /(?:^|\n)([ \t]*)$/.exec(source.slice(0, end))?.[1];
     const [outer, inner] = [indentOf(at), indentOf(from)];
-    if (outer !== undefined && inner?.startsWith(outer) && !/`|<pre|<textarea|is:raw/i.test(inside)) dedentText(source, found, from, to, inner.length - outer.length);
+    if (outer !== undefined && inner?.startsWith(outer) && !/<pre|<textarea|is:raw/i.test(inside) && !hasLongText(inside)) dedentText(source, found, from, to, inner.length - outer.length);
   };
   read(root);
   return found;
@@ -606,6 +606,11 @@ function quoted(text: string): string {
   return `${quote}${text.replace(/\\/g, '\\\\').replaceAll(quote, `\\${quote}`)}${quote}`;
 }
 
+/** Text in backticks over several lines, where the spaces belong to the text. */
+const hasLongText = (code: string) => {
+  const parts = code.split('`');
+  return parts.length % 2 === 0 || parts.some((part, i) => i % 2 === 1 && part.includes('\n'));
+};
 const hasComment = (code: string) => /\/\/|\/\*/.test(code);
 const isNumber = (node: any): boolean => (node?.type === 'Literal' && typeof node.value === 'number') || (node?.type === 'UnaryExpression' && node.operator === '-' && isNumber(node.argument));
 const isLoose = (node: any): boolean => LOOSE.test(node.type) || (node.type === 'BinaryExpression' && /^([=!]==?|[&|^])$/.test(node.operator));
