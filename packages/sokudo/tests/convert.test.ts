@@ -122,10 +122,14 @@ describe('a template', () => {
     expect(template('<b onClick={() => setN(() => setText)}>x</b>')[0]).toBe('<b onClick={() => { n = (value) => { text = value; }; }}>x</b>');
   });
 
+  const again = (hidden: string) => `what this if hides starts again when it shows, where <Show> kept it. To keep it, put it in an element with hidden={${hidden}} instead`;
   test('<Show> with one element is an if on that', () => {
     expect(template('<Show when={n() > 1}><p class="a">{n()}</p></Show>')).toEqual(['<p if={n > 1} class="a">{n}</p>']);
     expect(template('<div>\n  <Show when={n}>\n    <section>\n      <Show when={text}>\n        <Card\n          a="1" />\n      </Show>\n    </section>\n  </Show>\n</div>', 'import Card from "./Card.pulse";' + START))
-      .toEqual(['<div>\n  <section if={n}>\n    <Card if={text}\n      a="1" />\n  </section>\n</div>']);
+      .toEqual(['<div>\n  <section if={n}>\n    <Card if={text}\n      a="1" />\n  </section>\n</div>', `3: ${again('!n')}`, `4: ${again('!text')}`]);
+    // Text and markup have nothing to lose.
+    for (const [inside, test, hidden] of [['<input />', 'n() > 1', '!(n > 1)'], ['<p><my-chart /></p>', 'text()', '!text'], ['<details>a</details>', 'n()', '!n'], ['<p contenteditable>a</p>', 'n()', '!n']] as const) expect(template(`<Show when={${test}}>${inside}</Show>`)[1]).toBe(`2: ${again(hidden)}`);
+    expect(template('<Show when={n()}><ul><List each={[1]}><li>{n()}</li></List></ul></Show>')).toHaveLength(1);
     expect(template('<Show when={list().length}><List each={list()} as="a"><i>{a}</i></List></Show>')).toEqual(['<List if={list.length} each={list} as="a"><i>{a}</i></List>']);
   });
 

@@ -4,7 +4,7 @@
   const sections = [
     ['list', 'List'],
     ['if', 'if and else'],
-    ['hidden', 'While It Is Hidden'],
+    ['hidden', 'What It Hides Is Gone'],
     ['reference', 'Quick Reference'],
   ];
 
@@ -160,41 +160,47 @@
     </section>
 
     <section id="hidden">
-      <h2>While It Is Hidden</h2>
+      <h2>What It Hides Is Gone</h2>
       <p>
-        A hidden part keeps its state, and what a visitor typed in it. Open the answer, type something, and close and open it
-        again:
+        What an <code>if</code> hides is not on the page any more. Its effects stop, its timers are cleaned up, and its state starts
+        again when it shows. To keep a part as it is, hide it with HTML's own <code>hidden</code>. Type in both fields, and close and
+        open them:
       </p>
 
       <div class="demo-box">
         <div class="demo-label">Live Example</div>
         <div class="demo-content">
-          <button onClick={() => isOpen = !isOpen} aria-expanded={isOpen}>{isOpen ? 'Hide' : 'Show'} the answer</button>
-          <p if={isOpen} class="answer">Forty-two. <input aria-label="Yours" placeholder="And yours?" /></p>
-          <p else>Think first…</p>
+          <button onClick={() => isOpen = !isOpen} aria-expanded={isOpen}>{isOpen ? 'Close' : 'Open'}</button>
+          <p if={isOpen} class="answer">With if: <input aria-label="With if" /></p>
+          <p hidden={!isOpen} class="answer">With hidden: <input aria-label="With hidden" /></p>
         </div>
       </div>
 
       <div class="code-block">
         <div class="code-header">
-          <span class="label">An answer</span>
+          <span class="label">Gone, or only not visible</span>
         </div>
         <pre><code is:raw>&lt;script&gt;
   let isOpen = false;
 &lt;/script&gt;
 
 &lt;button onClick={() =&gt; isOpen = !isOpen} aria-expanded={isOpen}&gt;
-  {isOpen ? 'Hide' : 'Show'} the answer
+  {isOpen ? 'Close' : 'Open'}
 &lt;/button&gt;
-&lt;p if={isOpen}&gt;
-  Forty-two. &lt;input aria-label="Yours" placeholder="And yours?" /&gt;
-&lt;/p&gt;
-&lt;p else&gt;Think first…&lt;/p&gt;</code></pre>
+&lt;p if={isOpen}&gt;With if: &lt;input aria-label="With if" /&gt;&lt;/p&gt;
+&lt;p hidden={!isOpen}&gt;
+  With hidden: &lt;input aria-label="With hidden" /&gt;
+&lt;/p&gt;</code></pre>
       </div>
 
       <p>
-        Nothing in a hidden part runs, so the condition protects what is behind it. Here <code>user.name</code> is only read while
-        there is a user:
+        So a chat or a player in an <code>if</code> stops when it is closed, as long as its component
+        <a href="/docs/reactivity#effects">cleans up</a> what it started. In a part with <code>hidden</code>, everything goes on. A
+        <code>display</code> in your CSS wins over <code>hidden</code>, so put that on an element inside it.
+      </p>
+      <p>
+        Nothing in the part runs while its <code>if</code> is not true, so the condition protects what is in it. Here
+        <code>user.name</code> is only read while there is a user:
       </p>
       <div class="code-block">
         <div class="code-header">
@@ -209,10 +215,6 @@
 &lt;/p&gt;
 &lt;button else onClick={() =&gt; user = { name: 'Ana' }}&gt;Sign in&lt;/button&gt;</code></pre>
       </div>
-      <p>
-        When the part shows again, it catches up with what changed in the meantime. A timer that a component in it started goes on
-        while it is hidden.
-      </p>
     </section>
 
     <section id="reference">
@@ -230,7 +232,7 @@
       </table>
       <p>
         If you import a component of your own that is called <code>List</code>, the tag means yours. Components from before v0.21 can
-        have <code>&lt;Show when&gt;</code> in them. It still works in v0.21, and <a href="/docs/reactivity#upgrade"><code>sokudo convert</code></a>
+        have <code>&lt;Show when&gt;</code> in them. It still works in v0.21 and keeps what it hides, and <a href="/docs/reactivity#upgrade"><code>sokudo convert</code></a>
         makes an <code>if</code> of it.
       </p>
     </section>

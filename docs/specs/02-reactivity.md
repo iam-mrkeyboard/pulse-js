@@ -87,6 +87,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 | RX-FR-23 | A disposed effect never runs again, even if it was already queued. | Met |
 | RX-FR-25 | A cleanup that throws is reported and does not stop the others. | Met (v0.19) |
 | RX-FR-26 | Nothing in a `<Show>` branch runs while it is hidden, so its condition protects what is in it: `<Show when={user()}>{user().name}</Show>`. State and what a visitor typed stay. When it shows again, each effect whose values changed runs once. Timers and listeners that a component started itself go on. | Met (v0.20.4), [#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189). Tests: `tests/hidden-content.test.ts`, with 300 random pages |
+| RX-FR-55 | What an `if={…}` hides ends: its effects stop, and what they returned and what `onCleanup` got is called while its elements are still on the page. When it shows again it is made again, with new state. Nothing in it runs in between, so the condition protects what is in it: `<p if={user}>{user.name}</p>`. A condition that is true before and after a change does nothing. | Met (unreleased), [0022](../decisions/0022-if-ends-what-it-hides.md), [#154](https://github.com/iam-mrkeyboard/pulse-js/issues/154). Tests: `tests/conditions.test.ts`, and `tests/hidden-content.test.ts` with 300 random pages |
 | RX-FR-24 | After a `createSelector` reader is gone, or asks about another key, its old key costs nothing. | Met |
 
 ### Async (1.0)
@@ -117,7 +118,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 
 ## Known gaps
 
-- Hiding a Show branch does not run its `onCleanup`, so a timer in it goes on, [#154](https://github.com/iam-mrkeyboard/pulse-js/issues/154). Disposing the branch would stop it, and lose what a visitor typed inside, so this needs a decision.
+- Hiding a `<Show>` branch does not run its `onCleanup`, so a timer in it goes on. It stays like that until `<Show>` is removed. `if={…}` ends what it hides ([0022](../decisions/0022-if-ends-what-it-hides.md)).
 - Inside a `batch`, a memo that reads `isSelected(key)` shows the old result until the batch ends. `isSelected(key)` itself is current.
 
 Check a change to the scheduler against `bun run core` in [`benchmarks/lab`](../../benchmarks/lab), which compares two versions of the runtime.

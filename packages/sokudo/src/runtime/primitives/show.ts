@@ -1,10 +1,12 @@
-import { createBranch, createEffect, hideBranch, logError, runBranch } from '../core.js';
+import { createBranch, createEffect, hideBranch, logError, reset, runBranch } from '../core.js';
 
 export type ShowProps = {
   when: () => any;
   /** A branch's nodes. For hydration it gets the first node the server rendered, and binds those. */
   children: (server?: Node) => Node;
   fallback?: (server?: Node) => Node;
+  /** For `if={…}`: what it hides ends, and is made again when it shows. What a <Show> hides waits. */
+  fresh?: boolean;
   /** Compiled components: two comments in the page, with the content between them. */
   start?: Node;
   end?: Node;
@@ -27,10 +29,10 @@ export function Show(props: ShowProps) {
     return nodes;
   };
 
-  // A hidden branch keeps its state, and what a visitor typed in it. So both belong to the
-  // Show, not to the effect below: its rerun would dispose them.
+  // They belong to the Show, and not to the effect below: a condition that goes from 1 to 2 must
+  // not end what it shows. A hidden branch of a <Show> keeps its state, and what a visitor typed.
   const branches = [createBranch(), createBranch()];
-  /** Where each branch waits while hidden. Its nodes stay together, so a List inside keeps working. */
+  /** Where each branch of a <Show> waits while hidden. Its nodes stay together, so a List inside keeps working. */
   const hidden: (DocumentFragment | undefined)[] = [];
   let shown = Branch.None;
   let hydrating = start.nextSibling !== end;
@@ -63,9 +65,12 @@ export function Show(props: ShowProps) {
     if ((globalThis as any).__SOKUDO_SSR__) (start as Comment).data = next ? '[1' : '[';
 
     if (shown !== Branch.None) {
-      const store = (hidden[shown] ||= document.createDocumentFragment());
+      // First, so that `onCleanup` still finds the elements on the page.
+      if (props.fresh) reset(branches[shown]);
+      else hideBranch(branches[shown], true);
+      const store = hidden[shown] || document.createDocumentFragment();
       for (const node of content()) store.appendChild(node);
-      hideBranch(branches[shown], true);
+      if (!props.fresh) hidden[shown] = store;
     }
     shown = next;
     hideBranch(branches[next], false);
@@ -75,6 +80,7 @@ export function Show(props: ShowProps) {
         nodes = runBranch(branches[next], render);
       } catch (error) {
         logError('if or <Show>', error);
+        reset(branches[next]);
         shown = Branch.None; // Try again next time.
       }
     }

@@ -83,7 +83,69 @@ describe('what cannot work stops the build, with its place', () => {
   ] as const) test(name, () => expect(compile(template)).rejects.toThrow(message));
 });
 
-test('the part that is hidden waits, also after else (#189), and next to your own Show (#190)', async () => {
+test('what an if hides ends, and is made again when it shows (#154)', async () => {
+  const g = globalThis as any, log: string[] = (g.log = []);
+  const built = await buildFixture({
+    'src/Chat.soku': `<script>
+  const { name } = props;
+  let own = 0;
+  const timer = setInterval(() => globalThis.log.push('tick'), 1);
+  createEffect(() => {
+    globalThis.log.push('open ' + name);
+    return () => globalThis.log.push('close, and the page has ' + document.querySelectorAll('#chat').length);
+  });
+  onCleanup(() => clearInterval(timer));
+</script>
+<p id="chat">{name}{own}<input /><button id="own" onClick={() => own++}>+</button></p>`,
+    'src/Card.soku': '<script>\n  let isOpen = true;\n</script>\n<button id="card" onClick={() => isOpen = !isOpen}>card</button><div if={isOpen}><slot /></div>',
+    'src/pages/index.soku': `<script>
+  import Chat from '../Chat.soku';
+  import Card from '../Card.soku';
+  let open = 1, name = 'Ana', count = 0;
+</script>
+<main><Chat if={open} name={name} /><i else>closed<input /></i>
+<Card><u id="in" onClick={() => count++}>{count}</u></Card>
+<button id="toggle" onClick={() => open = open ? 0 : 1}>x</button><button id="more" onClick={() => open++}>y</button><button id="name" onClick={() => name += '!'}>z</button></main>` });
+  const click = (id: string) => $(`#${id}`)!.click(), field = (at: string) => $(`${at} input`) as HTMLInputElement, text = () => $('#chat')?.textContent;
+  try {
+    log.length = 0;
+    expect((await built.hydrate()).errors).toEqual([]);
+    click('own');
+    field('#chat').value = 'typed';
+    // Another condition that is true too changes nothing.
+    const chat = $('#chat');
+    click('more');
+    click('name');
+    expect([$('#chat') === chat, text(), field('#chat').value, log.filter((line) => line !== 'tick')]).toEqual([true, 'Ana!1+', 'typed', ['open Ana', 'close, and the page has 1', 'open Ana!']]);
+
+    log.length = 0;
+    click('toggle');
+    expect([text(), log.filter((line) => line !== 'tick')]).toEqual([undefined, ['close, and the page has 1']]);
+    field('i').value = 'typed';
+    log.length = 0;
+    click('name');
+    await Bun.sleep(10);
+    expect(log).toEqual([]);
+
+    click('toggle');
+    expect([text(), field('#chat').value, log[0]]).toEqual(['Ana!!0+', '', 'open Ana!!']);
+    click('toggle');
+    expect(field('i').value).toBe('');
+
+    // What a component got from its parent is made again too, with the state of that parent.
+    click('in');
+    click('card');
+    expect($('#in')).toBeNull();
+    click('card');
+    click('in');
+    expect($('#in')!.textContent).toBe('2');
+  } finally {
+    built.cleanup();
+    delete g.log;
+  }
+});
+
+test('nothing in a hidden part runs, also after else (#189), and next to your own Show (#190)', async () => {
   const built = await buildFixture({
     'src/components/Show.pulse': '<u>{text}</u>',
     'src/pages/index.pulse': `<script>import Show from '../components/Show.pulse';
@@ -107,7 +169,7 @@ test('the part that is hidden waits, also after else (#189), and next to your ow
     y.click(); // Only your own Show reads the name now.
     expect([shown(), document.title]).toEqual(['Ada!!!Bo', '']);
     x.click();
-    expect([shown(), $<HTMLInputElement>('i input')!.value]).toEqual(['Ada!!!Ada!!!12', 'typed']);
+    expect([shown(), $<HTMLInputElement>('i input')!.value]).toEqual(['Ada!!!Ada!!!12', '']);
     expect(logged).toEqual([]);
   } finally {
     console.error = error;

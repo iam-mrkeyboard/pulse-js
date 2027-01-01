@@ -193,8 +193,8 @@ function runOwned<T>(node: Owner | null, fn: () => T): T {
   }
 }
 
-/** Dispose what `node` created, newest first, then run its cleanups. */
-function reset(node: Owner) {
+/** @internal Dispose what `node` created, newest first, then run its cleanups. */
+export function reset(node: Owner) {
   for (let child = node.children; child; child = child.sibling) dispose(child);
   node.children = null;
   const cleanups = node.cleanups;

@@ -248,7 +248,7 @@ export class TemplateCodegen {
           break;
         }
         case 'show':
-          mounts += `${this.use('_$Show')}({\n  ${this.place(target)},\n  when: () => ${this.following(op.when)},\n  children: ${this.fragment(op.branch)},\n${
+          mounts += `${this.use('_$Show')}({\n  ${this.place(target)},\n  when: () => ${this.following(op.when)},${op.fresh ? '\n  fresh: true,' : ''}\n  children: ${this.fragment(op.branch)},\n${
             op.otherwise ? `  fallback: ${this.fragment(op.otherwise)},\n` : op.fallback ? `  fallback: ${this.fallback(op.fallback)},\n` : ''}});\n`;
           break;
         case 'component': {
