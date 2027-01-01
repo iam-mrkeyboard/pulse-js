@@ -6,6 +6,7 @@
 import { readExpression } from './braces';
 import { groupConditions } from './conditions';
 import { SourceError } from './errors';
+import { withoutTypes } from './typescript';
 
 export interface ParsedNode {
   type: 'element' | 'text' | 'comment' | 'expression';
@@ -125,8 +126,11 @@ export class HTMLParser {
   pageTags: ParsedNode[] = [];
   /** Of the last parsed text. */
   warnings: SourceError[] = [];
+  /** Its expressions can have types. */
+  private isTypeScript = false;
 
-  parse(html: string): ParsedNode {
+  parse(html: string, isTypeScript = false): ParsedNode {
+    this.isTypeScript = isTypeScript;
     this.input = html.trim();
     this.indent = html.length - html.trimStart().length;
     this.pos = 0;
@@ -321,7 +325,13 @@ export class HTMLParser {
   private readBraces(isValue = false): { code: string; at: number } {
     const { code, at, end } = readExpression(this.input, this.pos, this.indent, isValue);
     this.pos = end;
-    return { code, at };
+    if (!this.isTypeScript || !code) return { code, at };
+    try {
+      const plain = withoutTypes(code, { isExpression: true }).code;
+      return { code: plain.trim(), at: at + plain.length - plain.trimStart().length };
+    } catch (error: any) {
+      throw new SourceError(`cannot compile template expression {${code}}: ${String(error.message).replace(/ \(\d+:\d+\)$/, '')}`, at + (error.pos ?? 0));
+    }
   }
 
   private parseComment(): ParsedNode {

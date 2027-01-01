@@ -23,4 +23,4 @@
 - `const alias = count` is a copy of the value. Write `const alias = () => count`.
 - Components with a `state` object need `createSignal`. The build warns when an event handler changes an object that the page shows.
 - Compiled pages are the same size or slightly smaller, and updates cost the same: the docs site's scripts went from 47.4 to 46.8 KB.
-- TypeScript in scripts ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) needs only another parser in front of the same steps.
+- TypeScript in scripts ([#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68)) needs only another parser in front of the same steps. Built for v0.21 ([0020](0020-plain-javascript-state.md#typescript)).

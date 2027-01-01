@@ -6,6 +6,7 @@
 import * as acorn from 'acorn';
 import { HTMLParser } from './html-parser';
 import { splitSections } from './sections';
+import { withoutTypes } from './typescript';
 import { declaredIn } from '../../server/scope';
 import {
   type ComponentAST,
@@ -21,6 +22,15 @@ import {
 } from '../types/ast';
 import { withoutEnding } from '../component-files';
 import { SourceError, locateError } from './errors';
+
+/** Whether `code`, which is not JavaScript, is TypeScript. */
+function hasTypes(code: string): boolean {
+  try {
+    return !!withoutTypes(code);
+  } catch {
+    return false;
+  }
+}
 
 // ----------------------------------------------------------------------------
 // UNIFIED PARSER
@@ -39,8 +49,9 @@ export class UnifiedParser {
     // Step 2: Parse each section
     let script: ScriptAST, template: TemplateAST;
     try {
+      if (sections.problem) throw sections.problem;
       script = this.parseScript(sections.script);
-      template = this.parseTemplate(sections.template);
+      template = this.parseTemplate(sections.template, sections.isTypeScript);
     } catch (error) {
       throw locate(error);
     }
@@ -75,7 +86,7 @@ export class UnifiedParser {
       ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true, ranges: true });
     } catch (error: any) {
       const message = String(error.message).replace(/ \(\d+:\d+\)$/, '');
-      throw new SourceError(`the script is not valid JavaScript: ${message}`, error.pos, 'script');
+      throw new SourceError(`the script is not valid JavaScript: ${message}${hasTypes(code) ? '. This is TypeScript: put it in <script lang="ts">' : ''}`, error.pos, 'script');
     }
 
     const imports: Import[] = [];
@@ -105,10 +116,10 @@ export class UnifiedParser {
     return { type: 'valid', ast, code, imports, exports: [], signals, effects: [], computed: [], functions, declarations };
   }
 
-  private parseTemplate(code: string): TemplateAST {
+  private parseTemplate(code: string, isTypeScript: boolean): TemplateAST {
     if (!code || !code.trim()) return { type: 'empty' };
 
-    const ast = this.htmlParser.parse(code);
+    const ast = this.htmlParser.parse(code, isTypeScript);
 
     const components: ComponentUsage[] = [];
     const bindings: Binding[] = [];

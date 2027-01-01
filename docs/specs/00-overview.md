@@ -35,7 +35,7 @@ The owner chose three areas where Sokudo must be clearly ahead of the frameworks
 | Capability | Issue |
 | --- | --- |
 | File-based router with dynamic routes and shared layouts | [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
-| TypeScript in `.pulse` (`<script lang="ts">`) with editor checking | [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
+| Types of components (`<script lang="ts">`) checked by `sokudo check` and in the editor. The build accepts them since v0.21. | [#68](https://github.com/iam-mrkeyboard/pulse-js/issues/68) |
 | Data loading per page and `<head>` management | [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71), [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) |
 | Hot module replacement that keeps component state | [#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78) |
 | Islands: per-component hydration on interactive pages | [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
