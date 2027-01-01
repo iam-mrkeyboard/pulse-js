@@ -67,6 +67,7 @@ const CASES: Record<string, [script: string, template: string, shown: string]> =
   'a const that is part of an object': ["const user = { tags: ['a'] }; const { tags, tags: { length } } = user;", '<b>{tags.join("")}{length}</b><button onClick={() => user.tags.push("b")}>+</button>', 'a1 ab2 abb3 abbb4'],
   'a const in the same event': ["let list = [1], log = ''; const size = list.length;", '<b>{size}{log}</b><button onClick={() => { list.push(1); log += size; list.push(1); log += size; }}>+</button>', '1 323 52345 7234567'],
   'a function': ['let list = [1]; function size() { return list.length; }', '<b>{size()}</b><button onClick={() => list.push(1)}>+</button>', '1 2 3 4'],
+  'a const from a function that calls itself': ['const tree = { n: 1, kids: [{ n: 2, kids: [] }] }; const sum = (x) => x.kids.reduce((all, kid) => all + sum(kid), x.n), last = (x) => (x.kids[0] ? last(x.kids[0]) : x); const all = sum(tree), end = last(tree);', '<b>{all}{end.n}</b><button onClick={() => { end.n++; }}>+</button>', '32 43 54 65'],
   'a function in an object': ['let list = [1]; const o = { size: () => list.length };', '<b>{o.size()}</b><button onClick={() => list.push(1)}>+</button>', '1 2 3 4'],
   'if and else': ['const o = { n: 0 };', '<b if={o.n % 2}>odd</b><b else>{`e${o.n}`}</b><button onClick={() => o.n++}>+</button>', 'e0 odd e2 odd'],
   'a list of texts': ["let list = ['a'];", '<b><List each={list} as="x"><i>{x}</i></List></b><button onClick={() => list.unshift("b")}>+</button>', 'a ba bba bbba'],
@@ -306,6 +307,10 @@ const MAKES: [code: string, compiled: string][] = [
   ['make(list)', '_$made(1, '],
   ['props.make(list)', '_$made(1, () => (_$in(props, 2).make('],
   ['list.length', '_$const('],
+  // Functions that call themselves, or each other.
+  ['last(list)', '_$const('],
+  ['deep(list)', '_$made(2, '],
+  ['ping(list)', '_$made(6, '],
 ];
 describe('how a const is made', () => {
   for (const [code, compiled] of MAKES) test(code, async () => {
@@ -314,6 +319,10 @@ function group() { const all = {}; all.n = list.length; return all; }
 function sums() { return list.reduce((all, x) => { all[x.n] = 1; return all; }, {}); }
 function tags() { const all = []; all.push(list.length); return all; }
 function mark() { return list.map((x) => { x.seen = 1; return x; }); }
+function last(x) { return x.next ? last(x.next) : x; }
+function deep(x) { return x.next ? deep(x.next) : { x }; }
+function ping(x) { return x.n ? pong(x) : x.map((y) => ({ y })); }
+function pong(x) { return ping(x[0]); }
 const it = ${code};</script><p onClick={() => list.push(1)}>{it}</p>`)).toContain(`const it = ${compiled}`);
   });
 });
