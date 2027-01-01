@@ -56,7 +56,7 @@ test('an error in a handler names the handler, and the others still run', async 
   const page = (event: string) => `<script>
     const [n, setN] = createSignal(0);
   </script>
-  <main ${event}={() => setN(n() + 1)}><button ${event}={() => { throw new Error('boom'); }}>{n}</button></main>`;
+  <main ${event}={() => setN(n() + 1)}><p><button ${event}={() => { throw new Error('boom'); }}>{n}</button></p></main>`;
   /** What an event logs, and what the page shows then. */
   const send = (event: string) => {
     const said: string[] = [], spy = spyOn(console, 'error').mockImplementation((...args) => { said.push(args.join(' ')); }), button = document.querySelector('button')!;
@@ -69,7 +69,14 @@ test('an error in a handler names the handler, and the others still run', async 
   const dev = await startDev(createDefaultConfig({ root }));
   try {
     expect((await dev.open('/')).problems).toEqual([]);
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
     expect(send('auxclick')).toEqual([['[Sokudo] Error in an onAuxclick handler on <button>: Error: boom'], '1']);
+    // The <p> has no handler, which is no mistake. One that is gone is.
+    const said = [warn.mock.calls.length];
+    document.querySelector('p')!.setAttribute('data-on-auxclick', 'gone:0');
+    send('auxclick');
+    expect([...said, ...warn.mock.calls.map(([text]) => text)]).toEqual([0, '[Sokudo] No handler gone:0 for']);
+    warn.mockRestore();
   } finally { dev.stop(); fs.rmSync(root, { recursive: true, force: true }); }
   // A production build leaves the names out, and does not say that it was an effect.
   const fx = await buildFixture({ 'src/pages/index.pulse': page('onDragend') });
