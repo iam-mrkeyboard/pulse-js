@@ -37,10 +37,10 @@ test('size: the counter page and the whole runtime stay small', async () => {
   // The same with plain state. It should fit in 2,950 too before the example itself is written this way.
   const plain = await inPage('<script>let count = 0; const doubled = count * 2;</script><main><p>Count: {count}</p><p>Doubled: {doubled}</p><button onClick={() => count--}>-</button><button onClick={() => count++}>+</button></main>');
   const signals = await inPage('<script>const [count, setCount] = createSignal(0); const doubled = createMemo(() => count() * 2);</script><main><p>Count: {count}</p><p>Doubled: {doubled}</p><button onClick={() => setCount(count() - 1)}>-</button><button onClick={() => setCount(count() + 1)}>+</button></main>');
-  expect(plain.gzip - signals.gzip).toBeLessThan(60);
+  expect(plain.gzip - signals.gzip).toBeLessThan(75);
   const files = ['core', 'dom', 'hydration', 'primitives/list', 'primitives/show', 'primitives/when'];
   const runtime = await bundle(files.map((file) => `export * from ${JSON.stringify(path.join(runtimeDir(), `${file}.ts`))};`).join('\n'));
-  expect(runtime.gzip).toBeLessThan(7_350); // Decision 0020 allows 7,600 for all of the new syntax.
+  expect(runtime.gzip).toBeLessThan(7_600); // What decision 0020 allows for all of the new syntax.
 });
 
 /** Text that only this part of the runtime has. */

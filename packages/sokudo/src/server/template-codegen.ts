@@ -13,8 +13,9 @@
 // Nested code is not indented: that would change multi-line strings in expressions.
 // ============================================================================
 
-import { CALLING, TOUCH } from './changes';
-import { givesText, inspectExpression } from './expression';
+import { CALLING, TOUCH, WORK } from './changes';
+import { SEE, STARTER } from './effect-reads';
+import { functionIn, givesText, inspectExpression } from './expression';
 import { INSIDE } from './scope';
 import { IDENT_RE, type Block, type Op, type Row, type Unit } from './template-transformer';
 
@@ -51,6 +52,10 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$List: ['List', 'sokudo/runtime/list'],
   _$Show: ['Show', 'sokudo/runtime/show'],
   _$when: ['when', 'sokudo/runtime/when'],
+  _$written: ['createWritten', 'sokudo/runtime/when'],
+  _$see: ['see', 'sokudo/runtime'],
+  _$starter: ['starter', 'sokudo/runtime'],
+  _$work: ['workFor', 'sokudo/runtime'],
 };
 
 
@@ -98,7 +103,7 @@ export class TemplateCodegen {
 
   /** Use what compiled code calls. Gives what the file does when it is loaded. */
   useIn(code: string): string {
-    const used = ['_$prop', '_$memo', '_$const', '_$made', '_$when', INSIDE, TOUCH, CALLING].filter((helper) => code.includes(`${helper}(`));
+    const used = ['_$prop', '_$memo', '_$const', '_$made', '_$when', '_$written', SEE, STARTER, WORK, INSIDE, TOUCH, CALLING].filter((helper) => new RegExp(`${helper.replace('$', '\\$')}\\b`).test(code));
     used.forEach((helper) => this.use(helper));
     return used.includes(TOUCH) || used.includes(CALLING) ? `${this.use('_$errors')}();\n` : '';
   }
@@ -190,6 +195,17 @@ export class TemplateCodegen {
   }
 
   /**
+   * A function in a prop. It is made once: another one at each look would run what follows the prop
+   * again. It follows the rows it reads when it is called.
+   */
+  private callback(code: string): string {
+    const { body } = functionIn(code), rows = this.rowsIn(code).map((r) => `${this.use('_$follow')}(${r.self})`).join(', ');
+    if (!rows) return `(${code})`;
+    const inside = code.slice(body.start, body.end);
+    return `(${code.slice(0, body.start)}${body.type === 'BlockStatement' ? `{ ${rows}; ${inside.slice(1)}` : `(${rows}, ${inside})`}${code.slice(body.end)})`;
+  }
+
+  /**
    * `first` finds the block's first node when it is not the first child of `node`. `row` is
    * the variable of a List row. `root` is the row's first node, and `shared` the code of its
    * own bindings.
@@ -236,6 +252,7 @@ export class TemplateCodegen {
           break;
         case 'component': {
           const props = op.props.map(({ name, code, text, also, scope }) => (code === undefined ? `${JSON.stringify(name)}: ${JSON.stringify(text)}`
+            : functionIn(code) ? `${JSON.stringify(name)}: ${this.callback(code)}`
             : `get ${JSON.stringify(name)}() { return ${this.following(also ? this.classOf(code, also) : scope ? `((_$c) => _$c && ${this.classOf('_$c', scope, givesText(code))})(${code})` : code)}; }`));
           if (op.children) props.push(`children: ${this.fragment(op.children)}`);
           const call = `${this.use('_$component')}(${target}, ${op.name}, {${props.length ? ` ${props.join(', ')} ` : ''}}, ${server}${op.path.length ? '' : `, ${row}`});\n`;

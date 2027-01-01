@@ -21,7 +21,7 @@ import { isFunction, isShared, runtimeApi, type Reference } from './scope';
 import { scriptFunctions, type CompiledScript } from './script-compiler';
 
 /** Methods that call the function they get before they return. Something that is not an array can have one that does not. */
-const AT_ONCE_METHOD = /^(every|filter|find|findIndex|findLast|findLastIndex|flatMap|forEach|from|groupBy|map|parse|reduce|reduceRight|replace|replaceAll|some|sort|stringify|toSorted)$/;
+export const AT_ONCE_METHOD = /^(every|filter|find|findIndex|findLast|findLastIndex|flatMap|forEach|from|groupBy|map|parse|reduce|reduceRight|replace|replaceAll|some|sort|stringify|toSorted)$/;
 /** Known from libraries, as a method or by itself: `sortBy(posts, …)`. */
 const AT_ONCE_CALL = /^(\w+By|mapValues|partition)$/;
 /** What an object or a class in the script is made of. */

@@ -7,6 +7,7 @@
 import { walk } from 'estree-walker';
 import { SourceError } from '../bundler/compiler/errors';
 import { changeEdits } from './changes';
+import { effectReads, laterWork, starterEdits, workEdits } from './effect-reads';
 import { followsInside, type Declaration, type PlainState } from './plain-state';
 import { importShared, type SharedFile, type SharedNames } from './shared-state';
 import { isRuntime } from './sokudo-plugin';
@@ -205,19 +206,25 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
     if (whens.some(({ arguments: [, run] }) => isIn(node, run))) return false;
     return around.length ? !plain?.onlyInHandlers.has(functionNames.get(around[0])!) : isMadeAgain(node.start);
   };
-  const reads = readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code, 0, (r) => (follows(r) ? isInside?.(r) ?? null : null));
+  const effects = plain?.followsInside ? references.filter(({ node }) => runtimeApi(node, bindings) === 'createEffect') : [];
+  const plainReads = readEdits(references.filter((r) => !inPattern.has(r)), bindings, 'script', code, 0, (r) => (follows(r) ? isInside?.(r) ?? null : null));
+  // An effect elsewhere can call the functions of a file that shares state.
+  const { reads, getters } = effects.length || (files.shares && plain?.followsInside) ? effectReads(ast, code, references, plainReads, plain!.changes) : { reads: plainReads, getters: '' };
   edits.push(...reads);
   const isFixed = ({ name, node, parent }: Reference) => name !== 'props' && (bindings.get(name)?.kind ?? 'value') === 'value' && !(bindings.has(name) && parent.type === 'CallExpression' && parent.callee === node);
   warnings.push(...whens.filter(({ arguments: [watch] }) => !reads.some((read) => isIn(read, watch)) && references.every((r) => !isIn(r.node, watch) || isFixed(r))).map(({ arguments: [watch] }) => (
     new SourceError(`this when never runs: ${shorten(code.slice(watch.start, watch.end))} is not state, and is not made from state`, watch.start, 'script'))));
   if (plain) {
     // What a const does while it is made is part of what it gives.
-    edits.push(...changeEdits(plain.changes.filter(({ node, around, kind }) => around.length || kind === 'start' || !isMadeAgain(node.start)), (node) => applyEdits(code, reads, node.start, node.end)));
-    if (plain.followsInside) for (const { name, node, shorthand } of references) if (runtimeApi(node, bindings) === 'createEffect') {
-      edits.push({ start: node.start, end: node.end, text: shorthand ? `${name}: _$written` : '_$written' });
-      runtime.delete(name);
-      runtime.add('createWritten as _$written');
-    }
+    const changes = plain.changes.filter(({ node, around, kind }) => around.length || kind === 'start' || !isMadeAgain(node.start));
+    const later = laterWork(ast, (fn) => plain.onlyInHandlers.has(functionNames.get(fn)!));
+    const calls = plain.isChanging ? references.filter((r) => bindings.get(r.name)?.kind === 'function' && !r.write && r.parent.type === 'CallExpression' && later(r)) : [];
+    edits.push(...[...new Set([...changes, ...calls].map(later))].flatMap((fn) => (fn ? starterEdits(fn, code) : [])));
+    edits.push(...changeEdits(changes, (node) => applyEdits(code, reads, node.start, node.end), (change) => !!later(change)), ...workEdits(calls, code));
+  }
+  for (const { name, node, shorthand } of effects) {
+    edits.push({ start: node.start, end: node.end, text: shorthand ? `${name}: _$written` : '_$written' });
+    runtime.delete(name);
   }
   const usesSignals = references.some(({ node }) => /^create(Signal|Memo|Selector)$/.test(runtimeApi(node, bindings) ?? ''));
   for (const declaration of fromProps) {
@@ -226,7 +233,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
     edits.push({ start: declaration.start, end: declaration.end, text: liveProps(declaration, source, usesSignals ? '_$memo' : '_$const') || '_$none = 0' });
   }
   noTopLevelAwait(ast);
-  return { imports, components, bindings, body: applyEdits(code, edits), runtime, functions: topLevelFunctions(ast, references, bindings, usesSignals), references, declarations, usesSignals, warnings };
+  return { imports, components, bindings, body: applyEdits(code, edits) + getters, runtime, functions: topLevelFunctions(ast, references, bindings, usesSignals), references, declarations, usesSignals, warnings };
 }
 
 /**

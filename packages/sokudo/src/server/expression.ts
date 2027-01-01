@@ -5,6 +5,8 @@
 
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
+import { bare } from './changes';
+import { isFunction } from './scope';
 
 /** Methods of strings, numbers and arrays that are quick to repeat. */
 const QUICK = new Set(('at charAt concat endsWith includes indexOf join lastIndexOf padEnd padStart slice startsWith '
@@ -50,6 +52,13 @@ export function inspectExpression(code: string, rowVars: string[], reads: Set<st
     },
   });
   return info;
+}
+
+/** The function that `code` is, if it is one and does not only have one in it. */
+export function functionIn(code: string): any {
+  if (!/=>|\bfunction\b/.test(code)) return null;
+  const node = bare(acorn.parseExpressionAt(code, 0, { ecmaVersion: 'latest', sourceType: 'module', preserveParens: true }));
+  return isFunction(node) ? node : null;
 }
 
 const TEXT_METHODS = new Set('concat join padEnd padStart repeat replace replaceAll slice substring toFixed toLowerCase toString toUpperCase trim trimEnd trimStart'.split(' '));

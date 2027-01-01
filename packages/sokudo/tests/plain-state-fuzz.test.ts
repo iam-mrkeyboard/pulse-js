@@ -41,7 +41,7 @@ function share(seed: number, script: string[], rest: string): { files: Record<st
   const parts: string[][] = [], left = [...script];
   for (let i = int(3); i; i--) parts.push(left.splice(0, int(4) ? 1 + int(left.length) : left.length));
   const names = parts.map((part) => acorn.parse(part.join('\n'), { ecmaVersion: 'latest', sourceType: 'module' }).body.flatMap((node: any) => (node.declarations ?? [node]).flatMap(({ id }: any) => declaredIn(id)).map((id: any) => id.name as string)));
-  const uses = (name: string, code: string) => new RegExp(`(?<![\\w.])${name}\\b`).test(code);
+  const uses = (name: string, code: string) => new RegExp(`(?<!\\w|(?<!\\.\\.)\\.)${name}\\b`).test(code);
   /** What code gets from the files before it. */
   const imports = (code: string, count: number) => [`import { ${all} } from '${store}';`, ...names.slice(0, count).flatMap((from, i) => {
     const used = from.filter((name) => uses(name, code));

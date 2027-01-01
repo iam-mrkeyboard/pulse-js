@@ -126,9 +126,38 @@ Svelte 4 had `let` too, and Svelte 5 [left it](https://svelte.dev/blog/runes). T
 | [Gea](https://geajs.com/) | Changing in place works, through a [Proxy](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy), and the Proxy is not the same object as the one in it. |
 | Solid, Vue, Angular | Signals or refs are part of what people write. |
 
+## Effects
+
+*Changed on 2027-01-01, before the first release with plain state.* An effect ran again after every change inside any object, and other effects did not follow what one changed. That went wrong in ordinary code. The end of a request counts as a change, because it may have changed something. So an effect that started one started itself again, forever:
+
+```js
+createEffect(() => { save(form); });
+createEffect(async () => { state.list = await search(state.query); });
+createEffect(() => {
+  const socket = connect(state.room.id);
+  socket.onmessage = (event) => { state.messages.push(event.data); };
+  return () => socket.close();
+});
+```
+
+A list of components that each have an effect with a function of another file did not end either. The rules are now:
+
+1. **An effect runs again when something that it read is really different.** The third one above reads `state.room.id`, so a message does not connect again, and `state.room = { id: 1 }` with the same id does not either. Values are compared as `when` compares them.
+2. **It does not run again for its own work,** also after an `await`, in `.then(…)` and in functions of the component that it calls there. A message, a timer and an event are not its own work: they are new. The same goes for `when`.
+3. **Effects follow what other effects change.** This was not so before, because two could start each other forever. That now takes two that never agree, and those stop with "Endless loop: effects keep triggering each other", as with a `let`.
+
+The compiler writes down the path that an effect reads, and the runtime compares what is there. Limits of this:
+
+- A method of an object that comes from a `.js` file is not looked into, the same as for a `const`: an effect with `cart.count()` does not run again when `cart` changes. Give the store a getter, `get total() { … }`, and read `cart.total`.
+- With `state[key]` an effect looks at everything in `state`, and so it does in a function that it gets as a prop.
+- Start work in the script or in an effect, and not in the markup or a `const`. The page can write `{rows()}` again after any change, and then it starts that work again. It is not written again because such work has ended, so what that work changed shows after the next change. And when an effect looks at what it changed and calls another file, that goes on forever.
+- Two effects that never agree are stopped only when they change things at once. When each one waits for a request first, they go on, as two timers do.
+- When something else changes what an effect read in the same moment as its own work ends, it can run once more.
+- Comparing takes time for very big objects, as for `when`. Reading less costs less.
+
 ## Limits
 
-- **`createEffect` stays for what must follow everything it reads.** It should be needed rarely. The page follows `log.push(text)` in it, and other effects do not: two that change objects could start each other forever.
+- **`createEffect` stays for what must follow everything it reads.** It should be needed rarely. See [Effects](#effects) for when it runs again.
 - **`when` compares everything in the value,** after each change of an object on the page. In Chrome, with a list of 1,000 rows of four values, that takes 3 ms, and 4 ms when the change is in the list. With 10,000 rows it is 9 and 12 ms. Watching less costs less: `homes.length`, or `homes.map((home) => home.saved)`. A version that looked only at the changed object took 0.05 ms, and that can come back.
 - **`when` sees what JavaScript shows.** The private `#items` of a class are hidden from it: watch a getter, `when(cart.total, …)`.
 - **Selecting in a long list is slower at first.** With 10,000 rows, the first 40 selections after the list changed take 0.3 to 0.5 ms each, and 0.1 to 0.2 ms in v0.20.2. After that there is an index, and both take 20 µs. Making the index costs as much as looking through the rows about 40 times.
