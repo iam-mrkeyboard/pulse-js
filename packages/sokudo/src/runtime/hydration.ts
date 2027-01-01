@@ -3,7 +3,7 @@
 // Take over a page the server rendered. Its nodes stay: components bind them.
 // ============================================================================
 
-import { createRoot, flush } from './core.js';
+import { flush } from './core.js';
 import { component } from './dom.js';
 import { isRendered } from './ranges.js';
 
@@ -16,7 +16,7 @@ export function hydrate(Component: (props: any) => Node, target: Element, { prop
   let server = target.firstChild;
   while (server && !isRendered(server)) server = server.nextSibling;
   if (process.env.NODE_ENV !== 'production' && !server) console.warn('[Sokudo] Nothing to hydrate: the server rendered no element. The component renders in the browser.');
-  return createRoot(() => component(server || target.appendChild(document.createComment('')), Component, { ...props }, server));
+  return component(server || target.appendChild(document.createComment('')), Component, { ...props }, server);
 }
 
 /** Render a component to an HTML string that `hydrate` can take over, in the current document (happy-dom or a browser). */

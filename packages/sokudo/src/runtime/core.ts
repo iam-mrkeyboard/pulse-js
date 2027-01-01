@@ -403,10 +403,10 @@ export function createState<T>(value: T): [(key?: any) => T, (next: any, update?
     (next, update) => {
       if (update) next = next(value);
       if (value !== next) {
-        const old = value, isFirst = !queue.length, writer = reader || {} as Owner, { state } = writer;
+        const old = value, isFirst = !queue.length, state = reader?.state;
         value = next;
         notify(node, old, next);
-        writer.state = state; // What changes it does not run again for that.
+        if (reader) reader.state = state!; // What changes it does not run again for that.
         if (isFirst) soon();
       }
       return value;
@@ -677,20 +677,16 @@ export function createScope(): <T>(fn: () => T, isNew?: boolean) => T {
   };
 }
 
-/** @internal Run `fn`. If it throws, what it created is disposed, and nothing else. */
+/** @internal Run a component, which owns what it creates. If it throws, that is disposed, and nothing else. */
 export function attempt<T>(fn: () => T): T {
-  const node = owner, before = node?.children, cleanups = node?.cleanups?.length;
+  const own = createOwner();
   try {
-    return fn();
+    return runOwned(own, fn);
   } catch (error) {
-    if (node) {
-      const failed = createOwner();
-      failed.cleanups = node.cleanups?.splice(cleanups || 0) || null;
-      for (let child = node.children; child && child !== before; child = child.sibling) dispose(child);
-      node.children = before || null;
-      reset(failed);
-    }
+    dispose(own);
     throw error;
+  } finally {
+    if (own.children || own.cleanups) adopt(own);
   }
 }
 
