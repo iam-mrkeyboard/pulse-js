@@ -41,8 +41,11 @@ export function runtimeFile(specifier: string): string | null {
   return name ? path.join(runtimeDir(), `${name}.ts`) : null;
 }
 
-/** `server` is given for a page that is rendered now. `files` are entries that are not on the disk. */
-export function sokudoPlugin(compiler: ComponentCompiler, server?: (file: string) => ServerCode, files: Record<string, string> = {}): BunPlugin {
+/**
+ * `server` is given for a page that is rendered now. `files` are entries that are not on the disk.
+ * `done` keeps the code of each component for the next bundle.
+ */
+export function sokudoPlugin(compiler: ComponentCompiler, server?: (file: string) => ServerCode, files: Record<string, string> = {}, done?: Map<string, Promise<string>>): BunPlugin {
   return {
     name: 'sokudo',
     setup(build) {
@@ -68,8 +71,12 @@ export function sokudoPlugin(compiler: ComponentCompiler, server?: (file: string
         return { contents: '', loader: 'js' };
       });
       build.onLoad({ filter: COMPONENT_FILES }, async (args) => {
-        const content = await Bun.file(args.path).text();
-        const contents = await compiler.compile(args.path, content, server?.(args.path));
+        let code = done?.get(args.path);
+        if (!code) {
+          code = Bun.file(args.path).text().then((content) => compiler.compile(args.path, content, server?.(args.path)));
+          done?.set(args.path, code);
+        }
+        const contents = await code;
         if (contents.includes('.css')) compiled.set(args.path, contents);
         return { contents, loader: 'js' };
       });
