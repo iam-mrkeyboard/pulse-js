@@ -33,7 +33,7 @@ export function convertCommand(config: SokudoConfig, { dryRun, force }: Options)
   const nameOf = ({ from, to }: FileChange) => (dryRun ? from : to);
   tell('These still need signals. Change what it says, and run sokudo convert again:', changes.flatMap((change) => (change.kept ? [[nameOf(change), change.kept.line, change.kept.message]] : [])));
   tell('Look at these yourself:', changes.flatMap((change) => change.remarks.map(({ line, message }): [string, number, string] => [nameOf(change), line, message])));
-  tell('These say .pulse:', mentions.map(({ file, line, text }) => [file, line, pc.dim(text.length > 90 ? `${text.slice(0, 90)}…` : text)]));
+  tell('These say .pulse:', mentions.map(({ change, line, text }) => [nameOf(change), line, pc.dim(text.length > 90 ? `${text.slice(0, 90)}…` : text)]));
   if (what) console.log(`\n  ${dryRun ? 'Run sokudo convert to write it.' : 'Next, run sokudo build, and look at the changes with git diff.'}`);
   console.log();
 }

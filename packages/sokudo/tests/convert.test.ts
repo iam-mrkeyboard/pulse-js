@@ -258,8 +258,8 @@ describe('a project', () => {
   const COUNTER = '<script>\n  const [n, setN] = createSignal(0);\n</script>\n<b onClick={() => setN(n() + 1)}>{n}</b>\n';
   const FILES = {
     'src/Counter.pulse': COUNTER,
-    'src/pages/index.pulse': "<script>\n  import Counter from '../Counter.pulse';\n  import Alias from '@/Counter.pulse';\n  import Theirs from 'theirs/Button.pulse';\n</script>\n<Counter /><Alias /><Theirs />\n",
-    'src/load.ts': "export const load = () => import('./Counter.pulse');\nexport const gone = './Gone.pulse';\n",
+    'src/pages/index.pulse': "<script>\n  import Counter from '../Counter.pulse';\n  import Alias from '@/Counter.pulse';\n  import Theirs from 'theirs/Button.pulse';\n</script>\n<Counter /><Alias /><Theirs />\n<p>Edit src/pages/index.pulse</p>\n",
+    'src/load.ts': "export const load = () => import('./Counter.pulse');\nexport const names = ['theirs/Button.pulse', './Gone.pulse'];\n",
     'node_modules/theirs/package.json': '{ "name": "theirs" }',
     'node_modules/theirs/Button.pulse': COUNTER,
     'tsconfig.json': '{ "compilerOptions": { "types": ["bun", "sokudo/pulse"], "paths": { "@/*": ["./src/*"] } } }',
@@ -277,7 +277,8 @@ describe('a project', () => {
     expect(text).toContain('✓ Changed 2 components and 2 other files');
     expect(text).toContain(`These say .pulse:
   README.md:1 Pages are \`src/pages/*.pulse\`, at https://example.com/pulse.
-  src/load.ts:2 export const gone = './Gone.pulse';`);
+  src/load.ts:2 export const names = ['theirs/Button.pulse', './Gone.pulse'];
+  src/pages/index.soku:7 <p>Edit src/pages/index.pulse</p>\n\n`);
     const files = read(root), { 'src/Counter.pulse': _counter, 'src/pages/index.pulse': page, ...same } = FILES;
     expect(files).toEqual({
       ...same,
@@ -302,7 +303,7 @@ describe('a project', () => {
     expect(read(root)).toEqual(before);
     fs.writeFileSync(path.join(root, 'src/Left.pulse'), '<script>\n  const a = createSignal(1);\n</script>\n<p>{a[0]}</p>\n');
     // Nothing was written, so a file is named as it still is.
-    expect(run(root, '--dry-run').text).toContain('src/Left.pulse:2 a is both parts of a signal.');
+    expect(run(root, '--dry-run').text).toMatch(/src\/Left\.pulse:2 a is both parts of a signal\.[^]*src\/pages\/index\.pulse:7 <p>Edit/);
     expect(run(root, '--force').text).toContain('src/Left.soku:2 a is both parts of a signal.');
     expect(read(root)['src/Counter.soku']).toEndWith('<!-- new -->\n');
   });

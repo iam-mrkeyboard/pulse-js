@@ -23,8 +23,8 @@ export interface FileChange {
 
 export interface Plan {
   changes: FileChange[];
-  /** Places outside components that name `.pulse`, such as a pattern in a config file. */
-  mentions: { file: string; line: number; text: string }[];
+  /** Places that still name `.pulse`, such as a pattern in a config file, or the text of a page. */
+  mentions: { change: FileChange; line: number; text: string }[];
 }
 
 const SCRIPT = /\.(?:[cm]?[jt]s|[jt]sx)$/, TEXT = /\.(?:json|jsonc|ya?ml|toml|md|mdx|html?|css|scss|txt)$|^\.[\w.-]+$/;
@@ -49,13 +49,13 @@ export function planProject(config: SokudoConfig): Plan {
       Object.assign(change, converted(compiler, file, before));
       if (file.endsWith('.pulse') && !moves.has(file)) change.kept = { message: `${path.basename(twinOf(file)!)} is in the same folder, so this file keeps its name. Delete one of them`, line: 1 };
     }
-    if (isComponent || SCRIPT.test(name)) change.after = change.after.replace(NAME, (text, quote, target) => {
-      const found = resolveFile(target, path.dirname(file), root);
-      return found && moves.has(found) ? `${quote}${target.replace(COMPONENT_FILES, '.soku')}${quote}` : text;
-    });
+    const isCode = isComponent || SCRIPT.test(name), fileOf = (target: string) => resolveFile(target, path.dirname(file), root);
+    if (isCode) change.after = change.after.replace(NAME, (text, quote, target) => (moves.has(fileOf(target) ?? '') ? `${quote}${target.replace(COMPONENT_FILES, '.soku')}${quote}` : text));
     if (/^tsconfig.*\.json$/.test(name)) change.after = before.replace(/(["'])sokudo\/pulse\1/g, '$1sokudo/soku$1');
     if (change.after !== before || change.to !== file || change.kept || change.remarks.length) plan.changes.push(change);
-    if (!isComponent) change.after.split('\n').forEach((text, i) => { if (OLD_NAME.test(text)) plan.mentions.push({ file, line: i + 1, text: text.trim() }); });
+    // A name that still has its file is right, such as that of a component in a package.
+    const unclear = isCode ? change.after.replace(NAME, (text, _quote, target) => (fileOf(target) ? '' : text)) : change.after, lines = change.after.split('\n');
+    unclear.split('\n').forEach((text, i) => { if (OLD_NAME.test(text)) plan.mentions.push({ change, line: i + 1, text: lines[i]!.trim() }); });
   }
   return plan;
 }
