@@ -1,4 +1,4 @@
-/** Two page files with one address: docs.pulse and docs/index.pulse (#158). */
+/** Two page files with one address: docs.soku and docs/index.soku (#158). */
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { buildFixture, type Fixture } from './helpers/fixture';
 
@@ -6,18 +6,18 @@ let fx: Fixture;
 beforeAll(async () => {
   const button = (name: string) => `<script>const [n, setN] = createSignal(0);</script><button onClick={() => setN(n() + 1)}>${name} {n}</button>`;
   fx = await buildFixture({
-    'src/pages/index.pulse': '<h1>Home</h1>',
-    'src/pages/docs.pulse': button('file'), 'src/pages/docs/index.pulse': button('folder'),
-    'src/pages/a/b.pulse': '<h1>file</h1>', 'src/pages/a/b/index.pulse': '<h1>folder</h1>', 'src/pages/a/index.pulse': '<h1>a</h1>',
-    'src/pages/About.pulse': '<h1>About</h1>',
+    'src/pages/index.soku': '<h1>Home</h1>',
+    'src/pages/docs.soku': button('file'), 'src/pages/docs/index.soku': button('folder'),
+    'src/pages/a/b.soku': '<h1>file</h1>', 'src/pages/a/b/index.soku': '<h1>folder</h1>', 'src/pages/a/index.soku': '<h1>a</h1>',
+    'src/pages/About.soku': '<h1>About</h1>',
   });
 });
 afterAll(() => fx?.cleanup());
 
 test('a warning names both files and the one that is built', () => {
   expect(fx.result.warnings.sort((x: any, y: any) => x.file.localeCompare(y.file))).toEqual([
-    { file: 'src/pages/a/b.pulse', message: 'this page is not built, because src/pages/a/b/index.pulse has the same address, /a/b. Rename one of them.' },
-    { file: 'src/pages/docs.pulse', message: 'this page is not built, because src/pages/docs/index.pulse has the same address, /docs. Rename one of them.' },
+    { file: 'src/pages/a/b.soku', message: 'this page is not built, because src/pages/a/b/index.soku has the same address, /a/b. Rename one of them.' },
+    { file: 'src/pages/docs.soku', message: 'this page is not built, because src/pages/docs/index.soku has the same address, /docs. Rename one of them.' },
   ]);
 });
 

@@ -34,6 +34,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - A script that exports names, in a file without markup, now shares them. It was a component that shows nothing, and the exports did nothing.
 - An element inside braces, as in `{open && <b>…</b>}`, still stops the build, and the message now says how to write it.
 
+### Deprecated
+
+- **Names that end in `.pulse`.** They work in v0.21, and the release after it only reads `.soku`. `sokudo build` and `sokudo dev` give one warning while a project has such files. `bunx sokudo convert` changes them ([decision 0021](docs/decisions/0021-soku-file-extension.md)).
+
 ### Fixed
 
 - **A page gets its JavaScript when something in it can change later without an event.** That is a `let` that changes in the callback of another file, after an `await` or in a `WebSocket` message, and code of another file that runs in an `if` or a function: `if (isLive) track('view')`. Such a page had no JavaScript and kept showing its first value. The other way around, `posts.forEach(…)` on an imported list no longer brings JavaScript to a static page.

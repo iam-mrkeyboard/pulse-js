@@ -20,8 +20,8 @@ beforeAll(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-cli-')));
   writeFiles(root, {
     'sokudo.config.ts': 'export default {};',
-    'src/pages/index.pulse': '<h1>Home</h1>',
-    'src/pages/count.pulse': `<script>
+    'src/pages/index.soku': '<h1>Home</h1>',
+    'src/pages/count.soku': `<script>
 import { createSignal } from 'sokudo/runtime';
 const [n, setN] = createSignal(0);
 </script>
@@ -107,19 +107,19 @@ describe('sokudo', () => {
   });
 
   test('a build that fails names the step, the file and the reason', async () => {
-    writeFiles(root, { 'broken/pages/index.pulse': '<p>{nothing.here}</p>', 'broken.config.ts': `export default { srcDir: 'broken', pages: { dir: 'broken/pages' }, outDir: 'broken/dist' };` });
+    writeFiles(root, { 'broken/pages/index.soku': '<p>{nothing.here}</p>', 'broken.config.ts': `export default { srcDir: 'broken', pages: { dir: 'broken/pages' }, outDir: 'broken/dist' };` });
     const { out, err, code } = await run('build', '-c', 'broken.config.ts');
     for (const name of ['broken', 'broken.config.ts']) fs.rmSync(path.join(root, name), { recursive: true });
     expect(code).toBe(1);
     expect(out).toEndWith('  ✗ Rendering pages\n');
-    expect(err).toStartWith('✗ The build failed with 1 error:\n\n  broken/pages/index.pulse: ');
+    expect(err).toStartWith('✗ The build failed with 1 error:\n\n  broken/pages/index.soku: ');
     expect(err).toContain('uses nothing, which the script does not declare');
   });
 
   test('a terminal gets a spinner, and what a page prints does not break it', async () => {
     writeFiles(root, {
-      'slow/pages/index.pulse': '<script>\nconst end = Date.now() + 300;\nconsole.log("from the page");\nwhile (Date.now() < end);\n</script>\n<h1>Slow</h1>',
-      'slow/pages/next.pulse': '<h1>Next</h1>',
+      'slow/pages/index.soku': '<script>\nconst end = Date.now() + 300;\nconsole.log("from the page");\nwhile (Date.now() < end);\n</script>\n<h1>Slow</h1>',
+      'slow/pages/next.soku': '<h1>Next</h1>',
       'slow.config.ts': `export default { srcDir: 'slow', pages: { dir: 'slow/pages' }, outDir: 'slow/dist' };`,
     });
     let shown = '';
@@ -142,7 +142,7 @@ describe('sokudo', () => {
   });
 
   test('dev says in one line what it rendered, what changed and what is wrong', async () => {
-    const page = path.join(root, 'src/pages/index.pulse'), before = fs.readFileSync(page, 'utf8');
+    const page = path.join(root, 'src/pages/index.soku'), before = fs.readFileSync(page, 'utf8');
     const child = start('dev', '--port', '0');
     let out = '', err = '';
     const read = async (from: ReadableStream<Uint8Array>, add: (text: string) => void) => { for await (const text of from.pipeThrough(new TextDecoderStream())) add(text); };
@@ -167,8 +167,8 @@ describe('sokudo', () => {
       await ends;
     }
     const events = out.slice(out.indexOf('Ctrl+C to stop') + 14).trim().split('\n').map((line) => line.trim().replace(/^\d\d:\d\d:\d\d +/, '').replace(/ {2,}/g, ' '));
-    expect(events).toEqual([expect.stringMatching(/^✓ \/ rendered in \d+ ms$/), '↻ src/pages/index.pulse changed, the page reloads']);
-    expect(err.trim().split('\n')).toEqual([expect.stringMatching(/✗ \/ +\{missing\} uses missing, which the script does not declare.*\(src\/pages\/index\.pulse:1:6\)$/)]);
+    expect(events).toEqual([expect.stringMatching(/^✓ \/ rendered in \d+ ms$/), '↻ src/pages/index.soku changed, the page reloads']);
+    expect(err.trim().split('\n')).toEqual([expect.stringMatching(/✗ \/ +\{missing\} uses missing, which the script does not declare.*\(src\/pages\/index\.soku:1:6\)$/)]);
   });
 
   test('clean deletes the build, and never the project', async () => {

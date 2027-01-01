@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createDefaultConfig } from '../src/bundler/types';
 import { SokudoBundler } from '../src/bundler/index';
+import { oldNames } from '../src/bundler/component-files';
 import { startDev } from './helpers/dev';
 import { writeFiles } from './helpers/fixture';
 
@@ -104,4 +105,26 @@ test('an import of a file that is not there says so, and what it is called now',
 
 test('a mistake that Bun finds has its place in the file', async () => {
   expect(await build(project({ 'src/Old.pulse': '<b>x</b>', 'src/New.soku': "<script>\n  import { a } from './a';\n</script>\n<p>{a}</p>", 'src/a.ts': 'export const b = 1;' }))).toEqual([expect.stringMatching(/src\/New\.soku:2:\d+\)$/)]);
+});
+
+test('names that end in .pulse give one warning, in a build and in sokudo dev', async () => {
+  const advice = 'in .pulse, which stops working in the release after v0.21. Change it to .soku with: bunx sokudo convert', message = `this name ends ${advice}`;
+  const warnings = async (root: string) => (await new SokudoBundler(config(root)).build()).warnings;
+  // Old.pulse and pages/old.pulse, and not Badge.pulse of the package.
+  const root = project();
+  expect(await warnings(root)).toEqual([{ file: 'src/Old.pulse', message: `this name and 1 more end ${advice}` }]);
+  const dev = await startDev(config(root));
+  try { expect(dev.printed.filter((line) => line.includes('.pulse'))).toEqual([expect.stringMatching(/⚠ src\/Old\.pulse +this name and 1 more end in \.pulse, which stops working/)]); } finally { dev.stop(); }
+
+  // A file that no page uses, a component outside src, and pages in a folder of their own.
+  const only = (more: Record<string, string>) => { const at = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-soku-')); roots.push(at); writeFiles(at, more); return at; };
+  const page = '<main>page</main>';
+  expect(await warnings(only({ 'src/pages/index.soku': page, 'src/Unused.pulse': '<b>x</b>' }))).toEqual([{ file: 'src/Unused.pulse', message }]);
+  expect(await warnings(only({ 'shared/Card.pulse': '<b>x</b>', 'src/pages/index.soku': "<script>\n  import Card from '../../shared/Card.pulse';\n</script>\n<main><Card /></main>" }))).toEqual([{ file: 'shared/Card.pulse', message }]);
+  const elsewhere = only({ 'pages/index.pulse': page });
+  expect(await oldNames({ ...config(elsewhere), pages: { dir: './pages' } })).toEqual({ file: 'pages/index.pulse', message });
+
+  // With the new names, and with an old copy in a package, there is nothing to say.
+  const done = only({ 'src/pages/index.soku': page, 'src/node_modules/kit/Badge.pulse': '<i>x</i>' });
+  expect(await warnings(done)).toEqual([]);
 });

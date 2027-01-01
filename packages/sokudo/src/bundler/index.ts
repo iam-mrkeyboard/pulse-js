@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { DependencyAnalyzer, isInteractive } from './dependency-analyzer';
 import { ComponentCompiler as ServerComponentCompiler } from '../server/component-compiler';
 import { PageBuildError, PageRenderError, SSRRenderer, type RenderedPage } from '../server/ssr';
-import { findComponent, withoutEnding } from './component-files';
+import { findComponent, oldNames, withoutEnding } from './component-files';
 import { bundleProblems } from './compiler/errors';
 import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
@@ -107,6 +107,9 @@ export class SokudoBundler {
       for (const pageFile of pageFiles) {
         this.ctx.graph = await analyzer.analyze(pageFile);
       }
+
+      const old = await oldNames(this.ctx.config, this.ctx.graph.nodes.keys());
+      if (old) warnings.push(old);
 
       if (this.ctx.config.debug) analyzer.printGraph();
 

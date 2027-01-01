@@ -18,8 +18,8 @@ const inDist = (name: string) => path.join(fx.dist, name);
 
 beforeAll(async () => {
   fx = await buildFixture({
-    'src/pages/index.pulse': '<p>home</p>',
-    'src/pages/blog/v0.9.pulse': '<p>old</p>',
+    'src/pages/index.soku': '<p>home</p>',
+    'src/pages/blog/v0.9.soku': '<p>old</p>',
     'public/robots.txt': 'User-agent: *\n',
     'public/img/a b.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
     'public/.well-known/security.txt': 'Contact: x\n',
@@ -76,9 +76,9 @@ test('a URL never names a file outside the folder, or a hidden one', () => {
 
 describe('an error in a server render fails the build (#54)', () => {
   const files = {
-    'src/pages/index.pulse': '<p>new</p>',
-    'src/pages/app.pulse': '<script>\nconst [n, setN] = createSignal(0);\nconst size = window.nothing.size;\n</script>\n<button onClick={() => setN(n + 1)}>{n} {size}</button>',
-    'src/pages/still.pulse': '<p>{[].first.name}</p>',
+    'src/pages/index.soku': '<p>new</p>',
+    'src/pages/app.soku': '<script>\nconst [n, setN] = createSignal(0);\nconst size = window.nothing.size;\n</script>\n<button onClick={() => setN(n + 1)}>{n} {size}</button>',
+    'src/pages/still.soku': '<p>{[].first.name}</p>',
     'dist/index.html': 'before',
   };
   const messages = (list: any[]) => list.map((e) => [e.file, e.message]).sort();
@@ -97,25 +97,25 @@ describe('an error in a server render fails the build (#54)', () => {
     const { success, errors, pages } = await build(files);
     expect([success, pages]).toEqual([false, { index: 'before', app: null }]);
     expect(messages(errors)).toEqual([
-      ['src/pages/app.pulse', expect.stringMatching(/^server rendering failed: .*size.*\. If the page can only run in a browser, set build\.ssrErrors to 'warn'\.$/)],
-      ['src/pages/still.pulse', expect.stringMatching(/^server rendering failed: .*name'\)$/)],
+      ['src/pages/app.soku', expect.stringMatching(/^server rendering failed: .*size.*\. If the page can only run in a browser, set build\.ssrErrors to 'warn'\.$/)],
+      ['src/pages/still.soku', expect.stringMatching(/^server rendering failed: .*name'\)$/)],
     ]);
   });
 
   test("ssrErrors: 'warn' lets an interactive page through, not a static one", async () => {
-    expect(messages((await build(files, 'warn')).errors)).toEqual([['src/pages/still.pulse', expect.any(String)]]);
-    const { 'src/pages/still.pulse': _, ...good } = files;
+    expect(messages((await build(files, 'warn')).errors)).toEqual([['src/pages/still.soku', expect.any(String)]]);
+    const { 'src/pages/still.soku': _, ...good } = files;
     const { success, warnings, pages } = await build(good, 'warn');
     expect(success).toBe(true);
     expect(pages.app).toContain('<div id="app"></div>');
-    expect(messages(warnings)).toEqual([['src/pages/app.pulse', expect.stringContaining('The page is empty until its script runs.')]]);
+    expect(messages(warnings)).toEqual([['src/pages/app.soku', expect.stringContaining('The page is empty until its script runs.')]]);
   });
 
   test('a compile error on static pages is reported once, with its place', async () => {
-    const page = `<script>import Bad from '../components/Bad.pulse';</script><Bad />`;
-    const { success, errors } = await build({ 'src/components/Bad.pulse': '<p>\n  {a +}\n</p>', 'src/pages/index.pulse': page, 'src/pages/two.pulse': page });
+    const page = `<script>import Bad from '../components/Bad.soku';</script><Bad />`;
+    const { success, errors } = await build({ 'src/components/Bad.soku': '<p>\n  {a +}\n</p>', 'src/pages/index.soku': page, 'src/pages/two.soku': page });
     expect([success, errors.length]).toEqual([false, 1]);
-    expect(errors[0].message).toContain('src/components/Bad.pulse:2:');
+    expect(errors[0].message).toContain('src/components/Bad.soku:2:');
   });
 });
 
