@@ -50,6 +50,7 @@ objects count too: `todos.push(todo)` updates the page. For TypeScript, write `<
 | show a list | `<List each={todos} as="todo" key="id"><li>{todo.title}</li></List>` |
 | keep a field and a variable the same | `<input bind:value={name} />` |
 | do something after a change | `when(query, async (text, signal) => { … })` |
+| do something now and after every change | `always(() => { document.title = title; })` |
 | share state between components | `export let user = null` in a `.soku` file with only a script |
 
 **Coming from v0.20?** `bunx sokudo convert` writes your components in this syntax. Components with
@@ -76,7 +77,7 @@ example to test on a phone. Behind a tunnel or a proxy with its own name, add th
 | Specifier | Contents |
 |-----------|----------|
 | `sokudo` | In a page and the files it imports: the names of `sokudo/runtime`, `List`, `Show`, `hydrate` and `renderToString`. In Bun also `build`, `SokudoBundler`, `createDefaultConfig`, `DependencyAnalyzer`, `ComponentCompiler`, `TemplateTransformer`, `DevServer`, `SSRRenderer` and `VERSION` |
-| `sokudo/runtime` | `when`, `createEffect`, `onCleanup`, `untrack`, `batch`, `createRoot`, and for components from before v0.21 `createSignal`, `createMemo` and `createSelector` |
+| `sokudo/runtime` | `when`, `always`, `onCleanup`, `untrack`, `batch`, `createRoot`, and for components from before v0.21 `createSignal`, `createMemo`, `createSelector` and `createEffect` |
 | `sokudo/runtime/dom` | Helpers for compiled components |
 | `sokudo/runtime/list`, `sokudo/runtime/show`, `sokudo/runtime/when` | `List`, `Show`, `when` |
 | `sokudo/runtime/hydration` | `hydrate`, `renderToString` |
@@ -120,7 +121,7 @@ fails the build.
 When something in it can happen after the server has rendered it:
 
 - an event handler (`onClick={…}`) or `bind:`
-- an effect, `when` or `onCleanup`
+- `when`, `always` or `onCleanup`
 - a browser API (`window`, `document`, `localStorage`, timers, `fetch`, observers, …)
 - a change that comes later, from a promise or a callback
 

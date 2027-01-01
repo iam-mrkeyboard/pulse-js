@@ -84,6 +84,14 @@
 &lt;/script&gt;
 
 &lt;input bind:value={query} aria-label="Search" /&gt;</code></pre>
+    <p>Its partner is <code>always</code>. It runs now, and after every change of what it reads:</p>
+    <pre><code is:raw>&lt;script&gt;
+  let unread = 2;
+
+  always(() =&gt; {
+    document.title = `${unread} new messages`;
+  });
+&lt;/script&gt;</code></pre>
 
     <h2>Share state between components</h2>
     <p>A <code>.soku</code> file with only a script shares what it exports. Every component that imports it sees the same value:</p>
@@ -152,6 +160,7 @@ bunx sokudo convert</code></pre>
       <li>A <code>const</code> made from a prop follows that prop. It kept the first value before.</li>
       <li>An element with an empty <code is:raw>class={…}</code> has no <code>class</code> attribute any more.</li>
       <li>A file with only a script that exports something now shares it.</li>
+      <li><code>createEffect</code> is now called <code>always</code>. The old name still works in v0.21.</li>
     </ul>
     <p>The changelog has the full list, with what to do for each change.</p>
   </div>
