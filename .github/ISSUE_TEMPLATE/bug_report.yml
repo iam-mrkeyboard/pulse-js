@@ -43,7 +43,7 @@ body:
     id: reproduce
     attributes:
       label: Reproduction steps
-      description: Minimal steps or a small `.pulse` snippet
+      description: Minimal steps or a small component
       placeholder: |
         1. …
         2. …

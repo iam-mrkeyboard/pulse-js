@@ -1,0 +1,76 @@
+<script>
+  import DocsPage from '../components/DocsPage.soku';
+
+  const sections = [
+    ['installation', 'Installation'],
+    ['project-structure', 'Project Structure'],
+    ['first-component', 'Your First Component'],
+  ];
+</script>
+
+<DocsPage path="/docs" sections={sections}>
+    <!-- Introduction -->
+    <section id="introduction">
+      <h1>Getting Started with Sokudo</h1>
+      <p class="lead">Sokudo is a web framework for Bun. You write components in <code>.soku</code> files, and it builds them into HTML pages with only the JavaScript they need.</p>
+      
+      <div class="info-box">
+          <p class="box-title">Why Sokudo?</p>
+          <p>A page without interactivity ships no JavaScript. In the others, a change updates only the text and attributes that show it, without a virtual DOM.</p>
+      </div>
+    </section>
+
+    <section id="installation">
+      <h2>Installation</h2>
+      <p>You need <a href="https://bun.sh">Bun</a> 1.4 or newer. This makes a new app in the folder <code>my-app</code> and starts it on <code>http://localhost:3000</code>:</p>
+      <div class="code-block"><pre><code>bun create sokudo my-app
+cd my-app
+bun run dev</code></pre></div>
+      <p>
+        The page reloads when you save a file. <code>bun run build</code> writes the finished site to <code>dist/</code>, and
+        <code>bun run preview</code> shows it. More about these: <a href="/docs/commands">commands</a> and
+        <a href="/docs/deploying">build and deploy</a>.
+      </p>
+    </section>
+
+    <section id="project-structure">
+      <h2>Project Structure</h2>
+      <div class="code-block"><pre><code>my-app/
+├── public/              files to copy as they are
+├── src/
+│   ├── components/
+│   │   └── Counter.soku
+│   └── pages/
+│       ├── index.soku    /
+│       └── counter.soku  /counter
+├── sokudo.config.ts     settings
+└── tsconfig.json</code></pre></div>
+      <p>Each file in <code>src/pages/</code> is a page: <code>about.soku</code> is <code>/about</code>, and <code>blog/first.soku</code> is <code>/blog/first</code>. More: <a href="/docs/routing">pages and routing</a>.</p>
+    </section>
+
+    <section id="first-component">
+      <h2>Your First Component</h2>
+      <p>A component is a script, HTML and CSS in one file. Save this as <code>src/components/Likes.soku</code>:</p>
+      <div class="code-block"><pre><code is:raw>&lt;script&gt;
+  const { start = 0 } = props;
+  let likes = start;
+&lt;/script&gt;
+
+&lt;button onClick={() =&gt; likes++}&gt;♥ {likes}&lt;/button&gt;
+
+&lt;style&gt;
+  button { color: crimson; }
+&lt;/style&gt;</code></pre></div>
+      <p>Then use it in <code>src/pages/index.soku</code>:</p>
+      <div class="code-block"><pre><code is:raw>&lt;script&gt;
+  import Likes from '../components/Likes.soku';
+&lt;/script&gt;
+
+&lt;main&gt;
+  &lt;h1&gt;Hello&lt;/h1&gt;
+  &lt;Likes start={5} /&gt;
+&lt;/main&gt;</code></pre></div>
+      <p><code>likes</code> is a variable. When a click changes it, the page shows the new number. Next: <a href="/docs/reactivity">state</a> and <a href="/docs/components">components</a>.</p>
+    </section>
+  
+</DocsPage>

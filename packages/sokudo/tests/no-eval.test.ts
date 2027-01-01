@@ -117,8 +117,8 @@ describe('no string-to-code in the browser', () => {
   test('compiled output of every docs/example component has no eval / new Function', async () => {
     const repo = path.resolve(import.meta.dir, '../../..');
     const files = [
-      ...filesUnder(path.join(repo, 'apps/docs/src'), /\.pulse$/),
-      ...filesUnder(path.join(repo, 'examples'), /\.pulse$/).filter((f) => !f.includes('node_modules')),
+      ...filesUnder(path.join(repo, 'apps/docs/src'), /\.soku$/),
+      ...filesUnder(path.join(repo, 'examples'), /\.soku$/).filter((f) => !f.includes('node_modules')),
     ];
     expect(files.length).toBeGreaterThan(30);
     const compiler = new ComponentCompiler(createDefaultConfig({}), new TemplateTransformer());

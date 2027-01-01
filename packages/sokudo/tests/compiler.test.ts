@@ -152,13 +152,13 @@ describe('Nested template-literal class attributes', () => {
     expect(result.code && result.code.length > 0).toBe(true);
   });
 
-  test('docs/components.pulse compiles and minifies', async () => {
+  test('docs/components.soku compiles and minifies', async () => {
     const { ComponentCompiler } = await import('../src/server/component-compiler');
     const { TemplateTransformer } = await import('../src/server/template-transformer');
     const { minify } = await import('terser');
     const { readFileSync } = await import('fs');
     const path = require('path');
-    const file = path.resolve(import.meta.dir, '../../../apps/docs/src/pages/docs/components.pulse');
+    const file = path.resolve(import.meta.dir, '../../../apps/docs/src/pages/docs/components.soku');
     const src = readFileSync(file, 'utf8');
     const compiler = new ComponentCompiler(
       { root: process.cwd(), srcDir: 'src', outDir: 'dist' } as any,

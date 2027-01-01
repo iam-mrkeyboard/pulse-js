@@ -4,25 +4,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDefaultConfig } from '../src/bundler/types';
 import { ComponentCompiler } from '../src/server/component-compiler';
+import { forgetEvents } from './helpers/events';
 
 const root = path.join(import.meta.dir, '../../../examples/counter');
-const file = path.join(root, 'src/components/Counter.pulse');
+const file = path.join(root, 'src/components/Counter.soku');
 const compile = (source: string) => new ComponentCompiler(createDefaultConfig({ root })).compile(file, source);
 
-test('the script stays as written, and the page reads its signals', async () => {
+test('the script stays as written, and the page reads its state', async () => {
   const code = await compile(fs.readFileSync(file, 'utf8'));
-  expect(code).toContain('const doubled = createMemo(() => count() * 2);');
+  expect(code).toContain('const doubled = _$const(() => (count() * 2));');
   expect(code).toContain('_$str(count())');
   expect(code).toContain('_$tmpl(`<div class="');
 });
 
-test('the buttons count, and the memo follows', async () => {
+test('the buttons count, and what is made from the count follows', async () => {
   const code = await compile(fs.readFileSync(file, 'utf8'));
   const generated = path.join(import.meta.dir, `_counter_${process.pid}.ts`);
   fs.writeFileSync(generated, code
     .replaceAll("'sokudo/runtime/dom'", "'../src/runtime/dom.ts'")
     .replaceAll("'sokudo/runtime'", "'../src/runtime/core.ts'"));
   try {
+    forgetEvents();
     const { default: Counter } = await import(generated);
     const counter = Counter({});
     document.body.appendChild(counter);

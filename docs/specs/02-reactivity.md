@@ -8,7 +8,7 @@ Requirements are numbered `RX-FR-n`. Sokudo's model is the same as Solid's: sign
 
 ## API
 
-All of these are exported from `sokudo/runtime`. They are also available in a `.pulse` script without an import ([SFC-FR-11](01-sfc-format.md#script-block)).
+All of these are exported from `sokudo/runtime`. They are also available in a `.soku` script without an import ([SFC-FR-11](01-sfc-format.md#script-block)).
 
 | Function | Purpose |
 | --- | --- |

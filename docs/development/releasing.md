@@ -6,7 +6,7 @@
 
 Defined in [decision 0013](../decisions/0013-versioning-before-1-0.md):
 
-- A **minor** release (`0.x.0`) may break public APIs, the `.pulse` format or the [compiler–runtime contract](../architecture/compiler-runtime-contract.md). Every break has a migration note in the CHANGELOG.
+- A **minor** release (`0.x.0`) may break public APIs, the component format or the [compiler–runtime contract](../architecture/compiler-runtime-contract.md). Every break has a migration note in the CHANGELOG.
 - A **patch** release (`0.x.y`) never breaks anything.
 - `sokudo` and `create-sokudo` always share a version. The VS Code extension has its own.
 - After 1.0, Semantic Versioning applies in full.

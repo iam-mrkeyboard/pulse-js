@@ -1,0 +1,110 @@
+<script>
+  import DocsPage from '../../components/DocsPage.soku';
+
+  const sections = [
+    ['build', 'What Is in dist/'],
+    ['hosts', 'On a Host'],
+    ['public', 'Files to Copy'],
+    ['caching', 'Caching'],
+    ['csp', 'Content Security Policy'],
+  ];
+</script>
+
+<DocsPage path="/docs/deploying" sections={sections}>
+    <h1>Build and Deploy</h1>
+    <p class="lead"><code>bun run build</code> writes your site to <code>dist/</code>. It is only files, so any host for static sites can serve it. You need no server.</p>
+
+    <section id="build">
+      <h2>What Is in dist/</h2>
+      <pre class="tree"><code>dist/
+├── index.html                    /
+├── about/index.html              /about
+├── robots.txt                    from public/
+├── assets/
+│   ├── page-index-x8yp3bkm.css   the CSS of one page
+│   ├── page-index-4s13na9g.js    its JavaScript, if it needs any
+│   ├── page-index-4s13na9g.js.br the same, compressed
+│   ├── chunk-dqe2sbhf.js         code that several pages use
+│   └── logo-x26hf2kj.png         an image that a component imports
+└── manifest.json                 the pages, with their files and sizes</code></pre>
+      <p>
+        The next build removes the files that it does not need any more. Files that a build did not write stay, such as a
+        <code>CNAME</code> that you put there.
+      </p>
+      <p>Look at the result before you upload it: <code>bun run preview</code>.</p>
+    </section>
+
+    <section id="hosts">
+      <h2>On a Host</h2>
+      <p>Most hosts build the site for you when you push your code. Set these two:</p>
+      <table>
+        <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Build command</td><td><code>bun run build</code></td></tr>
+          <tr><td>Folder to publish</td><td><code>dist</code></td></tr>
+        </tbody>
+      </table>
+      <p>
+        The host needs Bun 1.4 or newer. You can also build on your own computer and upload the folder.
+      </p>
+      <p>
+        The site has to be at the top of its domain, such as <code>example.com</code>: links to scripts and styles start with
+        <code>/assets/</code>, so a folder such as <code>example.com/shop/</code> does not work yet
+        (<a href="https://github.com/iam-mrkeyboard/pulse-js/issues/44">#44</a>).
+      </p>
+    </section>
+
+    <section id="public">
+      <h2>Files to Copy</h2>
+      <p>
+        Everything in <code>public/</code> goes to the top of <code>dist/</code> with its own name, for example
+        <code>robots.txt</code>, <code>favicon.ico</code> or a <code>_redirects</code> file for your host. Names that start with a
+        dot are left out, except <code>.well-known</code>. When the build writes a file with the same name, that one is used, and
+        a warning tells you.
+      </p>
+      <p>
+        Images that belong to a component are better <a href="/docs/components#files">imported</a>: their names change with their
+        content, so a visitor never sees an old one.
+      </p>
+    </section>
+
+    <section id="caching">
+      <h2>Caching</h2>
+      <p>
+        Files in <code>assets/</code> have a hash in their name. When the content changes, the name does, so browsers can keep them
+        forever:
+      </p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">The headers to send</span>
+        </div>
+        <pre><code is:raw>/assets/*   Cache-Control: public, max-age=31536000, immutable
+/*          Cache-Control: no-cache</code></pre>
+      </div>
+      <p><code>sokudo preview</code> sends the same headers. How to set them depends on the host.</p>
+    </section>
+
+    <section id="csp">
+      <h2>Content Security Policy</h2>
+      <p>
+        A policy tells the browser which scripts and styles may run on your page. A finished site works under a strict one, because
+        its pages have no inline scripts or styles:
+      </p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Works without any change</span>
+        </div>
+        <pre><code is:raw>Content-Security-Policy:
+  default-src 'self'; object-src 'none'; base-uri 'self'</code></pre>
+      </div>
+      <p>
+        With <code>optimization.inlineCSS</code> the CSS is in the page. Then the policy needs a hash for it, and the build writes
+        a <code>_headers</code> file for Netlify and Cloudflare Pages. <a href="/docs/styling#inline-css">Styling</a> has the
+        details, also for other hosts.
+      </p>
+    </section>
+</DocsPage>
+
+<style>
+  .tree { background: #1f2937; border-radius: 10px; margin: 20px 0; }
+</style>

@@ -32,7 +32,7 @@ Run one file with `bun test packages/sokudo/tests/list.test.ts`, or one test by 
 
 This is where to start, not the full list.
 
-`tests/helpers/fixture.ts` builds a throwaway project from a map of file contents (`buildFixture({ 'src/pages/index.pulse': … })`), runs the real build, and returns the output paths. Use it for any behavior that crosses compiler, SSR and runtime.
+`tests/helpers/fixture.ts` builds a throwaway project from a map of file contents (`buildFixture({ 'src/pages/index.soku': … })`), runs the real build, and returns the output paths. Use it for any behavior that crosses compiler, SSR and runtime.
 
 ## Hydration and CSP checks in a real browser
 

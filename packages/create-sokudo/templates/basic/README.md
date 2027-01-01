@@ -11,7 +11,7 @@ bun run preview   # look at the finished site
 
 | Folder | What goes there |
 | --- | --- |
-| `src/pages/` | One file per page: `about.pulse` is `/about` |
+| `src/pages/` | One file per page: `about.soku` is `/about` |
 | `src/components/` | Components that pages use |
 | `public/` | Files to copy as they are: `public/logo.svg` is `/logo.svg` |
 

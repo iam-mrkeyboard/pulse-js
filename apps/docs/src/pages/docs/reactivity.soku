@@ -1,0 +1,279 @@
+<script>
+  import DocsPage from '../../components/DocsPage.soku';
+
+  const sections = [
+    ['variables', 'Variables'],
+    ['follows', 'Values That Follow'],
+    ['objects', 'Objects and Lists'],
+    ['when', 'After a Change'],
+    ['effects', 'createEffect'],
+    ['shared', 'Shared State'],
+    ['upgrade', 'Coming From v0.20'],
+  ];
+</script>
+
+<DocsPage path="/docs/reactivity" sections={sections}>
+    <h1>State</h1>
+    <p class="lead">State is a variable. When you change it, Sokudo updates the text and attributes that show it, and nothing else.</p>
+
+    <section id="variables">
+      <h2>Variables</h2>
+      <p>Write a <code>let</code> at the top of the script, and use it in the HTML:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Counter.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  let count = 0;
+&lt;/script&gt;
+
+&lt;button onClick={() =&gt; count++}&gt;Clicked {count} times&lt;/button&gt;</code></pre>
+      </div>
+      <p>
+        Change it in any way JavaScript has: <code>count++</code>, <code>count += 5</code> or <code>count = 0</code>. Do it where
+        you like: in an event handler, in a function, in a timer or after an <code>await</code>.
+      </p>
+
+      <div class="info-box">
+        <p class="box-title">One event is one change</p>
+        <p>The page follows when your function ends. So a click can change ten variables, and the page is updated once.</p>
+      </div>
+    </section>
+
+    <section id="follows">
+      <h2>Values That Follow</h2>
+      <p>A <code>const</code> that is made from state follows it:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Total.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  let price = 100;
+  let quantity = 2;
+  const total = price * quantity;
+&lt;/script&gt;
+
+&lt;input type="number" bind:value={quantity} aria-label="Quantity" /&gt;
+&lt;p&gt;Total: {total}&lt;/p&gt;</code></pre>
+      </div>
+      <p>
+        It can use functions of your own and other values that follow. It is worked out again only after something that it read has
+        changed, no matter how often you read it.
+      </p>
+
+      <h3>A Copy That Stays</h3>
+      <p>For a copy of how something is now, use <code>let</code>:</p>
+      <div class="code-block">
+        <pre><code is:raw>&lt;script&gt;
+  let name = 'Ana';
+  let before = name;                  // stays 'Ana'
+  const greeting = `Hello, ${name}!`; // follows
+&lt;/script&gt;
+
+&lt;input bind:value={name} aria-label="Name" /&gt;
+&lt;p&gt;{greeting} You were {before}.&lt;/p&gt;</code></pre>
+      </div>
+    </section>
+
+    <section id="objects">
+      <h2>Objects and Lists</h2>
+      <p>You can change what is in an object or a list. You do not need a new one:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Todos.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  let todos = [
+    { text: 'Read', done: true },
+    { text: 'Write', done: false },
+  ];
+  const left = todos.filter((todo) =&gt; !todo.done).length;
+&lt;/script&gt;
+
+&lt;List each={todos} as="todo"&gt;
+  &lt;label&gt;
+    &lt;input
+      type="checkbox"
+      checked={todo.done}
+      onChange={() =&gt; todo.done = !todo.done}
+    /&gt;
+    {todo.text}
+  &lt;/label&gt;
+&lt;/List&gt;
+&lt;button onClick={() =&gt; todos.push({ text: 'Rest', done: false })}&gt;
+  Add
+&lt;/button&gt;
+&lt;p&gt;{left} left&lt;/p&gt;</code></pre>
+      </div>
+      <p>
+        This works for plain objects, arrays, <code>Map</code>, <code>Set</code>, <code>Date</code> and your own classes. It does
+        not matter which component changes them.
+      </p>
+
+      <div class="info-box">
+        <p class="box-title">A class or store in a .js file</p>
+        <p>
+          Import it and use it like any other object. When it works something out, write that as a getter,
+          <code is:raw>get total() { … }</code>. Then <code is:raw>{cart.total}</code> follows.
+        </p>
+      </div>
+    </section>
+
+    <section id="when">
+      <h2>After a Change</h2>
+      <p><code>when</code> runs a function after a value has changed, and not at the start:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Search.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  let query = '';
+  let homes = [];
+
+  when(query, async (text, signal) =&gt; {
+    const url = `/api/homes?q=${encodeURIComponent(text)}`;
+    const answer = await fetch(url, { signal });
+    homes = await answer.json();
+  });
+&lt;/script&gt;
+
+&lt;input bind:value={query} aria-label="Search" /&gt;
+&lt;List each={homes} as="home" key="id"&gt;&lt;p&gt;{home.title}&lt;/p&gt;&lt;/List&gt;</code></pre>
+      </div>
+      <p>
+        The function gets the new value and the browser's own
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal"><code>AbortSignal</code></a>. When the value changes
+        again, the signal stops the old request, so a slow old answer never replaces a new one.
+      </p>
+      <p>
+        The value can be anything: <code>when(homes.length, …)</code>, <code>when(first + last, …)</code>, or a whole object, and
+        then a change inside it counts too.
+      </p>
+
+      <h3>Using the Page After a Change</h3>
+      <p>In a handler the page is still as it was before. When <code>when</code> runs, the page shows the change:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Rename.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  let isOpen = false;
+
+  when(isOpen, () =&gt; {
+    if (isOpen) document.querySelector('#name').focus();
+  });
+&lt;/script&gt;
+
+&lt;button onClick={() =&gt; isOpen = !isOpen}&gt;Rename&lt;/button&gt;
+&lt;input if={isOpen} id="name" aria-label="Name" /&gt;</code></pre>
+      </div>
+    </section>
+
+    <section id="effects">
+      <h2>createEffect</h2>
+      <p>
+        Runs a function now, and again when something that it read is different. You need it for what is outside the page's HTML,
+        such as the title of the tab or a timer. It follows what it reads, so there is no list to keep.
+      </p>
+      <div class="code-block">
+        <pre><code is:raw>&lt;script&gt;
+  let unread = 2;
+  createEffect(() =&gt; {
+    document.title = `${unread} new messages`;
+  });
+&lt;/script&gt;
+
+&lt;button onClick={() =&gt; unread = 0}&gt;Mark all as read&lt;/button&gt;</code></pre>
+      </div>
+
+      <h3>Cleaning Up</h3>
+      <p>When it gives a function back, that runs before the next time, and when the component is removed:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Stopwatch.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  let seconds = 0;
+  let isRunning = true;
+
+  createEffect(() =&gt; {
+    if (!isRunning) return;
+    const timer = setInterval(() =&gt; seconds++, 1000);
+    return () =&gt; clearInterval(timer);
+  });
+&lt;/script&gt;
+
+&lt;button onClick={() =&gt; isRunning = !isRunning}&gt;{seconds} s&lt;/button&gt;</code></pre>
+      </div>
+      <p>
+        Outside an effect, <code is:raw>onCleanup(() =&gt; clearInterval(timer))</code> does the same when the component is removed.
+        To read something without following it, write <code is:raw>untrack(() =&gt; seconds)</code>.
+      </p>
+
+      <div class="warning-box">
+        <p class="box-title">A value does not need an effect</p>
+        <p>
+          To work out one value from others, use a <code>const</code>. To do something after one value has changed, use
+          <code>when</code>. Two effects that change each other's values forever are stopped, with an error in the console.
+        </p>
+      </div>
+    </section>
+
+    <section id="shared">
+      <h2>Shared State</h2>
+      <p>State that several components use goes in a <code>.soku</code> file with only a script, which exports it:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">state/cart.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  export let items = [];
+  export const total = items.reduce((sum, item) =&gt; sum + item.price, 0);
+
+  export function add(name, price) {
+    items.push({ name, price });
+  }
+&lt;/script&gt;</code></pre>
+      </div>
+      <p>Any component can import it, read it and change it, and every component that shows it follows:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">components/Cart.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script&gt;
+  import { items, total, add } from '../state/cart.soku';
+&lt;/script&gt;
+
+&lt;button onClick={() =&gt; add('Tea', 3)}&gt;Add tea&lt;/button&gt;
+&lt;button onClick={() =&gt; items = []}&gt;Empty the cart&lt;/button&gt;
+&lt;p&gt;{items.length} in the cart: ${total}&lt;/p&gt;</code></pre>
+      </div>
+      <p>
+        Each page starts with its own state. Only <code>.soku</code> files can import it: in a <code>.js</code> file, give a
+        function what it needs.
+      </p>
+    </section>
+
+    <section id="upgrade">
+      <h2>Coming From v0.20</h2>
+      <p>Before v0.21, state was made with <code>createSignal</code>. Commit your work, and let Sokudo rewrite your components:</p>
+      <div class="code-block"><pre><code>bunx sokudo convert</code></pre></div>
+      <table>
+        <thead>
+          <tr><th>Before</th><th>Now</th></tr>
+        </thead>
+        <tbody is:raw>
+          <tr><td><code>const [count, setCount] = createSignal(0)</code></td><td><code>let count = 0</code></td></tr>
+          <tr><td><code>setCount((c) =&gt; c + 1)</code></td><td><code>count++</code></td></tr>
+          <tr><td><code>createMemo(() =&gt; count * 2)</code></td><td><code>count * 2</code></td></tr>
+          <tr><td><code>isSelected(row.id)</code></td><td><code>row.id === selected</code></td></tr>
+          <tr><td><code>&lt;Show when={open}&gt;&lt;p&gt;</code></td><td><code>&lt;p if={open}&gt;</code></td></tr>
+          <tr><td><code>Card.pulse</code></td><td><code>Card.soku</code></td></tr>
+        </tbody>
+      </table>
+      <p>
+        The pages show the same as before. Where your code needs a look, such as a <code>focus()</code> right after a change, the
+        command names the line. A component with a <code>createSignal</code> in it still works as before in v0.21, all of it.
+      </p>
+    </section>
+</DocsPage>

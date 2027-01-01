@@ -1,0 +1,16 @@
+<script>
+  let count = 0;
+  const doubled = count * 2;
+</script>
+
+<div class="counter">
+  <p class="value">Count: {count}</p>
+  <p class="doubled">Doubled: {doubled}</p>
+  <button class="dec" onClick={() => count--} aria-label="One less">−</button>
+  <button class="inc" onClick={() => count++} aria-label="One more">+</button>
+</div>
+
+<style>
+  .counter { display: inline-flex; gap: 12px; align-items: center; font-family: system-ui, sans-serif; }
+  button { font-size: 1.25rem; min-width: 2.5rem; }
+</style>

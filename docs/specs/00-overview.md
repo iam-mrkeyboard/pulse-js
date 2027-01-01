@@ -47,7 +47,7 @@ Milestones and exit checks are in the [roadmap](../roadmap.md).
 
 Every spec, decision record and code review is checked against these.
 
-1. **HTML first.** A `.pulse` file reads as HTML with a script and a style block. The build output is plain HTML, CSS and JS files that any static host can serve.
+1. **HTML first.** A `.soku` file reads as HTML with a script and a style block. The build output is plain HTML, CSS and JS files that any static host can serve.
 2. **Pay only for what you use.** No JavaScript unless the page needs it. Runtime modules are separate, so a page without `<List>` never loads list code.
 3. **Secure without configuration.** No `eval` or `new Function` in the browser, no inline scripts or styles in production HTML, and every interpolated value escaped. A feature that needs to weaken the CSP is redesigned.
 4. **Measured, not claimed.** Every speed or size number in the README, docs or release notes states its date, machine, browser and method, and can be reproduced from this repository. Numbers from other projects' leaderboards are never quoted as our own.
@@ -68,9 +68,9 @@ Every spec, decision record and code review is checked against these.
 
 ## Naming
 
-The framework, npm packages, CLI and config file are **Sokudo** ([decision 0012](../decisions/0012-rename-to-sokudo.md)). The owner decided on 2026-12-18:
+The framework, npm packages, CLI and config file are **Sokudo** ([decision 0012](../decisions/0012-rename-to-sokudo.md)). The owner decided on 2026-12-18, and on the file extension on 2026-12-29:
 
-- The component file extension stays **`.pulse`**.
+- Component files end in **`.soku`** ([decision 0021](../decisions/0021-soku-file-extension.md)). `.pulse` still works in v0.21, and not in the release after.
 - The repository is renamed to `sokudo` ([#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86)).
 - The DOM wrapper tags `pulse-list` and `pulse-show` and the `pulse-component-*` classes are gone, because nothing is added around a component any more ([0019](../decisions/0019-no-wrapper-elements.md)). No other emitted name says `pulse` either.
 
@@ -80,15 +80,16 @@ A minor release (`0.x.0`) may break public APIs. Every break is listed in the CH
 
 ## Glossary
 
-- **Page.** A `.pulse` file under `src/pages/`. Its path becomes its URL.
-- **Component.** A `.pulse` file imported by a page or another component. It compiles to a function that builds DOM.
-- **Static page.** A page whose components use no signals, effects, event handlers or `bind:`. It ships HTML and CSS only.
+- **Page.** A `.soku` file under `src/pages/`. Its path becomes its URL.
+- **Component.** A `.soku` file imported by a page or another component. It compiles to a function that builds DOM.
+- **Static page.** A page whose components have no state that changes, no effects, event handlers or `bind:`. It ships HTML and CSS only.
 - **Interactive page.** Any other page. Today it loads one JS entry that hydrates the whole page.
 - **Island** (planned). One interactive component on an otherwise static page. It is hydrated on its own.
-- **Signal.** A reactive value: `createSignal(initial)` returns a getter and a setter. **Effect:** code that reruns when the signals it read change. **Memo:** a cached derived value.
+- **State.** A `let` in a component that changes, or what is in an object. What shows it follows ([decision 0020](../decisions/0020-plain-javascript-state.md)). **Effect:** code that runs again when what it read has changed.
+- **Signal.** What the compiler makes of state, inside. Components from before v0.21 write it themselves, with `createSignal`.
 - **Binding.** One place in the DOM that a compiled expression keeps up to date: a text node, an attribute, a class, a style or a form value.
 - **Expression table.** The list of closures the compiler emits for a component's template expressions. Markup refers to them by `tag:index`, so the browser never evaluates code from strings.
-- **Primitive.** A built-in template element with runtime behavior: `<List>` (keyed list rendering) and `<Show>` (conditional rendering).
+- **Primitive.** A built-in template element with runtime behavior: `<List>` (keyed list rendering), and in older components `<Show>`, where `if={…}` is now.
 - **SSR.** Server-side rendering. The build runs each page's components once to produce its HTML.
 - **SSR markers.** What the server adds to the HTML for hydration: comments around ranges, and `data-p-key` on List rows.
 - **Hydration.** Attaching bindings and event handlers to server-rendered DOM, instead of building it again.

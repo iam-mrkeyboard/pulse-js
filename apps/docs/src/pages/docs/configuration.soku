@@ -1,0 +1,94 @@
+<script>
+  import DocsPage from '../../components/DocsPage.soku';
+
+  const sections = [
+    ['file', 'The File'],
+    ['folders', 'Folders'],
+    ['build', 'Building'],
+    ['dev', 'Development'],
+    ['aliases', 'Short Import Paths'],
+  ];
+</script>
+
+<DocsPage path="/docs/configuration" sections={sections}>
+    <h1>Configuration</h1>
+    <p class="lead">Settings are in <code>sokudo.config.ts</code>, next to <code>package.json</code>. Every option has a default, so write only what you change.</p>
+
+    <section id="file">
+      <h2>The File</h2>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">sokudo.config.ts</span>
+        </div>
+        <pre><code is:raw>import { createDefaultConfig } from 'sokudo';
+
+export default createDefaultConfig({
+  devServer: { port: 4000 },
+  optimization: { inlineCSS: true },
+});</code></pre>
+      </div>
+      <p>
+        An option that does not exist, or a value of the wrong type, does nothing, and a warning names it. Restart
+        <code>sokudo dev</code> after a change in this file.
+      </p>
+    </section>
+
+    <section id="folders">
+      <h2>Folders</h2>
+      <table>
+        <thead><tr><th>Option</th><th>Default</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><code>srcDir</code></td><td><code>'./src'</code></td><td>Your code</td></tr>
+          <tr><td><code>pages.dir</code></td><td><code>pages</code> in <code>srcDir</code></td><td>The <a href="/docs/routing">pages</a>. If you have a <code>src/pages</code>, that one is used, with a warning</td></tr>
+          <tr><td><code>publicDir</code></td><td><code>'./public'</code></td><td>Files to copy as they are</td></tr>
+          <tr><td><code>outDir</code></td><td><code>'./dist'</code></td><td>The finished site. It must be a folder of its own: a build stops when your code is in it.</td></tr>
+          <tr><td><code>root</code></td><td>the current folder</td><td>Where the other folders start</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="build">
+      <h2>Building</h2>
+      <table>
+        <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>build.minify</code></td><td><code>true</code></td><td>Makes the HTML, CSS and JavaScript smaller</td></tr>
+          <tr><td><code>build.sourcemap</code></td><td><code>false</code></td><td>Writes a <code>.map</code> file next to each script, which lets a browser show your own code. Anyone can read your code in them.</td></tr>
+          <tr><td><code>build.ssrErrors</code></td><td><code>'error'</code></td><td>What to do when a page throws while it renders. <code>'error'</code> stops the build. <code>'warn'</code> leaves a page with JavaScript empty until its script runs, for pages that need a browser.</td></tr>
+          <tr><td><code>optimization.inlineCSS</code></td><td><code>false</code></td><td>Puts the CSS in the page, so it <a href="/docs/styling#inline-css">shows sooner</a>. <code is:raw>{ maxSize, csp }</code> sets the details.</td></tr>
+          <tr><td><code>optimization.compress</code></td><td><code>'both'</code></td><td>Writes compressed copies of files larger than 1 KB: <code>'gzip'</code>, <code>'brotli'</code>, <code>'both'</code> or <code>false</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="dev">
+      <h2>Development</h2>
+      <table>
+        <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>devServer.port</code></td><td><code>3000</code></td><td>The port, or the first one to try</td></tr>
+          <tr><td><code>devServer.host</code></td><td><code>'localhost'</code></td><td>Where to listen. <code>'localhost'</code> is only this computer, and <code>'0.0.0.0'</code> is your network too.</td></tr>
+          <tr><td><code>devServer.allowedHosts</code></td><td><code>[]</code></td><td>Other names that the server answers to, such as a tunnel's: <code>['demo.example.com']</code>. <code>'.example.com'</code> takes in every name under it.</td></tr>
+          <tr><td><code>devServer.hmr</code></td><td><code>true</code></td><td>Updates the page when you save</td></tr>
+          <tr><td><code>debug</code></td><td><code>false</code></td><td>The same as <code>--debug</code></td></tr>
+        </tbody>
+      </table>
+      <p><code>sokudo preview</code> uses the port, the host and the names too.</p>
+    </section>
+
+    <section id="aliases">
+      <h2>Short Import Paths</h2>
+      <p>Aliases are in <code>tsconfig.json</code>, where your editor finds them too:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">tsconfig.json</span>
+        </div>
+        <pre><code is:raw>{
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] }
+  }
+}</code></pre>
+      </div>
+      <p>Then <code>import Card from '@/components/Card.soku'</code> works in every file.</p>
+    </section>
+</DocsPage>

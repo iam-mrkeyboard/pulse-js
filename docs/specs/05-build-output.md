@@ -8,7 +8,7 @@ Requirements are numbered `BLD-FR-n`.
 
 ## What the build does
 
-1. Finds every `.pulse` file under `src/`, builds the import graph, and marks each component static or interactive.
+1. Finds every `.soku` file under `src/`, builds the import graph, and marks each component static or interactive.
 2. Classifies each page. A page is **interactive** if it, or any component it imports, uses signals, effects, lifecycle functions, the `state` object, browser APIs, `on*` handlers or `bind:`. Otherwise it is **static**.
 3. Bundles one hydration entry per interactive page with `Bun.build`. Shared code goes into `chunk-<hash>.js` files.
 4. Renders every page to HTML at build time ([specs 03](03-rendering-and-hydration.md#server-rendering)).
@@ -17,7 +17,7 @@ Requirements are numbered `BLD-FR-n`.
 
 ## Output layout
 
-For `src/pages/index.pulse`, `src/pages/counter.pulse` and `src/pages/blog/index.pulse`:
+For `src/pages/index.soku`, `src/pages/counter.soku` and `src/pages/blog/index.soku`:
 
 ```text
 dist/
@@ -37,19 +37,19 @@ dist/
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| BLD-FR-1 | Each page `src/pages/<path>.pulse` becomes `dist/<path>/index.html` (`index.pulse` becomes the folder's `index.html`). A name can have spaces, accents and letters of any alphabet, and `sokudo dev` shows the page at the same address. | Met. Tests: `tests/page-names.test.ts` |
+| BLD-FR-1 | Each page `src/pages/<path>.soku` becomes `dist/<path>/index.html` (`index.soku` becomes the folder's `index.html`). A name can have spaces, accents and letters of any alphabet, and `sokudo dev` shows the page at the same address. | Met. Tests: `tests/page-names.test.ts` |
 | BLD-FR-2 | A static page's HTML references no JavaScript file. A page is static when nothing in it can happen after the server ran it: no events, signals, effects or browser APIs, and no change that comes later, from a promise, a callback or another file ([0007](../decisions/0007-zero-js-static-pages-page-level-hydration.md)). | Met (v0.17, changes that come later: unreleased) |
 | BLD-FR-3 | Asset file names carry a content hash, so they can be cached forever. HTML file names do not. | Met |
 | BLD-FR-4 | Files from the previous build that this build did not write are deleted. Files the build never wrote (a `dist/CNAME` you added) are never touched. | Met (v0.18) |
 | BLD-FR-5 | Every file in `public/` is copied to the root of `dist/` unchanged, except names that start with a dot (`.well-known` is copied). If the build writes a file with the same name, that one wins and the build warns. | Met (v0.19) |
 | BLD-FR-6 | Files larger than 1 KB get `.gz` (level 9) and `.br` copies when `optimization.compress` is on. | Met |
 | BLD-FR-7 | Output JavaScript targets the browser matrix in the [product overview](00-overview.md#platform-scope) (ES2022). | Gap: uses Bun's unpinned `browser` target |
-| BLD-FR-8 | A page with dynamic segments (`[slug].pulse`) produces one HTML file per path its `paths()` returns. | Planned for 1.0: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
+| BLD-FR-8 | A page with dynamic segments (`[slug].soku`) produces one HTML file per path its `paths()` returns. | Planned for 1.0: [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
 | BLD-FR-9 | Interactive pages load only the code of their islands. | Planned for 1.0: [#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77) |
 | BLD-FR-10 | A build whose `outDir` is or holds the project, `srcDir` or the pages stops before it writes anything. When it is also `publicDir`, the build works and warns. | Met (v0.20.2), [#168](https://github.com/iam-mrkeyboard/pulse-js/issues/168) |
-| BLD-FR-11 | When two page files have the same address (`docs.pulse` and `docs/index.pulse`), the one in the folder is built and shown in development, and a warning names both. | Met (v0.20.2), [#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158) |
+| BLD-FR-11 | When two page files have the same address (`docs.soku` and `docs/index.soku`), the one in the folder is built and shown in development, and a warning names both. | Met (v0.20.2), [#158](https://github.com/iam-mrkeyboard/pulse-js/issues/158) |
 | BLD-FR-12 | The code of a page is let go after its server render, in a build and in `sokudo dev`, so memory does not grow with every page rendered. Each render runs fresh code, its own, also when two renders of a page overlap. | Met with Bun 1.5 (v0.20.2), [#151](https://github.com/iam-mrkeyboard/pulse-js/issues/151): 4,801 pages with components need at most 393 MB. Gap with Bun 1.4, which itself keeps memory for every page and stops after about 4,300: [#188](https://github.com/iam-mrkeyboard/pulse-js/issues/188) |
-| BLD-FR-13 | Components and files can be imported by an alias from `paths` in `tsconfig.json` (`@/components/Card.pulse`), and from a package in a `node_modules` folder higher up. A build and `sokudo dev` find them in the same way. | Met (v0.20.3), [#166](https://github.com/iam-mrkeyboard/pulse-js/issues/166): `tests/tsconfig-aliases.test.ts` |
+| BLD-FR-13 | Components and files can be imported by an alias from `paths` in `tsconfig.json` (`@/components/Card.soku`), and from a package in a `node_modules` folder higher up. A build and `sokudo dev` find them in the same way. | Met (v0.20.3), [#166](https://github.com/iam-mrkeyboard/pulse-js/issues/166): `tests/tsconfig-aliases.test.ts` |
 | BLD-FR-14 | An image or another file that code imports is copied to `assets/` with a hash in its name, and the import gives its URL from the root of the site, so pages in every folder find it. The server render and the page's script give the same URL. | Met (v0.20.4), [#193](https://github.com/iam-mrkeyboard/pulse-js/issues/193). Tests: `tests/file-imports.test.ts` |
 
 ## Options

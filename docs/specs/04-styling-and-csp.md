@@ -68,7 +68,7 @@ Lightning CSS reads the CSS, so all of CSS works, including nesting. Rules to kn
 | Import CSS from a page, a component, a `.ts` file and a package, with fonts, images and `@import` | One stylesheet with everything in the order of the imports, in dev and production; the files are there | `tests/css-imports.test.ts` |
 | A mistake in a component's CSS | The build stops and names the file, line and column. For a selector no browser knows, it warns. | `tests/scope-css.test.ts` |
 | `style="color: blue"` on an element whose component CSS sets `color: red` with higher specificity | Blue, in dev and production | `tests/dev-csp.test.ts` (same stylesheet); every docs page has the same pixels in both, checked in CI |
-| Two components named `Card.pulse` in different folders | Different scope ids; no style leaks between them | `tests/scope-id.test.ts` |
+| Two components named `Card.soku` in different folders | Different scope ids; no style leaks between them | `tests/scope-id.test.ts` |
 
 ## Known gaps
 

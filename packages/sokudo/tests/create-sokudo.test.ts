@@ -45,7 +45,7 @@ test('the app is there, and the next step is clear, when its packages cannot be 
   expect(output).toMatch(/✗ The packages could not be installed\n    error: .+/);
   expect(output).toMatch(/cd offline\n    bun install\n    bun run dev/);
   expect(output).not.toContain('\x1b');
-  expect(fs.existsSync(path.join(cwd, 'offline/src/pages/index.pulse'))).toBe(true);
+  expect(fs.existsSync(path.join(cwd, 'offline/src/pages/index.soku'))).toBe(true);
 }, 30_000);
 
 test('a folder with files in it stays as it is', () => {

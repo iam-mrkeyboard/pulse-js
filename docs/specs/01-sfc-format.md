@@ -1,4 +1,4 @@
-# Specs 01: The `.pulse` single-file component format
+# Specs 01: The `.soku` single-file component format
 
 **Status** Describes the code on `master`, plus the planned 1.0 additions. **Updated** 2026-12-30. **Tracks** [#25](https://github.com/iam-mrkeyboard/pulse-js/issues/25).
 

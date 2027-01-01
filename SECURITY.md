@@ -16,7 +16,7 @@ In scope:
 Out of scope:
 
 - Vulnerabilities in an application's own code or server.
-- Issues that need a malicious `.pulse` component to be installed. Component code runs with the developer's permissions at build time, like any npm package.
+- Issues that need a malicious component to be installed. Component code runs with the developer's permissions at build time, like any npm package.
 
 The full threat model is in [docs/architecture/security.md](docs/architecture/security.md).
 

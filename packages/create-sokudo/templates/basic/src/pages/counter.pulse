@@ -1,9 +1,0 @@
-<script>
-  import Counter from '../components/Counter.pulse';
-</script>
-
-<main>
-  <h1>Counter</h1>
-  <Counter start={5} />
-  <p><a href="/">← Home</a></p>
-</main>
