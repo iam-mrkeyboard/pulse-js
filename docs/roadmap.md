@@ -76,11 +76,22 @@ Twenty issues, all fixed ([review](reviews/0.20.4.md)): [#46](https://github.com
 
 ### v0.21 Developer experience (1)
 
-Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it. `if` and `else` (#73), `let` and `const` as state, changes inside objects, `when` and shared state files (#191) are built, the build accepts TypeScript in components, and `sokudo check` finds type errors in them (#68). `sokudo convert` writes older components in the new syntax, with the name `.soku` ([0021](decisions/0021-soku-file-extension.md)), and ours are converted. `.pulse` files give a warning, and new apps are in TypeScript, with a `check` script. More tooling (#28), keeping state when a file is saved (#78) and accessibility warnings (#90) moved to 1.0 on 2027-01-01. An `if` ends what it hides (#154, [0022](decisions/0022-if-ends-what-it-hides.md)). Before the release, half an hour goes only into looking for problems and weaknesses, and what it finds is fixed or listed first.
+Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes first, because the types in #68 depend on it. `if` and `else` (#73), `let` and `const` as state, changes inside objects, `when` and shared state files (#191) are built, the build accepts TypeScript in components, and `sokudo check` finds type errors in them (#68). `sokudo convert` writes older components in the new syntax, with the name `.soku` ([0021](decisions/0021-soku-file-extension.md)), and ours are converted. `.pulse` files give a warning, and new apps are in TypeScript, with a `check` script. More tooling (#28), keeping state when a file is saved (#78) and accessibility warnings (#90) moved to 1.0 on 2027-01-01. An `if` ends what it hides (#154, [0022](decisions/0022-if-ends-what-it-hides.md)). Before the release, on 2027-01-01, half an hour went only into looking for problems and weaknesses, with about 170 small pages in Chrome. It found four in the unreleased work, which are fixed in v0.21, and six that are older, which are in v0.21.1.
 
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 
-### v0.22 App features (12)
+### v0.21.1 Fixes (6)
+
+Older problems that the test of v0.21 found. They are in v0.20.4 too, so v0.21 does not wait for them.
+
+- [#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252) Handlers of events that do not bubble never run: onEnded, onPlay, onClose of a dialog, custom events
+- [#253](https://github.com/iam-mrkeyboard/pulse-js/issues/253) A space at the edge of an inline element is lost: `<b>Hello </b><b>world</b>` shows "Helloworld"
+- [#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254) sokudo build never ends when a page opens a BroadcastChannel
+- [#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255) `<select value={x}>` shows the wrong option when the options come later
+- [#256](https://github.com/iam-mrkeyboard/pulse-js/issues/256) bind:value is not told when a form is reset
+- [#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257) No message for common mistakes: a misspelled component, className, v-if, @click, onClick="go()"
+
+### v0.22 App features (14)
 
 - [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) No head management: page <title>/<meta> can't be set; <head> in a page lands inside <body>
 - [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) Routing: dynamic routes, 404 page, _-prefixed non-page files, base path, layouts
@@ -94,6 +105,8 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 - [#192](https://github.com/iam-mrkeyboard/pulse-js/issues/192) Silent component mistakes: a lowercase import renders as an unknown element, and onClick on a component tag is dropped
 - [#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201) [enhancement] `<List>` silently ignores index="i" attribute (and nested lists shadow built-in index)
 - [#204](https://github.com/iam-mrkeyboard/pulse-js/issues/204) A `<List>` that is removed while it builds a row leaves that row's effects running
+- [#258](https://github.com/iam-mrkeyboard/pulse-js/issues/258) A way to get hold of an element of a component
+- [#259](https://github.com/iam-mrkeyboard/pulse-js/issues/259) A way to show HTML from Markdown or a CMS
 
 ### 1.0 (7)
 

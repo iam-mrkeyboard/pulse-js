@@ -27,7 +27,7 @@ A component is a file that ends in `.soku`, or in the older `.pulse`, which give
 | SFC-FR-1 | Setup code is the first inline JavaScript or TypeScript `<script>` that is not inside another element. Component CSS is the first such `<style>`. Everything else is the template, including other scripts and styles, which stay as written. Setup code can also stand before the first tag, without a `<script>`. | Met |
 | SFC-FR-2 | Comments before the first markup (`// …`, `/* … */`, `<!-- … -->`) are file headers and never render. HTML comments inside the template never render. | Met (v0.17) |
 | SFC-FR-3 | A file under `src/pages/` is a page. Any other component file is used by importing it. The same name with both endings in one folder stops the build, except in a package. | Met (`.soku` in v0.21). Tests: `tests/soku-files.test.ts` |
-| SFC-FR-4 | Whitespace collapses the way HTML does, keeping one space next to inline content. `<pre>` and `<textarea>` keep it verbatim. | Met (v0.17) |
+| SFC-FR-4 | Whitespace collapses the way HTML does, keeping one space next to inline content. `<pre>` and `<textarea>` keep it verbatim. | Partial: a space at the edge of an inline element is lost, `<b>a </b><b>b</b>` ([#253](https://github.com/iam-mrkeyboard/pulse-js/issues/253)) |
 | SFC-FR-5 | A malformed file (an unclosed tag, quote or `{`, a closing tag too many) fails the build with the file, line, column and reason. Closing tags that HTML lets you leave out, such as `</li>`, stay optional. | Met (v0.19) |
 | SFC-FR-6 | Sokudo writes `<html>`, `<head>` and `<body>`. A component's own ones are left out, and what is in them stays where it was, as in a browser. A warning names the file, the line and the attributes that are lost. | Met (v0.20.1), [#162](https://github.com/iam-mrkeyboard/pulse-js/issues/162) |
 
@@ -152,4 +152,8 @@ The script runs once per component instance. The template reads its top-level na
 
 ## Known gaps
 
-All gaps are listed in the tables above with their issues.
+The others are listed in the tables above with their issues.
+
+- `<select value={x}>` does not choose an option that comes after `x` ([#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255)).
+- `bind:value` is not told when a form is reset ([#256](https://github.com/iam-mrkeyboard/pulse-js/issues/256)).
+- Common mistakes such as `className`, `v-if` or a misspelled component give no message ([#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257)).

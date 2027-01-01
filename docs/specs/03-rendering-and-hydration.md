@@ -42,7 +42,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RN-FR-20 | Every `on*` handler in the markup runs for its event, including types outside the default set. | Met (v0.18) |
+| RN-FR-20 | Every `on*` handler in the markup runs for its event, including types outside the default set. | Partial: not for some events that do not bubble, such as `onEnded`, `onClose` and custom ones ([#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252)) |
 | RN-FR-21 | A bubbling event runs the handlers on the target and on each ancestor, innermost first, until one calls `stopPropagation()`. | Met (v0.19) |
 | RN-FR-22 | `event.currentTarget` is the element that declared the handler. | Met (v0.19) |
 | RN-FR-23 | A non-bubbling event (`focus`, `blur`, `mouseenter`, …) runs only the handler on the element it happened to. | Met (v0.19) |
@@ -97,4 +97,6 @@ Handlers are not attached per element. The runtime listens once per event type o
 
 ## Known gaps
 
-All listed above.
+- A page that opens a `BroadcastChannel` keeps `sokudo build` from ending ([#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254)).
+
+The others are listed above.
