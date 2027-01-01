@@ -294,7 +294,7 @@ export class TemplateCodegen {
     const canChange = this.followsInside && !givesText(op.code);
     if (op.type === 'text') {
       const str = this.use('_$str');
-      value = op.joined ? op.code : `${str}(${op.code})${canChange && seen ? " + ''" : ''}`;
+      value = op.joined ? op.code : `${str}(${op.code})`;
       set = (v) => `${target}.data = ${v}`;
     } else if (op.name === 'class') {
       value = this.classOf(op.code, op.also);

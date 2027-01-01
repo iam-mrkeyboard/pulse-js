@@ -44,11 +44,11 @@ export const prop = (props: any, name: string, fallback: () => any) => () => {
   return value === undefined ? fallback() : value;
 };
 
-/** What `{value}` shows: nothing for null, undefined and false, so `{open() && 'Yes'}` works. */
-export const str = (value: any) => value == null || value === false ? '' : value;
-
-/** An object as text, for an attribute. It can be the same object, with other text. */
+/** An object as text. It can be the same object, with other text. `value + ''` fails for a `Temporal` date. */
 export const now = (value: any) => value && typeof value === 'object' ? String(value) : value;
+
+/** What `{value}` shows: nothing for null, undefined and false, so `{open && 'Yes'}` works. */
+export const str = (value: any) => value == null || value === false ? '' : typeof value === 'object' ? `${value}` : value;
 
 /** Report an error in a template expression. Returns it, so the next value counts as new. */
 export function fail(error: unknown, text?: Text) {
@@ -230,15 +230,14 @@ function handleEvent(event: Event) {
   if ((globalThis as any).__SOKUDO_SSR__) return;
   const attribute = `data-on-${event.type.toLowerCase()}`;
   let el = event.target as Element | null;
-  if (el && el.nodeType !== 1) el = el.parentElement;
+  if (!el!.closest) el = el!.parentElement;
   // Find them all first: a handler can take its element off the page.
   const found: [Element, (event: Event) => any][] = [];
   for (; el; el = event.bubbles ? el.parentElement : null) {
     const ref = el.getAttribute(attribute);
-    if (ref === null) continue;
-    const handler = handlerOf(el, ref);
+    const handler = ref && handlerOf(el, ref);
     if (handler) found.push([el, handler]);
-    else if (process.env.NODE_ENV !== 'production') console.warn(`[Sokudo] No handler ${ref} for`, el);
+    else if (process.env.NODE_ENV !== 'production' && ref) console.warn(`[Sokudo] No handler ${ref} for`, el);
   }
   for (const [element, handler] of found) {
     Object.defineProperty(event, 'currentTarget', { configurable: true, value: element });

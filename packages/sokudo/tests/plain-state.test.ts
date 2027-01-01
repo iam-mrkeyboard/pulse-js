@@ -119,6 +119,64 @@ test('state with components, conditions, lists, form fields and later changes', 
   }
 });
 
+test('an object shows its own text, also one that cannot be a number', async () => {
+  // As `Temporal` dates do, and as money often does.
+  const fx = await buildFixture({ 'src/pages/index.soku': `<script>
+  const day = { text: 'may', toString() { return this.text; }, valueOf() { throw new TypeError('use compare'); } };
+  const price = { n: 5, toString() { return '$' + this.n; }, valueOf() { return this.n; } };
+  let on = true; const rows = [{ price, day }];
+</script>
+<main><p title={day}>{day}</p><p title={price}>{price}</p><ul><List each={rows} as="row"><li title={row.price}>{row.price} {row.day}</li></List></ul><p if={on}>{price} {day}</p>
+<textarea>{price} in {day}</textarea><button onClick={() => { price.n++; day.text = 'june'; on = true; }}>+</button></main>` });
+  try {
+    expect((await fx.hydrate()).errors).toEqual([]);
+    const shown = () => [...document.querySelectorAll('p, li, textarea')].map((el) => `${el.getAttribute('title') ?? ''}:${el.textContent}`).join(' | ');
+    expect(shown()).toBe('may:may | $5:$5 | $5:$5 may | :$5 may | :$5 in may');
+    $('button')!.click();
+    expect(shown()).toBe('june:june | $6:$6 | $6:$6 june | :$6 june | :$6 in june');
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('null, undefined and false show nothing, also after an object', async () => {
+  const fx = await buildFixture({ 'src/pages/index.soku': `<script>
+  const values = [null, { toString: () => 'one' }, null, 0, undefined, '', false, 'end']; let at = 0, value = values[0];
+</script>
+<main><p>{value}</p><b>{value}-{at}</b><button onClick={() => { value = values[++at]; }}>+</button></main>` });
+  try {
+    expect((await fx.hydrate()).errors).toEqual([]);
+    const shown = [$('main')!.textContent];
+    for (let i = 1; i < 8; i++) { $('button')!.click(); shown.push($('main')!.textContent); }
+    expect(shown).toEqual(['-0+', 'oneone-1+', '-2+', '00-3+', '-4+', '-5+', '-6+', 'endend-7+']);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('an event on a text or on the document itself finds its handlers, and elements without one are no mistake', async () => {
+  const fx = await buildFixture({ 'src/pages/index.soku': `<script>
+  let log = '';
+</script>
+<main onScroll={() => { log += ' scroll'; }} onClick={() => { log += ' main'; }}><p><i>text</i></p><b>{log}</b></main>` });
+  const warn = spyOn(console, 'warn').mockImplementation(() => {}), failed: unknown[] = [], onError = (event: any) => failed.push(event.error);
+  try {
+    expect((await fx.hydrate()).errors).toEqual([]);
+    window.addEventListener('error', onError);
+    $('i')!.firstChild!.dispatchEvent(new Event('click', { bubbles: true }));
+    expect($('b')!.textContent).toBe(' main');
+    document.dispatchEvent(new Event('scroll'));
+    $('main')!.dispatchEvent(new Event('scroll'));
+    expect($('b')!.textContent).toBe(' main scroll');
+    expect(failed).toEqual([]);
+    expect(warn.mock.calls).toEqual([]);
+  } finally {
+    window.removeEventListener('error', onError);
+    warn.mockRestore();
+    fx.cleanup();
+  }
+});
+
 test('when another row is selected, only that one and the one before run again', async () => {
   const fx = await buildFixture({
     'src/components/Row.soku': '<script>const text = props.active ? "on" : "off";</script><i>{text}</i>',

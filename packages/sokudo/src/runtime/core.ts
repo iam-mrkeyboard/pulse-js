@@ -239,10 +239,7 @@ function execute(node: Computation) {
 
 /** After a run: keep only the sources it read. */
 function settle(node: Computation) {
-  if (node.state === State.Disposed) {
-    dispose(node);
-    return;
-  }
+  if (node.state === State.Disposed) return dispose(node);
   const last = node.lastSource, unread = last ? last.nextSource : node.sources;
   // Usually there are none. Calling `unlink` anyway made V8 compile it for that case alone, and
   // drop the compiled code when a list was cleared (#125).
