@@ -391,9 +391,12 @@ function isNew(node: any, names: Names): boolean {
   return (typeOf(object, names) === 'list' && /^(filter|map|slice|concat|flat|flatMap|toSorted|toReversed|toSpliced|with|splice)$/.test(method)) || (/^(sort|reverse|fill|copyWithin)$/.test(method) && isNew(object, names));
 }
 
-/** Whether the expression can make a new object each time, at the end of `path` in it. `functionOf` finds an own function. */
-export function isFresh(node: any, path: null[], names: Names, functionOf: (node: any) => any = () => null): boolean {
-  const is = (inner: any, rest = path) => isFresh(inner, rest, names, functionOf);
+/**
+ * Whether the expression can make a new object each time, at the end of `path` in it. `functionOf` finds
+ * an own function. One is looked at once: a second time adds nothing, and it can call itself.
+ */
+export function isFresh(node: any, path: null[], names: Names, functionOf: (node: any) => any = () => null, seen = new Set<string>()): boolean {
+  const is = (inner: any, rest = path) => isFresh(inner, rest, names, functionOf, seen);
   /** What a function gives. */
   const gives = (fn: any, rest: null[]) => {
     if (fn.body.type !== 'BlockStatement') return is(fn.body, rest);
@@ -416,7 +419,12 @@ export function isFresh(node: any, path: null[], names: Names, functionOf: (node
     case 'ObjectExpression': return !path.length || node.properties.some((p: any) => p.type === 'Property' && is(p.value, rest));
     case 'CallExpression': {
       const callee = bare(node.callee), method = methodOf(callee), object = method && bare(callee.object), own = functionOf(callee);
-      if (own) return gives(own, path);
+      if (own) {
+        const key = `${own.start} ${path.length}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return gives(own, path);
+      }
       if (callee.type === 'Identifier') return !path.length && names.isGlobal(callee) && callee.name === 'structuredClone';
       if (!method) return false;
       if (names.isGlobal(object)) return !path.length && (object.name === 'Array' || /^(keys|values|entries|fromEntries|groupBy)$/.test(method));
