@@ -13,7 +13,7 @@ const cases: [string, string, string, string, string?][] = [
   ['a script with src', '<script src="/x.js"></script><script>let a;</script>', 'let a;', '<script src="/x.js"></script>'],
   ['src only inside another value', '<script title="no src = here">let a;</script>', 'let a;', ''],
   ['blocks inside an element', '<div><script>x()</script><style>b {}</style></div>', '', '<div><script>x()</script><style>b {}</style></div>'],
-  ['TypeScript types', '<script lang="ts" type="text/typescript">let a: number;</script><p></p>', 'let a: number;', '<p></p>'],
+  ['TypeScript types', '<script lang="ts" type="text/typescript">let a: number;</script><p></p>', 'let a        ;', '<p></p>'],
   ['a block in a comment', '<p></p><!-- <script>old()</script> --><script>let a;</script>', 'let a;', '<p></p><!-- <script>old()</script> -->'],
   ['a block shown as text', '<code is:raw><script>x()</script></code><script>let a;</script>', 'let a;', '<code is:raw><script>x()</script></code>'],
   ['a tag in a string of the script', '<script>const t = "<style>b {}</style>";</script><p></p>', 'const t = "<style>b {}</style>";', '<p></p>'],

@@ -6,13 +6,21 @@
 import * as acorn from 'acorn';
 import { SourceError } from './errors';
 
+const { name, num, string, regexp, parenR, bracketR, backQuote, prefix } = acorn.tokTypes;
+/** What a value can end with. */
+const VALUE_END = new Set([name, num, string, regexp, parenR, bracketR, backQuote, acorn.tokTypes._this]);
+
 /** The `}` that closes the `{` at `at`, or why there is none. `code` is false when only comments are inside. */
 function matchBrace(source: string, at: number): { end: number; code: boolean; problem?: string } {
-  let depth = 0, tokens = 0;
+  let depth = 0, tokens = 0, last: acorn.TokenType | undefined;
   try {
     // After "(" a brace starts an expression, so a "/" in it is read the right way.
-    for (const token of acorn.tokenizer('(' + source.slice(at), { ecmaVersion: 'latest', sourceType: 'module' })) {
+    const reader = acorn.tokenizer('(' + source.slice(at), { ecmaVersion: 'latest', sourceType: 'module' });
+    for (const token of reader) {
       const { label } = token.type;
+      // `total! / 2` in TypeScript: what follows is a division, and not a regular expression.
+      if (token.type === prefix && (token as any).value === '!' && last && VALUE_END.has(last)) (reader as any).exprAllowed = false;
+      last = token.type;
       if (label === '{' || label === '${') depth++;
       else if (label === '}' && --depth === 0) return { end: at + token.end - 1, code: tokens > 2 };
       tokens++;

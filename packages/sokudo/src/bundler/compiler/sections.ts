@@ -6,13 +6,19 @@
  */
 import * as acorn from 'acorn';
 import { afterBraces } from './braces';
-import type { Section } from './errors';
+import { SourceError, type Section } from './errors';
 import { RAW_ATTRIBUTE } from './html-parser';
+import { withoutTypes } from './typescript';
 
 export interface Sections {
+  /** JavaScript, also when it was written in TypeScript. */
   script: string;
   template: string;
   styles: string;
+  /** `<script lang="ts">`. The expressions in `template` can still have types. */
+  isTypeScript: boolean;
+  /** Why the types could not be taken out of `script`. */
+  problem?: SourceError;
   /** Where in the file a character of a section is. */
   offsetIn(section: Section, at: number): number;
 }
@@ -47,6 +53,7 @@ interface Block {
   start: number;
   end: number;
   content: string;
+  isTypeScript: boolean;
   /** Where the content starts. */
   from: number;
   /** The elements that were open around it. */
@@ -70,13 +77,20 @@ function tagEnd(source: string, at: number): number {
   return -1;
 }
 
+/** The value of an attribute in the text of a tag. */
+function valueOf(name: string, attributes: string): string | undefined {
+  const match = attributes.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"']+))`, 'i'));
+  return match ? (match[1] ?? match[2] ?? match[3])!.trim() : undefined;
+}
+
 /** Whether a <script> with these attributes holds setup code. */
 function isSetup(attributes: string): boolean {
   const names = attributes.replace(/"[^"]*"|'[^']*'/g, '""');
-  if (/(?:^|\s)src(?=[\s=]|$)/i.test(names)) return false;
-  const type = attributes.match(/(?:^|\s)type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))/i);
-  return !type || CODE_TYPE.test((type[1] ?? type[2] ?? type[3]).trim());
+  return !/(?:^|\s)src(?=[\s=]|$)/i.test(names) && CODE_TYPE.test(valueOf('type', attributes) ?? '');
 }
+
+/** `lang="ts"`, or a type that says the same. */
+const isTypeScript = (attributes: string): boolean => /^(ts|typescript)$/i.test(valueOf('lang', attributes) ?? '') || /(^ts|typescript)$/i.test(valueOf('type', attributes) ?? '');
 
 /** Every style and setup script in `source` that is not inside another element. */
 function findBlocks(source: string): Block[] {
@@ -122,7 +136,7 @@ function findBlocks(source: string): Block[] {
       if (length === -1) break;
       const content = source.slice(i, i + length), from = i;
       i = source.indexOf('>', i + length) + 1;
-      if (own && (tag === 'style' || isSetup(attributes))) blocks.push({ tag, start, end: i, content, from, inside: [...open] });
+      if (own && (tag === 'style' || isSetup(attributes))) blocks.push({ tag, start, end: i, content, isTypeScript: tag === 'script' && isTypeScript(attributes), from, inside: [...open] });
       continue;
     }
     open.push({ tag, closed: false });
@@ -138,6 +152,19 @@ function isJavaScript(code: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The names that a template with types uses as values: components, and what its expressions read. */
+function namesIn(template: string): Set<string> {
+  const names = new Set(Array.from(template.matchAll(/<([A-Z][\w$]*)/g), ([, name]) => name!));
+  for (let i = template.indexOf('{'); i !== -1;) {
+    const end = afterBraces(template, i);
+    try {
+      if (end !== -1) withoutTypes(template.slice(i + 1, end - 1).trim(), { isExpression: true }).values.forEach((name) => names.add(name));
+    } catch { /* It is text, or the template parser says what is wrong. */ }
+    i = template.indexOf('{', end === -1 ? i + 1 : end);
+  }
+  return names;
 }
 
 /** Text put together from parts of a file, that knows where each part was. */
@@ -192,8 +219,15 @@ export function splitSections(file: string): Sections {
     markup = markup.slice(before.length).trim();
     skipped = template.text.trimEnd().length - markup.length;
   }
+  let code = script.text, problem: SourceError | undefined;
+  if (setup?.isTypeScript) try {
+    let inTemplate: Set<string>;
+    ({ code } = withoutTypes(code, { isUsed: (name) => (inTemplate ??= namesIn(markup)).has(name) }));
+  } catch (error: any) {
+    problem = new SourceError(`the script is not valid TypeScript: ${String(error.message).replace(/ \(\d+:\d+\)$/, '')}`, error.pos ?? 0, 'script');
+  }
   return {
-    script: script.text, template: markup, styles: style?.content ?? '',
+    script: code, template: markup, styles: style?.content ?? '', isTypeScript: !!setup?.isTypeScript, problem,
     offsetIn: (section, at) => (section === 'script' ? script.offset(at) : section === 'style' ? start + (style?.from ?? 0) + at : template.offset(skipped + at)),
   };
 }

@@ -31,11 +31,14 @@ function component(seed: number): string {
   ])();
   return `<script>import { load, store, Kind } from './lib.js'; import Say from './Say.soku'; let n = 0, x = 1; const list = [], state = { in: {} };
 ${own.map(declare).join('\n')}
-const one = ${value(2)}, two = ${value(3)};
+Kind; store; const one = ${value(2)}, two = ${value(3)};
 createEffect(() => { ${value(2)}; });
 when(${pick(['two', 'state.m', 'n'])}, ${pick(['f', 'load', `(now) => { ${value(1)}; }`])});
 </script><main title={${value(1)}} onClick={() => { n++; ${value(2)}; }}>{one}{two}{${value(2)}}<List each={${value(1)}} as="row"><i onClick={${pick(['f', 'load', `() => ${value(1)}`])}}>{row.a}{${value(1)}}</i></List><Say text={${value(1)}} onDone={${pick(['g', 'load', `() => ${value(1)}`])}} /></main>`;
 }
+
+/** Without the names that are made from the text of the file. */
+const plain = (code: string) => code.replace(/[0-9a-z]{6,8}(?=:\d)/g, '#').replace(/t: '[^']*'/, 't');
 
 test(`${COMPONENTS} random components give valid code`, async () => {
   const compiler = new ComponentCompiler(createDefaultConfig()), { warn } = console;
@@ -47,6 +50,8 @@ test(`${COMPONENTS} random components give valid code`, async () => {
       try {
         code = await compiler.compile('src/Page.soku', source);
         acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module' });
+        // In a TypeScript component it is the same code.
+        if (seed % 4 === 0) expect(plain(await compiler.compile('src/Page.soku', source.replace('<script>', '<script lang="ts">')))).toBe(plain(code));
       } catch (error: any) {
         expect({ seed, source, error: String(error), at: code.split('\n')[error.loc?.line - 1] }).toBe(null as any);
       }
