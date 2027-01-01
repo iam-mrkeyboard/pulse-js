@@ -7,7 +7,7 @@
 import * as acorn from 'acorn';
 import { afterBraces } from './braces';
 import { SourceError, type Section } from './errors';
-import { RAW_ATTRIBUTE } from './html-parser';
+import { htmlName, RAW_ATTRIBUTE } from './html-parser';
 import { withoutTypes } from './typescript';
 
 export interface Sections {
@@ -117,7 +117,7 @@ function findBlocks(source: string): Block[] {
       i++;
       continue;
     }
-    const start = i, tag = match[2].toLowerCase();
+    const start = i, tag = htmlName(match[2]);
     const attributes = source.slice(start + match[0].length, close);
     i = close + 1;
 

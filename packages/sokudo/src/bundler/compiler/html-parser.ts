@@ -42,6 +42,9 @@ export interface ParsedExpression {
 /** `{…}` as the value of an attribute, also between quotes. */
 export const isExpression = (value: string | ParsedExpression | undefined) => typeof value === 'string' ? /^\{[\s\S]*\}$/.test(value.trim()) : value !== undefined;
 
+/** What HTML calls this tag. Capitals make no difference to it: `<DIV>` is a div. `<Link>` is a component, and not its `<link>`. */
+export const htmlName = (tag: string) => /^[A-Z].*[a-z]/.test(tag) ? tag : tag.toLowerCase();
+
 /** Elements whose text content is never parsed (HTML raw-text elements). */
 const RAW_TEXT_ELEMENTS = new Set(['script', 'style']);
 
@@ -154,9 +157,9 @@ export class HTMLParser {
     const children: ParsedNode[] = [];
     while (this.pos < this.input.length) {
       const [, slash, name] = this.match(/<(\/?)([A-Za-z][^\s\/>]*)/y) ?? [];
-      const tag = name?.toLowerCase(), current = this.open[this.open.length - 1];
+      const tag = name && htmlName(name), current = this.open[this.open.length - 1];
       if (slash) {
-        if (this.open.includes(tag)) break;
+        if (this.open.includes(tag!)) break;
         this.fail(`</${name}> closes nothing: there is no open <${name}> here`);
       }
       if (tag && OPTIONAL_END[current]?.includes(tag)) break;
@@ -185,7 +188,7 @@ export class HTMLParser {
 
   private parseElement(): ParsedNode {
     const start = this.pos, at = this.indent + start;
-    const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = tag.toLowerCase();
+    const tag = this.match(/<([A-Za-z][A-Za-z0-9\-:.]*)/y)![1], lowerTag = htmlName(tag);
     this.pos += tag.length + 1;
     const bare = new Set<string>(), places: ParsedNode['places'] = new Map(), { attributes, ...texts } = this.parseAttributes(tag, start, bare, places);
     let from = this.pos, to = -1;
@@ -198,7 +201,8 @@ export class HTMLParser {
       return element([]);
     }
     from = ++this.pos; // >
-    if (VOID_ELEMENTS.has(lowerTag)) return element([]);
+    // An <Input> without an end was taken for an <input> before v0.21.1, and is still right.
+    if (VOID_ELEMENTS.has(tag.toLowerCase()) && (lowerTag !== tag || !new RegExp(`</${RegExp.escape(tag)}[\\s>]`).test(this.input.slice(this.pos)))) return element([]);
 
     // Raw-text content: <script>/<style>, or any element marked `is:raw`
     // (children kept literal: no {expressions}, no tags, whitespace verbatim).
@@ -225,7 +229,7 @@ export class HTMLParser {
     this.open.pop();
     to = this.pos;
     const [closing, name] = this.match(/<\/([A-Za-z][^\s\/>]*)/y) ?? [];
-    if (name?.toLowerCase() === lowerTag) this.closeTag();
+    if (name && htmlName(name) === lowerTag) this.closeTag();
     else if (!(lowerTag in OPTIONAL_END)) this.fail(`<${tag}> is never closed${closing ? `, and ${closing}> comes after it` : ''}`, start);
     const keep = this.preserveWs > 0;
     if (preserve) this.preserveWs--;
