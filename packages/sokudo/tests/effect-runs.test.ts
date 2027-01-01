@@ -144,6 +144,36 @@ const CASES: Record<string, [script: string, click: string, start: number, more:
   'when what another one changes later': [`${STATE} when(state.n, async () => { await save(1); state.status += 'x'; }); when(state.status, () => ran());`, N, 0, 2],
 };
 
+/** Ways to only add to `state.list`. An effect that does one of these does not look at the list. */
+const ADDS: Record<string, string> = {
+  'in braces': 'const add = (x) => { state.list.push(x); }; createEffect(() => { ran(); add(1); });',
+  'a function that gives back what push gives': 'const add = (x) => state.list.push(x); createEffect(() => { ran(); add(1); });',
+  'the same through another function': 'const add = (x) => state.list.push(x), both = (x) => add(x); createEffect(() => { ran(); both(1); });',
+  'with return': 'function add(x) { return state.list.unshift(x); } createEffect(() => { ran(); add(1); });',
+  'in an object': 'const own = { add: (x) => state.list.push(x) }; createEffect(() => { ran(); own.add(1); });',
+  'in forEach': 'createEffect(() => { ran(); [1, 2].forEach((x) => state.list.push(x)); });',
+  'taken out in forEach': 'createEffect(() => { ran(); [1].forEach(() => state.list.pop()); });',
+  'after a condition': 'createEffect(() => { ran(); Date.now() > 0 && state.list.push(1); });',
+  'one of two': 'createEffect(() => { ran(); Date.now() > 0 ? state.list.push(1) : state.list.pop(); });',
+  'with void and a comma': 'createEffect(() => { ran(); void (state.list.push(1), state.list.push(2)); });',
+  'as the whole effect': 'createEffect(() => (ran(), state.list.push(1)));',
+  'taken out, as the whole effect': 'createEffect(() => (ran(), state.list.pop()));',
+  'after waiting': 'const add = async (x) => state.list.push(x); createEffect(() => { ran(); add(1); });',
+};
+for (const [name, script] of Object.entries(ADDS)) CASES[`adding to a list, ${name}`] = [`${STATE} ${script}`, 'state.list.push(5);', 1, 0];
+for (const [method, kind] of [['add(1)', 'Set'], ['delete(1)', 'Set'], ['set(1, 2)', 'Map'], ['clear()', 'Map']]) {
+  CASES[`adding and deleting in a class, ${method}`] = [`class Store { all = new ${kind}(); change() { return this.all.${method}; } } const store2 = new Store(), state = { n: 0 }; createEffect(() => { ran(); store2.change(); });`, `store2.all.${kind === 'Set' ? 'add(5)' : 'set(5, 5)'};`, 1, 0, '{store2.all.size}'];
+}
+Object.assign(CASES, {
+  'adding to a Set': ["const state = { n: 0, tags: new Set() }; const tag = (x) => state.tags.add(x); createEffect(() => { ran(); tag(1); });", 'state.tags.add(5);', 1, 0, '{state.tags.size}'],
+  // These do look at it.
+  'sorting a list and using it': [`${STATE} const sorted = () => state.list.sort(); createEffect(() => { seen(sorted().length); });`, 'state.list.push(5);', 1, 1],
+  'adding to a list and looking at it': [`${STATE} const add = (x) => (state.list.push(x), state.list.length); createEffect(() => { ran(); add(1); });`, 'state.list.push(5);', 1, 1],
+  'a condition that looks at a list': [`${STATE} createEffect(() => { ran(); state.list.length < 1 && state.list.push(1); });`, 'state.list.push(5);', 1, 1],
+  'sorting a list and using it after a comma': [`${STATE} createEffect(() => { seen((1, state.list.sort()).length); });`, 'state.list.push(5);', 1, 1],
+  'taking an item and using it': [`${STATE} const take = () => state.list.pop(); createEffect(() => { seen(take()); });`, 'state.list.push(5);', 1, 1],
+});
+
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise((resolve) => setTimeout(resolve, 1)); };
 
 describe('an effect runs once for', () => {
