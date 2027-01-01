@@ -30,6 +30,21 @@ const [n, setN] = createSignal(0);
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
+test('a build ends, also when a file of the project never does (#254)', async () => {
+  const app = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-endless-')));
+  writeFiles(app, {
+    'src/clock.js': 'export let time = 1; setInterval(() => { time++; }, 1000); new BroadcastChannel("a").onmessage = () => {};',
+    'src/pages/index.soku': "<script>\n  import { time } from '../clock.js';\n  const shown = confirm('Sure?') ? 2 : time;\n</script>\n<p>{shown}</p>",
+  });
+  // With a terminal that nobody uses, as its input stays open.
+  const child = Bun.spawn([process.execPath, cli, 'build'], { cwd: app, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe', env: { ...process.env, NO_COLOR: '1' } });
+  const code = await Promise.race([child.exited, Bun.sleep(8000).then(() => 'still runs')]);
+  child.kill();
+  expect([code, await new Response(child.stdout).text()]).toEqual([0, expect.stringContaining('Built in')]);
+  expect(fs.readFileSync(path.join(app, 'dist/index.html'), 'utf8')).toMatch(/<p>(<!---->)?1<\/p>/);
+  fs.rmSync(app, { recursive: true, force: true });
+}, 30_000);
+
 test('a mistake on the command line gets one line that says what to do', () => {
   const problem = (line: string) => {
     try { readArgs(line.split(' ')); } catch (error: any) { return error.message; }

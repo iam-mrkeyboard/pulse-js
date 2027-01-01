@@ -65,7 +65,15 @@ function keepStyles() {
 }
 const KEPT = Symbol('styles are kept as written');
 
+/** There is nobody to answer while a page renders. Bun's own would wait for a key in the terminal. */
+function askNobody() {
+  Object.assign(globalThis, { alert() {}, confirm: () => false, prompt: () => null });
+  // The one of happy-dom ends the build when the other server does not allow it.
+  (navigator as any).sendBeacon = () => true;
+}
+
 export function ensureSSRDom(): void {
+  askNobody();
   if (GlobalRegistrator.isRegistered) return keepStyles();
   const saved: Record<string, unknown> = {};
   for (const k of KEEP_NATIVE) saved[k] = (globalThis as any)[k];
@@ -73,6 +81,7 @@ export function ensureSSRDom(): void {
   for (const k of KEEP_NATIVE) {
     if (saved[k] !== undefined) (globalThis as any)[k] = saved[k];
   }
+  askNobody();
   keepStyles();
 }
 
@@ -111,17 +120,45 @@ function valueOf(attributes: string[], input: Element): string {
  */
 const LATER = ['setTimeout', 'setInterval', 'setImmediate', 'requestAnimationFrame', 'requestIdleCallback'];
 
+/** A connection, a request or another thread that never opens. `states` are the names of its `readyState`. */
+const closed = (methods: string, states = '', about = 'url') => {
+  class Closed extends EventTarget {
+    readyState = 0;
+    constructor(first?: unknown) {
+      super();
+      (this as any)[about] = String(first);
+    }
+  }
+  for (const name of methods.split(' ')) (Closed.prototype as any)[name] = () => {};
+  states.split(' ').forEach((name, i) => { if (name) (Closed as any)[name] = (Closed.prototype as any)[name] = i; });
+  return Closed;
+};
+const Port = closed('start postMessage close');
 /**
- * Run `render` with timers that never fire and requests that never answer. Microtasks run before it
- * returns: what the script changed after something was rendered belongs in the HTML.
+ * What a page opens while it renders stays closed for the same reason. It would also be open for as long
+ * as the build or `sokudo dev` runs, once for each time a page was rendered.
+ */
+const CLOSED = {
+  WebSocket: closed('send close', 'CONNECTING OPEN CLOSING CLOSED'),
+  EventSource: closed('close', 'CONNECTING OPEN CLOSED'),
+  XMLHttpRequest: closed('open setRequestHeader overrideMimeType send abort getResponseHeader getAllResponseHeaders', 'UNSENT OPENED HEADERS_RECEIVED LOADING DONE'),
+  BroadcastChannel: closed('postMessage close', '', 'name'),
+  Worker: closed('postMessage terminate'),
+  SharedWorker: class extends Port { port = new Port(); },
+};
+
+/**
+ * Run `render` with timers that never fire, requests that never answer and connections that never open.
+ * Microtasks run before it returns: what the script changed after something was rendered belongs in the HTML.
  */
 function withoutLater<T>(render: () => T): T {
   const g = globalThis as any, saved: Record<string, unknown> = { queueMicrotask: g.queueMicrotask }, tasks: (() => void)[] = [];
   g.queueMicrotask = (task: () => void) => { tasks.push(task); };
-  for (const name of [...LATER, 'fetch']) {
-    if (!(name in g)) continue;
-    saved[name] = g[name];
-    g[name] = name === 'fetch' ? () => new Promise(() => {}) : () => 0;
+  const others: Record<string, unknown> = { ...CLOSED, fetch: () => new Promise(() => {}) }, added: string[] = [];
+  for (const name of [...LATER, ...Object.keys(others)]) {
+    if (name in g) saved[name] = g[name];
+    else added.push(name);
+    g[name] = others[name] ?? (() => 0);
   }
   try {
     const result = render();
@@ -131,6 +168,7 @@ function withoutLater<T>(render: () => T): T {
     return result;
   } finally {
     Object.assign(g, saved);
+    for (const name of added) delete g[name];
   }
 }
 

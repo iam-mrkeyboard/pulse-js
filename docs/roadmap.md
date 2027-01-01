@@ -81,11 +81,10 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 
-### v0.21.1 Fixes (4)
+### v0.21.1 Fixes (3)
 
 Older problems that the test of v0.21 found. They are in v0.20.4 too, so v0.21 does not wait for them.
 
-- [#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254) sokudo build never ends when a page opens a BroadcastChannel
 - [#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255) `<select value={x}>` shows the wrong option when the options come later
 - [#256](https://github.com/iam-mrkeyboard/pulse-js/issues/256) bind:value is not told when a form is reset
 - [#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257) No message for common mistakes: a misspelled component, className, v-if, @click, onClick="go()"
