@@ -40,6 +40,7 @@ const CASES: Record<string, [script: string, template: string, shown: string]> =
   'an assignment in an assignment': ['let a = 1, b = 0;', '<b>{a}/{b}</b><button onClick={() => { a += b = 2; }}>+</button>', '1/0 3/2 5/2 7/2'],
   'an assignment is a value': ['let a = 0, b = 0;', '<b>{a}/{b}</b><button onClick={() => { a = b = a + 2; }}>+</button>', '0/0 2/2 4/4 6/6'],
   'a function in a let': ["let say = () => 'a';", "<b>{say()}</b><button onClick={() => { const last = say(); say = () => last + 'b'; }}>+</button>", 'a ab abb abbb'],
+  'new with a class in a let': ["class A { t = 'a'; } class B { t = 'b' + n; } let Kind = A, n = 0; const made = new Kind().t, kinds = { Kind };", "<b>{made}{new Kind().t}{new kinds.Kind().t}</b><button onClick={() => { n++; Kind = B; n = +new Kind().t[1]; }}>+</button>", 'aaa b1b1b1 b2b2b2 b3b3b3'],
   'a let without a value': ['let n;', '<b>{n === undefined ? "-" : n}</b><button onClick={() => { n = (n ?? 0) + 1; }}>+</button>', '- 1 2 3'],
   'a name that is declared again inside': ['let n = 0; const add = (n) => n + 1;', '<b>{n}{[7].map((n) => n)}</b><button onClick={() => { n = add(n); { let n = 5; n++; } }}>+</button>', '07 17 27 37'],
   // Effects.

@@ -69,6 +69,8 @@ export interface Reference {
   shorthand: boolean;
   /** `name.run()`, and not `name()`. */
   isCallee: boolean;
+  /** `name.Scene` in `new name.Scene()`. */
+  made?: any;
 }
 
 /** The identifiers a pattern declares: `{ a, b: [c], ...d }` declares a, c and d. */
@@ -133,6 +135,12 @@ export function outerReferences(ast: any, result?: any): Reference[] {
     while (target.type === 'MemberExpression') target = target.object;
     changed.add(target);
   };
+  /** For the name that is at the start of it, what `new` makes. */
+  const madeOf = () => {
+    let i = parents.length - 1;
+    while (parents[i - 1]?.type === 'MemberExpression' && parents[i - 1].object === parents[i]) i--;
+    return parents[i - 1]?.type === 'NewExpression' && parents[i - 1].callee === parents[i] ? parents[i] : undefined;
+  };
   let around: any[] = [];
   walk(ast, {
     enter(node: any, parent: any, key: any) {
@@ -174,6 +182,7 @@ export function outerReferences(ast: any, result?: any): Reference[] {
         name: node.name, node, parent, write, around, unused: unused.has(parent),
         changesLater: around.length > 0 && (write || changed.has(node)), shorthand: property?.type === 'Property' && property.shorthand,
         isCallee: parent?.type === 'MemberExpression' && parents.at(-3)?.type === 'CallExpression' && parents.at(-3).callee === parent,
+        made: madeOf(),
       });
     },
     leave(node: any) {
@@ -220,6 +229,9 @@ export function whenCalls(ast: any, bindings: Bindings): any[] {
   } });
   return found;
 }
+
+/** `new THREE.Scene()` with a call in place of `THREE`: without these parentheses, `new` takes that call. */
+export const newEdits = ({ made }: Reference): Edit[] => (made ? [{ start: made.start, end: made.start, text: '(' }, { start: made.end, end: made.end, text: ')', from: made.start }] : []);
 
 /** How to change a signal, memo or prop, for an error about assigning to it. */
 function howToWrite(name: string, binding: Binding): string {
@@ -287,7 +299,7 @@ export function readEdits(references: Reference[], bindings: Bindings, section: 
       // `props.item` can be another object. A function in it is called on `props`.
       const member = name === 'props' && !binding && parent?.type === 'MemberExpression' && parent.object === node && !parent.computed && !parent.optional && !reference.isCallee ? parent : node;
       const text = code.slice(member.start, member.end), given = inside(text);
-      if (given !== text) edits.push({ start: member.start, end: member.end, text: shorthand ? `${name}: ${given}` : given });
+      if (given !== text) edits.push(...newEdits(reference), { start: member.start, end: member.end, text: shorthand ? `${name}: ${given}` : given });
       continue;
     }
     if (write && binding.kind === 'signal' && binding.plain) {
@@ -300,7 +312,7 @@ export function readEdits(references: Reference[], bindings: Bindings, section: 
       if (parent.callee === node && binding.kind !== 'prop' && !binding.plain) continue;
       if (parent.arguments[0] === node && outer.has(parent.callee) && TAKES_SIGNAL.has(runtimeApi(parent.callee, bindings)!)) continue;
     }
-    edits.push({ start: node.start, end: node.end, text: `${shorthand ? `${name}: ` : ''}${inside(`${name}()`)}` });
+    edits.push(...newEdits(reference), { start: node.start, end: node.end, text: `${shorthand ? `${name}: ` : ''}${inside(`${name}()`)}` });
   }
   return edits;
 }
