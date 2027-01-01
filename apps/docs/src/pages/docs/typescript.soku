@@ -1,0 +1,139 @@
+<script>
+  import DocsPage from '../../components/DocsPage.soku';
+
+  const sections = [
+    ['types', 'Types in a Component'],
+    ['props', 'Props'],
+    ['check', 'Finding Mistakes'],
+    ['limits', 'What to Write Differently'],
+    ['existing', 'In an App From Before v0.21'],
+  ];
+</script>
+
+<DocsPage path="/docs/typescript" sections={sections}>
+    <h1>TypeScript</h1>
+    <p class="lead">Add <code>lang="ts"</code> to a script, and you can write types in the component. <code>sokudo check</code> finds the mistakes before your visitors do.</p>
+
+    <section id="types">
+      <h2>Types in a Component</h2>
+      <p>
+        Most types you do not have to write: <code>let count = 0</code> is a number. Write one where TypeScript cannot know it,
+        such as for a list that starts empty:
+      </p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">pages/todos.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script lang="ts"&gt;
+  interface Todo { id: number; text: string; done: boolean }
+
+  let todos: Todo[] = [];
+  let picked: Todo | null = null;
+  const left = todos.filter((todo) =&gt; !todo.done).length;
+&lt;/script&gt;
+
+&lt;List each={todos} as="todo" key="id"&gt;
+  &lt;button onClick={() =&gt; picked = todo}&gt;{todo.text}&lt;/button&gt;
+&lt;/List&gt;
+&lt;p if={picked}&gt;You picked {picked.text}&lt;/p&gt;
+&lt;p else&gt;Pick one of {left}&lt;/p&gt;</code></pre>
+      </div>
+      <p>
+        The HTML is checked too. TypeScript knows that each <code>todo</code> is a <code>Todo</code>, and that
+        <code>picked</code> is not <code>null</code> inside <code>if=&#123;picked&#125;</code>.
+      </p>
+    </section>
+
+    <section id="props">
+      <h2>Props</h2>
+      <p>Call the type of the props <code>Props</code>:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">components/Avatar.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script lang="ts"&gt;
+  interface Props {
+    name: string;
+    size?: 'small' | 'large';
+  }
+  const { name, size = 'small' } = props;
+&lt;/script&gt;
+
+&lt;img class={size} src={`/people/${name}.webp`} alt={name} /&gt;</code></pre>
+      </div>
+      <p>Then a component that uses it in the wrong way is an error:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">pages/team.soku</span>
+        </div>
+        <pre><code is:raw>&lt;script lang="ts"&gt;
+  import Avatar from '../components/Avatar.soku';
+&lt;/script&gt;
+
+&lt;Avatar name="Ana" size="big" /&gt;</code></pre>
+      </div>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">bun run check</span>
+        </div>
+        <pre><code is:raw>src/pages/team.soku(5,20): error TS2322:
+  Type '"big"' is not assignable to type '"large" | "small" | undefined'.</code></pre>
+      </div>
+      <p>The numbers are the line and the character in your file.</p>
+    </section>
+
+    <section id="check">
+      <h2>Finding Mistakes</h2>
+      <p>
+        <code>bun run check</code> looks at your components and your <code>.ts</code> files. It uses
+        <a href="https://github.com/oxc-project/tsrs">tsrs</a>, the TypeScript checker in Rust.
+      </p>
+
+      <div class="info-box">
+        <p class="box-title">A build does not check types</p>
+        <p>
+          <code>sokudo dev</code> and <code>sokudo build</code> only take the types out. To stop a deployment when there is a type error,
+          make this the <code>build</code> script in <code>package.json</code>: <code>sokudo check &amp;&amp; sokudo build</code>.
+        </p>
+      </div>
+
+      <p>
+        Only components with <code>lang="ts"</code> are checked, so you can change an app one file at a time. Editors do not show
+        these errors in <code>.soku</code> files yet.
+      </p>
+    </section>
+
+    <section id="limits">
+      <h2>What to Write Differently</h2>
+      <p>Types are taken out, and nothing else changes. So what is more than a type stops the build:</p>
+      <table>
+        <thead>
+          <tr><th>Instead of</th><th>Write</th></tr>
+        </thead>
+        <tbody is:raw>
+          <tr><td><code>enum Size &#123; Small, Large &#125;</code></td><td><code>type Size = 'small' | 'large'</code></td></tr>
+          <tr><td><code>&lt;Todo&gt;value</code></td><td><code>value as Todo</code></td></tr>
+          <tr><td><code>namespace Shop &#123; … &#125;</code></td><td>A <code>.ts</code> file of its own</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="existing">
+      <h2>In an App From Before v0.21</h2>
+      <p>New apps have all of this. In an older one, add the checker:</p>
+      <div class="code-block"><pre><code>bun add -d tsrs</code></pre></div>
+      <p>Then add these two settings. The second one lets TypeScript read <code>.soku</code> files:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">tsconfig.json</span>
+        </div>
+        <pre><code is:raw>{
+  "compilerOptions": {
+    "types": ["bun", "sokudo/soku", "sokudo/files"]
+  },
+  "contentMappers": [{ "package": "sokudo" }]
+}</code></pre>
+      </div>
+      <p>Start it with <code>bunx sokudo check</code>, or add <code>"check": "sokudo check"</code> to the scripts in <code>package.json</code>.</p>
+    </section>
+</DocsPage>

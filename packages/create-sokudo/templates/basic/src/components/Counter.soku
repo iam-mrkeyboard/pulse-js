@@ -1,4 +1,5 @@
-<script>
+<script lang="ts">
+  interface Props { start?: number }
   const { start = 0 } = props;
   let count = start;
 </script>

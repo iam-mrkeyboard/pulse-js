@@ -34,7 +34,7 @@ export async function checkCommand(config: SokudoConfig): Promise<void> {
   // Which files it takes. TS18003: it finds none. Other problems with the settings are reported by the check itself.
   const shown = Bun.spawnSync([...command, '--showConfig'], { cwd: root, env }).stdout.toString();
   const files: string[] | undefined = shown.startsWith('{') ? JSON.parse(shown).files ?? [] : shown.startsWith('error TS18003') ? [] : undefined;
-  const components = files?.filter(isComponentFile), typed = components?.filter((file) => splitSections(fs.readFileSync(path.resolve(root, file), 'utf8')).isTypeScript);
+  const components = files?.filter(isComponentFile), sections = components?.map((file) => splitSections(fs.readFileSync(path.resolve(root, file), 'utf8')));
   if (components?.length === 0) throw new UsageError(`TypeScript finds no components. Add ${SETTING} to tsconfig.json, next to "compilerOptions", and check that "include" has their folder.`);
 
   console.log(title('check'));
@@ -45,8 +45,9 @@ export async function checkCommand(config: SokudoConfig): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const others = components!.length - typed!.length;
-  console.log(`  ${pc.green('✓')} No type errors in ${count(typed!.length, 'component')} ${time}`);
+  // Markup without a script is not counted: there is next to nothing to check.
+  const typed = sections!.filter(({ isTypeScript }) => isTypeScript).length, others = sections!.filter(({ isTypeScript, script }) => !isTypeScript && script.trim()).length;
+  console.log(`  ${pc.green('✓')} No type errors in ${count(typed, 'component')} ${time}`);
   if (others) console.log(pc.dim(`    ${count(others, 'component has', 'components have')} no <script lang="ts">, and ${others === 1 ? 'is' : 'are'} not checked`));
   console.log();
 }

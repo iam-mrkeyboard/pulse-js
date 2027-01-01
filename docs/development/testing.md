@@ -55,7 +55,7 @@ bun run build:sokudo
 bun run check:package
 ```
 
-It packs `sokudo` and `create-sokudo`, makes an app with them outside this repository, installs, typechecks and builds it, and clicks its counter in Chrome with `sokudo preview` and `sokudo dev`. It finds what the tests cannot: a file missing from the package, or an import that only works inside this repository.
+It packs `sokudo` and `create-sokudo`, makes an app with them outside this repository, installs, checks (`sokudo check`) and builds it, and clicks its counter in Chrome with `sokudo preview` and `sokudo dev`. It finds what the tests cannot: a file missing from the package, or an import that only works inside this repository.
 
 ## Writing tests
 
