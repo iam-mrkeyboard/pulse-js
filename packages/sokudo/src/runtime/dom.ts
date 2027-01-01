@@ -158,7 +158,9 @@ function initial(el: any, name: string) {
   const value = el['default' + name[0].toUpperCase() + name.slice(1)];
   if (value !== undefined || !el.options) return value;
   const options: HTMLOptionElement[] = Array.from(el.options);
-  return (options.find((o) => o.hasAttribute('selected')) || options[0])?.value;
+  // Without `selected`, a browser takes the first one that can be chosen, and in a list box none.
+  const first = el.getAttribute('size') > 1 ? undefined : options.find((o) => !o.matches(':disabled'));
+  return (options.find((o) => o.hasAttribute('selected')) ?? first)?.value ?? '';
 }
 
 /** Set a form field's `value`, `checked`, `selected` or `muted`. The attribute only gives its initial state. */

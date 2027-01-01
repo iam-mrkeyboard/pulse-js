@@ -48,6 +48,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **An attribute that is written twice gives a warning.** Only the last one is used, as before.
 - **`<Show fallback="A &amp; B">` shows "A & B"** ([#224](https://github.com/iam-mrkeyboard/pulse-js/issues/224)). It showed `A &amp; B`.
 - **`import css from './x.css' with { type: 'text' }` gives the text of the file** ([#223](https://github.com/iam-mrkeyboard/pulse-js/issues/223)), and `type: 'file'` its URL, in a build and in `sokudo dev`. It gave nothing, and the CSS went into the page's stylesheet.
+- **`bind:value` on a `<select>` keeps its value when the options come later.** With an empty list, for options that are still loading, the page set the value to an empty text as soon as it opened. The same happened when every option was `disabled`, and in a list box (`size="3"`).
 
 ## [0.20.4] - 2026-12-30
 

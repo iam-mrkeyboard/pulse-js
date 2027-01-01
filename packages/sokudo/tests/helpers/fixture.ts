@@ -14,8 +14,8 @@ export interface Fixture {
   html(page?: string): string;
   /** Server-rendered markup inside <div id="app">. */
   app(page?: string): string;
-  /** Load the page's SSR markup into document.body and run its client bundle. */
-  hydrate(page?: string): Promise<{ errors: string[]; replaceWith: number }>;
+  /** Load the page's SSR markup into document.body and run its client bundle. `early`: what a visitor does in between. */
+  hydrate(page?: string, early?: () => void): Promise<{ errors: string[]; replaceWith: number }>;
   rebuild(): Promise<any>;
   cleanup(): void;
 }
@@ -55,10 +55,11 @@ export async function buildFixture(files: Record<string, string>, prefix = 'soku
       if (!m) throw new Error('no #app in ' + page);
       return m[1];
     },
-    async hydrate(page = 'index') {
+    async hydrate(page = 'index', early) {
       const html = fx.html(page);
       const src = html.match(/<script type="module" src="(\/assets\/[^"]+\.js)"><\/script>/);
       document.body.innerHTML = `<div id="app">${fx.app(page)}</div>`;
+      early?.();
       const errors: string[] = [];
       const oe = console.error, ow = console.warn;
       console.error = (...a: any[]) => { errors.push(a.map(String).join(' ')); };
