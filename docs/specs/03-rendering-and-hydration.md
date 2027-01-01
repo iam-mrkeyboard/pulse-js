@@ -38,11 +38,11 @@ Requirements are numbered `RN-FR-n`. The code the compiler prints and the marker
 
 ## Events
 
-Handlers are not attached per element. The runtime listens once per event type on `document` and finds the handler from the event target ([decision 0011](../decisions/0011-event-delegation-on-document.md)). The default types are click, input, change, submit, keydown, keyup, focus and blur. A compiled component registers any other type its markup uses.
+Handlers are not attached per element. The runtime listens once per event type on `document` and finds the handler from the event target ([decision 0011](../decisions/0011-event-delegation-on-document.md)). A compiled component registers the types that its markup uses. An event that does not bubble passes the document only on its way down to its element, so the runtime handles it there. All others are handled on their way up.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RN-FR-20 | Every `on*` handler in the markup runs for its event, including types outside the default set. | Partial: not for some events that do not bubble, such as `onEnded`, `onClose` and custom ones ([#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252)) |
+| RN-FR-20 | Every `on*` handler in the markup runs for its event, also for one that does not bubble, and for an event of its own. | Met (unreleased). Tests: `tests/events.test.ts` compares 40 random pages with listeners of the browser |
 | RN-FR-21 | A bubbling event runs the handlers on the target and on each ancestor, innermost first, until one calls `stopPropagation()`. | Met (v0.19) |
 | RN-FR-22 | `event.currentTarget` is the element that declared the handler. | Met (v0.19) |
 | RN-FR-23 | A non-bubbling event (`focus`, `blur`, `mouseenter`, …) runs only the handler on the element it happened to. | Met (v0.19) |

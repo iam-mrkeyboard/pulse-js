@@ -87,7 +87,7 @@ test('a page without `when` does not get it', async () => {
 
 test('a page listens only for the events in its markup', async () => {
   const { js } = await inPage('<script>const [n, setN] = createSignal(0);</script><div><a onClick={() => setN(1)}>{n}</a><input onFocus={() => setN(2)} onInput={() => setN(3)}></div>');
-  expect(js).toMatch(/\(\["click","input"\],\["focus"\]\)/);
+  expect(js).toMatch(/\(\["click","focus","input"\]\)/);
   for (const other of ['submit', 'keydown', 'mouseenter', 'blur']) expect(js).not.toContain(other);
 });
 

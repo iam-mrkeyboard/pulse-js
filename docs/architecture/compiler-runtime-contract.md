@@ -181,7 +181,7 @@ What the first part reads is followed, also in a function that only a handler ca
 | `component(node, C, props, server?, row?)` | Each prop is a getter, so the child follows what is in it. A function is a plain value, because a getter would give another one at each look. In a List it follows its row when it is called. Renders `C` in place of `node`, or hydrates what starts at `node`. If that fails, it stops what the component started and renders it again. If that fails too, the nodes in the page stay. Returns its first node, and sets `row.end` if it is a range. |
 | `slot(start, end, children, server?)` | Puts the children a component received, a block or nodes, between two comments |
 | `List({ start, end, … })`, `Show({ start, end, … })` | The rows or the content are between these two comments. `children` (and `fallback`) receive the server's node when there is one. A List row also receives its `row`. `index: true` says that a row shows its index. |
-| `delegate(names, capture?, around?)` | Listens for the events in the component's markup, once per page. `capture` are those that do not bubble. `around` finds ranges, and only components with a reference that ends in `[` bring it. |
+| `delegate(names, around?)` | Listens for the events in the component's markup, once per page, on their way down and up. The event itself says whether it bubbles. `around` finds ranges, and only components with a reference that ends in `[` bring it. |
 | `createEffect` | Bindings of the component's root. An error in the first run fails the component. |
 
 `value`, `checked` and `disabled` are written as DOM properties, and `class` as `className` (as an attribute inside SVG).

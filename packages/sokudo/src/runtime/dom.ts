@@ -232,7 +232,8 @@ function handlerOf(el: Element, ref: string): ((event: Event) => void) | undefin
 
 /** Runs handlers as if each was a listener on its own element. */
 function handleEvent(event: Event) {
-  if ((globalThis as any).__SOKUDO_SSR__) return;
+  // On its way down, only one that does not come up again.
+  if ((globalThis as any).__SOKUDO_SSR__ || (event.eventPhase === 1 /* Capturing */ && event.bubbles)) return;
   const attribute = `data-on-${event.type.toLowerCase()}`;
   let el = event.target as Element | null;
   if (!el!.closest) el = el!.parentElement;
@@ -260,21 +261,23 @@ function handleEvent(event: Event) {
 }
 
 /**
- * Listen at the document for the events a component's markup uses. `capture` are those that do
- * not bubble. Components with handlers that may belong to a range also give `around`, so that
- * only they bring it along.
+ * Listen at the document for the events a component's markup uses. An event that does not bubble, such
+ * as `ended`, passes the document only on its way down to its element, and the others are handled on
+ * their way up. Nobody can know before which one a custom event is. Components with handlers that may
+ * belong to a range also give `around`, so that only they bring it along.
  *
  * Under `__SOKUDO_SSR__` it listens too: tests and builds can import a component first while
  * rendering, and use it later. `handleEvent` does nothing while that is set.
  */
-export function delegate(names: string[], capture: string[] = [], findAround?: typeof around) {
+export function delegate(names: string[], findAround?: typeof around) {
   if (typeof document === 'undefined') return;
   const listening: Listening = ((document as any).__sokudoEvents ||= new Set());
   if (findAround) listening.around = findAround;
-  for (const name of [...names, ...capture]) {
+  for (const name of names) {
     if (!listening.has(name)) {
       listening.add(name);
-      document.addEventListener(name, handleEvent, { capture: capture.includes(name), passive: false });
+      document.addEventListener(name, handleEvent, true);
+      document.addEventListener(name, handleEvent, { passive: false });
     }
   }
 }

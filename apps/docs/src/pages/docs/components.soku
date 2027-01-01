@@ -292,8 +292,8 @@ const {
 
       <p>
         A name that is almost one of a browser's, such as <code>onChnage</code> or <code>onDoubleClick</code>,
-        gives a warning with the right one. Other names are for events of your own, which
-        <code>new CustomEvent('saved')</code> makes.
+        gives a warning with the right one. Every event works, also <code>onEnded</code> of a video, <code>onClose</code> of a
+        dialog, and <code>onSaved</code> for your own <code>new CustomEvent('saved')</code>.
         On a component, <code>onClick</code> is a prop, and the component decides what to do with it.
       </p>
     </section>
