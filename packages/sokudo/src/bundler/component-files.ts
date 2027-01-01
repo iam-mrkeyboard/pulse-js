@@ -1,6 +1,7 @@
 /** The files of components. Before v0.21 they ended in `.pulse`, which still works (docs/decisions/0021). */
 import fs from 'node:fs';
 import path from 'node:path';
+import type { SokudoConfig } from './types';
 
 const ENDINGS = ['.soku', '.pulse'];
 
@@ -19,8 +20,24 @@ export const findComponent = (base: string) => ENDINGS.map((ending) => base + en
 /** The file next to `file` that has the same name and the other ending. */
 export const twinOf = (file: string) => ENDINGS.map((ending) => withoutEnding(file) + ending).find((other) => other !== file && isFile(other));
 
+const inPackage = (file: string) => file.split(path.sep).includes('node_modules');
+
 /** Why `file` cannot be used: an old copy that stays behind would be changed, or shown, by mistake. A package can have both, for apps on an older version. */
 export function twinProblem(file: string): string | undefined {
-  const twin = isComponentFile(file) && !file.split(path.sep).includes('node_modules') && twinOf(file);
+  const twin = isComponentFile(file) && !inPackage(file) && twinOf(file);
   return twin ? `${path.basename(file)} and ${path.basename(twin)} are in the same folder. Keep one of them` : undefined;
+}
+
+/** A warning about the files that still end in `.pulse`: those of the project, and what it uses from elsewhere. Those in a package are for its authors to change. */
+export async function oldNames({ root, srcDir, pages }: SokudoConfig, used: Iterable<string> = []): Promise<{ file: string; message: string } | undefined> {
+  const found = new Set(used);
+  for (const folder of [srcDir, pages.dir].map((dir) => path.resolve(root, dir))) {
+    if (fs.existsSync(folder)) for await (const file of new Bun.Glob('**/*.pulse').scan({ cwd: folder, absolute: true })) found.add(file);
+  }
+  const [first, ...others] = [...found].filter((file) => file.endsWith('.pulse') && !inPackage(file)).sort();
+  if (!first) return;
+  return {
+    file: path.relative(root, first),
+    message: `this name ${others.length ? `and ${others.length} more end` : 'ends'} in .pulse, which stops working in the release after v0.21. Change it to .soku with: bunx sokudo convert`,
+  };
 }

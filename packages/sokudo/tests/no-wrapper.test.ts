@@ -18,7 +18,7 @@ const bare = (html: string) => markup(html).replace(/<!--.*?-->/g, '');
 
 const count = '<script>const [n, setN] = createSignal(0);</script>';
 const parts = {
-  Row: `${count}<tr class="row"><slot /><Cells text={props.text} /></tr>`.replace('<script>', "<script>import Cells from './Cells.pulse'; "),
+  Row: `${count}<tr class="row"><slot /><Cells text={props.text} /></tr>`.replace('<script>', "<script>import Cells from './Cells.soku'; "),
   Cells: `${count}<td class="name">{props.text}</td><td class="n" onClick={() => setN(n() + 1)}>{n}</td>`,
   Item: `${count}<li class="item" onClick={() => setN(n() + 1)}>{props.text}{n}</li>`,
   Choice: '<option value={props.text}>{props.text}</option>',
@@ -27,17 +27,17 @@ const parts = {
   Body: '<tbody class="body"><slot /></tbody>',
   Chart: '<svg class="chart"><slot /></svg>',
   Both: `${count}<b class="both" onClick={() => setN(n() + 1)}>{props.text}</b><i class="count" onClick={() => setN(n() + 10)}>{n}</i>`,
-  Outer: "<script>import Both from './Both.pulse';</script><Both text={props.text} />",
-  Tree: "<script>import Tree from './Tree.pulse';</script><b class=\"level\">{props.depth}</b><Show when={props.depth > 0}><Tree depth={props.depth - 1} /></Show>",
+  Outer: "<script>import Both from './Both.soku';</script><Both text={props.text} />",
+  Tree: "<script>import Tree from './Tree.soku';</script><b class=\"level\">{props.depth}</b><Show when={props.depth > 0}><Tree depth={props.depth - 1} /></Show>",
   Nothing: '',
 };
 
 let fx: Fixture;
 beforeAll(async () => {
-  const use = (...names: string[]) => names.map((name) => `import ${name} from '../components/${name}.pulse';`).join(' ');
+  const use = (...names: string[]) => names.map((name) => `import ${name} from '../components/${name}.soku';`).join(' ');
   fx = await buildFixture({
-    ...Object.fromEntries(Object.entries(parts).map(([name, source]) => [`src/components/${name}.pulse`, source])),
-    'src/pages/parents.pulse': `<script>${use('Row', 'Item', 'Choice', 'Term', 'Dot', 'Body', 'Chart')}
+    ...Object.fromEntries(Object.entries(parts).map(([name, source]) => [`src/components/${name}.soku`, source])),
+    'src/pages/parents.soku': `<script>${use('Row', 'Item', 'Choice', 'Term', 'Dot', 'Body', 'Chart')}
   const [names, setNames] = createSignal(['a', 'b']);
 </script>
 <table><Body><Row text="first"><th>{names().length}</th></Row><List each={names} as="name"><Row text={name} /></List></Body></table>
@@ -49,7 +49,7 @@ beforeAll(async () => {
 <button class="add" onClick={() => setNames(['c', ...names()])}>add</button>
 <button class="turn" onClick={() => setNames([...names()].reverse())}>turn</button>
 <button class="drop" onClick={() => setNames(names().slice(1))}>drop</button>`,
-    'src/pages/events.pulse': `<script>${use('Both', 'Outer', 'Tree', 'Nothing')}
+    'src/pages/events.soku': `<script>${use('Both', 'Outer', 'Tree', 'Nothing')}
   const [log, setLog] = createSignal('');
   const [show, setShow] = createSignal(true);
 </script>
@@ -200,9 +200,9 @@ describe('ranges', () => {
 
 describe('a component where HTML does not allow its element', () => {
   const build = async (page: string) => {
-    const wrong = await buildFixture({ 'src/pages/index.pulse': '<p>ok</p>', 'src/components/Box.pulse': '<div>box</div>', 'src/components/Line.pulse': '<tr><td>{props.x}</td></tr>', 'src/components/Text.pulse': 'text {props.x}' });
+    const wrong = await buildFixture({ 'src/pages/index.soku': '<p>ok</p>', 'src/components/Box.soku': '<div>box</div>', 'src/components/Line.soku': '<tr><td>{props.x}</td></tr>', 'src/components/Text.soku': 'text {props.x}' });
     try {
-      await Bun.write(`${wrong.root}/src/pages/index.pulse`, `<script>import Box from '../components/Box.pulse'; import Line from '../components/Line.pulse'; import Text from '../components/Text.pulse';</script>${page}`);
+      await Bun.write(`${wrong.root}/src/pages/index.soku`, `<script>import Box from '../components/Box.soku'; import Line from '../components/Line.soku'; import Text from '../components/Text.soku';</script>${page}`);
       return await new SokudoBundler(wrong.config).build();
     } finally { wrong.cleanup(); }
   };
@@ -216,7 +216,7 @@ describe('a component where HTML does not allow its element', () => {
     ]) {
       const { success, errors } = await build(page + go);
       expect(success).toBe(false);
-      expect(errors[0]).toMatchObject({ file: 'src/pages/index.pulse', message: expect.stringContaining(message) });
+      expect(errors[0]).toMatchObject({ file: 'src/pages/index.soku', message: expect.stringContaining(message) });
     }
   });
 

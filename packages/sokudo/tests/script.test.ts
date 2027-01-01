@@ -74,10 +74,10 @@ const pages: Record<string, string> = {
 <button id="e" onClick={() => setItem(e)}>{e}</button>`,
   // #69
   props: `<script>
-  import Save from '../components/Save.pulse';
-  import Declared from '../components/Declared.pulse';
-  import Card from '../components/Card.pulse';
-  import Plain from '../components/Plain.pulse';
+  import Save from '../components/Save.soku';
+  import Declared from '../components/Declared.soku';
+  import Card from '../components/Card.soku';
+  import Plain from '../components/Plain.soku';
   const [name, setName] = createSignal('Save');
   const [kind, setKind] = createSignal(undefined);
   const [picked, setPicked] = createSignal('');
@@ -93,21 +93,21 @@ const pages: Record<string, string> = {
 beforeAll(async () => {
   g.__later = new Promise((resolve) => { g.__arrive = () => resolve(['one', 'two']); });
   fx = await buildFixture({
-    ...Object.fromEntries(Object.entries(pages).map(([name, code]) => [`src/pages/${name}.pulse`, code])),
+    ...Object.fromEntries(Object.entries(pages).map(([name, code]) => [`src/pages/${name}.soku`, code])),
     'src/lib/side.js': `(globalThis.__side ||= []).push('side');`,
     'src/lib/util.js': `export const shout = (s) => s.toUpperCase();\nexport default { name: 'default' };`,
     'src/lib/data.json': `{ "title": "json" }`,
-    'src/components/Save.pulse': `<script>
+    'src/components/Save.soku': `<script>
   const { label, variant = 'primary', tags = [], title = label + '!', user: { name: first }, onPick, ...rest } = props;
   const [n, setN] = createSignal(0);
   let same = 0, last;
   createEffect(() => { same += last === tags ? 1 : 0; last = tags; variant; globalThis.__sameTags = same; });
 </script>
 <button id="save" class={\`btn \${variant}\`} title={title} data-id={rest['data-id']} onClick={() => { setN(n + 1); onPick('id ' + n); }}>{label} {first} {n} {tags.length}</button>`,
-    'src/components/Declared.pulse': `const props = { label: { type: String, required: true }, size: { type: Number, default: 3 } };
+    'src/components/Declared.soku': `const props = { label: { type: String, required: true }, size: { type: Number, default: 3 } };
 <b id="declared">{label} {size}</b>`,
-    'src/components/Card.pulse': `<script>const { title, children } = props;</script><section id="card"><h2>{title}</h2>{children}</section>`,
-    'src/components/Plain.pulse': `<a id="plain" class={title.toLowerCase()} onClick={() => onPick(1)}>{title + '?'}</a>`,
+    'src/components/Card.soku': `<script>const { title, children } = props;</script><section id="card"><h2>{title}</h2>{children}</section>`,
+    'src/components/Plain.soku': `<a id="plain" class={title.toLowerCase()} onClick={() => onPick(1)}>{title + '?'}</a>`,
   });
 });
 afterAll(() => {
@@ -150,7 +150,7 @@ test('a template can use everything the script declares, and any expression (#52
 });
 
 test('constants are part of the markup and cost no code (#37)', async () => {
-  const code = await new ComponentCompiler(createDefaultConfig({})).compile('A.pulse', `<p>a {1 + 1}{' b'} &amp; {'<'}</p>`);
+  const code = await new ComponentCompiler(createDefaultConfig({})).compile('A.soku', `<p>a {1 + 1}{' b'} &amp; {'<'}</p>`);
   expect(code).toContain('<p>a 2 b &amp; &lt;</p>');
   expect(code).not.toContain('_$effect');
 });
@@ -194,7 +194,7 @@ test('destructured props stay live, with defaults (#69)', async () => {
 });
 
 describe('errors say what is wrong and where', () => {
-  const compile = (code: string, file = 'src/components/A.pulse') => new ComponentCompiler(createDefaultConfig({})).compile(file, code);
+  const compile = (code: string, file = 'src/components/A.soku') => new ComponentCompiler(createDefaultConfig({})).compile(file, code);
   const cases: [name: string, code: string, message: string, place: string][] = [
     ['a { that is never closed (#47)', '<div>\n  <p>{"a\\"b"</p>\n</div>', 'this { is never closed: {"a\\"b"</p>', '2:6'],
     ['one with more markup after it', '<p>{count</p>\n<b>{1}</b>', 'this { is never closed: {count</p>', '1:4'],
@@ -225,14 +225,14 @@ describe('errors say what is wrong and where', () => {
     test(name, async () => {
       const error: any = await compile(code).then(() => null, (e) => e);
       expect(error?.message).toContain(`Sokudo Error: ${message}`);
-      expect(error.message).toEndWith(`(src/components/A.pulse:${place})`);
+      expect(error.message).toEndWith(`(src/components/A.soku:${place})`);
       expect(error.location).toEqual({ line: +place.split(':')[0], column: +place.split(':')[1] });
     });
   }
 
   test('a page has no parent, so a name it does not declare is not a prop', async () => {
     expect(await compile('<p>{title}</p>')).toContain('props.title');
-    await expect(compile('<p>{title}</p>', 'src/pages/a.pulse')).rejects.toThrow('{title} uses title, which the script does not declare');
+    await expect(compile('<p>{title}</p>', 'src/pages/a.soku')).rejects.toThrow('{title} uses title, which the script does not declare');
   });
 
   test('a handler can use what another script on the page declares', async () => {
@@ -252,20 +252,20 @@ const up = () => count();
 </script>
 <p onClick={() => state.on = true}>{n}{state.on}{total}{quoted}</p>
 <b onClick={up} onInput="quoted++">+</b>`;
-    await compiler.compile('src/components/A.pulse', code);
-    await compiler.compile('src/components/A.pulse', code); // For the browser. Said once.
+    await compiler.compile('src/components/A.soku', code);
+    await compiler.compile('src/components/A.soku', code); // For the browser. Said once.
     const messages = warn.mock.calls.map(String);
     warn.mockRestore();
     expect(messages).toEqual([
-      expect.stringMatching(/^⚠ state changes here, but it is not a signal, so the page keeps showing the first value\. .*\(src\/components\/A\.pulse:9:19\)$/),
-      expect.stringMatching(/^⚠ quoted changes here, .*\(src\/components\/A\.pulse:10:1\)$/),
-      expect.stringMatching(/^⚠ n changes here, .*\(src\/components\/A\.pulse:6:20\)$/),
+      expect.stringMatching(/^⚠ state changes here, but it is not a signal, so the page keeps showing the first value\. .*\(src\/components\/A\.soku:9:19\)$/),
+      expect.stringMatching(/^⚠ quoted changes here, .*\(src\/components\/A\.soku:10:1\)$/),
+      expect.stringMatching(/^⚠ n changes here, .*\(src\/components\/A\.soku:6:20\)$/),
     ]);
   });
 });
 
 test('a failed build names the reason, not "Bundle failed"', async () => {
-  const build = buildFixture({ 'src/pages/index.pulse': '<script>const [n, setN] = createSignal(1);</script><p>{n +}</p>' });
+  const build = buildFixture({ 'src/pages/index.soku': '<script>const [n, setN] = createSignal(1);</script><p>{n +}</p>' });
   await expect(build).rejects.toThrow(/cannot compile template expression \{n \+\}/);
 });
 
@@ -273,7 +273,7 @@ test('the server does not wait for timers or requests a script starts', async ()
   const seen: string[] = [];
   const real = globalThis.fetch;
   globalThis.fetch = ((url: string) => { seen.push(url); return Promise.reject(new Error('no server')); }) as any;
-  const page = await buildFixture({ 'src/pages/index.pulse': `<script>
+  const page = await buildFixture({ 'src/pages/index.soku': `<script>
   const [n, setN] = createSignal(1);
   const timer = setInterval(() => { globalThis.__ticks = (globalThis.__ticks || 0) + 1; }, 1);
   fetch('/api/posts').then((r) => r.json()).then(setN);
@@ -292,8 +292,8 @@ test('the server does not wait for timers or requests a script starts', async ()
 
 test('a page can have the name of a keyword, or of something it imports', async () => {
   const page = await buildFixture({
-    'src/pages/new.pulse': `<p>new</p>`,
-    'src/pages/format.pulse': `<script>import { format } from '../lib/format.js';</script><p>{format('x')}</p>`,
+    'src/pages/new.soku': `<p>new</p>`,
+    'src/pages/format.soku': `<script>import { format } from '../lib/format.js';</script><p>{format('x')}</p>`,
     'src/lib/format.js': `export const format = (s) => '[' + s + ']';`,
   });
   expect([page.result.warnings, page.app('new').includes('<p>new</p>'), page.app('format').includes('[x]')]).toEqual([[], true, true]);
@@ -303,9 +303,9 @@ test('a page can have the name of a keyword, or of something it imports', async 
 test('a script that runs imported code ships it to the browser', async () => {
   const page = await buildFixture({
     'src/lib/track.js': `export const track = (s) => s;`,
-    'src/pages/import.pulse': `<script>import '../lib/track.js';</script><p>a</p>`,
-    'src/pages/call.pulse': `<script>import { track } from '../lib/track.js'; track('view');</script><p>a</p>`,
-    'src/pages/data.pulse': `<script>import { track } from '../lib/track.js'; const a = track('data'); const list = [2, 1]; list.sort();</script><p>{a}{list}</p>`,
+    'src/pages/import.soku': `<script>import '../lib/track.js';</script><p>a</p>`,
+    'src/pages/call.soku': `<script>import { track } from '../lib/track.js'; track('view');</script><p>a</p>`,
+    'src/pages/data.soku': `<script>import { track } from '../lib/track.js'; const a = track('data'); const list = [2, 1]; list.sort();</script><p>{a}{list}</p>`,
   });
   expect(['import', 'call', 'data'].map((name) => page.html(name).includes('<script'))).toEqual([true, true, false]);
   page.cleanup();

@@ -11,7 +11,7 @@ import { writeFiles } from './helpers/fixture';
 let root = '';
 beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-out-')));
-  writeFiles(root, { 'src/pages/index.pulse': '<h1>Home</h1>', 'src/index.html': 'mine', 'index.html': 'mine', 'manifest.json': 'mine' });
+  writeFiles(root, { 'src/pages/index.soku': '<h1>Home</h1>', 'src/index.html': 'mine', 'index.html': 'mine', 'manifest.json': 'mine' });
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 

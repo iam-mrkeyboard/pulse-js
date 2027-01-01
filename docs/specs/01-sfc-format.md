@@ -8,7 +8,7 @@ Requirements are numbered `SFC-FR-n`. The *Status* column says whether the code 
 
 ## File structure
 
-A component is a file that ends in `.soku`, or in the older `.pulse` ([0021](../decisions/0021-soku-file-extension.md)). It has up to three parts, in any order:
+A component is a file that ends in `.soku`, or in the older `.pulse`, which gives a warning and stops working in the release after v0.21 ([0021](../decisions/0021-soku-file-extension.md)). It has up to three parts, in any order:
 
 ```html
 <script>

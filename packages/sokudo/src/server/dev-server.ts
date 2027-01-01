@@ -18,7 +18,7 @@ import {
   ComponentImportError,
 } from '../bundler/compiler/errors';
 import { SafeCompiler } from '../bundler/compiler/safe-compiler';
-import { findComponent, isComponentFile } from '../bundler/component-files';
+import { findComponent, isComponentFile, oldNames } from '../bundler/component-files';
 import { CompilationError } from '../bundler/compiler/errors';
 
 // Extracted modules
@@ -167,6 +167,8 @@ export class DevServer {
     console.log(`\n  ${pc.dim(`${hmr ? '' : 'Pages do not reload by themselves (devServer.hmr). '}Press Ctrl+C to stop`)}\n`);
     const missing = noPages(this.config);
     if (missing) logEvent('Config', missing, 'error');
+    const old = await oldNames(this.config);
+    if (old) logEvent(old.file, old.message, 'warning');
   }
 
   /** Render a page. The terminal shows which one while it takes long, and how long it took. */
