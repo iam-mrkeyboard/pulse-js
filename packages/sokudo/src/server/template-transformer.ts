@@ -384,8 +384,7 @@ export class TemplateTransformer {
       }
       let attrs = '';
       // After its options, which can have a value of their own.
-      /** The value of a <select>, which needs its options. */
-      let ofSelect: Op | undefined;
+      let bound: Op | undefined;
 
       // Classes besides the element's own: for a static style="…", and the component's scope.
       const extra: string[] = [];
@@ -417,9 +416,8 @@ export class TemplateTransformer {
           if (problem) throw new SourceError(`${key} on <${node.tag}>: ${problem}.`, expression?.at ?? node.at);
           shown.add(signal);
           uses.push({ name: signal, seen: true, write: true, isField: true });
-          const bound: Op = { type: 'bind', path, name: name as 'value' | 'checked', get: signal, set: (binding as { setter: string }).setter };
-          if (tagName === 'select') ofSelect = bound;
-          else scope.ops.push(bound);
+          bound = { type: 'bind', path, name: name as 'value' | 'checked', get: signal, set: (binding as { setter: string }).setter };
+          if (tagName !== 'select') scope.ops.push(bound);
           return;
         }
         if (key.startsWith('on')) {
@@ -432,9 +430,7 @@ export class TemplateTransformer {
         if (expression) {
           const code = compileShown(expression, scope);
           const also = key !== 'class' ? '' : [node.classText && decodeEntities(plain(key, node.classText, node, scope)), added].filter(Boolean).join(' ');
-          const op: Op = { type: 'attribute', path, name: key, code, ...(also && { also }), svg: ns !== '', as: writtenAs(tagName, key) };
-          if (op.as === 'select') ofSelect ??= op;
-          else scope.ops.push(op);
+          scope.ops.push({ type: 'attribute', path, name: key, code, ...(also && { also }), svg: ns !== '', as: writtenAs(tagName, key) });
           return;
         }
         plain(key, val as string, node, scope);
@@ -447,7 +443,7 @@ export class TemplateTransformer {
         ...scope, ns: HTML_INSIDE.has(tagName) ? '' : ns, ancestors: [...scope.ancestors, tagName], passed: scope.passed && { outermost: false },
       }, path);
       if (scope.passed?.outermost && references > before) scope.ops.push({ type: 'owner', path });
-      if (ofSelect) scope.ops.push(ofSelect);
+      if (bound && tagName === 'select') scope.ops.push(bound);
       if (VOID_ELEMENTS.has(tagName) && children.length === 0) return `<${tagName}${attrs} />`;
       return `<${tagName}${attrs}>${inner}</${tagName}>`;
     };

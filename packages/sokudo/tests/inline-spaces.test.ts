@@ -84,8 +84,8 @@ test('a page with such spaces hydrates and updates', async () => {
 
 test('a space that nobody sees does not make a row more than its element', async () => {
   // A row that is more than one element starts with a marker.
-  const row = async (markup: string) => (await new ComponentCompiler(createDefaultConfig()).compile('Rows.soku', `<script>let rows = [1];</script>\n${markup}`)).includes('`<!--[--> <');
+  const row = async (markup: string) => (await new ComponentCompiler(createDefaultConfig()).compile('Rows.soku', `<script>import Row from './Row.soku'; let rows = [1];</script>\n${markup}`)).includes('`<!--[--> <');
   const list = (space: string, el: string) => `<List each={rows} as="r">${space}${el}${space}</List>`;
   expect(await row(`<p>${list(' ', '<b>{r}</b>')}</p>`)).toBe(true);
-  for (const markup of [`<p>${list('\n  ', '<b>{r}</b>')}</p>`, `<pre>${list('\n', '<b>{r}</b>')}</pre>`, `<ul>${list(' ', '<li>{r}</li>')}</ul>`, `<table><tbody>${list(' ', '<tr><td>{r}</td></tr>')}</tbody></table>`]) expect([markup, await row(markup)]).toEqual([markup, false]);
+  for (const markup of [`<p>${list('\n  ', '<b>{r}</b>')}</p>`, `<pre>${list('\n', '<b>{r}</b>')}</pre>`, `<ul>${list(' ', '<li>{r}</li>')}</ul>`, `<table><tbody>${list(' ', '<Row r={r} />')}</tbody></table>`]) expect([markup, await row(markup)]).toEqual([markup, false]);
 });

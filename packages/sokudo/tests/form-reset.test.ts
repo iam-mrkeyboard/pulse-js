@@ -44,6 +44,8 @@ describe('a reset', () => {
   test.each([['rendered', FIRST], ['later', FIRST], ['outside', FIRST], ['stopped', TYPED], ['quiet', FIRST]])('%s', async (name, expected) => {
     expect((await fx.hydrate(name)).errors).toEqual([]);
     $('#open')!.click();
+    // One that a library adds itself.
+    if (name === 'quiet') $('form')!.addEventListener('reset', (event) => event.stopPropagation());
     fill();
     await Bun.sleep(1);
     expect([state(), shown()]).toEqual([TYPED, TYPED]);
