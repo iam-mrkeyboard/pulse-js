@@ -5,7 +5,7 @@ import { createDefaultConfig } from '../bundler/types';
 /** A mistake the user can correct. It is shown without a stack trace. */
 export class UsageError extends Error {}
 
-export const COMMANDS = ['dev', 'build', 'preview', 'analyze', 'clean', 'help'];
+export const COMMANDS = ['dev', 'build', 'preview', 'analyze', 'check', 'clean', 'help'];
 
 const OPTIONS = {
   config: { type: 'string', short: 'c' },

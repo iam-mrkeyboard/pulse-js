@@ -44,6 +44,9 @@ class TypeScriptParser extends (acorn.Parser.extend(tsPlugin() as any) as any) {
   }
 }
 
+/** The syntax tree of a script, with its types. */
+export const parseTypeScript = (code: string): any => (TypeScriptParser as any).parse(code, OPTIONS);
+
 /** TypeScript that is more than types. `pos` is where, as in the errors of acorn. */
 export class NotOnlyTypes extends SyntaxError {
   constructor(message: string, readonly pos: number) {
@@ -82,7 +85,7 @@ export interface PlainCode {
  */
 export function withoutTypes(code: string, { isExpression = false, isUsed = (_name: string): boolean => false } = {}): PlainCode {
   // `onClick={return save()}` is the body of a function.
-  const ast = !isExpression ? (TypeScriptParser as any).parse(code, OPTIONS) : /^\s*return\b/.test(code) ? (TypeScriptParser as any).parse(code, { ...OPTIONS, allowReturnOutsideFunction: true })
+  const ast = !isExpression ? parseTypeScript(code) : /^\s*return\b/.test(code) ? (TypeScriptParser as any).parse(code, { ...OPTIONS, allowReturnOutsideFunction: true })
     : (TypeScriptParser as any).parseExpressionAt(code, 0, OPTIONS);
   const out = code.split(''), values = new Set<string>(), typeNames = new Set<string>(), imports: any[] = [], exported: any[] = [];
 

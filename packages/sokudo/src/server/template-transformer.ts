@@ -543,7 +543,7 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 
 /** Decode the character references a static attribute value may contain (props are values, not markup). */
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
   const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
     if (e[0] === '#') {
@@ -632,14 +632,14 @@ function elementReads(handler: any): Edit[] {
 }
 
 /** An expression, and where it is in the template: exactly, or `near` for one in quotes. */
-interface Source {
+export interface Source {
   code: string;
   at?: number;
   near?: number;
 }
 
 /** The expression in an attribute of `node`: {code}, "{code}", or the text itself. */
-function expressionIn(attr: string | { code: string; at?: number } | undefined, node: ParsedNode): Source | undefined {
+export function expressionIn(attr: string | { code: string; at?: number } | undefined, node: ParsedNode): Source | undefined {
   if (typeof attr !== 'string') return attr && { code: attr.code, at: attr.at };
   const text = attr.trim();
   // Between quotes it is HTML, where &quot; is a quote.

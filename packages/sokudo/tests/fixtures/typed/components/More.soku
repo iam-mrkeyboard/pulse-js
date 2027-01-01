@@ -1,0 +1,5 @@
+<script lang="ts">
+  import { Props as Base } from '../types';
+  interface Props extends Base { onPick?: (id: number, event: Event) => void; children?: unknown }
+</script>
+<button onClick={(event) => onPick?.(1, event)}>{label} {kind ?? ''} {children}</button>

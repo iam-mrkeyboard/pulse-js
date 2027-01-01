@@ -1,0 +1,27 @@
+<script lang="ts">
+  import { user, visits, hello, enter } from '../state/session.soku';
+  import { search, type Home } from '../types';
+  import Card from '../components/Card.pulse';
+  import Tag from '../components/Tag.pulse';
+  let query = '', homes: Home[] = [], picked: Home | null = null, mode: 'list' | 'grid' = 'list', count = 0, agreed = false;
+  const saved = homes.filter((home) => home.saved).length;
+  const isGrid = mode === 'grid';
+  const title = picked ? picked.title : 'none';
+  when(query, async (text, signal) => { homes = await search(text.trim(), signal); });
+  when(picked, (now) => { if (now) count += now.id; });
+  function save(home: Home) { home.saved = !home.saved; picked = home; mode = 'grid'; homes.push(home); }
+</script>
+<h1 class={isGrid ? 'grid' : 'list'}>{title.length} {saved + count} {hello.length}</h1>
+<input bind:value={query} onInput={(event) => count = event.target.value.length} onKeyDown={(e) => { if (e.key === 'Enter') query = e.currentTarget.value; }} />
+<input type="checkbox" bind:checked={agreed} />
+<p if={homes.length === 0}>No homes</p>
+<p else if={user}>{user.name} {user.age + visits} <button onClick={() => enter(user.name)}>again</button></p>
+<p else>nobody</p>
+<button if={picked} onClick={() => { picked.saved = false; picked = null; }}>{picked.title}</button>
+<List each={homes} as="home" key={home.id}>
+  <button onClick={() => save(home)}>{index + 1} {home.title} {home.owner?.name ?? ''}</button>
+  <Card label={home.title} size={home.id} onPick={(id) => count = id}>inside</Card>
+</List>
+<button onClick={count++}>{count}</button>
+<button onClick={() => mode = mode === 'grid' ? 'list' : 'grid'}>{mode === 'grid' ? 'a' : 'b'}</button>
+<Tag text="hello" />

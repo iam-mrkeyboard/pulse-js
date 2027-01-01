@@ -1,0 +1,4 @@
+<script lang="ts">
+  import type { User } from '../types';
+</script>
+<b title={title}>{(title as User).name} {size + 1} {event.anything} {typeof window} {typeof title}</b>

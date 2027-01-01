@@ -1,0 +1,4 @@
+<script lang="ts">
+  type Props = { text: string; 'data-id'?: string; [other: `x-${string}`]: unknown };
+</script>
+<i>{text.trim()}</i>

@@ -34,7 +34,7 @@ export const isImported = (binding?: Binding) => binding?.kind === 'import' || i
 /** Runtime functions that need no import. */
 export const RUNTIME = new Set(['createSignal', 'createEffect', 'createMemo', 'batch', 'onCleanup', 'untrack', 'createSelector', 'createRoot', 'when']);
 /** They call their first argument, so a signal there is passed itself: `createSelector(count)`. */
-const TAKES_SIGNAL = new Set(['createEffect', 'createMemo', 'createSelector', 'untrack']);
+export const TAKES_SIGNAL = new Set(['createEffect', 'createMemo', 'createSelector', 'untrack']);
 
 /**
  * Names a template can use without declaring them. Window properties that are more often a

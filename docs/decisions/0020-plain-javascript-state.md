@@ -1,6 +1,6 @@
 # 0020 State is plain JavaScript, and signals are hidden
 
-**Status** Accepted (owner, 2026-12-28), for v0.21, built: `if` and `else`, `let` and `const`, changes inside objects, `when`, shared state files, and TypeScript in the build. Still to come: `sokudo check`, and the command that converts components. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
+**Status** Accepted (owner, 2026-12-28), for v0.21, built: `if` and `else`, `let` and `const`, changes inside objects, `when`, shared state files, TypeScript in the build, and `sokudo check`. Still to come: the command that converts components. It changes what people write in [0002](0002-signals-and-direct-dom-updates.md) and [0018](0018-scripts-as-javascript.md). The core of [0015](0015-reactive-core.md) stays.
 
 ## Context
 
@@ -183,16 +183,17 @@ The compiler writes down the path that an effect reads, and the runtime compares
 `<script lang="ts">` accepts types in the script and in the template. With plain state, TypeScript already knows most of it: `let count = 0` is a number, and `count * 2` is right.
 
 - **The build takes the types out and moves nothing.** Types become spaces, so errors keep their line and column. The parser is acorn, which the compiler already uses, with one plugin (MIT) that is bundled. `enum`, `namespace` and other TypeScript that makes code of its own fail the build, with what to write instead. So does `<Type>value`, which looks like an element in a template: write `value as Type`. TypeScript's own option `erasableSyntaxOnly` draws the same line.
-- **`sokudo check` finds type errors, also in the template.** It runs [tsrs](https://github.com/oxc-project/tsrs), the TypeScript 7 checker in Rust, on a copy of each component. After `if={user}`, `user` is not null in that element, and in its event handlers too.
+- **`sokudo check` finds type errors, also in the template.** It runs [tsrs](https://github.com/oxc-project/tsrs), the TypeScript 7 checker in Rust. After `if={user}`, `user` is not null in that element, and in its event handlers too.
+- **TypeScript asks Sokudo how to read a component.** TypeScript 7.1 can read other files through a program that a package names, a [content mapper](https://www.typescriptlang.org/docs/handbook/content-mappers/introduction.html). `sokudo` is such a package, and an app turns it on with one line in `tsconfig.json`: `"contentMappers": [{ "package": "sokudo" }]`. The prototype wrote a copy of each component for the checker instead, and had to follow `include`, aliases and the places of errors on its own. Now TypeScript does all of that, `tsc --noEmit --runExternalCode` finds the same errors, and editors can use the same program to show types while typing.
 - **`interface Props` types `props`.** Nothing else is needed. `<Card>` is then checked where it is used.
 - **A file without `lang="ts"` is not checked.**
 - **tsrs and not `tsc`.** Its output was the same byte for byte in five projects, one with 3,830 errors. It is 2 to 3 times faster (0.08 s and 0.21 s for the 40 mistakes below) and uses less memory (43 and 62 MB). It is a project of the Oxc team, stable since 2026-12-18, so it is young. It takes the same options as `tsc`, so going back is a change of one line. An app installs it as a development dependency (43 MB). It is not needed to build. [ts-rust](https://github.com/pingdotgg/ts-rust) gave the same output and is a little faster, but calls itself an early release.
 
 Measured on 2027-01-01 with what was built: 1,535 TypeScript files, most of them of other packages, lose their types exactly as with Bun's own transpiler, and also without the semicolons at the ends of their lines. Another 288 are refused, most for `<Type>value` or an `enum`. 1,561 JavaScript files of packages stay as they are. All our components, and 2,100 random ones, compile to the same code with and without `lang="ts"`. With types, compiling a component takes 1.1 ms longer, and the package is 43 KB larger to download.
 
-Measured on 2026-12-26 with the prototype of `sokudo check`: a small app with shared state, a list, conditions and components has no errors, and each of 40 mistakes planted in it is reported at its place.
+Measured on 2027-01-01 with what was built: an app with every form of the syntax has no errors with the strictest options, and each of 122 mistakes planted in it is reported at its place. Checking a small app takes 0.3 to 0.4 s, and 832 components with 620,000 characters take 3.5 s, of which Sokudo's own part is 3.1 s.
 
-Not covered: the values of an element's attributes (`<a href={5}>`), a number field that is empty, which gives `null`, and types while typing in an editor.
+Not covered: the values of an element's attributes (`<a href={5}>`), and a number field that is empty, which gives `null`. Types while typing in an editor need the VS Code extension, which comes at the end of v0.21.
 
 ## Before accepting
 

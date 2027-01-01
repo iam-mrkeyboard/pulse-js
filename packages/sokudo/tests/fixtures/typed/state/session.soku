@@ -1,0 +1,7 @@
+<script lang="ts">
+  interface User { name: string; age: number }
+  export let user: User | null = null;
+  export let visits = 0;
+  export const hello = user ? user.name : 'nobody';
+  export function enter(name: string) { user = { name, age: 1 }; visits++; }
+</script>

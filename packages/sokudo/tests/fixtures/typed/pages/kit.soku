@@ -1,0 +1,14 @@
+<script lang="ts">
+  import { List, Show } from '../kit';
+  import { List as Rows } from 'sokudo/runtime/list';
+  import { Show as When } from 'sokudo/runtime/show';
+  const names = ['a', 'b'];
+  let text: string | null = null;
+  const fill = () => { text = 'a'; };
+  /** In a handler, `e` is this one. */
+  const e = { detail: 'text' };
+</script>
+<List rows={3} /><Show rows={2} /><List rows={1} if={text} />
+<p if={text} onClick={() => { e.detail = text; }}>{text.trim()}</p>
+<Rows each={names} as="one">{one.trim()}</Rows>
+<When when={text} fallback="nothing"><b onClick={fill} onInput={text = e.detail}>{text.trim()}</b></When>

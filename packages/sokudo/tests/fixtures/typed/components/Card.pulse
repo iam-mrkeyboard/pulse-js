@@ -1,0 +1,6 @@
+<script lang="ts">
+  interface Props { label: string; size?: number; onPick?: (id: number) => void }
+  const { label, size = 1, onPick } = props;
+  const wide = size * 2;
+</script>
+<article title={label.toUpperCase()}><b>{wide.toFixed(1)}</b><button onClick={() => onPick?.(size)}>pick</button><slot /></article>

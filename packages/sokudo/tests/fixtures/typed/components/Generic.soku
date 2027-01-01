@@ -1,0 +1,5 @@
+<script lang="ts">
+  type Props<T> = { items: T[]; show: (item: T) => string };
+  const { items, show }: Props<any> = props;
+</script>
+<List each={items} as="one">{show(one)}</List>

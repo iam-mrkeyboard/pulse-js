@@ -1,0 +1,7 @@
+<script lang="ts">
+  const SIZES = ['s', 'm'] as const;
+  export type Size = (typeof SIZES)[number];
+  interface Props { size: Size; 'aria-label'?: string; render?: (text: string) => string }
+  const { size, render = (text) => text } = props;
+</script>
+<List each={SIZES} as="one"><i class={{ on: one === size }} aria-label={props['aria-label']}>{render(one)}</i></List>

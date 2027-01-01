@@ -13,6 +13,8 @@ import { withoutTypes } from './typescript';
 export interface Sections {
   /** JavaScript, also when it was written in TypeScript. */
   script: string;
+  /** The same as it is in the file, with its types. */
+  written: string;
   template: string;
   styles: string;
   /** `<script lang="ts">`. The expressions in `template` can still have types. */
@@ -227,7 +229,7 @@ export function splitSections(file: string): Sections {
     problem = new SourceError(`the script is not valid TypeScript: ${String(error.message).replace(/ \(\d+:\d+\)$/, '')}`, error.pos ?? 0, 'script');
   }
   return {
-    script: code, template: markup, styles: style?.content ?? '', isTypeScript: !!setup?.isTypeScript, problem,
+    script: code, written: script.text, template: markup, styles: style?.content ?? '', isTypeScript: !!setup?.isTypeScript, problem,
     offsetIn: (section, at) => (section === 'script' ? script.offset(at) : section === 'style' ? start + (style?.from ?? 0) + at : template.offset(skipped + at)),
   };
 }

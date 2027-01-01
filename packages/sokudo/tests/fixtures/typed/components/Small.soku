@@ -1,0 +1,4 @@
+<script lang="ts">
+  class Size { small = 1; }
+</script>
+<b>{new Size().small}</b>

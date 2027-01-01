@@ -1,0 +1,4 @@
+<script lang="ts">
+  export const all = ['a', 'b'];
+</script>
+<List each={all} as="one">{one.trim()}</List>

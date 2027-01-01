@@ -1,0 +1,100 @@
+<script lang="ts">
+  import '../style.css';
+  import logo from '../logo.png';
+  /** A comment about the import. */
+  import { user, filter, query, theme as look, themeName, name, city, login, logout, three, Store, type Filter } from '../state/state.soku';
+  import { count, more, a, c } from '../state/counts.soku';
+  import { users, type User } from '../types';
+  import Plain from '../components/Plain.soku'; import Imported from '../components/Imported.soku'; import Inline from '../components/Inline.soku'; import Generic from '../components/Generic.soku';
+  import Quiet from '../components/Quiet.soku'; import Loose from '../components/Loose.soku'; import Untyped from '../components/Untyped.soku'; import Framed from '../components/Framed.soku'; import Small from '../components/Small.soku'; import Options from '../components/Options.soku'; import More from '../components/More.soku'; import Nothing from '../components/Nothing.soku'; import WithType, { type Size } from '../components/WithType.soku'; import type { Only } from '../components/OnlyTypes.soku';
+
+  let text = '', age = 0, agreed = false, mode: 'list' | 'grid' = 'list', size: Size = 's', day = '';
+  let picked: User | null = null, error: string | undefined, list: User[] = users, el: HTMLElement | undefined;
+  let found: { user: User | null } = { user: null };
+  let only!: Only;
+  const first1 = only.a;
+  let named: User | null = { id: 1, name: 'a' };
+  const same = () => named;
+  console.log(named.name, same());
+  let late;
+  late = 'text';
+  const long = late.length;
+  /** Nothing changes it yet. */
+  let later: User | null = null;
+  let chosen: User | null = null;
+  when(chosen, (now) => { error = now?.name.trim(); });
+  look = null;
+  const lookName = look ? look.name : '';
+  const store = new Store(), total = list.length + three;
+  const title = picked ? picked.name : 'none', first = list[0]?.name;
+  const isOpen = picked !== null && (picked.address?.city ?? '') !== '';
+  const big = list.filter((one) => one.id > age && one !== picked);
+  const message = error && error.trim();
+  const own: Filter = { text, tags: filter.tags };
+  // @ts-expect-error: a mistake on purpose
+  const wrong: string = 1;
+
+  when(text, async (now, signal) => { const r = await fetch(now.trim(), { signal }); if (r.ok) list = await r.json() as User[]; });
+  when([text, age], ([t, n]) => { document.title = t.trim() + n.toFixed(1); });
+  when(picked, (now) => { error = now ? now.name : undefined; });
+  when(mode, (now) => { mode = now === 'list' ? 'grid' : 'list'; });
+  when(picked ? picked.name : '', (now) => now.length);
+  createEffect(() => { const timer = setInterval(() => age++, 1000); onCleanup(() => clearInterval(timer)); });
+  createEffect(() => () => el?.remove());
+  createEffect(async () => { await Promise.resolve(); age = 1; });
+  function save(event: SubmitEvent) { event.preventDefault(); user = { id: 1, name: text }; look = { name: 'dark' }; filter.text = ''; found.user = user; }
+  async function pick(one: User): Promise<void> { picked = one; [text, day] = [day, text]; ({ age } = { age: 4 }); await 0; if (picked) picked.name = 'x'; }
+  function click(e: MouseEvent) { el = e.currentTarget as HTMLElement; return e.clientX; }
+  const handlers = { click: (e: PointerEvent) => e.pointerId, none: undefined };
+  class Row { #a = 1; get a() { return this.#a; } }
+  const row2 = new Row().a;
+</script>
+<main class={['a', { b: isOpen }]} style={{ color: mode === 'list' ? 'red' : undefined }} data-x={`${title}`}>
+  <form onSubmit={save} onReset={() => logout()}>
+    <input bind:value={text} onInput={(event) => { age = event.target.value.length; }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.isComposing) e.currentTarget.blur(); }} onBlur={text = event.target.value} />
+    <input type="number" bind:value={age} onChange={e => age = Number(e.target.value)} onInput={() => { text = this.value; }} onFocus={this.select()} />
+    <input type="checkbox" bind:checked={agreed} checked={agreed} />
+    <input type={agreed ? 'text' : 'number'} bind:value={day} />
+    <select bind:value={mode}><option value="list">a</option><option value="grid">b</option></select>
+    <select bind:value={size}><List each={['s', 'm']} as="one"><option value={one}>{one}</option></List></select>
+    <input type={agreed ? 'text' : 'number'} bind:value={age} /><input bind:value={query} />
+    <textarea bind:value={text}></textarea>
+    <button disabled={!text} onclick="logout()" onClick={logout}>out</button>
+    <button onClick={click}>x</button><button onClick={(click)}>y</button><button onClick={event.detail}>x</button><button onClick={handlers.click}>x</button><button onClick={handlers.none}>x</button>
+    <button onClick={agreed && more()}>x</button><button onClick={agreed ? (e) => { e.preventDefault(); } : null}>x</button><button onClick={agreed ? more : undefined}>x</button>
+    <button onClick={(event: MouseEvent) => event.button}>x</button><button onClick={function (event) { return event.button; }}>x</button>
+    <button onClick={login({ id: 1, name: 'a' });}>x</button><button onClick={count++}>{count} {a} {c}</button><button onClick={(text = 'a', age++)}>x</button>
+    <button onClick={() => login({ id: 2, name })}>{name} {city ?? ''}</button>
+  </form>
+  <p if={picked}>{picked.name} {picked.address?.city} {users.map((u) => u.id === picked.id).length} <b onClick={() => { picked.name = 'x'; }}>x</b> <b onClick={async () => { await pick(picked); }}>x</b>
+    <i onClick={() => setTimeout(() => { picked.id++; }, 10)}>t</i> <i onClick={picked.id++}>t</i> <i onClick={(picked) => picked.type}>t</i></p>
+  <p else if={user}>{user.name} <b onClick={() => login(user)}>x</b><i if={user.address} title={user.address.city} onClick={() => user.address.city.trim()}>y</i></p>
+  <p else>{error ?? ''} {String(user)}</p>
+  <p if={picked // the one that is open
+  }><i onClick={() => { picked.id = age; }}>{picked.id}</i></p>
+  <p if={picked && picked.name}><i onClick={(picked) => { age = picked.detail; }}>x</i><i onClick={agreed ? (picked) => picked.type : () => { picked.id = 3; }}>x</i>
+    <i onClick={(e, more = () => 1) => more() + picked.id + e.detail}>x</i> <List each={[1, 2]} as="picked"><i onClick={() => picked.toFixed()}>{picked.toFixed()}</i></List></p>
+  <p if={user === null}>none</p><p else><i onClick={() => { login(user); }}>{user.name}</i></p><List each={list} as="index">{index.name}</List>
+  <p title="{title}" onclick="{logout}">quoted</p>
+  <p if={found.user && mode === 'list'} onClick={() => { found.user.name = mode; }}>{found.user.name}</p>
+  <Show when={picked} fallback={`${title}!`}><b>{picked.id}</b></Show><Show when={agreed} fallback="no">yes</Show>
+  <List each={list} as="one" key="id">
+    <p if={one.address} onClick={() => pick(one)}>{index + 1} {one.address.city} <i onClick={() => { one.address.city = first ?? ''; }}>i</i></p>
+    <List each={Object.entries(one)} key={entry[0]} as="entry">{entry[0]}: {String(entry[1])} {one.name}</List>
+    <List each={one.name}>{item.trim()}</List>
+  </List>
+  <List each={new Map([['a', 1]])} as="pair"><i onClick={() => store.items.set(pair[0], pair[1])}>{pair[0]}{index}</i></List>
+  <List each={big} as="picked"><i onClick={() => pick(picked)}>{picked.name}</i><i onClick={pick(row)}>r</i></List>
+  <List each={(found as any).list} as="one">{one.anything}</List>
+  <List each={() => list} as="one">{one.name}</List><List each={agreed ? list : null} as="one">{one.name}</List>
+  <Plain title="a" anything={3} /><Imported label="x" kind="a">inside</Imported><Imported label={title}><b>x</b></Imported><Inline label="b" size={age} />
+  <Generic items={list} show={(one) => one.name} /><Quiet><b>x</b></Quiet><Loose title={3} size={1} /><Untyped a="1" /><Options /><Small /><Framed>text</Framed><Framed>{title}</Framed><Imported label="&lt;" kind="&#97;" /><b if={later}>{later.name} {themeName()} {lookName} <i onClick={() => { chosen = picked; }}>{chosen?.name}</i></b><b if={agreed} onClick={(): string => text}>x</b><More label="a" onPick={(id, event) => { age = id; event.preventDefault(); }} kind="b" />
+  <More label="a" if={picked} onPick={() => { age = picked.id; }} /><Nothing /><WithType size={size} aria-label="x" render={(t) => t.trim()} />
+  <WithType if={picked} size="m" render={(t) => t + picked.name} />
+  <my-element onSaved={(event) => { text = event.detail.text; }} value={own} /><video onLoadedMetadata={(e) => { age = e.currentTarget.duration; }} onEnterPictureInPicture={() => 1} />
+  <svg viewBox="0 0 1 1"><circle r={age} onClick={(e) => e.currentTarget.getBBox()} /><a href={text}>a</a></svg>
+  <p>{total} {message} {title as string} {(list as User[])[0]!.name} {[1, 2].map((n): string => `${n}`).join(' // ')} {/* only a comment */} {text /* after */} {text // line
+  }</p><p>{typeof only} {first1} {long} <a href="#" onClick={return false}>x</a> {wrong} {row2} {window.location.href}</p><img src={logo.trim()} alt="" /><pre is:raw>{nope}</pre>
+  {['a', 'b'].map((x) => x.trim())}
+</main>
+<style>.a { color: red }</style>

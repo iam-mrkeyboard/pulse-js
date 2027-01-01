@@ -1,0 +1,5 @@
+<script lang="ts">
+  import { users, type Props } from '../types';
+</script>
+<b class={kind} onClick={console.log(event.clientX)}>{label.length} {children} {props.label.trim()} {users.length} {Math.max(1, 2)} {typeof visualViewport}</b>
+<List each={[label]} as="one"><i onClick={() => batch(() => console.log(one))}>{one.trim()} {index}</i><List each={[1, 2]} as="two">{one.trim()} {two.toFixed()}</List></List>
