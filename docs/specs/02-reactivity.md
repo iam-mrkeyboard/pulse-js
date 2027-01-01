@@ -81,7 +81,7 @@ What a `let` in a script compiles to ([SFC-FR-21](01-sfc-format.md#script-block)
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RX-FR-20 | Every effect belongs to the owner that was running when it was created: an enclosing effect or a `createRoot`. Disposing or rerunning the owner disposes its children first. | Met (v0.19) |
+| RX-FR-20 | Every effect belongs to the owner that was running when it was created: an enclosing effect, a component or a `createRoot`. Disposing or rerunning the owner disposes its children first. | Met (v0.19) |
 | RX-FR-21 | `onCleanup` registers with the current owner, whether an effect or a root, and runs when the owner reruns or is disposed. Called with no owner, it warns in development. | Met |
 | RX-FR-22 | A `<List>` row and a `<Show>` branch are owners. Removing a row or a `<Show>` disposes everything created inside it. | Met |
 | RX-FR-23 | A disposed effect never runs again, even if it was already queued. | Met |

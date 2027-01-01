@@ -18,20 +18,23 @@ export { around, rangeEnd };
 
 /**
  * Markup as a function returning a fresh copy: its element, or all its nodes. Parsed when first
- * used. `inner` drops the outer element, an <svg> or <math> that is there for the parser.
+ * used. `change` can change what was parsed: see `unwrap`.
  */
-export function tmpl(html: string, all?: boolean, inner?: boolean): () => Node {
+export function tmpl(html: string, all?: boolean, change?: (content: DocumentFragment) => void): () => Node {
   let node: Node | undefined;
   return () => {
     if (!node) {
       const t = document.createElement('template');
       t.innerHTML = html;
-      if (inner) t.content.replaceChildren(...t.content.firstChild!.childNodes);
+      change?.(t.content);
       node = all ? t.content : t.content.firstChild!;
     }
     return node.cloneNode(true);
   };
 }
+
+/** Drops the outer element, an <svg> or <math> that is there for the parser. Only templates with such parts load this. */
+export const unwrap = (content: DocumentFragment) => content.replaceChildren(...content.firstChild!.childNodes);
 
 /** `node` if it is the text node a binding expects. The server's HTML has none where the text was empty. */
 export function textNode(parent: Node, node: Node | null): Text {
@@ -207,7 +210,7 @@ type Handlers = { t: string; x: ((event: Event, ...row: any[]) => any)[] };
 type HandlerRow = { handlers: Handlers; item: any; index: number; outer: { item: any }[] | null };
 
 /** The function that `data-on-<event>` on `el` refers to. */
-function handlerOf(el: Element, ref: string): ((event: Event) => any) | undefined {
+function handlerOf(el: Element, ref: string): ((event: Event) => void) | undefined {
   // "<tag>:<index>": a closure of the component that wrote it, the nearest one around `el`
   // with that tag, also when `el` was passed to a child. In a List row that it reads, the row
   // knows the closures, and gives its item, index and the rows around it.
@@ -221,7 +224,7 @@ function handlerOf(el: Element, ref: string): ((event: Event) => any) | undefine
   const fn = handlers?.x[parseInt(index)];
   return fn && ((event) => {
     const result = row ? fn(event, row.item, row.index, row.outer?.map((r) => r.item)) : fn(event);
-    return typeof result === 'function' ? result(event) : result;
+    if (typeof result === 'function') result(event);
   });
 }
 
@@ -267,8 +270,9 @@ export function delegate(names: string[], capture: string[] = [], findAround?: t
   const listening: Listening = ((document as any).__sokudoEvents ||= new Set());
   if (findAround) listening.around = findAround;
   for (const name of [...names, ...capture]) {
-    if (listening.has(name)) continue;
-    listening.add(name);
-    document.addEventListener(name, handleEvent, { capture: capture.includes(name), passive: false });
+    if (!listening.has(name)) {
+      listening.add(name);
+      document.addEventListener(name, handleEvent, { capture: capture.includes(name), passive: false });
+    }
   }
 }

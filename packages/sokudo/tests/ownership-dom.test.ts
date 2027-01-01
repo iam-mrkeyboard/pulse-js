@@ -152,3 +152,24 @@ describe('compiled page', () => {
     expect([v.textContent, $('.sum')!.textContent]).toEqual(['2', '3/6']);
   });
 });
+
+test('a removed component stops what it started, with an effect or without', async () => {
+  const fx = await buildFixture({
+    'src/log.js': 'export const log = [];\nglobalThis.cleaned = log;\n',
+    'src/components/Timer.soku': "<script>import { log } from '../log.js'; onCleanup(() => log.push('timer'));</script><i>x</i>",
+    'src/components/Title.soku': "<script>import { log } from '../log.js'; const { id, n } = props; createEffect(() => { log.push(`title ${id} ${n}`); });</script><b>{id}</b>",
+    'src/pages/index.soku': `<script>import Timer from '../components/Timer.soku'; import Title from '../components/Title.soku'; let rows = [1, 2], n = 0;</script>
+<main><List each={rows} as="row"><p><Timer /><Title id={row} n={n} /></p></List><button onClick={() => rows = [2]}>drop</button><button onClick={() => n++}>inc</button></main>`,
+  });
+  try {
+    expect((await fx.hydrate()).errors).toEqual([]);
+    const { cleaned } = globalThis as any, [drop, inc] = document.querySelectorAll('button'), since = () => cleaned.splice(0);
+    since();
+    drop!.click();
+    expect(since()).toEqual(['timer']);
+    inc!.click();
+    expect(since()).toEqual(['title 2 1']);
+  } finally {
+    fx.cleanup();
+  }
+});

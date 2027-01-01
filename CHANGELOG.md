@@ -28,6 +28,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - In a component without `createSignal`, a `let` that changes now updates the page, where it gave a warning before. A `const` made from a prop follows that prop, where it kept its first value. What a handler changes inside an object shows too, so the warning about that is gone.
 - **Lists with `createSelector` are faster to make and to remove.** In Node.js, 1,000 effects that ask it are made in 0.3 ms instead of 0.5, and removed in 0.03 instead of 0.11. Selecting another one now takes 0.01 ms, and 0.3 ms with 10,000, where it took 0.002.
 - **Long lists are faster.** In a list of 1,000 rows, swapping two takes 5% less time than in v0.20.4, and replacing all, adding 1,000 more, removing one and selecting one 4%. Creating 10,000 rows takes 3% less (js-framework-benchmark). Rows go straight into the page, and Chrome keeps them in memory in the order they are shown.
+- **Every page with JavaScript loads about 100 B less of it** (gzip). Cleaning up after a component that fails is simpler, and only pages with parts of an SVG load the code for those.
 - A row whose `class={…}` is empty has no `class` attribute, where it had `class=""`.
 - A script that exports names, in a file without markup, now shares them. It was a component that shows nothing, and the exports did nothing.
 - An element inside braces, as in `{open && <b>…</b>}`, still stops the build, and the message now says how to write it.

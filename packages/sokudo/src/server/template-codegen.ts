@@ -31,6 +31,7 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$errors: ['followErrors', 'sokudo/runtime'],
   _$prop: ['prop', 'sokudo/runtime/dom'],
   _$tmpl: ['tmpl', 'sokudo/runtime/dom'],
+  _$unwrap: ['unwrap', 'sokudo/runtime/dom'],
   _$text: ['textNode', 'sokudo/runtime/dom'],
   _$end: ['rangeEnd', 'sokudo/runtime/dom'],
   _$str: ['str', 'sokudo/runtime/dom'],
@@ -353,7 +354,7 @@ export class TemplateCodegen {
     const id = this.id('t');
     // Parsed on its own, <circle> would be an unknown HTML element. The runtime removes the wrapper.
     if (ns) html = `<${ns}>${html}</${ns}>`;
-    this.templates.push(`const ${id} = ${this.use('_$tmpl')}(\`${escapeTemplate(html)}\`${ns ? `, ${fragment}, true` : fragment ? ', true' : ''});\n`);
+    this.templates.push(`const ${id} = ${this.use('_$tmpl')}(\`${escapeTemplate(html)}\`${ns ? `, ${fragment}, ${this.use('_$unwrap')}` : fragment ? ', true' : ''});\n`);
     return id;
   }
 

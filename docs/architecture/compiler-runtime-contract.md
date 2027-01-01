@@ -166,7 +166,7 @@ What the first part reads is followed, also in a function that only a handler ca
 | `starter()`, `workFor(by, fn, ...args)` | What started the work that runs now, and `fn(...args)` as a part of the work of `by`. |
 | `when(watch, run)` | Makes one list of everything in the value (`listOf`), and compares it with the list from after the last run. When it differs, `run` waits until no effect waits any more. Then all that wait run, and the page is updated again. In `sokudo/runtime/when`. |
 | `flush()` | Runs the effects that wait, and then each `when` that waits, until there are none. `delegate` calls it after the handlers of an event, and the server before it reads the HTML. |
-| `tmpl(html, all?, inner?)` | Returns a function that gives a fresh copy of the markup: its first element, or all its nodes. `inner` drops an outer `<svg>` or `<math>` that is only there for the parser. |
+| `tmpl(html, all?, unwrap?)` | Returns a function that gives a fresh copy of the markup: its first element, or all its nodes. With `unwrap`, an outer `<svg>` or `<math>` that is only there for the parser is dropped. Only templates with such parts import it. |
 | `textNode(parent, node)` | Returns `node` if it is a text node, otherwise inserts one before it. The server's HTML has no text node where the text was empty. Rows that are not hydrated skip it. |
 | `str(value)` | The text of `{value}`: empty for `null`, `undefined` and `false` |
 | `rangeEnd(node)` | The comment that closes the range `node` opens, skipping ranges inside it. For any other node, the node itself: a component can be one element or a range. |
