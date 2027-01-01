@@ -86,14 +86,13 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 
 Six older problems that the test of v0.21 found, and one that the random tests found, all fixed ([review](reviews/0.21.1.md)): [#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252), [#253](https://github.com/iam-mrkeyboard/pulse-js/issues/253), [#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254), [#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255), [#256](https://github.com/iam-mrkeyboard/pulse-js/issues/256), [#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257). Seven more came in after v0.21 was out, and are fixed too: [#273](https://github.com/iam-mrkeyboard/pulse-js/issues/273), [#274](https://github.com/iam-mrkeyboard/pulse-js/issues/274), [#275](https://github.com/iam-mrkeyboard/pulse-js/issues/275), [#277](https://github.com/iam-mrkeyboard/pulse-js/issues/277), [#278](https://github.com/iam-mrkeyboard/pulse-js/issues/278), [#279](https://github.com/iam-mrkeyboard/pulse-js/issues/279), [#280](https://github.com/iam-mrkeyboard/pulse-js/issues/280).
 
-### v0.22 App features (11)
+### v0.22 App features (10)
 
 - [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) No head management: page <title>/<meta> can't be set; <head> in a page lands inside <body>
 - [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) Routing: dynamic routes, 404 page, _-prefixed non-page files, base path, layouts
 - [#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71) No async data loading: top-level await in a page script fails SSR silently; no build-time loader API
 - [#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75) SSR runs page code with fake browser globals (window, localStorage, navigator) — typeof window guards fail; HappyDOM UA / 1024px baked into HTML
 - [#155](https://github.com/iam-mrkeyboard/pulse-js/issues/155) Spreading props onto an element (`<dt {...rest}>`) is not supported, and the error doesn't say so
-- [#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157) Static pages keep hydration markers (`<!--[-->`, `<!---->`, data-p-key) though they ship no JavaScript
 - [#161](https://github.com/iam-mrkeyboard/pulse-js/issues/161) Values from .env render on the server, then vanish when the page hydrates; no documented way to use public env values
 - [#165](https://github.com/iam-mrkeyboard/pulse-js/issues/165) Named slots: `<slot name>` is written out as a literal element and named content lands in the default slot, with no error
 - [#188](https://github.com/iam-mrkeyboard/pulse-js/issues/188) Large builds still run out of memory in 0.20.3: Bun crashes after about 4,300 pages (#151 is only fixed for dev)

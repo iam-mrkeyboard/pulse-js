@@ -144,7 +144,7 @@ export class SokudoBundler {
         this.progress.update(i, pages.length);
         const result: RenderedPage = { html: '', css: '' };
         try {
-          await ssr.renderPageStrict(page.file, {}, result);
+          await ssr.renderPageStrict(page.file, {}, result, !page.interactive);
           rendered.push({ page, body: result.html, css: result.css });
           for (const problem of result.misplaced ?? []) {
             const message = `${problem}. Browsers move or drop it`, file = path.relative(this.ctx.config.root, page.file);
