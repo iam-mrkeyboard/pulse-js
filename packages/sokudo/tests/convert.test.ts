@@ -134,7 +134,7 @@ describe('a template', () => {
     expect(template('<Show when={n}>\n  <div>\n    <b title={`a`}>{`b`}</b>\n  </div>\n</Show>')).toEqual(['<div if={n}>\n  <b title={`a`}>{`b`}</b>\n</div>']);
     expect(template('<Show when={n}>\n  <div>\n    {`a\n    b`}\n  </div>\n</Show>')).toEqual(['<div if={n}>\n    {`a\n    b`}\n  </div>']);
     // One backtick is not the start of text, so it is not known where text is.
-    expect(template('<Show when={n}>\n  <div>\n    ` {`a`}\n  </div>\n</Show>')).toEqual(['<div if={n}>\n    ` {`a`}\n  </div>']);
+    expect(template('<Show when={n}>\n  <div>\n    ` {`a\n    b`}</div>\n</Show>')).toEqual(['<div if={n}>\n    ` {`a\n    b`}</div>']);
   });
 
   test('what a fallback shows comes after it', () => {
