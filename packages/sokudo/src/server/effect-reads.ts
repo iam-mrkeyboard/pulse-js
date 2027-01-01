@@ -15,7 +15,7 @@
 import { walk } from 'estree-walker';
 import { FOR, WORK, bare, methodOf, type Change } from './changes';
 import { AT_ONCE_METHOD } from './later';
-import { INSIDE, applyEdits, isFunction, type Edit, type Reference } from './scope';
+import { INSIDE, applyEdits, isFunction, withoutComments, type Edit, type Reference } from './scope';
 
 export const SEE = '_$see', STARTER = '_$starter';
 
@@ -143,9 +143,10 @@ export function laterWork(ast: any, isLeftOut: (fn: any) => boolean): (place: { 
  * `done(await load())` becomes `_$work(_$for, done, await load())`.
  */
 export const workEdits = (calls: Reference[], code: string): Edit[] => calls.map(({ node, parent }) => {
-  if (parent.callee !== node) return { start: node.start, end: node.end, text: `(...a) => ${WORK}(${FOR}, ${node.name}, ...a)` };
-  const [first] = parent.arguments, end = first?.start ?? parent.end, lines = code.slice(node.end, end).replace(/[^\n]/g, '');
-  return { start: node.start, end, text: `${WORK}(${FOR}, ${node.name}${first ? `, ${lines}` : `${lines})`}` };
+  // Up to the parenthesis of the call. There can be others around its first argument, and around the name.
+  const opening = withoutComments(code.slice(node.end, parent.end)).split('(')[0]!;
+  if (parent.callee !== node || opening.includes(')')) return { start: node.start, end: node.end, text: `(...a) => ${WORK}(${FOR}, ${node.name}, ...a)` };
+  return { start: node.start, end: node.end + opening.length + 1, text: `${WORK}(${FOR}, ${node.name}${parent.arguments.length ? ', ' : ''}${opening.replace(/[^\n]/g, '')}` };
 });
 
 /** `const _$for = _$starter();` at the start of `fn`. An arrow without braces gets them. */

@@ -248,6 +248,9 @@ function waits(node: any): boolean {
   return found;
 }
 
+/** Code in which comments are spaces, so what is found in it is code. */
+export const withoutComments = (code: string) => code.replace(/\/\*[^]*?\*\/|\/\/.*/g, (comment) => comment.replace(/[^\n]/g, ' '));
+
 /** `count = 1`, `count += 2` and `count++` for a plain `let` that is state. */
 function assignEdits({ name, node, parent, unused, shorthand }: Reference, setter: string, code: string): Edit[] {
   if (parent?.type === 'UpdateExpression') {
@@ -260,7 +263,7 @@ function assignEdits({ name, node, parent, unused, shorthand }: Reference, sette
   const operator = parent.operator.slice(0, -1);
   const [before, after] = !operator ? ['', ')'] : waits(parent.right) ? [`${name}() ${operator} (`, '))'] : [`(_$v) => _$v ${operator} (`, '), 1)'];
   // Up to the operator: what follows can start with a parenthesis.
-  const between = code.slice(node.end, parent.right.start).replace(/\/\*[^]*?\*\/|\/\/.*/g, (comment) => ' '.repeat(comment.length));
+  const between = withoutComments(code.slice(node.end, parent.right.start));
   return [
     { start: parent.start, end: node.end + between.indexOf(parent.operator) + parent.operator.length, text: `${setter}(${before}` },
     { start: parent.end, end: parent.end, text: after, from: parent.start },

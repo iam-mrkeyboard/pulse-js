@@ -8,7 +8,7 @@
 // the answer is "it can": that costs a look at the page, and the other mistake shows old data.
 
 import { walk } from 'estree-walker';
-import { RUNTIME, declaredIn, isFunction, runtimeApi, type Bindings, type Edit, type Reference } from './scope';
+import { RUNTIME, declaredIn, isFunction, runtimeApi, withoutComments, type Bindings, type Edit, type Reference } from './scope';
 
 /** What a value surely is: a number, text or the like, with nothing inside to change, an array, or a Date, a Map and the like. */
 export type Type = 'scalar' | 'list' | 'built-in' | undefined;
@@ -460,8 +460,9 @@ export function changeEdits(changes: Change[], source: (node: any) => string, is
       const isMethod = isWork && !isWhole && node.type === 'CallExpression' && isMovable(node.callee);
       add(node.start, `${kind === 'call' ? CALLING : TOUCH}(${isWhole || isMethod ? `${WORK}(${FOR}, (${isMethod ? '...a' : ''}) => ` : ''}`);
       if (isMethod) {
-        const { callee, arguments: [first] } = node;
-        edits.push({ start: callee.end, end: first.start, text: `(...a), ${source({ start: callee.end, end: first.start }).replace(/[^\n]/g, '')}` });
+        // The parenthesis of the call. There can be others around its first argument.
+        const { callee, arguments: [first] } = node, open = callee.end + withoutComments(source({ start: callee.end, end: first.start })).indexOf('(');
+        edits.push({ start: open, end: open + 1, text: '(...a), ' });
       }
       add(node.end, `${isWhole ? ')' : ''}${object ? `, ${source(object)}` : by ? ', void 0' : ''}${by ? `, ${FOR}` : ''})`, node.start);
       continue;
