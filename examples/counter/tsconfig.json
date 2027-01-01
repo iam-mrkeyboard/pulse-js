@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["bun", "sokudo/pulse"],
+    "types": ["bun", "sokudo/soku"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true

@@ -1,0 +1,197 @@
+<script>
+  import Navbar from '../../components/Navbar.soku';
+  import Footer from '../../components/Footer.soku';
+</script>
+
+<Navbar />
+
+<main class="page">
+  <div class="header">
+    <span class="date">December 2026</span>
+    <h1>Sokudo v0.20.3: imports just work</h1>
+    <p class="subtitle">npm packages, CSS files and short paths now work in <code>sokudo dev</code> and in a build. You do not need to change anything to upgrade.</p>
+  </div>
+
+  <div class="body">
+    <h2>npm packages in sokudo dev</h2>
+    <p>
+      A page that imported a package worked in a build, but not while you were writing it: in <code>sokudo dev</code> it
+      showed its text, and its buttons did nothing. Now both do the same:
+    </p>
+    <pre><code is:raw>&lt;script&gt;
+  import dayjs from 'dayjs';
+  const [days, setDays] = createSignal(0);
+&lt;/script&gt;
+
+&lt;p&gt;{dayjs().add(days(), 'day').format('dddd')}&lt;/p&gt;
+&lt;button onClick={() =&gt; setDays(days() + 1)}&gt;Next day&lt;/button&gt;</code></pre>
+    <p>
+      Browsers cannot find a package by its name, so the dev server gives each one an address. A package that several
+      others use, such as <code>react</code>, is loaded once. There is nothing to set up.
+    </p>
+
+    <h2>Import a CSS file</h2>
+    <p>
+      Import CSS from your own files or from a package. It goes into the page's stylesheet, with the fonts and images it uses.
+      When you save the file, the open page changes without a reload, so a counter keeps its number.
+    </p>
+    <pre><code is:raw>&lt;script&gt;
+  import 'normalize.css';
+  import '../styles.css';
+&lt;/script&gt;</code></pre>
+    <p>
+      This CSS is for the whole page. A component's own <code>&lt;style&gt;</code> is still only for that component.
+    </p>
+
+    <h2>Short paths</h2>
+    <p>Aliases from <code>tsconfig.json</code> work everywhere, for components, code and CSS:</p>
+    <pre><code is:raw>// tsconfig.json
+{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }
+
+// in any file
+import Card from '@/components/Card.pulse';</code></pre>
+
+    <h2>Is it as fast as before?</h2>
+    <p>
+      Yes. The code that runs in the browser has not changed. We ran the official js-framework-benchmark with the
+      newest version of each framework. Each number is the time compared with plain JavaScript: 1.00× is just as fast,
+      and lower is better.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>All nine tests together</th><th>Time</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Astro 7.5.3</td><td>1.00×</td></tr>
+          <tr><td><strong>Sokudo v0.20.3</strong></td><td><strong>1.06×</strong></td></tr>
+          <tr><td>Sokudo v0.20.2</td><td>1.06×</td></tr>
+          <tr><td>Solid 2.0.6</td><td>1.10×</td></tr>
+          <tr><td>Svelte 5.63.0</td><td>1.20×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Astro has no components of its own that run in the browser, so its version of this test is plain JavaScript,
+      written by hand. Sokudo is about 3% ahead of Solid 2, and Svelte takes 13% more time than Sokudo.
+    </p>
+    <p class="note">
+      Measured on 29 December 2026 on one laptop (Intel i5-5300U, Linux, Chrome 159), with 15 runs per test and 45 for
+      selecting a row. These are our own measurements, not the official leaderboard.
+    </p>
+
+    <h2>What does not work yet</h2>
+    <ul>
+      <li>CSS modules (<code>.module.css</code>). Use <code>&lt;style&gt;</code> in the component.</li>
+      <li>In a build, a component imported through an <code>index.ts</code> does not get its script. Import it from its <code>.pulse</code> file.</li>
+      <li>TypeScript in <code>.pulse</code> scripts. Importing <code>.ts</code> files works.</li>
+    </ul>
+
+    <h2>Upgrade</h2>
+    <pre><code>bun add sokudo@0.20.3</code></pre>
+    <p>The changelog has the full list.</p>
+  </div>
+</main>
+
+<Footer />
+
+<style>
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 80px 20px;
+    font-family: 'Inter', system-ui, sans-serif;
+    color: #1f2937;
+  }
+
+  .header {
+    margin-bottom: 48px;
+  }
+
+  .date {
+    color: #6b46c1;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  h1 {
+    font-size: 2.75rem;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 8px 0 16px;
+    color: #111827;
+  }
+
+  .subtitle {
+    font-size: 1.25rem;
+    line-height: 1.5;
+    color: #4b5563;
+    margin: 0;
+  }
+
+  .body {
+    font-size: 1.1rem;
+    line-height: 1.75;
+  }
+
+  h2 {
+    font-size: 1.6rem;
+    margin: 48px 0 12px;
+    color: #111827;
+  }
+
+  .body code {
+    background: #f3f4f6;
+    color: #5b21b6;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 0.9em;
+  }
+
+  .body pre {
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+
+  .body pre code {
+    background: none;
+    color: #e5e7eb;
+    padding: 0;
+    font-size: 0.95rem;
+  }
+
+  .body li {
+    margin-bottom: 10px;
+  }
+
+  .scroll {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td {
+    text-align: right;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+  }
+
+  th:first-child, td:first-child {
+    text-align: left;
+  }
+
+  .note {
+    font-size: 0.95rem;
+    color: #4b5563;
+  }
+</style>

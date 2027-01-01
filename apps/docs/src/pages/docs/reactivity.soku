@@ -1,0 +1,232 @@
+<script>
+  import DocsPage from '../../components/DocsPage.soku';
+
+  const sections = [
+    ['signals', 'createSignal'],
+    ['effects', 'createEffect'],
+    ['memos', 'createMemo'],
+    ['comparison', 'When to Use What'],
+  ];
+</script>
+
+<DocsPage path="/docs/reactivity" sections={sections}>
+    <h1>Reactivity System</h1>
+    <p class="lead">State lives in signals. When a signal changes, Sokudo updates the text and attributes that show it, and nothing else.</p>
+
+    <section id="signals">
+      <h2>createSignal</h2>
+      <p>The foundation of Sokudo reactivity. A signal holds a value and tracks all places that read it.</p>
+      
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Basic Usage</span>
+        </div>
+        <pre><code>// Create a signal with initial value
+const [count, setCount] = createSignal(0);
+
+// Read the value (call the getter)
+console.log(count());  // 0
+
+// Update the value
+setCount(5);           // Direct value
+setCount(c => c + 1);  // Updater function</code></pre>
+      </div>
+
+      <div class="info-box">
+        <p class="box-title">Why is it a function?</p>
+        <p>Reading a signal by calling it tells Sokudo who reads it. That is how it knows what to update.</p>
+      </div>
+
+      <h3>What a Signal Can Hold</h3>
+      <div class="code-block">
+        <pre><code is:raw>// Primitive values
+const [name, setName] = createSignal('');
+const [age, setAge] = createSignal(0);
+const [active, setActive] = createSignal(false);
+
+// Objects: give the setter a new one, or nothing changes
+const [user, setUser] = createSignal({ name: '', email: '' });
+setUser(prev => ({ ...prev, name: 'John' }));
+
+// Arrays
+const [items, setItems] = createSignal([]);
+setItems(prev => [...prev, 'new']);
+
+// Functions: a setter calls a function it gets, so return the one to store
+const [handler, setHandler] = createSignal(null);
+setHandler(() => console.log);</code></pre>
+      </div>
+
+      <h3>Reading by Name</h3>
+      <p>In a component, the name of a signal or memo is its value: <code is:raw>{count}</code> and <code is:raw>{count()}</code> are the same, in the script and in the template. To hand the signal itself to a function, wrap it: <code is:raw>watch(() => count)</code>.</p>
+    </section>
+
+    <section id="effects">
+      <h2>createEffect</h2>
+      <p>Runs a function now, and again each time a signal that it read changes. Use it for what is outside the page's HTML: a request, a timer, the title of the tab.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Basic Effect</span>
+        </div>
+        <pre><code is:raw>const [count, setCount] = createSignal(0);
+
+// Runs now, and whenever count() changes
+createEffect(() => {
+  console.log('Count is now:', count());
+});
+
+                // Logs: "Count is now: 0"
+setCount(1);  // Logs: "Count is now: 1"
+setCount(2);  // Logs: "Count is now: 2"</code></pre>
+      </div>
+
+      <h3>Effect with Cleanup</h3>
+      <div class="code-block">
+        <pre><code is:raw>createEffect(() => {
+  const timer = setInterval(() => {
+    console.log('Tick');
+  }, 1000);
+  
+  // Return cleanup function
+  return () => clearInterval(timer);
+});</code></pre>
+      </div>
+
+      <div class="warning-box">
+        <p class="box-title">Do not go in circles</p>
+        <p>Don't set a signal inside an effect that reads that same signal, unless the value settles. Sokudo stops an effect that keeps triggering itself and reports an error in the console.</p>
+      </div>
+    </section>
+
+    <section id="memos">
+      <h2>createMemo</h2>
+      <p>A value made from other values. A memo runs when you read it, keeps the result, and runs again only after something it read has changed. Keep side effects in <code>createEffect</code>: a memo nobody reads never runs.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="label">Derived Values</span>
+        </div>
+        <pre><code>const [price, setPrice] = createSignal(100);
+const [quantity, setQuantity] = createSignal(2);
+
+// Only recomputes when price or quantity changes
+const total = createMemo(() => price() * quantity());
+
+console.log(total());  // 200
+
+setQuantity(5);
+console.log(total());  // 500</code></pre>
+      </div>
+
+      <h3>From Several Signals</h3>
+      <div class="code-block">
+        <pre><code is:raw>const [users, setUsers] = createSignal([
+  { name: 'Ana', active: true },
+  { name: 'Ben', active: false },
+]);
+const [onlyActive, setOnlyActive] = createSignal(true);
+
+// Runs again when users or onlyActive changes
+const shown = createMemo(() =>
+  users().filter(user => user.active || !onlyActive())
+);
+
+console.log(shown().length);  // 1</code></pre>
+      </div>
+
+      <div class="info-box">
+        <p class="box-title">Read it as often as you like</p>
+        <p>If you read a memo 100 times, it still runs only once for each change.</p>
+      </div>
+    </section>
+
+    <section id="more">
+      <h2>Four More Functions</h2>
+      <p>You need them less often. Like the others, they are there in every <code>.pulse</code> file without an import.</p>
+
+      <h3>batch</h3>
+      <p>Changes several signals at once. What reads them runs once, after the last change:</p>
+      <div class="code-block">
+        <pre><code is:raw>const [first, setFirst] = createSignal('Ana');
+const [last, setLast] = createSignal('Lima');
+createEffect(() => console.log(first(), last()));
+
+batch(() => {
+  setFirst('Ben');
+  setLast('Costa');
+});             // Logs "Ben Costa", and never "Ben Lima"</code></pre>
+      </div>
+
+      <h3>untrack</h3>
+      <p>Reads a signal without running again when it changes:</p>
+      <div class="code-block">
+        <pre><code is:raw>const [page, setPage] = createSignal('home');
+const [user, setUser] = createSignal('Ana');
+
+// Runs when the page changes, not when the user does
+createEffect(() => console.log(page(), untrack(() => user())));</code></pre>
+      </div>
+
+      <h3>onCleanup</h3>
+      <p>Runs a function when the component is removed, or before the effect around it runs again:</p>
+      <div class="code-block">
+        <pre><code is:raw>const [seconds, setSeconds] = createSignal(0);
+const timer = setInterval(() => setSeconds(s => s + 1), 1000);
+onCleanup(() => clearInterval(timer));</code></pre>
+      </div>
+
+      <h3>createSelector</h3>
+      <p>
+        For a list in which one row is selected. With <code>selected() === row.id</code> every row checks again at each change.
+        With a selector, only the old and the new one do:
+      </p>
+      <div class="code-block">
+        <pre><code is:raw>&lt;script&gt;
+  const rows = [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }];
+  const [selected, setSelected] = createSignal(1);
+  const isSelected = createSelector(selected);
+&lt;/script&gt;
+
+&lt;List each={rows} as="row" key="id"&gt;
+  &lt;button
+    aria-pressed={isSelected(row.id)}
+    onClick={() =&gt; setSelected(row.id)}
+  &gt;
+    {row.name}
+  &lt;/button&gt;
+&lt;/List&gt;</code></pre>
+      </div>
+    </section>
+
+    <section id="comparison">
+      <h2>When to Use What</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Function</th>
+            <th>Purpose</th>
+            <th>Example</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>createSignal</code></td>
+            <td>Something that changes</td>
+            <td>Form inputs, toggles, counters</td>
+          </tr>
+          <tr>
+            <td><code>createMemo</code></td>
+            <td>A value made from others</td>
+            <td>Filtered lists, totals, validation</td>
+          </tr>
+          <tr>
+            <td><code>createEffect</code></td>
+            <td>Work outside the page's HTML</td>
+            <td>Requests, timers, the title of the tab</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  
+</DocsPage>
