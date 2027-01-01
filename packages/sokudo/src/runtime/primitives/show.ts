@@ -1,4 +1,5 @@
 import { createBranch, createEffect, hideBranch, logError, reset, runBranch } from '../core.js';
+import { moveRange } from '../ranges.js';
 
 export type ShowProps = {
   when: () => any;
@@ -22,11 +23,9 @@ export function Show(props: ShowProps) {
     (result as DocumentFragment).append((start = document.createComment('[')), (end = document.createComment(']')));
   }
 
-  /** The nodes on the page now. A List among them can have changed their number. */
-  const content = () => {
-    const nodes: Node[] = [];
-    for (let n = start!.nextSibling; n && n !== end; n = n.nextSibling) nodes.push(n);
-    return nodes;
+  /** Take what is shown off the page, and put it in `to`. A List in it can have changed the number of nodes. */
+  const clear = (to?: Node) => {
+    if (start!.nextSibling !== end) moveRange(start!.nextSibling!, end!.previousSibling!, to);
   };
 
   // They belong to the Show, and not to the effect below: a condition that goes from 1 to 2 must
@@ -56,11 +55,11 @@ export function Show(props: ShowProps) {
       // The opening comment says which branch the server rendered.
       if (((start as Comment).data === '[1') === !!next) {
         shown = next;
-        if (render) runBranch(branches[next], () => render(content()[0]));
+        if (render) runBranch(branches[next], () => render(start!.nextSibling!));
         return;
       }
       // The server rendered the other branch: start over.
-      for (const node of content()) parent.removeChild(node);
+      clear();
     }
     if ((globalThis as any).__SOKUDO_SSR__) (start as Comment).data = next ? '[1' : '[';
 
@@ -68,9 +67,7 @@ export function Show(props: ShowProps) {
       // First, so that `onCleanup` still finds the elements on the page.
       if (props.fresh) reset(branches[shown]);
       else hideBranch(branches[shown], true);
-      const store = hidden[shown] || document.createDocumentFragment();
-      for (const node of content()) store.appendChild(node);
-      if (!props.fresh) hidden[shown] = store;
+      clear(props.fresh ? undefined : hidden[shown] ||= document.createDocumentFragment());
     }
     shown = next;
     hideBranch(branches[next], false);

@@ -46,6 +46,7 @@ const HELPERS: Record<string, [name: string, from: string]> = {
   _$field: ['setField', 'sokudo/runtime/dom'],
   _$option: ['setOption', 'sokudo/runtime/dom'],
   _$bindField: ['bindField', 'sokudo/runtime/dom'],
+  _$select: ['setSelect', 'sokudo/runtime/dom'],
   _$component: ['component', 'sokudo/runtime/dom'],
   _$slot: ['slot', 'sokudo/runtime/dom'],
   _$delegate: ['delegate', 'sokudo/runtime/dom'],
@@ -231,7 +232,7 @@ export class TemplateCodegen {
             sharedCode.push(op.code);
           } else {
             // A signal only reports real changes. Anything else can give the same value again.
-            const { code } = this.write(op, target, isRead || (nested && !(op.type === 'attribute' && op.as === 'field')) ? null : last, server);
+            const { code } = this.write(op, target, isRead || (nested && !(op.type === 'attribute' && (op.as === 'field' || op.as === 'select'))) ? null : last, server);
             const follow = this.rowsIn(op.code).map((r) => `${this.use('_$follow')}(${r.self}); `).join('');
             bindings += this.effect(`${follow}${code.includes('_$v') ? 'let _$v; ' : ''}${code}`, nested, text);
           }
@@ -309,7 +310,7 @@ export class TemplateCodegen {
       value = op.as === 'url' ? `${this.use('_$url')}${code}` : code;
       const name = JSON.stringify(op.name);
       set = (v) => (op.as === 'property' ? `${target}.${op.name} = ${v}`
-        : op.as === 'field' ? `${this.use('_$field')}(${target}, ${name}, ${v}, ${server})`
+        : op.as === 'field' || op.as === 'select' ? `${this.use(op.as === 'field' ? '_$field' : '_$select')}(${target}, ${name}, ${v}, ${server})`
           : `${this.use(op.as === 'option' ? '_$option' : '_$attr')}(${target}, ${name}, ${v})`);
     }
     if (!seen || (canChange && op.type === 'attribute' && (op.name === 'style' || op.as === 'property'))) return { code: `${set(value)};`, last: '' };

@@ -180,6 +180,19 @@ export function setOption(el: any, _name: string, value: any) {
   setAttr(el, 'value', value);
 }
 
+/** Run `write` when the options of a <select> are different: one that comes later can be the one it asks for. */
+const withOptions = (el: Element, write: () => void) => new MutationObserver(write).observe(el, { childList: true, subtree: true, attributes: true, characterData: true });
+
+/** The `value={…}` of a <select>, which it keeps until the visitor chooses something. */
+export function setSelect(el: any, name: string, value: any, server?: Node | null) {
+  if (!el.$ask) {
+    el.addEventListener('input', () => { el.$ask = () => {}; });
+    withOptions(el, () => el.$ask());
+  }
+  setField(el, name, value, server);
+  el.$ask = () => setField(el, name, value);
+}
+
 /** `bind:value` and `bind:checked`: the field and a signal follow each other. */
 export function bindField(el: any, name: 'value' | 'checked', get: () => any, set: (value: any) => void, server?: Node | null) {
   const read = () => {
@@ -196,7 +209,7 @@ export function bindField(el: any, name: 'value' | 'checked', get: () => any, se
   };
   createEffect(write);
   // Options that come later can be the ones the signal asks for.
-  if (el.options) new MutationObserver(() => untrack(write)).observe(el, { childList: true, subtree: true, attributes: true, characterData: true });
+  if (el.options) withOptions(el, () => untrack(write));
 }
 
 // ----------------------------------------------------------------------------
