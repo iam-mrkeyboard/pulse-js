@@ -66,6 +66,8 @@ const ANSWER = words('json text blob bytes arrayBuffer formData clone');
 const EVENT_METHODS = words('preventDefault stopPropagation stopImmediatePropagation composedPath');
 /** Methods of arrays that change it. The first ones give a number or an item, and the others the array itself or a new one. */
 const MUTATORS = words('push unshift pop shift splice sort reverse fill copyWithin');
+/** They put something in, or take it out, and what they give says little: the new length, or whether it was there. */
+const PUTS = words('push unshift add set delete clear');
 /** Methods of arrays that give another array. */
 const GIVES_LIST = words('filter map slice concat flat flatMap toSorted toReversed toSpliced with splice sort reverse fill copyWithin');
 /** Methods of arrays, text, numbers, maps and dates that change nothing. Another object can have one with this name that does. */
@@ -220,6 +222,24 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
   /** `Math.max`, `console.log`. */
   const isSafeMethod = (object: any, method: string) => names.isGlobal(object) && (SAFE_METHODS[object.name]?.test(method) || BROWSER.has(object.name) || (object.name === 'window' && SAFE_CALLS.has(method)));
 
+  /**
+   * Nobody uses what the node at `place` in the stack gives: `log.push(1);`, `isOn && log.push(1);` and
+   * `words.forEach((word) => log.push(word))`. A function that gives back what `log.push(1)` gives does not
+   * look at `log` either, as one with `count++` does not look at `count`.
+   */
+  const isIgnored = (place: number, method: string): boolean => {
+    const node = stack[place], parent = stack[place - 1];
+    switch (parent?.type) {
+      case 'ExpressionStatement': return true;
+      case 'ParenthesizedExpression': case 'ChainExpression': case 'AwaitExpression': case 'UnaryExpression': return isIgnored(place - 1, method);
+      case 'LogicalExpression': return parent.right === node && isIgnored(place - 1, method);
+      case 'ConditionalExpression': return parent.test !== node && isIgnored(place - 1, method);
+      case 'SequenceExpression': return parent.expressions.at(-1) !== node || isIgnored(place - 1, method);
+      case 'ReturnStatement': return PUTS.has(method);
+      case 'ArrowFunctionExpression': return effects.has(parent) || PUTS.has(method) || (stack[place - 2]?.type === 'CallExpression' && methodOf(bare(stack[place - 2].callee)) === 'forEach');
+      default: return false;
+    }
+  };
   const add = (kind: Change['kind'], node: any, acts: boolean, { objects = [], caller, passed, isMaybe }: { objects?: any[] } & Pick<Change, 'caller' | 'passed' | 'isMaybe'> = {}) => {
     // Parentheses in the middle of `a?.b.c()` would end its chain, so it is marked as a whole.
     let place = stack.length - 1;
@@ -231,8 +251,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
       at = parent;
     }
     if (!around.length && kind !== 'start' && use !== 'script' && use !== 'handler') return;
-    const parent = stack[place - 1], isUnused = parent?.type === 'ExpressionStatement' || (isFunction(parent ?? {}) && effects.has(parent));
-    const onlyChanged = isUnused ? objects.map(rootOf).filter((root) => root?.type === 'Identifier' || root?.type === 'ThisExpression') : [];
+    const onlyChanged = objects.length && isIgnored(place, methodOf(bare(bare(node).callee))) ? objects.map(rootOf).filter((root) => root?.type === 'Identifier' || root?.type === 'ThisExpression') : [];
     const object = objects.length === 1 && isPath(objects[0]) ? objects[0] : undefined;
     const before = done.has(node) && changes.find((change) => change.node === node && change.kind === kind);
     if (before) {
