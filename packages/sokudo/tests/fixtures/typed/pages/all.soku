@@ -61,6 +61,7 @@
     <textarea bind:value={text}></textarea>
     <button disabled={!text} onclick="logout()" onClick={logout}>out</button>
     <button onClick={click}>x</button><button onClick={(click)}>y</button><button onClick={event.detail}>x</button><button onClick={handlers.click}>x</button><button onClick={handlers.none}>x</button>
+    <button onClick={age + count++}>x</button><button onClick={void logout()}>x</button><button onClick={`${logout()}`}>x</button><button onClick={[logout(), age++]}>x</button><button onClick={null}>x</button><button onClick={false}>x</button>
     <button onClick={agreed && more()}>x</button><button onClick={agreed ? (e) => { e.preventDefault(); } : null}>x</button><button onClick={agreed ? more : undefined}>x</button>
     <button onClick={(event: MouseEvent) => event.button}>x</button><button onClick={function (event) { return event.button; }}>x</button>
     <button onClick={login({ id: 1, name: 'a' });}>x</button><button onClick={count++}>{count} {a} {c}</button><button onClick={(text = 'a', age++)}>x</button>
