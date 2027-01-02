@@ -70,7 +70,7 @@ export class DevServer {
     this.config = config;
     this.hmr = new HMRManager();
     this.watcher = new FileWatcher();
-    this.compiler = new ComponentCompiler(config);
+    this.compiler = new ComponentCompiler(config, undefined, true);
     // SSR needs compiler
     this.ssr = new SSRRenderer(config, this.compiler, 'development', this.assets);
     this.safeCompiler = new SafeCompiler(this.compiler);

@@ -172,20 +172,10 @@ function withoutLater<T>(render: () => T): T {
   }
 }
 
-/**
- * A prop is its value, so `value()` calls what is in it. Bun then shows compiled code: "within(value(), 2)
- * is not a function. (In '…', 'within(value(), 2)' is 1)". `code` is the page, and says which names are props.
- */
-function explain(error: unknown, code: string): unknown {
-  const [, name, holds] = (error instanceof TypeError && /^(?:[\w$]+\()?([\w$]+)\(\)(?:, \d\))? is not a function.* is ([^]*)\)$/.exec(error.message)) || [];
-  const isProp = name && new RegExp(`[\\s,]${name.replace(/\$/g, '\\$&')} = (?:\\(\\) => props\\[|[\\w$]+\\(props, )`).test(code);
-  return isProp ? `${name} is a prop, and holds ${holds}, not a function. Write ${name}, without ()` : error;
-}
-
-/** Errors that do not stop the page go to the terminal. */
-function withClearErrors<T>(code: string, run: () => T): T {
+/** Errors that do not stop the page go to the terminal. One that says what to write needs no compiled code below it. */
+function withClearErrors<T>(run: () => T): T {
   const print = console.error;
-  console.error = (...said) => print(...said.map((part) => explain(part, code)));
+  console.error = (...said) => print(...said.map((part) => (part instanceof TypeError && / is a prop, and holds [^]*, not a function\. /.test(part.message) ? part.message : part)));
   try { return run(); } finally { console.error = print; }
 }
 
@@ -422,9 +412,7 @@ export class SSRRenderer {
     // tabs after a save: one would read what the other is still writing. A ? in a name would start a query.
     const name = `${path.basename(pagePath).replace(/[^\w.-]/g, '_')}.${crypto.randomUUID()}.mjs`;
     const outFile = path.join(this.config.root, '.sokudo/cache/ssr', name);
-    let code = '';
     for (const output of buildResult.outputs) {
-      if (output.kind === 'entry-point') code = await output.text();
       if (output.kind === 'asset') this.assets.add(path.basename(output.path), output);
       else await Bun.write(outFile, output);
     }
@@ -447,7 +435,7 @@ export class SSRRenderer {
     open.length = endless.length = 0;
     onServer(() => {
       const holder = document.createElement('div');
-      holder.appendChild(withClearErrors(code, () => withoutLater(() => Component(props))));
+      holder.appendChild(withClearErrors(() => withoutLater(() => Component(props))));
       if (endless.length) throw new PageBuildError([`${endless.join(' → ')}: ${endless.length === 2 ? 'this component renders itself' : 'these components render each other'} without end. Put the inner one in a <Show> or <List> that is empty at some point`]);
       writeFields(holder);
       rules.push(...this.extractInlineStyles(holder));

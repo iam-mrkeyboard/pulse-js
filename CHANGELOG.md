@@ -13,6 +13,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 ### Fixed
 
 - **The message for `</style>` in CSS says what to write** ([#294](https://github.com/iam-mrkeyboard/pulse-js/issues/294)). In text and in a comment it ends the styles, as in a page. The error was at the last `</style>` of the file and said that it closes nothing. Now it is at the right place: write `<\/style>` there.
+- **A prop that is called, and is not a function, says so in the browser too** ([#295](https://github.com/iam-mrkeyboard/pulse-js/issues/295)). Chrome said `_$in(...) is not a function`. In `sokudo dev` it now says the same as a build: `value is a prop, and holds 1, not a function. Write value, without ()`. For a prop that was not passed, the message says to write `onPick?.()`. The script that visitors get is the same as before.
 
 ## [0.21.1] - 2027-01-02
 
