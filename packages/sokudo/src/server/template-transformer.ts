@@ -233,7 +233,9 @@ export class TemplateTransformer {
      * a whole. Paths start at its element, or at what holds its range.
      */
     const fill = (unit: Unit, children: ParsedNode[], scope: Scope) => {
-      const content = children.filter((c) => c.type !== 'comment' && !(c.type === 'text' && !/\S/.test(c.content || '')));
+      // A space next to its only element can be one between words, unless it lays out the source or nothing shows it.
+      const isLayout = ({ type, content = '' }: ParsedNode) => type === 'text' && !/\S/.test(content) && (/[\r\n]/.test(content) || rejectsText(scope.ancestors[scope.ancestors.length - 1]));
+      const content = children.filter((c) => c.type !== 'comment' && !isLayout(c));
       const only = content.length === 1 && content[0].type === 'element' ? content[0] : null;
       const isComponent = !!only && components.includes(only.tag!);
       if (only && (only.builtIn || isSlotNode(only))) {

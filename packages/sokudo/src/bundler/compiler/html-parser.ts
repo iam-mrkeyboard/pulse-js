@@ -71,34 +71,48 @@ export const RAW_ATTRIBUTE = 'is:raw';
 /** Elements whose whitespace is significant. */
 const PRESERVE_WS_ELEMENTS = new Set(['pre']);
 
-/** Elements in a line of text: whitespace next to them is rendered, so it is kept (collapsed). */
-const INLINE_ELEMENTS = new Set([
-  'a', 'abbr', 'acronym', 'audio', 'b', 'bdi', 'bdo', 'big', 'br', 'button', 'canvas', 'cite', 'code', 'data', 'del', 'dfn',
-  'em', 'embed', 'font', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'map', 'mark', 'math', 'meter', 'nobr', 'object',
-  'output', 'picture', 'progress', 'q', 'ruby', 's', 'samp', 'select', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'svg',
-  'textarea', 'time', 'tt', 'u', 'var', 'video', 'wbr',
+/** Elements in a line of text that are a box of their own: a space next to them shows, and one at the edge inside does not. */
+const BOXES = new Set([
+  'audio', 'br', 'button', 'canvas', 'embed', 'iframe', 'img', 'input', 'math', 'meter', 'object', 'picture', 'progress', 'select', 'svg', 'textarea', 'video', 'wbr',
 ]);
+
+/** Elements that are a piece of a line of text. */
+const WORDS = new Set([
+  'a', 'abbr', 'acronym', 'b', 'bdi', 'bdo', 'big', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'font', 'i', 'ins', 'kbd', 'label', 'map', 'mark', 'nobr', 'output',
+  'q', 'ruby', 's', 'samp', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var', 'tspan', 'textpath',
+]);
+
+/**
+ * Whether the text around an element goes on in it. What a component, List, Show or slot shows is not
+ * known here, and it can be a word in a sentence. Neither is what a custom element shows. Without CSS
+ * it is in the line.
+ */
+const isInText = (tag: string) => WORDS.has(tag.toLowerCase()) || /^[A-Z]|^slot$|-/.test(tag);
 
 function isInlineNode(node: ParsedNode | undefined): boolean {
   if (!node) return false;
   if (node.type === 'text' || node.type === 'expression') return true;
-  // What a component, List, Show or slot shows is not known here, and it can be a word in a sentence.
-  // Neither is what a custom element shows. Without CSS it is in the line.
-  if (node.type === 'element' && node.tag) return INLINE_ELEMENTS.has(node.tag) || /^[A-Z]|^slot$|-/.test(node.tag);
-  return false;
+  return node.type === 'element' && !!node.tag && (BOXES.has(node.tag) || isInText(node.tag));
 }
 
 /**
- * HTML-like whitespace handling for a child list (outside <pre>):
- * runs of whitespace collapse to one space; whitespace at the start/end of the
- * parent or between two block-level nodes is dropped; whitespace next to inline
- * content (text, {expr}, <strong>, …) is kept as a single space so words don't
- * run together ("<strong>a</strong> b" stays "a b").
+ * HTML-like whitespace handling for the children of `parent` (outside <pre>):
+ * runs of whitespace collapse to one space; whitespace between two block-level
+ * nodes is dropped; whitespace next to inline content (text, {expr}, <strong>, …)
+ * is kept as a single space so words don't run together ("<strong>a</strong> b"
+ * stays "a b"). At the start and the end of the parent, a space is kept in a
+ * piece of text ("<b>a </b>b", "a<Show when={b}> b</Show>"). A line break there
+ * only lays out the source, and is dropped.
  * Comments are dropped: they are authoring notes, not output.
  */
-function normalizeChildren(children: ParsedNode[]): ParsedNode[] {
-  const nodes = children.filter((c) => c.type !== 'comment');
-  const out: ParsedNode[] = [];
+function normalizeChildren(children: ParsedNode[], parent = ''): ParsedNode[] {
+  const nodes: ParsedNode[] = [], out: ParsedNode[] = [], inText = isInText(parent);
+  for (const node of children) {
+    const last = nodes[nodes.length - 1];
+    // A comment is no border between two texts.
+    if (node.type === 'text' && node.raw === undefined && last?.type === 'text' && last.raw === undefined) nodes[nodes.length - 1] = { type: 'text', content: last.content! + node.content };
+    else if (node.type !== 'comment') nodes.push(node);
+  }
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i]!;
     if (node.type !== 'text' || node.raw !== undefined) {
@@ -107,14 +121,19 @@ function normalizeChildren(children: ParsedNode[]): ParsedNode[] {
     }
     const prev = out[out.length - 1];
     const next = nodes[i + 1];
-    let text = (node.content || '').replace(/\s+/g, ' ');
+    const written = node.content || '';
+    /** Whether a space next to `side` stays. Without one it is at an edge, and `space` is how it is written. */
+    const stays = (side: ParsedNode | undefined, space: RegExp) => (side ? isInlineNode(side) : inText && !/[\r\n]/.test(space.exec(written)![0]));
+    let text = written.replace(/\s+/g, ' ');
     if (text === ' ') {
-      // whitespace-only: keep one space only between two nodes, one of them inline
-      if (prev && next && (isInlineNode(prev) || isInlineNode(next))) out.push({ type: 'text', content: ' ' });
+      // Whitespace only. Between two nodes one of them has to be inline, and at an edge the only one.
+      // A component with nothing but a space in it is given nothing, so it shows what it has for that.
+      const side = prev ?? next;
+      if (prev && next ? isInlineNode(prev) || isInlineNode(next) : stays(undefined, /^\s*/) && (side ? isInlineNode(side) : !/^[A-Z]|^slot$/.test(parent))) out.push({ type: 'text', content: ' ' });
       continue;
     }
-    if (text.startsWith(' ') && !(prev && isInlineNode(prev))) text = text.slice(1);
-    if (text.endsWith(' ') && !(next && isInlineNode(next))) text = text.slice(0, -1);
+    if (text.startsWith(' ') && !stays(prev, /^\s*/)) text = text.slice(1);
+    if (text.endsWith(' ') && !stays(next, /\s*$/)) text = text.slice(0, -1);
     if (text) out.push({ type: 'text', content: text });
   }
   return out;
@@ -233,7 +252,7 @@ export class HTMLParser {
     else if (!(lowerTag in OPTIONAL_END)) this.fail(`<${tag}> is never closed${closing ? `, and ${closing}> comes after it` : ''}`, start);
     const keep = this.preserveWs > 0;
     if (preserve) this.preserveWs--;
-    return element(groupConditions(keep ? children.filter((c) => c.type !== 'comment') : normalizeChildren(children)));
+    return element(groupConditions(keep ? children.filter((c) => c.type !== 'comment') : normalizeChildren(children, tag)));
   }
 
   private closeTag() {

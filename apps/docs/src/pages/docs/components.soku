@@ -338,6 +338,13 @@ const {
         you mean. When a component is in a place where HTML does not allow its elements, such as a
         <code>&lt;div&gt;</code> in a <code>&lt;p&gt;</code>, the build stops and names both.
       </p>
+
+      <h3>Spaces</h3>
+      <p>
+        A space between words stays, as in HTML, also next to a tag: <code is:raw>&lt;b&gt;Hello &lt;/b&gt;</code> or
+        <code is:raw>&lt;b if={n}&gt; and {n} more&lt;/b&gt;</code>. A line break next to a tag only lays out your
+        code. Where you want a space there, write <code is:raw>{' '}</code>.
+      </p>
     </section>
 
     <section id="braces">
