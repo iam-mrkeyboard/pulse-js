@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Changed
+
+- **A page's script has no code any more that only the build runs:** about 30 B less (gzip) for a page with a counter, and 80 B for one that uses everything.
+
 ## [0.21.1] - 2027-01-02
 
 Fourteen fixes, and nothing to change in your code. Most of them are for mistakes that v0.20.4 had too. What can look different: a space that was lost between two words is there now, and a build can give new warnings. Each one names something in a template that does nothing.

@@ -29,7 +29,7 @@ const isPlainKey = (key: any) => typeof key === 'string' || typeof key === 'numb
 
 export function List(props: ListProps) {
   const { key: keyOf, children } = props;
-  const compiled = !!props.start, onServer = (globalThis as any).__SOKUDO_SSR__, [start, end, result] = range(props);
+  const compiled = !!props.start, [start, end, result] = range(props);
 
   let rows: Row[] = [];
   let hydrating = true;
@@ -60,7 +60,7 @@ export function List(props: ListProps) {
 
     const mount = (i: number, server?: Node): Row => {
       const row = createRow(items[i], i, keys[i], children, server);
-      if (onServer && keyOf && isPlainKey(row.key) && row.node.nodeType === 1) (row.node as Element).setAttribute(KEY, String(row.key));
+      if ((globalThis as any).__SOKUDO_SSR__ && keyOf && isPlainKey(row.key) && row.node.nodeType === 1) (row.node as Element).setAttribute(KEY, String(row.key));
       return row;
     };
 
