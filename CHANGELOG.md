@@ -24,6 +24,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **A `const` follows every method that reads** ([#278](https://github.com/iam-mrkeyboard/pulse-js/issues/278)). `const year = date.getUTCFullYear()` kept its first value after `date.setUTCFullYear(2030)`. So did 16 other methods, of dates, sets and `URLSearchParams`, such as `toDateString`, `getMilliseconds`, `isSupersetOf` and `getAll`.
 - **`bind:value` also hears `change`** ([#280](https://github.com/iam-mrkeyboard/pulse-js/issues/280)). Browsers say `input` and then `change`, but test tools, scripts and some date pickers only say `change`, and the state kept its old value. `bind:checked` hears both too.
 - **The message for `</script>` in text says what to write** ([#279](https://github.com/iam-mrkeyboard/pulse-js/issues/279)). It ends the script there, as in a page, also in a comment. The error only spoke of an unterminated string, and now says: write `<\/script>`.
+- **A linked package can have `.soku` and `.pulse` next to each other** ([#274](https://github.com/iam-mrkeyboard/pulse-js/issues/274)). An installed one could, but in a workspace the build asked to delete one of them.
 
 ## [0.21.0] - 2027-01-02
 

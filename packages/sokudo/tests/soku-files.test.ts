@@ -96,6 +96,31 @@ test('one component with both endings stops, and says which files they are', asy
   try { expect(await dev.get('/old')).toContain('old.soku and old.pulse are in the same folder'); } finally { dev.stop(); }
 });
 
+test('a linked package can have both endings, and a folder with settings cannot', async () => {
+  const kit = { 'package.json': '{ "name": "ui-kit", "version": "1.0.0", "exports": { "./*": "./*" } }', 'Btn.soku': '<script>let n = 0;</script><button onClick={() => n++}>kit {n}</button>', 'Btn.pulse': counter('old kit') };
+  const page = "<script>\n  import Btn from 'ui-kit/Btn.soku';\n</script>\n<main><Btn /></main>";
+  // In the project, as where the root of a workspace is the app, and next to it.
+  for (const [app, packages] of [['.', 'packages/ui-kit'], ['apps/web', 'packages/ui-kit']] as const) {
+    const at = fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-soku-')), root = path.join(at, app);
+    roots.push(at);
+    writeFiles(at, { 'package.json': '{ "name": "all" }', ...Object.fromEntries(Object.entries(kit).map(([name, text]) => [path.join(packages, name), text])) });
+    writeFiles(root, { 'package.json': '{ "name": "web" }', 'src/pages/index.soku': page });
+    fs.mkdirSync(path.join(root, 'node_modules'));
+    fs.symlinkSync(path.join(at, packages), path.join(root, 'node_modules/ui-kit'));
+    expect([app, await build(root)]).toEqual([app, []]);
+    const html = fs.readFileSync(path.join(root, 'dist/index.html'), 'utf8');
+    document.body.innerHTML = `<div id="app">${/<div id="app">([^]*?<\/main>)/.exec(html)![1]}</div>`;
+    await import(path.join(root, 'dist', /<script type="module" src="([^"]+)"/.exec(html)![1]!));
+    buttons()[0]!.click();
+    await Bun.sleep(1);
+    expect(buttons().map((button) => button.textContent)).toEqual(['kit 1']);
+    const dev = await startDev(config(root));
+    try { expect((await dev.open('/')).problems).toEqual([]); } finally { dev.stop(); }
+  }
+  const settings = project({ 'src/package.json': '{ "type": "module" }', 'src/Old.soku': '<b>copy</b>' });
+  expect((await build(settings)).join()).toContain('Keep one of them');
+});
+
 test('an import of a file that is not there says so, and what it is called now', async () => {
   expect(await build(project({ 'src/pages/blog/index.soku': "<script>\n  import Gone from './Gone.soku';\n</script>\n<Gone />" }))).toEqual(['there is no ./Gone.soku (src/pages/blog/index.soku:2:21)']);
   const root = project();

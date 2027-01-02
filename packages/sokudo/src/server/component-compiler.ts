@@ -55,7 +55,7 @@ export class ComponentCompiler {
   public async compile(filePath: string, content: string, server?: ServerCode): Promise<string> {
     const ast = this.unifiedParser.parse(content, filePath);
     try {
-      const problem = twinProblem(filePath);
+      const problem = twinProblem(filePath, this.config.root);
       if (problem) throw new SourceError(problem);
       return this.generate(filePath, content, ast, server);
     } catch (error) {
