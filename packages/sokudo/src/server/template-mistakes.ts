@@ -89,7 +89,12 @@ export function templateMistakes(root: ParsedNode, source: string, components: s
     if (double) found.push(new SourceError(`{${node.content}} shows an object. One pair of braces is enough: {${double[1]}}`, at));
     if (node.type !== 'element' || tag === 'root') continue;
     const isComponent = /^[A-Z]/.test(tag) && htmlName(tag) === tag, isList = isBuiltIn(node, 'List'), builtIn = isList || isBuiltIn(node, 'Show');
-    if (isComponent && !builtIn && !components.includes(tag)) {
+    // <UI.Badge>, as in JSX. Its name can be anything that is not the one of a part of Sokudo.
+    const part = /^[A-Za-z][\w$]*\.(?:[\w$]+\.)*([A-Z][\w$]*)$/.exec(tag)?.[1];
+    if (part) {
+      const own = part in TAKES ? tag.replaceAll('.', '') : part;
+      found.push(new SourceError(`<${tag}> shows no component. One has a name of its own here: import ${capital(own)} from '…/${part}.soku', and write <${capital(own)}>`, at));
+    } else if (isComponent && !builtIn && !components.includes(tag)) {
       const other = closest(tag, [...components, 'List', 'Show']);
       const advice = !other ? `Import it: import ${tag} from '…/${tag}.soku'` : other.toLowerCase() === tag.toLowerCase() ? `It is imported as ${other}` : `Did you mean <${other}>?`;
       found.push(new SourceError(`there is no component ${tag} here, so the page has an empty <${tag.toLowerCase()}>. ${advice}`, at));
