@@ -57,6 +57,7 @@ export class TemplateTransformer {
     /** Runtime functions the template calls. */
     const runtime = new Set<string>();
     /** Script names whose value the page shows, names that handlers use, and plain ones they change. */
+    const slots = new Set<string>(), readProps = new Set<string>(), givenProps: TransformedTemplate['givenProps'] = [];
     const shown = new Set<string>(), handlerNames = new Set<string>(), changed = new Map<string, number>(), uses: TemplateUse[] = [], expressions: TemplateExpression[] = [];
 
     /**
@@ -83,8 +84,7 @@ export class TemplateTransformer {
       const node = parseExpression(code, start, source.trim());
       const fail = (message: string, position: number): never => { throw new SourceError(message, start + position); };
 
-      const rows = scope.rows.map((r) => r.as);
-      const inRow = (name: string) => rows.includes(name) || (rows.length > 0 && name === 'index');
+      const { rows } = scope, inRow = (name: string) => isOfRow(name, scope);
       const given = (name: string) => use === 'handler' && (name === 'e' || name === 'event' || (name === 'row' && rows.length > 0));
       /** What an event of an element runs. What it returns is not used. */
       const run = isBody ? node.expression : use === 'handler' && isFunction(node) ? node : null;
@@ -117,6 +117,7 @@ export class TemplateTransformer {
         }
         if (parent?.type === 'UnaryExpression' && parent.operator === 'typeof') continue;
         if (namesAreProps && !write) {
+          readProps.add(name);
           const prop = state?.followsInside && isSeen ? `${INSIDE}(props.${name})` : `props.${name}`;
           const value = !handler || id === node ? prop : `("${name}" in props ? ${prop} : ${name})`;
           edits.push(...newEdits(reference), { start: id.start, end: id.end, text: parent?.type === 'Property' && parent.shorthand ? `${name}: ${value}` : value });
@@ -151,8 +152,7 @@ export class TemplateTransformer {
     };
     /** Compile a handler and return its attribute. */
     const handler = (event: string, source: Source, scope: Scope): string => {
-      const rows = scope.rows.map((r) => r.as);
-      const closure = compileHandler(compile(source, scope, 'handler'), rows, (name) => bindings.has(name));
+      const closure = compileHandler(compile(source, scope, 'handler'), scope.rows, (name) => bindings.has(name));
       const row = scope.rows[scope.rows.length - 1];
       if (row && closure.usesRow) row.context = true;
       if (row && closure.usesOuterRows) row.outer = true;
@@ -170,7 +170,7 @@ export class TemplateTransformer {
     /** An attribute's quoted text. Braces in it are text too, which a name in them says was not meant. */
     const plain = (key: string, text: string, node: ParsedNode, scope: Scope): string => {
       const name = /\{\s*(?:(props)\.)?([A-Za-z_$][\w$]*)[^{}]*\}/.exec(text);
-      if (name && (name[1] || bindings.has(name[2]) || scope.rows.some((r) => r.as === name[2]))) {
+      if (name && (name[1] || bindings.has(name[2]) || isOfRow(name[2], scope))) {
         throw new SourceError(`${key}="${text}" on <${node.tag}> is plain text. For a value in it, write ${key}={\`${text.replaceAll('{', '${')}\`}`, node.at);
       }
       return text;
@@ -192,7 +192,7 @@ export class TemplateTransformer {
       let prevText = false;
       for (const c of withConstants(children, scope)) {
         if (c.type === 'text' && !c.content) continue;
-        const isRange = !!c.builtIn || isSlotNode(c) || isSlot(c);
+        const isRange = !!c.builtIn || isSlotNode(c, scope.ancestors) || isSlot(c);
         const isText = c.type === 'text' || (c.type === 'expression' && !isRange);
         if (isText && prevText) {
           out += '<!---->';
@@ -238,7 +238,7 @@ export class TemplateTransformer {
       const content = children.filter((c) => c.type !== 'comment' && !isLayout(c));
       const only = content.length === 1 && content[0].type === 'element' ? content[0] : null;
       const isComponent = !!only && components.includes(only.tag!);
-      if (only && (only.builtIn || isSlotNode(only))) {
+      if (only && (only.builtIn || isSlotNode(only, scope.ancestors))) {
         // It is a range already.
         unit.html = serialize(only, scope, [0]);
       } else if (only && !(isComponent && !scope.nested)) {
@@ -251,7 +251,7 @@ export class TemplateTransformer {
     };
 
     const textCode = ({ content = '', at }: ParsedNode, scope: Scope): string => {
-      const kind = scope.rows.some((r) => r.as === content) ? undefined : bindings.get(content)?.kind;
+      const kind = isOfRow(content, scope) ? undefined : bindings.get(content)?.kind;
       if (kind === 'function' || kind === 'selector') throw new SourceError(`${content} is a function. To show its result, write {${content}(${kind === 'function' ? '' : '…'})}`, at);
       return compileShown({ code: content, at }, scope);
     };
@@ -287,6 +287,7 @@ export class TemplateTransformer {
       if (node.type === 'expression') {
         const content = node.content || '';
         if (isSlot(node)) {
+          slots.add('');
           scope.ops.push({ type: 'slot', path });
           return RANGE;
         }
@@ -302,9 +303,11 @@ export class TemplateTransformer {
       if (node.builtIn === 'List') return serializeList(node, children, scope, path);
       if (node.builtIn === 'Show') return serializeShow(node, children, scope, path);
       if (components.includes(tagName)) return serializeComponent(node, children, scope, path);
-      if (isSlotNode(node)) {
+      if (isSlotNode(node, scope.ancestors)) {
         // <slot>fallback</slot>: the fallback is a block, used when the parent passes nothing.
-        scope.ops.push({ type: 'slot', path, fallback: children.length ? block(children, scope) : undefined });
+        const name = slotName(node, 'name');
+        slots.add(name);
+        scope.ops.push({ type: 'slot', path, fallback: children.length ? block(children, scope) : undefined, ...(name && { name }) });
         return RANGE;
       }
       return serializeElement(node, children, scope, path);
@@ -312,18 +315,18 @@ export class TemplateTransformer {
 
     const serializeList = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
       const each = expressionIn(node.attributes?.get('each'), node);
-      const asAttr = node.attributes?.get('as');
-      const as = (typeof asAttr === 'string' ? asAttr : asAttr?.code) || 'item';
-      if (!IDENTIFIER.test(as)) {
-        throw new SourceError(`<List as="${as}"> must be an identifier.`, node.at);
+      const [as, index] = rowNames(node);
+      for (const [attribute, name] of [['as', as], ['index', index]]) {
+        if (!IDENTIFIER.test(name)) throw new SourceError(`<List ${attribute}="${name}"> must be an identifier.`, node.at);
       }
+      if (as === index && node.attributes!.has('index')) throw new SourceError(`as and index on this <List> are both ${as}. Give one of them another name`, node.at);
       const keyAttr = node.attributes?.get('key');
       const key = expressionIn(keyAttr, node);
       // key="id" (plain identifier) is shorthand for key={item.id}.
       if (key && !isExpression(keyAttr) && IDENTIFIER.test(key.code.trim())) {
         key.code = `${as}.${key.code.trim()}`;
       }
-      const row: Row = { as, html: '', ops: [], root: 'range', context: false, outer: false, ns: scope.ns };
+      const row: Row = { as, index, html: '', ops: [], root: 'range', context: false, outer: false, ns: scope.ns };
       const rowScope: Scope = { ...scope, ops: row.ops, nested: true, rows: [...scope.rows, row] };
       fill(row, children, rowScope);
       if (each) {
@@ -354,6 +357,8 @@ export class TemplateTransformer {
         if (key.startsWith('bind:')) {
           throw new SourceError(`${key} on <${node.tag}>: bind: works on form fields. Pass the signal and its setter as props.`, node.at);
         }
+        if (key === 'slot') return;
+        givenProps.push({ tag: node.tag!, prop: key, at: node.places?.get(key)?.[0] ?? node.at });
         // The child puts the class on an element of its own, where rules of this component must reach it.
         const suffix = key === 'class' && scopeClass ? ` ${scopeClass}` : '';
         if (node.bare?.has(key) && key !== 'class') {
@@ -367,10 +372,18 @@ export class TemplateTransformer {
           props.push({ name: key, text: decodeEntities(plain(key, val as string, node, scope)) + suffix });
         }
       });
+      // Where the child puts them is unknown here.
+      const passed = (nodes: ParsedNode[]) => block(nodes, { ...scope, ancestors: [], ns: '', passed: { outermost: true } });
+      const named = bySlot(children), others = named.get('') ?? [];
+      named.delete('');
+      for (const [name, nodes] of named) givenProps.push({ tag: node.tag!, slot: name, at: nodes.find(({ at }) => at !== undefined)?.at ?? node.at });
+      // Between <h1 slot="title"> and <p slot="text"> is only space.
+      const isEmpty = named.size ? others.every(({ type, content = '' }) => type === 'comment' || (type === 'text' && !/\S/.test(content))) : !others.length;
+      if (!isEmpty) givenProps.push({ tag: node.tag!, slot: '', at: node.at });
       scope.ops.push({
         type: 'component', path, name: node.tag!, props,
-        // Where the child puts them is unknown here.
-        children: children.length ? block(children, { ...scope, ancestors: [], ns: '', passed: { outermost: true } }) : undefined,
+        children: isEmpty ? undefined : passed(others),
+        ...(named.size && { slots: [...named].map(([name, nodes]) => [name, passed(nodes)]) }),
       });
       return '<!---->';
     };
@@ -408,7 +421,7 @@ export class TemplateTransformer {
 
         if (key.startsWith('bind:')) {
           const signal = (expression?.code ?? val as string).trim(), name = key.slice(5);
-          const binding = scope.rows.some((r) => r.as === signal) ? undefined : bindings.get(signal);
+          const binding = isOfRow(signal, scope) ? undefined : bindings.get(signal);
           // Which variables are state is found out from uses such as this one.
           const isLet = !usesSignals && (binding?.kind === 'value' || binding?.kind === 'function') && binding.from === 'let';
           const problem = bindProblem(tagName, key, node.attributes!)
@@ -466,7 +479,7 @@ export class TemplateTransformer {
       if (root.ops.length) throw new SourceError(`${message}, so the page would not match this component`, misplaced.at);
       warnings.push(new SourceError(message, misplaced.at));
     }
-    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed, uses, expressions };
+    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, readProps, givenProps, slots, shown, handlerNames, changed, uses, expressions };
   }
 }
 
@@ -484,8 +497,9 @@ export interface Unit extends Block {
 }
 
 export interface Row extends Unit {
-  /** The row variable. */
+  /** The row variable, and what its index is called. */
   as: string;
+  index: string;
   /** A handler inside reads the row (or an enclosing row), so the row element must carry it. */
   context: boolean;
   outer: boolean;
@@ -509,8 +523,8 @@ export type Op =
   | { type: 'list'; path: number[]; each: string; key?: string; row: Row }
   /** `fresh`: written as `if={…}`, and not as a <Show>. */
   | { type: 'show'; path: number[]; when: string; fallback?: string; branch: Block; otherwise?: Block; fresh: boolean }
-  | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block }
-  | { type: 'slot'; path: number[]; fallback?: Block }
+  | { type: 'component'; path: number[]; name: string; props: Prop[]; children?: Block; slots?: [name: string, content: Block][] }
+  | { type: 'slot'; path: number[]; fallback?: Block; name?: string }
   /** An element with handlers, passed to another component: it says whose they are. */
   | { type: 'owner'; path: number[] };
 
@@ -524,6 +538,12 @@ export interface TransformedTemplate extends Unit {
   styleRules: string[];
   /** Runtime functions it uses. */
   runtime: Set<string>;
+  /** Props it reads by their name alone: `{title}`. */
+  readProps: Set<string>;
+  /** Props it gives to other components, and what it puts in their slots. */
+  givenProps: { tag: string; prop?: string; slot?: string; at?: number }[];
+  /** The names of its slots. '' is the one without a name. */
+  slots: Set<string>;
   /** Names of the script whose value the page shows. */
   shown: Set<string>;
   /** Names of the script that handlers use. */
@@ -551,10 +571,50 @@ interface Scope {
   passed?: { outermost: boolean };
 }
 
+/** Whether a List around it gives this name. */
+const isOfRow = (name: string, { rows }: Pick<Scope, 'rows'>) => rows.some((row) => row.as === name || row.index === name);
+
+/** What a <List> calls its item and its index: `<List each={todos} as="todo" index="i">`. */
+export function rowNames({ attributes }: ParsedNode): [as: string, index: string] {
+  const name = (attribute: string, otherwise: string) => {
+    const value = attributes?.get(attribute);
+    return ((typeof value === 'string' ? value : value?.code) || otherwise).trim();
+  };
+  return [name('as', 'item'), name('index', 'index')];
+}
+
 /** The place of a List, a Show or a component's children: its nodes come between two comments. */
 const RANGE = '<!--[--><!--]-->';
-/** `<slot>`, for the children a parent passes. One with a name is an element for a shadow root. */
-const isSlotNode = (node: ParsedNode) => node.tag === 'slot' && !node.attributes?.has('name');
+/** `<slot>`, for the children a parent passes. One with a name in a <template> is an element for a shadow root. */
+const isSlotNode = (node: ParsedNode, ancestors: string[]) => node.tag === 'slot' && !(node.attributes?.has('name') && ancestors.includes('template'));
+
+/** The name in `<slot name="title">`, or in `slot="title"`. */
+function slotName(node: ParsedNode, attribute: 'name' | 'slot'): string {
+  const name = node.attributes?.get(attribute);
+  if (isExpression(name)) throw new SourceError(`${attribute} on <${node.tag}> has to be text, because the page is made before the value is known: ${attribute}="title"`, node.places?.get(attribute)?.[0] ?? node.at);
+  return (name as string | undefined)?.trim() ?? '';
+}
+
+/**
+ * What a component gets for each of its slots: `<h1 slot="title">`, and under '' what has no name. A
+ * `<template slot="title">` is not there itself, so that a slot can get text, or several elements.
+ */
+function bySlot(children: ParsedNode[]): Map<string, ParsedNode[]> {
+  const found = new Map<string, ParsedNode[]>();
+  /** An `if` is around its element. */
+  const nameOf = (node: ParsedNode): string => (node.builtIn === 'Show' && node.children?.[0] ? nameOf(node.children[0]) : node.type === 'element' ? slotName(node, 'slot') : '');
+  const content = (node: ParsedNode): ParsedNode[] => {
+    if (node.builtIn === 'Show') return [{ ...node, children: node.children!.flatMap(content), otherwise: node.otherwise?.flatMap(content) }];
+    if (!node.attributes?.has('slot')) return [node];
+    if (node.tag === 'template') return node.children!;
+    return [{ ...node, attributes: new Map([...node.attributes].filter(([name]) => name !== 'slot')) }];
+  };
+  for (const child of children) {
+    const name = nameOf(child);
+    found.set(name, [...found.get(name) ?? [], ...(name ? content(child) : [child])]);
+  }
+  return found;
+}
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
@@ -713,34 +773,36 @@ export interface Handler {
 
 /**
  * An event handler as closure source: `(e)` at the top level, and `(e, item, index, $p)` in
- * a List row, where `item` is the innermost row variable and `$p` the enclosing rows' items,
+ * a List row, where `item` is the innermost row variable and `$p` the rows around it,
  * outermost first. `event` is another name for `e`, and `row` for `item`, unless the
  * component or a row uses that name (`declared`).
  * The closure returns the expression's value. The runtime calls it with the event when it
  * is a function, so `onClick={save}` and `onClick={() => save(1)}` both work.
  * Trailing parameters the handler does not use are left out.
  */
-export function compileHandler(code: string, rowVars: string[], declared: (name: string) => boolean = () => false): Handler {
+export function compileHandler(code: string, rows: Pick<Row, 'as' | 'index'>[], declared: (name: string) => boolean = () => false): Handler {
   const isReturnBody = /^return\b/.test(code);
   const uses = (name: string) => IDENT_RE(name).test(code);
-  const free = (name: string) => !rowVars.includes(name) && !declared(name) && uses(name);
-  const cur = rowVars[rowVars.length - 1];
+  const row = rows[rows.length - 1], names = new Set(row && [row.as, row.index]);
   const prelude: string[] = [];
   let usesOuterRows = false;
-  // Enclosing rows' variables (innermost binding of a repeated name wins).
-  for (let i = rowVars.length - 2; i >= 0; i--) {
-    const name = rowVars[i];
-    if (name === cur || rowVars.slice(i + 1, -1).includes(name) || !uses(name)) continue;
-    prelude.push(`const ${name} = $p[${i}];`);
-    usesOuterRows = true;
+  // What the rows around it are called (innermost binding of a repeated name wins).
+  for (let i = rows.length - 2; i >= 0; i--) {
+    for (const [name, part] of [[rows[i].as, 'item'], [rows[i].index, 'index']]) {
+      if (!names.has(name) && uses(name)) {
+        prelude.push(`const ${name} = $p[${i}].${part};`);
+        usesOuterRows = true;
+      }
+      names.add(name);
+    }
   }
-  const event = rowVars.includes('e') || declared('e') ? '_$e' : 'e';
-  const index = rowVars.includes('index') ? '_$i' : 'index';
+  const free = (name: string) => !names.has(name) && !declared(name) && uses(name);
+  const event = names.has('e') || declared('e') ? '_$e' : 'e';
   if (uses(ELEMENT)) prelude.push(`const ${ELEMENT} = ${event}.currentTarget;`);
   if (free('event')) prelude.push(`const event = ${event};`);
-  if (cur && free('row')) prelude.push(`const row = ${cur};`);
+  if (row && free('row')) prelude.push(`const row = ${row.as};`);
 
-  const params = cur ? [event, cur, index, '$p'] : [event];
+  const params = row ? [event, row.as, row.index === row.as ? '_$i' : row.index, '$p'] : [event];
   const pre = prelude.join(' ');
   const needed = (p: string) => (p === '$p' ? usesOuterRows : uses(p) || IDENT_RE(p).test(pre));
   while (params.length && !needed(params[params.length - 1])) params.pop();

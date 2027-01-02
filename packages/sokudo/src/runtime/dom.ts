@@ -237,7 +237,7 @@ type Listening = Set<string> & { around?: typeof around };
 /** A component's event handlers: `__px` on its root, and on every row of it that a handler reads. */
 type Handlers = { t: string; x: ((event: Event, ...row: any[]) => any)[] };
 /** What a handler needs from a row (a `Row` in core.ts). It is `__pctx` on the row's first node. */
-type HandlerRow = { handlers: Handlers; item: any; index: number; outer: { item: any }[] | null };
+type HandlerRow = { handlers: Handlers; item: any; index: number; outer: { item: any; index: number }[] | null };
 
 /** The function that `data-on-<event>` on `el` refers to. */
 function handlerOf(el: Element, ref: string): ((event: Event) => void) | undefined {
@@ -253,7 +253,7 @@ function handlerOf(el: Element, ref: string): ((event: Event) => void) | undefin
   }
   const fn = handlers?.x[parseInt(index)];
   return fn && ((event) => {
-    const result = row ? fn(event, row.item, row.index, row.outer?.map((r) => r.item)) : fn(event);
+    const result = row ? fn(event, row.item, row.index, row.outer) : fn(event);
     if (typeof result === 'function') result(event);
   });
 }

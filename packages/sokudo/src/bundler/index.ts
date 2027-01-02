@@ -13,7 +13,7 @@ import { findComponent, oldNames, withoutEnding } from './component-files';
 import { bundleProblems } from './compiler/errors';
 import { BROWSERS } from './compiler/scope-css';
 import { publicFiles } from '../server/public-files';
-import { sokudoPlugin } from '../server/sokudo-plugin';
+import { IN_BROWSER, sokudoPlugin } from '../server/sokudo-plugin';
 import { Compressor } from './compressor';
 import type { Progress } from '../terminal';
 import { HEADERS_MARKER, MAX_HEADER_RULES, allowStyles, headersFile, inlineCssOptions, keepLinkedReason, styleHash } from './inline-css';
@@ -144,7 +144,7 @@ export class SokudoBundler {
         this.progress.update(i, pages.length);
         const result: RenderedPage = { html: '', css: '' };
         try {
-          await ssr.renderPageStrict(page.file, {}, result);
+          await ssr.renderPageStrict(page.file, {}, result, !page.interactive);
           rendered.push({ page, body: result.html, css: result.css });
           for (const problem of result.misplaced ?? []) {
             const message = `${problem}. Browsers move or drop it`, file = path.relative(this.ctx.config.root, page.file);
@@ -300,7 +300,7 @@ export class SokudoBundler {
       // sourceMappingURL comment (DevTools loads them on demand; pages never do).
       sourcemap: this.ctx.config.build.sourcemap ? 'linked' : 'none',
       // Removes the runtime's development checks and warnings.
-      define: { 'process.env.NODE_ENV': '"production"' },
+      define: { 'process.env.NODE_ENV': '"production"', ...IN_BROWSER },
       naming: { entry: '[name]-[hash].[ext]', chunk: 'chunk-[hash].[ext]' },
       // An image is shown by pages in any folder, so its URL cannot be relative.
       publicPath: ASSETS,

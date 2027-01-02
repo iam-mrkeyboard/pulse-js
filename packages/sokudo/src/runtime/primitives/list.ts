@@ -29,15 +29,20 @@ const isPlainKey = (key: any) => typeof key === 'string' || typeof key === 'numb
 
 export function List(props: ListProps) {
   const { key: keyOf, children } = props;
-  const compiled = !!props.start, onServer = (globalThis as any).__SOKUDO_SSR__, [start, end, result] = range(props);
+  const compiled = !!props.start, [start, end, result] = range(props);
 
-  let rows: Row[] = [];
+  let rows: Row[] = [], next: Row[] = [];
   let hydrating = true;
   /** What `changes` was when the rows were written. */
   let seen = changes;
 
-  // Rows stay when the effect below reruns, and stop when the List itself is disposed.
-  createScope()(() => onCleanup(() => rows.forEach(disposeRow)));
+  // Rows stay when the effect below reruns, and stop when the List itself is disposed. Something in
+  // a row can do that while the List still adds rows.
+  let gone = false;
+  createScope()(() => onCleanup(() => {
+    gone = true;
+    for (const row of [...rows, ...next]) if (row) disposeRow(row);
+  }));
 
   createEffect(() => {
     const parent = end.parentNode;
@@ -60,9 +65,11 @@ export function List(props: ListProps) {
 
     const mount = (i: number, server?: Node): Row => {
       const row = createRow(items[i], i, keys[i], children, server);
-      if (onServer && keyOf && isPlainKey(row.key) && row.node.nodeType === 1) (row.node as Element).setAttribute(KEY, String(row.key));
+      if ((globalThis as any).__SOKUDO_SSR__ && keyOf && isPlainKey(row.key) && row.node.nodeType === 1) (row.node as Element).setAttribute(KEY, String(row.key));
+      if (gone) disposeRow(row);
       return row;
     };
+    const show = (row: Row, ref: Node) => { if (!gone) put(row, parent, ref); };
 
     if (hydrating) {
       hydrating = false;
@@ -74,7 +81,7 @@ export function List(props: ListProps) {
     /** An item can be the same one, and have changed inside. */
     const isChanged = compiled && seen !== changes;
     seen = changes;
-    const next: Row[] = new Array(items.length);
+    next = new Array(items.length);
     /** Reuse a row for item `i`. */
     const keep = (row: Row, i: number) => {
       const item = items[i];
@@ -102,7 +109,7 @@ export function List(props: ListProps) {
     const fill = (from: number, to: number, ref: Node) => {
       if (from > to) return;
       if (to - from >= MANY && start.nextSibling === end) freshLayout(parent, start, end);
-      for (let i = from; i <= to; i++) put((next[i] = mount(i)), parent, ref);
+      for (let i = from; i <= to; i++) show((next[i] = mount(i)), ref);
     };
     const clear = () => {
       rows.forEach(disposeRow);
@@ -125,9 +132,9 @@ export function List(props: ListProps) {
       } else if (head.key === keys[last] && tail.key === keys[first]) {
         keep(head, last);
         keep(tail, first);
-        put(next[first], parent, next[last].node);
+        show(next[first], next[last].node);
         // Neighbours are in order now.
-        if (first + 1 < lastOld) put(next[last], parent, after);
+        if (first + 1 < lastOld) show(next[last], after);
         after = next[last--].node;
         first++;
         lastOld--;
@@ -182,7 +189,7 @@ export function List(props: ListProps) {
             keep(rows[old - 1], i);
             if (still) {
               if (still[s] === i - first) s--;
-              else put(next[i], parent, ref);
+              else show(next[i], ref);
             }
           }
           ref = next[i].node;

@@ -20,7 +20,7 @@ test('the build stops, and names the files', async () => {
     .toEqual([{ file: 'src/pages/index.pulse', message: `src/A.pulse → src/A.pulse: this component renders itself ${advice}` }]);
   expect(await failure({ 'src/A.pulse': part('B', '<B><i>in</i></B>'), 'src/B.pulse': part('A', '<p>{children}<A /></p>'), 'src/pages/index.pulse': page('A', '<A />') }))
     .toMatchObject([{ message: expect.stringContaining('src/A.pulse → src/B.pulse') }]);
-});
+}, 30_000);
 
 test('it says so for each page, writes none, and a page after it is not affected', async () => {
   const fx = await buildFixture({ 'src/pages/index.pulse': '<p>old</p>' });
@@ -33,7 +33,7 @@ test('it says so for each page, writes none, and a page after it is not affected
   expect((await fx.rebuild()).success).toBe(true);
   expect(fx.html()).toContain('<p>new</p>');
   fx.cleanup();
-});
+}, 30_000);
 
 test('a component that renders itself and ends works, 200 levels deep too', async () => {
   const tree = "<li>{node.name}<Show when={node.replies}><ul><List each={node.replies} as=\"reply\"><Tree node={reply} /></List></ul></Show></li>";

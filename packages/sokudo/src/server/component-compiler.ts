@@ -20,6 +20,7 @@ import { SourceError, findLine, shownPath } from '../bundler/compiler/errors';
 import { findState, type PlainState, type TemplateExpression, type TemplateUse } from './plain-state';
 import { canRunLater } from './later';
 import { resolveFile } from './packages';
+import { PropsRead, propsIn } from './props-read';
 import { CALLED, OLD, TARGETS, declaredIn, isImported, isShared, runtimeApi, type Bindings } from './scope';
 import { sharedModule, sharedNames, usedOutside, type SharedFile } from './shared-state';
 import { isRuntime } from './sokudo-plugin';
@@ -32,6 +33,8 @@ export class ComponentCompiler {
   private unifiedParser: UnifiedParser;
   /** The CSS of each compiled file, by its absolute path. It is not in the component's code. */
   public readonly cssByFile = new Map<string, string>();
+  /** Call `check` when the components of a page are compiled. */
+  public readonly props = new PropsRead();
   /** Warnings already shown. A file is compiled for the server and for the browser. */
   private readonly warned = new Set<string>();
   /** What the files that others import from share, with the content that this is for. */
@@ -89,7 +92,7 @@ export class ComponentCompiler {
     if (ast.template.type === 'valid') {
       // First, as they can be the reason for an error.
       const runtime = [...script.bindings].flatMap(([name, { kind }]) => (kind === 'runtime' ? name : []));
-      for (const warning of [...ast.template.warnings, ...templateMistakes(ast.template.ast, ast.template.code, [...script.components, ...runtime])]) this.warn(ast.metadata.locate(warning) as Error);
+      for (const warning of [...ast.template.warnings, ...templateMistakes(ast.template.ast, ast.template.code, [...script.components, ...runtime], [...script.componentFiles.keys()].filter((name) => !script.components.includes(name)))]) this.warn(ast.metadata.locate(warning) as Error);
     }
     let compiled = template(script);
     // Which plain variables are state depends on what the template does with them.
@@ -105,6 +108,7 @@ export class ComponentCompiler {
     for (const warning of [...compiled.warnings, ...script.warnings]) this.warn(ast.metadata.locate(warning) as Error);
 
     this.cssByFile.set(path.resolve(filePath), [styles.css, ...styleRules].filter(Boolean).join('\n'));
+    if (server) this.noteProps(filePath, ast, script, compiled);
 
     // The template as code. Its server argument is the first node to hydrate.
     const named = (...kinds: string[]) => [...bindings].filter(([, { kind }]) => kinds.includes(kind)).map(([name]) => name);
@@ -179,6 +183,16 @@ ${server ? `export default ${server.component(name)};\n` : ''}`;
       bindings, tag: '', components, usesSignals, scope: '', declarations: (css) => css, namesAreProps: false,
     });
     return { program, script, uses, expressions };
+  }
+
+  /** What a component reads of its props, and what it gives to others. */
+  private noteProps(filePath: string, ast: ComponentAST, script: CompiledScript, { expressions, readProps, givenProps, slots }: TransformedTemplate) {
+    const reads = propsIn([...script.references, ...expressions.flatMap(({ references }) => references)]);
+    if ([...script.bindings.values()].some((binding) => binding.kind === 'prop' && binding.prop === 'children') || reads?.has('children')) slots.add('');
+    this.props.add(path.resolve(filePath), { props: reads && new Set([...reads, ...readProps]), slots }, givenProps.flatMap(({ at, ...given }) => {
+      const to = script.componentFiles.get(given.tag);
+      return to ? { ...given, to, warn: (message: string) => this.warn(ast.metadata.locate(new SourceError(message, at)) as Error) } : [];
+    }));
   }
 
   /** The module of a file with only a <script> that shares state. */
@@ -301,7 +315,7 @@ function assignHelpers(code: string, bindings: Bindings): string {
 
 /** Whether the template gives a component something that could be an object, or markup, which can show one. */
 function passesValues({ ops }: Block): boolean {
-  return ops.some((op) => (op.type === 'component' && (!!op.children || op.props.some(({ code }) => code && !constantText(code))))
+  return ops.some((op) => (op.type === 'component' && (!!op.children || !!op.slots || op.props.some(({ code }) => code && !constantText(code))))
     || (op.type === 'list' && passesValues(op.row)) || (op.type === 'show' && (passesValues(op.branch) || (!!op.otherwise && passesValues(op.otherwise))))
     || (op.type === 'slot' && !!op.fallback && passesValues(op.fallback)));
 }
