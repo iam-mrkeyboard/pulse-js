@@ -139,7 +139,7 @@ Both copies of v0.21 together, which is 30 runs per test and 90 for select, are 
 
 - **v0.21 is a little faster than v0.20.4:** 2% (95% range: 1 to 4%), and ahead in every round. Lists use 15% less memory.
 - **Chance is still 2%.** The two identical copies are that far apart, and 11% in one test, for updating every 10th row. Do not read a difference of a few percent in one row of the table as a result.
-- **Clearing rows is as fast as in v0.20.4.** In this run it looked 5% and 13% slower in the two copies. Measured alone, 90 times for each, it is 3% (95%: 2% faster to 8% slower). Measured inside one page, without the time that Chrome takes to send the click, it is 7.3 and 7.4 ms, against 7.5 for v0.20.4 and 7.1 for plain JavaScript.
+- **Clearing rows is probably a little slower than in v0.20.4.** In this run it looked 5% and 13% slower in the two copies. Measured alone, 180 times for v0.21 and 90 times for v0.20.4, it is 4% slower, which is 1.7 ms. How sure that is depends on the way to calculate it: 2% faster to 8% slower with every run counted alone, and 0 to 6% slower with every round counted as one. Measured inside one page, without the time that Chrome takes to send the click, v0.21 is not slower: 7.3 and 7.4 ms, against 7.5 for v0.20.4 and 7.1 for plain JavaScript.
 - **Solid 2 takes 5% more time than Sokudo** (95% range: 4 to 8%), and more in every round.
 - **Svelte takes 16% more time than Sokudo** (95% range: 13 to 18%).
 - **The script by hand of Astro's entry is ahead of Sokudo**, by 4% (95% range: 2 to 6%).
