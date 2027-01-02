@@ -124,3 +124,12 @@ test('an object that comes later is named in the console of the browser', () => 
   expect([shown[0], shown[1], shown[5]]).toEqual(['[object Object]', '1,2', 'own']);
   expect(said).toEqual([['[Sokudo] The page shows "[object Object]" for this. Show something in it, as in {user.name}:', user]]);
 });
+
+test('a component in an object, as in JSX, says how to import it (#302)', async () => {
+  const message = (tag: string, name: string, file: string, place: string) => `<${tag}> shows no component. One has a name of its own here: import ${name} from '…/${file}.soku', and write <${name}> (src/A.soku:8:${place})`;
+  expect(await said('<UI.Badge />')).toEqual([message('UI.Badge', 'Badge', 'Badge', '1')]);
+  expect(await said('<b><ui.Badge>new</ui.Badge></b>')).toEqual([message('ui.Badge', 'Badge', 'Badge', '4')]);
+  expect(await said('<Tabs.List /><My.UI.Button />')).toEqual([message('Tabs.List', 'TabsList', 'List', '1'), message('My.UI.Button', 'Button', 'Button', '14')]);
+  // A custom element, and a tag that is nobody's.
+  expect(await said('<my-el.a></my-el.a><x.y></x.y>')).toEqual([]);
+});
