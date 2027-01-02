@@ -359,6 +359,8 @@ export class SSRRenderer {
   }
 
   private cssFiles: CssFiles;
+  /** The CSS files of all pages that were rendered. */
+  get cssSources(): Set<string> { return this.cssFiles.sources; }
   private warned = new Set<string>();
 
   /**

@@ -34,6 +34,9 @@ import { Packages, isPackage, resolveFile, rewriteRuntimeImports } from './packa
 import { isRuntime, runtimeFile } from './sokudo-plugin';
 import { Spinner, formatTime, logError, logEvent, title } from '../terminal';
 
+/** Where the browser finds the files outside the project. */
+const OUTSIDE = '/__modules/@outside/';
+
 export class DevServer {
   private hmr: HMRManager;
   private config: SokudoConfig;
@@ -62,6 +65,10 @@ export class DevServer {
       return url;
     },
   };
+  /** The files outside the project that code imports, by their URL. */
+  private outside = new Map<string, string>();
+  /** The files outside the project that pages use, and their folders. */
+  private watched = new Set<string>();
   /** The pages that are being rendered, for the spinner. */
   private rendering: string[] = [];
   private spinner = new Spinner();
@@ -225,7 +232,7 @@ export class DevServer {
       }
 
       // Before the browser asks for the first module: one that is found later would change the URL of all.
-      const [{ html: ssrHtml, css, restyle, misplaced = [], withoutText = [] }] = await Promise.all([this.render(pathname, pagePath), this.findPackages(pagePath)]);
+      const [{ html: ssrHtml, css, restyle, misplaced = [], withoutText = [] }] = await Promise.all([this.render(pathname, pagePath), this.findPackages(pagePath)]).finally(() => this.ssr.cssSources.forEach((file) => this.watchOutside(file)));
       for (const problem of misplaced) logEvent(pathname, `${problem}. Browsers move or drop it, and a build of a page with a script fails.`, 'error');
       for (const problem of withoutText) logEvent(pathname, problem, 'warning');
 
@@ -290,6 +297,15 @@ export class DevServer {
     return `/__sokudo/hydrate.js?page=${encodeURIComponent(relativePagePath.split(path.sep).join('/'))}`;
   }
 
+  /** The URL of a file that code imports. One outside the project, as in a monorepo, has no path that a URL can say. */
+  private urlOf(file: string): string {
+    const root = path.resolve(this.config.root);
+    if (file.startsWith(root + path.sep)) return DevServer.moduleUrl(path.relative(root, file));
+    const url = `${OUTSIDE}${Bun.hash(file).toString(36)}/${encodeURIComponent(path.basename(file))}`;
+    this.outside.set(url, file);
+    return url;
+  }
+
   /** URL of a source file as a browser module (path relative to the project root). */
   private static moduleUrl(relativePath: string): string {
     return '/__modules/' + relativePath.split(path.sep).map(encodeURIComponent).join('/');
@@ -329,7 +345,7 @@ export class DevServer {
 
   /** A source file as JavaScript. Other files of the project are not for the browser. */
   private async serveModule(pathname: string, type?: string): Promise<Response> {
-    const srcPath = this.sourceFile(pathname.slice('/__modules/'.length));
+    const srcPath = pathname.startsWith(OUTSIDE) ? this.outside.get(pathname) : this.sourceFile(pathname.slice('/__modules/'.length));
     if (!srcPath) return new Response('console.error("Module not found")', { status: 404, headers: { 'Content-Type': 'application/javascript' } });
     const { code, problem } = await this.moduleCode(srcPath, type);
     if (problem === undefined) return this.javascript(code, !type && isCode(srcPath) ? srcPath : undefined);
@@ -357,6 +373,7 @@ export class DevServer {
     this.packages.refresh();
     const files = new Set([page]);
     for (const file of files) {
+      this.watchOutside(file);
       if (!isCode(file)) continue;
       try {
         const time = fs.statSync(file).mtimeMs;
@@ -400,12 +417,11 @@ export class DevServer {
   /** Send the code of the file `from`, if there is one. What it imports from the project can be asked for next. */
   private async javascript(code: string, from?: string): Promise<Response> {
     if (from) {
-      const root = path.resolve(this.config.root);
       // One URL for each file: with './format' in one place and './format.ts' in another, it would run twice.
       const urls = new Map<string, string>();
       for (const { name, file } of this.importedFiles(code, from)) {
         this.imported.add(file);
-        if (file.startsWith(root + path.sep)) urls.set(name, DevServer.moduleUrl(path.relative(root, file)));
+        urls.set(name, this.urlOf(file));
       }
       code = rewriteRuntimeImports(await this.packages.rewrite(code, from, urls));
     }
@@ -423,21 +439,26 @@ export class DevServer {
         ignored,
         wanted: (file) => isComponentFile(file) || /\.(?:ts|css|js)$/.test(file) || this.imported.has(path.resolve(this.config.root, file)),
       },
-      (event) => {
-        const filePath = event.file;
-        const { hmr } = this.config.devServer, isCss = filePath.endsWith('.css') && !this.imported.has(path.resolve(this.config.root, filePath));
-        logEvent(path.relative(this.config.root, filePath), !hmr ? 'changed' : isCss ? 'changed, the styles update' : 'changed, the page reloads', 'change');
-
-        // Handle HMR
-        if (hmr) {
-          if (isCss) {
-            this.hmr.broadcast({ type: 'css-update', path: '/' + path.relative(this.config.root, filePath) });
-          } else {
-            this.hmr.broadcast({ type: 'full-reload' });
-          }
-        }
-      }
+      (event) => this.changed(event.file),
     );
+  }
+
+  /** Watch a file, if it is outside the project. Not all that is in its folder, which can be very much. */
+  private watchOutside(file: string): void {
+    const folder = path.dirname(file);
+    if (file.startsWith(path.resolve(this.config.root) + path.sep) || file.split(path.sep).includes('node_modules')) return;
+    this.watched.add(file);
+    if (this.watched.has(folder)) return;
+    this.watched.add(folder);
+    this.watcher.watch(folder, { recursive: false, wanted: (name) => this.watched.has(path.join(folder, name)) }, (event) => this.changed(event.file));
+  }
+
+  private changed(filePath: string): void {
+    const { hmr } = this.config.devServer, isCss = filePath.endsWith('.css') && !this.imported.has(path.resolve(this.config.root, filePath));
+    logEvent(path.relative(this.config.root, filePath), !hmr ? 'changed' : isCss ? 'changed, the styles update' : 'changed, the page reloads', 'change');
+    if (!hmr) return;
+    if (isCss) this.hmr.broadcast({ type: 'css-update', path: '/' + path.relative(this.config.root, filePath) });
+    else this.hmr.broadcast({ type: 'full-reload' });
   }
 
   private handleClientMessage(ws: any, data: any): void {

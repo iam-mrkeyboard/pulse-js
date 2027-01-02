@@ -13,6 +13,8 @@ const changedAt = (file: string) => fs.statSync(file, { throwIfNoEntry: false })
 const isElsewhere = (url: string) => /^(?:[/#]|[a-z][a-z\d+.-]*:|$)/i.test(url);
 
 export class CssFiles {
+  /** Every file it has read, also with a mistake in it. */
+  readonly sources = new Set<string>();
   private known = new Map<string, { css: string; sources: Map<string, number> }>();
 
   /** `asset` gives the URL of a font or an image that CSS uses. `warn` hears what is probably a mistake. */
@@ -32,6 +34,7 @@ export class CssFiles {
         errorRecovery: recover,
         resolver: {
           read: (source) => {
+            this.sources.add(source);
             sources.set(source, changedAt(source));
             return fs.readFileSync(source, 'utf8');
           },
