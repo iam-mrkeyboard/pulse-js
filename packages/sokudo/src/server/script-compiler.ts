@@ -11,7 +11,7 @@ import { effectReads, laterWork, starterEdits, workEdits } from './effect-reads'
 import { followsInside, type Declaration, type PlainState } from './plain-state';
 import { importShared, type SharedFile, type SharedNames } from './shared-state';
 import { isRuntime } from './sokudo-plugin';
-import { RUNTIME, TAUGHT, applyEdits, declaredIn, isShared, outerReferences, readEdits, runtimeApi, shorten, varNames, whenCalls, type Binding, type Bindings, type Edit, type Reference } from './scope';
+import { RUNTIME, TAUGHT, applyEdits, compilerName, declaredIn, findCompilerName, isShared, outerReferences, readEdits, runtimeApi, shorten, varNames, whenCalls, type Binding, type Bindings, type Edit, type Reference } from './scope';
 
 export interface CompiledScript {
   /** Import statements, as written. */
@@ -68,6 +68,9 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
     if (id.name === 'props') fail('props already holds what the parent passed. Use another name', id);
     bindings.set(id.name, binding);
   };
+
+  const taken = code.includes('_$') && findCompilerName(ast);
+  if (taken) fail(compilerName(taken.name), taken);
 
   // Names first: a function can use what is declared below it.
   const declarations: Declaration[] = [];

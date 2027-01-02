@@ -10,7 +10,7 @@ import { SourceError } from '../bundler/compiler/errors';
 import { constantText } from './expression';
 import { changeEdits, findChanges } from './changes';
 import { followsInside, templateNames, type PlainState, type TemplateExpression, type TemplateUse } from './plain-state';
-import { GLOBALS, INSIDE, ONLY_IN_SCRIPT, RUNTIME, applyEdits, isFunction, newEdits, outerReferences, parseExpression, readEdits, runtimeApi, shorten, type Bindings, type Edit, type Reference } from './scope';
+import { GLOBALS, INSIDE, ONLY_IN_SCRIPT, RUNTIME, applyEdits, compilerName, findCompilerName, isCompilerName, isFunction, newEdits, outerReferences, parseExpression, readEdits, runtimeApi, shorten, type Bindings, type Edit, type Reference } from './scope';
 import * as acorn from 'acorn';
 import { walk } from 'estree-walker';
 import { createHash } from 'node:crypto';
@@ -83,6 +83,8 @@ export class TemplateTransformer {
       const start = at - before.length;
       const node = parseExpression(code, start, source.trim());
       const fail = (message: string, position: number): never => { throw new SourceError(message, start + position); };
+      const taken = code.includes('_$') && findCompilerName(node);
+      if (taken) fail(compilerName(taken.name), taken.start);
 
       const { rows } = scope, inRow = (name: string) => isOfRow(name, scope);
       const given = (name: string) => use === 'handler' && (name === 'e' || name === 'event' || (name === 'row' && rows.length > 0));
@@ -318,6 +320,7 @@ export class TemplateTransformer {
       const [as, index] = rowNames(node);
       for (const [attribute, name] of [['as', as], ['index', index]]) {
         if (!IDENTIFIER.test(name)) throw new SourceError(`<List ${attribute}="${name}"> must be an identifier.`, node.at);
+        if (isCompilerName(name)) throw new SourceError(compilerName(name), node.at);
       }
       if (as === index && node.attributes!.has('index')) throw new SourceError(`as and index on this <List> are both ${as}. Give one of them another name`, node.at);
       const keyAttr = node.attributes?.get('key');
