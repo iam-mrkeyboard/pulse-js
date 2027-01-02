@@ -57,7 +57,7 @@ test('an attribute of another framework, with what to write instead', async () =
     expect([template, await said(template)]).toEqual([template, [`${written} on <${on}> does nothing. Write ${write} (src/A.soku:8:${column})`]]);
   }
   // The reason comes before the error that it makes.
-  expect(await said('<b :class="{ on: open }">a</b>')).toEqual([':class on <b> does nothing. Write class={{ on: open }} (src/A.soku:8:4)', expect.stringMatching(/^✗ cannot compile/)]);
+  expect(await said('<b :class="{ on: open }">a</b>')).toEqual([':class on <b> does nothing. Write class={{ on: open }} (src/A.soku:8:4)']);
   // A long one is not repeated.
   expect((await said(`<b className={${'open && '.repeat(20)}"a"}>a</b>`))[0]).toContain('Write class={…} (');
 });

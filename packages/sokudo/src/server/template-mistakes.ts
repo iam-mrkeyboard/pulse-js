@@ -42,7 +42,8 @@ const SVG = new Set(('strokeWidth strokeLinecap strokeLinejoin strokeDasharray s
   + 'textAnchor dominantBaseline alignmentBaseline baselineShift fontFamily fontSize fontStyle fontWeight letterSpacing wordSpacing textDecoration markerStart markerMid markerEnd pointerEvents '
   + 'vectorEffect floodColor floodOpacity lightingColor colorInterpolation colorInterpolationFilters shapeRendering textRendering imageRendering paintOrder').split(' '));
 
-function meant(name: string, value: Value, isElement: boolean): string | undefined {
+function meant(name: string, given: Value, isElement: boolean): string | undefined {
+  const value = (typeof given === 'object' && given.quoted) || given;
   const inside = typeof value === 'string' ? value : value.code;
   const short = inside.length > 60 || inside.includes('\n') ? '…' : inside, written = typeof value === 'string' ? `"${short}"` : `{${short}}`;
   for (const [pattern, write] of DIRECTIVES) {
