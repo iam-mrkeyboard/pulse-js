@@ -68,6 +68,24 @@ const PAGE_TAG = /^(?:html|head|body|HTML|HEAD|BODY)$/;
 /** Attribute that keeps an element's children literal (like Astro `is:raw` / Vue `v-pre`). */
 export const RAW_ATTRIBUTE = 'is:raw';
 
+/**
+ * Where the `</tag>` of an element with `is:raw` is, from the start of what is in it, or -1. The same tag can
+ * be in there with an end of its own. Without one, as in a sample that only opens a tag, the first end counts.
+ */
+export function rawEnd(source: string, from: number, tag: string): number {
+  // One that starts with a capital letter is a component: <Link> is no <link>.
+  const parts = new RegExp(`<!--[^]*?-->|<(/?)${RegExp.escape(tag)}(?=[\\s/>])(?:"[^"]*"|'[^']*'|[^"'>])*>`, /^[A-Z]/.test(tag) ? 'g' : 'gi');
+  parts.lastIndex = from;
+  let depth = 1, first = -1;
+  for (let part = parts.exec(source); part; part = parts.exec(source)) {
+    if (part[1]) {
+      if (first === -1) first = part.index;
+      if (!--depth) return part.index;
+    } else if (part[1] === '' && !part[0].endsWith('/>')) depth++;
+  }
+  return first;
+}
+
 /** Elements whose whitespace is significant. */
 const PRESERVE_WS_ELEMENTS = new Set(['pre']);
 
@@ -227,7 +245,7 @@ export class HTMLParser {
     // (children kept literal: no {expressions}, no tags, whitespace verbatim).
     if (RAW_TEXT_ELEMENTS.has(lowerTag) || attributes.has(RAW_ATTRIBUTE)) {
       attributes.delete(RAW_ATTRIBUTE);
-      const end = this.input.indexOf(`</${tag}`, this.pos);
+      const end = RAW_TEXT_ELEMENTS.has(lowerTag) ? this.input.indexOf(`</${tag}`, this.pos) : rawEnd(this.input, this.pos, tag);
       if (end === -1) this.fail(`<${tag}> is never closed`, start);
       const content = this.input.slice(this.pos, end);
       this.pos = end;

@@ -7,7 +7,7 @@
 import * as acorn from 'acorn';
 import { afterBraces } from './braces';
 import { SourceError, type Section } from './errors';
-import { htmlName, RAW_ATTRIBUTE } from './html-parser';
+import { htmlName, rawEnd, RAW_ATTRIBUTE } from './html-parser';
 import { withoutTypes } from './typescript';
 import { decodeEntities } from '../../server/template-transformer';
 
@@ -153,10 +153,10 @@ function findBlocks(source: string): Block[] {
     const own = tag === 'script' || tag === 'style';
     if (own || attributes.split(/[\s=]/).includes(RAW_ATTRIBUTE)) {
       // The content is text up to the closing tag.
-      const length = source.slice(i).search(new RegExp(`</${tag}[\\s>]`, 'i'));
-      if (length === -1) break;
-      const content = source.slice(i, i + length), from = i;
-      i = source.indexOf('>', i + length) + 1;
+      const last = own ? i + source.slice(i).search(new RegExp(`</${tag}[\\s>]`, 'i')) : rawEnd(source, i, tag);
+      if (last < i) break;
+      const content = source.slice(i, last), from = i;
+      i = source.indexOf('>', last) + 1;
       if (own && (tag === 'style' || isSetup(attributes))) blocks.push({ tag, start, end: i, content, isTypeScript: tag === 'script' && isTypeScript(attributes), media: valueOf('media', attributes), from, inside: [...open] });
       continue;
     }
@@ -272,5 +272,13 @@ export function splitSections(file: string): Sections {
 
 /** Drop the contents of `is:raw` elements (literal code samples) before scanning markup. */
 export function stripRawContent(template: string): string {
-  return template.replace(/<([A-Za-z][\w-]*)([^>]*\sis:raw\b[^>]*)>[\s\S]*?<\/\1>/g, '<$1$2></$1>');
+  let text = '', from = 0;
+  for (const match of template.matchAll(/<([A-Za-z][\w-]*)[^>]*\sis:raw\b[^>]*>/g)) {
+    if (match.index < from) continue;
+    const start = match.index + match[0].length, end = rawEnd(template, start, match[1]!);
+    if (end === -1) continue;
+    text += template.slice(from, start);
+    from = end;
+  }
+  return text + template.slice(from);
 }
