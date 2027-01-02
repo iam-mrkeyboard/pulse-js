@@ -187,10 +187,13 @@ export function setOption(el: any, _name: string, value: any) {
 /** Run `write` when the options of a <select> are different: one that comes later can be the one it asks for. */
 const withOptions = (el: Element, write: () => void) => new MutationObserver(write).observe(el, { childList: true, subtree: true, attributes: true, characterData: true });
 
+/** Browsers say `input` and then `change`. What only says `change`, such as a test tool, counts too. */
+const onChange = (el: Element, take: () => void) => ['input', 'change'].forEach((name) => el.addEventListener(name, take));
+
 /** The `value={…}` of a <select>, which it keeps until the visitor chooses something. */
 export function setSelect(el: any, name: string, value: any, server?: Node | null) {
   if (!el.$ask) {
-    el.addEventListener('input', () => { el.$ask = () => {}; });
+    onChange(el, () => { el.$ask = () => {}; });
     withOptions(el, () => el.$ask());
   }
   setField(el, name, value, server);
@@ -209,7 +212,7 @@ export function bindField(el: any, name: 'value' | 'checked', get: () => any, se
   const take = () => set(read()), first = untrack(get);
   // Changed while the page's code was still loading.
   if (server && el[name] !== initial(el, name)) take();
-  el.addEventListener(name === 'value' ? 'input' : 'change', take);
+  onChange(el, take);
   const write = () => {
     const value = get();
     // Half-typed numbers ("-") read as null. Writing that back would clear the field.
