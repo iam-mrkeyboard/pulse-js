@@ -64,6 +64,7 @@ const HELPERS: Record<string, [name: string, from: string]> = {
 
 interface RowInScope {
   as: string;
+  index: string;
   /** The variable that holds the row. */
   self: string;
   /** Handlers find it on an element. */
@@ -147,8 +148,8 @@ export class TemplateCodegen {
   /** `(item, index, server, row) => node`. The runtime runs `row.fn` now, and again for another item. */
   private row(row: Row): { code: string; usesIndex: boolean } {
     const server = this.id('s'), self = this.id('r');
-    const index = row.as === 'index' ? this.id('i') : 'index';
-    const scope: RowInScope = { as: row.as, self, context: row.context, followed: false, usesIndex: false };
+    const index = row.as === row.index ? this.id('i') : row.index;
+    const scope: RowInScope = { as: row.as, index: row.index, self, context: row.context, followed: false, usesIndex: false };
     this.rows.push(scope);
     const { node, start, code: take } = this.take(row, server);
     const { code, root, shared } = this.body(row, node, server, true, start, self);
@@ -177,16 +178,14 @@ export class TemplateCodegen {
   private rowsIn(code: string, own = false): RowInScope[] {
     const found: RowInScope[] = [], hidden = new Set<string>();
     for (let i = this.rows.length - 1; i >= 0; i--) {
-      const row = this.rows[i], innermost = i === this.rows.length - 1;
-      const index = innermost && row.as !== 'index' && IDENT_RE('index').test(code);
+      const row = this.rows[i], reads = (name: string) => !hidden.has(name) && IDENT_RE(name).test(code);
+      const index = row.index !== row.as && reads(row.index);
       if (index) row.usesIndex = true;
-      if (index || (!hidden.has(row.as) && IDENT_RE(row.as).test(code))) {
-        if (!(own && innermost)) {
-          row.followed = true;
-          found.push(row);
-        }
+      if ((index || reads(row.as)) && !(own && i === this.rows.length - 1)) {
+        row.followed = true;
+        found.push(row);
       }
-      hidden.add(row.as);
+      hidden.add(row.as).add(row.index);
     }
     return found;
   }
@@ -245,7 +244,7 @@ export class TemplateCodegen {
         case 'list': {
           const each = this.following(op.each);
           const inner = this.row(op.row);
-          const key = op.key ? `\n  key: (${op.row.as}${op.row.as === 'index' ? '' : ', index'}) => (${op.key}),` : '';
+          const key = op.key ? `\n  key: (${op.row.as}${op.row.as === op.row.index ? '' : `, ${op.row.index}`}) => (${op.key}),` : '';
           mounts += `${this.use('_$List')}({\n  ${this.place(target)},\n  each: () => ${each},${key}${inner.usesIndex ? '\n  index: true,' : ''}\n  children: ${inner.code},\n});\n`;
           break;
         }
@@ -258,6 +257,7 @@ export class TemplateCodegen {
             : functionIn(code) ? `${JSON.stringify(name)}: ${this.callback(code)}`
             : `get ${JSON.stringify(name)}() { return ${this.following(also ? this.classOf(code, also) : scope ? `((_$c) => _$c && ${this.classOf('_$c', scope, givesText(code))})(${code})` : code)}; }`));
           if (op.children) props.push(`children: ${this.fragment(op.children)}`);
+          if (op.slots) props.push(`$slots: { ${op.slots.map(([name, content]) => `${JSON.stringify(name)}: ${this.fragment(content)}`).join(', ')} }`);
           const call = `${this.use('_$component')}(${target}, ${op.name}, {${props.length ? ` ${props.join(', ')} ` : ''}}, ${server}${op.path.length ? '' : `, ${row}`});\n`;
           if (op.path.length) mounts += call;
           else {
@@ -268,7 +268,7 @@ export class TemplateCodegen {
           break;
         }
         case 'slot':
-          mounts += `${this.use('_$slot')}(${target}, ${this.rangeEnd(target)}, props.children${op.fallback ? ` || (${this.fragment(op.fallback)})` : ''}, ${server});\n`;
+          mounts += `${this.use('_$slot')}(${target}, ${this.rangeEnd(target)}, ${op.name ? `props.$slots?.[${JSON.stringify(op.name)}]` : 'props.children'}${op.fallback ? ` || (${this.fragment(op.fallback)})` : ''}, ${server});\n`;
           break;
         case 'owner': {
           const around = this.rows[this.rows.length - 1];

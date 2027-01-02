@@ -19,6 +19,9 @@ export function runtimeDir(): string {
   return dir;
 }
 
+/** For a page's script (`define` of Bun): what the runtime only does while a page is built is left out. */
+export const IN_BROWSER = { 'globalThis.__SOKUDO_SSR__': 'undefined' };
+
 const SPECIFIER_TO_FILE: Record<string, string> = {
   sokudo: 'index',
   'sokudo/runtime': 'core',

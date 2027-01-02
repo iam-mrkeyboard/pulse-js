@@ -37,6 +37,10 @@
         <code>&lt;List&gt;</code> renders its content once for each item. <code>as</code> names the item, and <code>index</code>
         is its position. When the array changes, only the rows that changed do.
       </p>
+      <p>
+        In a list in a list, give the index a name too: <code is:raw>&lt;List each={rows} as="row" index="y"&gt;</code>. Then the inner
+        rows can show both.
+      </p>
 
       <div class="demo-box">
         <div class="demo-label">Live Example</div>

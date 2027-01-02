@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import path from 'node:path';
 import { createDefaultConfig } from '../src/bundler/types';
 import { ComponentCompiler } from '../src/server/component-compiler';
-import { runtimeDir, sokudoPlugin } from '../src/server/sokudo-plugin';
+import { IN_BROWSER, runtimeDir, sokudoPlugin } from '../src/server/sokudo-plugin';
 
 /** Bundle this code as the build does for a page. */
 async function bundle(code: string, page = '') {
@@ -15,7 +15,7 @@ async function bundle(code: string, page = '') {
     format: 'esm',
     external: ['store'],
     minify: true,
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', ...IN_BROWSER },
     plugins: [{
       name: 'pages in memory',
       setup(build) {
@@ -48,6 +48,12 @@ const LIST = 'list-error', SHOW = 'if or <Show>', RANGES = 'previousSibling;', E
 
 /** In code that finds what changed inside objects. */
 const INSIDE = 'unhandledrejection';
+
+test('what is only for the server is not in a page', async () => {
+  const { js } = await inPage('<script>let list = [1], open = true; when(open, () => { list.push(2); });</script><main><List each={list} as="n" key={n}><p>{n}</p></List><b if={open}>x</b><button onClick={() => open = !open}>+</button></main>');
+  expect(js).toContain('data-p-key');
+  expect(js).not.toContain('__SOKUDO_SSR__');
+});
 
 test('only a page where something can change inside an object pays for that', async () => {
   const has = async (script: string, template: string) => (await inPage(`<script>${script}</script><main>${template}</main>`)).js.includes(INSIDE);

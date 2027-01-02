@@ -18,7 +18,7 @@ import { splitSections, type Sections } from '../bundler/compiler/sections';
 import { parseTypeScript, withoutTypes } from '../bundler/compiler/typescript';
 import { applyEdits, declaredIn, isFunction, namesInside, outerReferences, parseExpression, runtimeApi, type Bindings, type Edit, type Reference } from '../server/scope';
 import { isRuntime } from '../server/sokudo-plugin';
-import { decodeEntities, expressionIn } from '../server/template-transformer';
+import { decodeEntities, expressionIn, rowNames } from '../server/template-transformer';
 
 /** Something to tell the author, and its line in the converted file. */
 export interface Remark { message: string; line: number }
@@ -67,7 +67,7 @@ class Piece {
 
   references(): Reference[] {
     const result = bare(this.ast);
-    return outerReferences(this.ast, this.isEvent ? (isFunction(result) ? result.body : this.ast) : undefined).filter(({ name }) => !this.rows.includes(name) && !(this.rows.length && name === 'index'));
+    return outerReferences(this.ast, this.isEvent ? (isFunction(result) ? result.body : this.ast) : undefined).filter(({ name }) => !this.rows.includes(name));
   }
 
   parentOf(node: any): any {
@@ -88,7 +88,7 @@ class Piece {
     for (let at = this.parents.get(node); at; at = this.parents.get(at)) {
       if (at.type !== 'Program' && at !== except && namesInside(at)?.some((id) => id.name === name)) return true;
     }
-    return this.rows.includes(name) || (this.rows.length > 0 && name === 'index');
+    return this.rows.includes(name);
   }
 
   fail(message: string, node: any): never {
@@ -299,11 +299,11 @@ class ScriptConverter {
     if (node.type === 'expression') this.expression(node.content!, node.at, node.at!, rows);
     if (node.type !== 'element') return;
     const { attributes = new Map(), children = [] } = node, isList = node.tag === 'List' && !this.isImported('List');
-    const as = attributes.get('as'), item = isList ? ((typeof as === 'string' ? as : as?.code) || 'item').trim() : '', inside = isList ? [...rows, item] : rows;
+    const inside = isList ? [...rows, ...rowNames(node)] : rows;
     for (const [name, value] of attributes) {
       const isHandler = /^on/i.test(name), isField = name.startsWith('bind:');
       if (!isExpression(value) && !(isHandler && /^[a-z]/.test(node.tag!)) && !isField) continue;
-      if (isList && name === 'as') continue;
+      if (isList && /^(as|index)$/.test(name)) continue;
       const { code, at, near = node.at! } = expressionIn(value, node)!;
       this.expression(code, at ?? this.placeOf(node, name, code), near, name === 'key' ? inside : rows, isHandler && /^[a-z]/.test(node.tag!));
       if (isField) for (const signal of [this.made.get(code.trim())]) if (signal?.kind === 'signal') signal.isNumber = false;

@@ -320,8 +320,17 @@ function withoutText(root: Element): string[] {
   return [...found];
 }
 
+/** What the page's script finds its nodes by. Without a script, it is only something to load. */
+function removeMarkers(root: Node) {
+  for (const node of [...root.childNodes]) {
+    if (node.nodeType === 8 && /^(\[1?|\])?$/.test((node as Comment).data)) node.remove();
+    else removeMarkers(node);
+  }
+  if (root.nodeType === 1) (root as Element).removeAttribute('data-p-key');
+}
+
 export interface RenderedPage {
-  /** The page's markup, with hydration markers. */
+  /** The page's markup, with hydration markers when it has a script. */
   html: string;
   /**
    * Its stylesheet. A page's own CSS comes after that of its components, so it wins when
@@ -379,8 +388,11 @@ export class SSRRenderer {
     return rules;
   }
 
-  /** Render a page. Throws on failure. A `page` passed in then still gets the CSS, if the page compiles. */
-  async renderPageStrict(pagePath: string, props: Record<string, any> = {}, page: RenderedPage = { html: '', css: '' }): Promise<RenderedPage> {
+  /**
+   * Render a page. Throws on failure. A `page` passed in then still gets the CSS, if the page compiles.
+   * Nothing takes over one that `isStatic`, so its HTML has no markers for that.
+   */
+  async renderPageStrict(pagePath: string, props: Record<string, any> = {}, page: RenderedPage = { html: '', css: '' }, isStatic = false): Promise<RenderedPage> {
     // 1. Bundle the page for the server (compile components, resolve sokudo/runtime)
     let buildResult;
     try {
@@ -409,6 +421,7 @@ export class SSRRenderer {
       throw new PageBuildError(buildResult.logs.map((l) => l.message));
     }
 
+    this.compiler.props.check();
     const files = importOrder(buildResult.metafile!, pagePath).filter((file) => isComponentFile(file) || file.endsWith('.css'));
     const rules = files.map((file) => this.compiler.cssByFile.get(file) ?? '');
     const stylesheet = async () => {
@@ -451,6 +464,7 @@ export class SSRRenderer {
       if (endless.length) throw new PageBuildError([`${endless.join(' → ')}: ${endless.length === 2 ? 'this component renders itself' : 'these components render each other'} without end. Put the inner one in a <Show> or <List> that is empty at some point`]);
       writeFields(holder);
       rules.push(...this.extractInlineStyles(holder));
+      if (isStatic) removeMarkers(holder);
       page.html = holder.innerHTML;
       page.misplaced = misplaced(holder);
       if (NO_TEXT.test(page.html)) page.withoutText = withoutText(holder);

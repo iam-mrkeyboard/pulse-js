@@ -18,6 +18,8 @@ export interface CompiledScript {
   imports: string[];
   /** Imported names that can be used as tags. */
   components: string[];
+  /** The component files it imports, by the name it gives them. */
+  componentFiles: Map<string, string>;
   /** What each top-level name is. */
   bindings: Bindings;
   /** The setup code. */
@@ -57,7 +59,7 @@ export interface OtherFiles {
 
 /** `plain` says which plain variables are state. Without it, none are. */
 export function compileScript(code: string, ast: any, plain?: PlainState, files: OtherFiles = { shares: null, from: () => undefined }): CompiledScript {
-  const imports: string[] = [], components: string[] = [], edits: Edit[] = [];
+  const imports: string[] = [], components: string[] = [], componentFiles = new Map<string, string>(), edits: Edit[] = [];
   const bindings: Bindings = new Map(), warnings: SourceError[] = [];
   const fail = (message: string, node: any): never => { throw new SourceError(message, node.start, 'script'); };
   const declare = (id: any, binding: Binding = { kind: 'value' }) => {
@@ -84,6 +86,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
       for (const s of statement.specifiers) {
         declare(s.local, fromRuntime && s.imported ? { kind: 'runtime', api: s.imported.name } : { kind: 'import' });
         if (/^[A-Z]/.test(s.local.name)) components.push(s.local.name);
+        if (file && s.type === 'ImportDefaultSpecifier') componentFiles.set(s.local.name, file.path);
       }
       continue;
     }
@@ -233,7 +236,7 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
     edits.push({ start: declaration.start, end: declaration.end, text: liveProps(declaration, source, usesSignals ? '_$memo' : '_$const') || '_$none = 0' });
   }
   noTopLevelAwait(ast);
-  return { imports, components, bindings, body: applyEdits(code, edits) + getters, runtime, functions: topLevelFunctions(ast, references, bindings, usesSignals), references, declarations, usesSignals, warnings };
+  return { imports, components, componentFiles, bindings, body: applyEdits(code, edits) + getters, runtime, functions: topLevelFunctions(ast, references, bindings, usesSignals), references, declarations, usesSignals, warnings };
 }
 
 /**
@@ -257,7 +260,7 @@ function liveProps({ id, init }: any, source: (node: any, inside?: string[]) => 
   return id.properties.map((p: any) => {
     if (p.type === 'RestElement') {
       const { name } = p.argument;
-      const others = [...taken, '_hydrationNode'].map((key, i) => `${JSON.stringify(key)}: _$${i}, `).join('');
+      const others = [...taken, '_hydrationNode', '$slots'].map((key, i) => `${JSON.stringify(key)}: _$${i}, `).join('');
       return `${name} = () => { const { ${others}...${name} } = props; return ${name}; }`;
     }
     const fallback = p.value.type === 'AssignmentPattern' ? p.value.right : undefined, target = fallback ? p.value.left : p.value;
