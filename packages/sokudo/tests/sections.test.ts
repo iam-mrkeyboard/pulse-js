@@ -56,3 +56,28 @@ test('JSON-LD reaches the page unchanged and survives hydration', async () => {
     fx.cleanup();
   }
 });
+
+describe('where the markup starts, without a <script> (#301)', () => {
+  const cases = [
+    'let a = 1, b = 2;\nlet ok = a<b;|<main>{ok}</main>',
+    'let a = 1, b = 2;\nconst ok = a<b && b>a|<main>{ok}</main>',
+    'let m = [1];\nconst few = m.length<3\n  && m.length<9;|<p>{few}</p>',
+    'for (let i = 0; i<3; i++) { run(i); }|<p>a</p>',
+    'const a = "<b>x</b>";|<p>{a}</p>',
+    'const a = `\n<b>x</b>\n`;|<p>{a}</p>',
+    'const a = /<b>/;|<p>{a}</p>',
+    'const a = 1; // <i> no|<p>{a}</p>',
+    "import A from './A.soku'|<A />",
+    'let a = 1|<!-- a note -->\n<p>{a}</p>',
+    'const a = 1;|<my-tag\n  class="x">{a}</my-tag>',
+  ];
+  for (const marked of cases) test(marked.replace(/\n/g, ' '), () => {
+    const [script, template] = marked.split('|') as [string, string], sections = splitSections(`${script}\n${template}`);
+    expect([sections.script, sections.template]).toEqual([script, template.replace(/^<!--.*?-->\n/, '')]);
+  });
+
+  test('on the same line, and after a mistake', () => {
+    expect(splitSections('const a = 1; <p>{a}</p>')).toMatchObject({ script: 'const a = 1;', template: '<p>{a}</p>' });
+    expect(splitSections('let ok = a<b; let x = ;\n<p>a</p>')).toMatchObject({ script: 'let ok = a<b; let x = ;', template: '<p>a</p>' });
+  });
+});

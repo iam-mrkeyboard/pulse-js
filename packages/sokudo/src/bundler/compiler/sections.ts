@@ -211,15 +211,33 @@ class Pieces {
   }
 }
 
+/** What setup code without a `<script>` has in it. */
+const CODE = /\b(const|let|var|function|import|export)\b/;
+
+/**
+ * Where the markup starts in a file that can have setup code before it. A tag stands on a line of its own or
+ * after a statement. The `<` in `a<b` does not, and what is before one in text is not JavaScript.
+ */
+function firstTagIn(source: string): number {
+  const first = source.search(/<[A-Za-z\/!]/);
+  if (!CODE.test(source.slice(0, Math.max(first, 0)))) return first;
+  let start = -1;
+  for (const { index } of source.matchAll(/(?<=(?:^|[;}])[ \t]*)<(?:[A-Za-z][^\s\/>;]*(?=[\s\/>])|[\/!])/gm)) {
+    if (isJavaScript(source.slice(0, index))) return index;
+    if (start === -1) start = index;
+  }
+  return start === -1 ? first : start;
+}
+
 export function splitSections(file: string): Sections {
   let source = stripLeadingComments(file);
   // It only took text off the start and whitespace off the end.
   let start = file.trimEnd().length - source.length;
 
   // Setup code can also stand before the first tag, without a <script>.
-  const firstTag = source.search(/<[A-Za-z\/!]/);
+  const firstTag = firstTagIn(source);
   const before = firstTag > 0 ? source.slice(0, firstTag).trim() : '';
-  const mayBeCode = /\b(const|let|var|function|import|export)\b/.test(before);
+  const mayBeCode = CODE.test(before);
   const script = new Pieces(), template = new Pieces();
   if (mayBeCode && isJavaScript(before)) {
     script.add(before, start);
