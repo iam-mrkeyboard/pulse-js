@@ -74,6 +74,39 @@ test('options', () => {
   expect(readArgs(['build', '--no-minify', '-c', 'a.ts'])).toEqual({ command: 'build', options: { minify: false, config: 'a.ts' } });
 });
 
+test('-c with the config of a project in another folder builds that project (#306)', async () => {
+  const mono = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sokudo-mono-'))), page = (text: string) => `<p>${text}</p>`;
+  const own = `import { createDefaultConfig } from '${path.join(import.meta.dir, '../src/bundler/types.ts')}';\nexport default createDefaultConfig({ outDir: './out' });`;
+  writeFiles(mono, {
+    'package.json': '{}',
+    'app/sokudo.config.ts': own, 'app/src/pages/index.soku': page('app'),
+    'plain/package.json': '{}', 'plain/configs/live.config.ts': "export default { outDir: './live' };", 'plain/src/pages/index.soku': page('plain'),
+    'set/sokudo.config.ts': "export default { root: './app', outDir: './set' };",
+  });
+  const from = async (folder: string, ...args: string[]) => {
+    const child = Bun.spawn([process.execPath, cli, ...args], { cwd: path.join(mono, folder), stdout: 'pipe', stderr: 'pipe', env: { ...process.env, NO_COLOR: '1' } });
+    return [await child.exited, await new Response(child.stderr).text()];
+  };
+  const shown = (file: string) => (fs.existsSync(path.join(mono, file)) ? /<p>(\w+)<\/p>/.exec(fs.readFileSync(path.join(mono, file), 'utf8'))?.[1] : 'no file');
+  // From above, from inside, and from a folder next to it.
+  for (const [folder, file] of [['.', 'app/sokudo.config.ts'], ['app/src', '../sokudo.config.ts'], ['plain', '../app/sokudo.config.ts']] as const) {
+    expect(await from(folder, 'build', '-c', file)).toEqual([0, '']);
+    expect(shown('app/out/index.html')).toBe('app');
+    expect(await from(folder, 'clean', '-c', file)).toEqual([0, '']);
+    expect(shown('app/out/index.html')).toBe('no file');
+  }
+  // A config in a folder of its own, from the project as before, and from elsewhere.
+  for (const [folder, file] of [['plain', 'configs/live.config.ts'], ['.', 'plain/configs/live.config.ts']] as const) {
+    expect(await from(folder, 'build', '-c', file)).toEqual([0, '']);
+    expect(shown('plain/live/index.html')).toBe('plain');
+    fs.rmSync(path.join(mono, 'plain/live'), { recursive: true });
+  }
+  // A root that the config sets is seen from where you are, as before.
+  expect(await from('.', 'build', '-c', 'set/sokudo.config.ts')).toEqual([0, '']);
+  expect(shown('app/set/index.html')).toBe('app');
+  fs.rmSync(mono, { recursive: true });
+}, 30_000);
+
 describe('sokudo', () => {
   test('a mistake: exit code 1, one line, no stack trace', async () => {
     expect(await run('build', '--outDir', 'foo')).toEqual({ out: '', err: 'There is no option --outDir. Set outDir in sokudo.config.ts.', code: 1 });

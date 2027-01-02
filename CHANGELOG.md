@@ -14,6 +14,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 - **Names that start with `_$` are for compiled code** ([#300](https://github.com/iam-mrkeyboard/pulse-js/issues/300)). A variable, parameter or `<List as>` with such a name stops the build, which says where it is. `_$x` did that before too, without the place, and `_$in` broke the page. Rename it if you have one. Properties such as `item._$id` can stay.
 - **A page's script has no code any more that only the build runs:** about 30 B less (gzip) for a page with a counter, and 80 B for one that uses everything.
+- **`-c` finds the project of the config** ([#306](https://github.com/iam-mrkeyboard/pulse-js/issues/306)): `sokudo build -c app/sokudo.config.ts` builds the project in `app`, from any folder. It looked for the pages where you are. If several apps share one config in a folder with a `package.json`, set `root: process.cwd()` in it.
 
 ### Fixed
 

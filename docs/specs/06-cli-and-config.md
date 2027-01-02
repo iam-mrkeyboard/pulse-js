@@ -21,7 +21,7 @@ Requirements are numbered `CLI-FR-n`.
 
 | Flag | Meaning |
 | --- | --- |
-| `-c, --config <path>` | Config file. Default: `sokudo.config.ts` in the current directory, or built-in defaults with a warning. |
+| `-c, --config <path>` | Config file. Default: `sokudo.config.ts` in the current directory, or built-in defaults with a warning. With a file in another folder, the project is the nearest folder, from that file up, with a `package.json` or a `sokudo.config.ts` in it ([#306](https://github.com/iam-mrkeyboard/pulse-js/issues/306)). |
 | `-p, --port <n>` | Port for `dev` and `preview` |
 | `--host [address]` | Open `dev` and `preview` to your network, or listen on one address |
 | `-m, --minify` / `--no-minify` | Turn minification on or off for `build` |
@@ -49,7 +49,7 @@ Requirements are numbered `CLI-FR-n`.
 
 | Option | Default | Notes |
 | --- | --- | --- |
-| `root` | current directory | |
+| `root` | current directory | With `-c`, the folder of that project. A path you set is seen from the current directory |
 | `srcDir` | `./src` | |
 | `outDir` | `./dist` | A folder of its own: it cannot hold the project or its sources |
 | `publicDir` | `./public` | Copied as it is |

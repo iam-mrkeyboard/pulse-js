@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
 import { holds, ownFilesIn } from '../bundler/out-dir';
-import { createDefaultConfig, type SokudoConfig } from '../bundler/types';
+import { createDefaultConfig, setDefaultRoot, type SokudoConfig } from '../bundler/types';
 import { title } from '../terminal';
 import { VERSION } from '../version';
 import { UsageError, readArgs, type Options } from './args';
@@ -42,10 +42,19 @@ async function loadConfig(configPath?: string): Promise<SokudoConfig> {
     console.log(pc.yellow('  ⚠ There is no sokudo.config.ts, so the defaults are used'));
     return createDefaultConfig();
   }
+  if (configPath) setDefaultRoot(projectOf(file));
   // Errors in the file are shown. Using the defaults instead would build another site.
   const { default: config } = await import(file);
   if (!config || typeof config !== 'object') throw new UsageError(`${path.basename(file)} has no config: write export default createDefaultConfig({ … })`);
   return createDefaultConfig(config);
+}
+
+/** The project of a config file: in `configs/live.config.ts` it is not in the folder of the file. */
+function projectOf(file: string): string {
+  for (let folder = path.dirname(file); ; folder = path.dirname(folder)) {
+    if (folder === process.cwd() || ['package.json', 'sokudo.config.ts'].some((name) => fs.existsSync(path.join(folder, name)))) return folder;
+    if (folder === path.dirname(folder)) return path.dirname(file);
+  }
 }
 
 function cleanCommand(config: SokudoConfig) {
@@ -73,7 +82,7 @@ ${row('clean', 'Delete the built site')}
 ${row('help', 'Show this help')}
 
 ${pc.bold('OPTIONS:')}
-${row('-c, --config <file>', 'Config file (default: sokudo.config.ts)')}
+${row('-c, --config <file>', 'Config file (default: sokudo.config.ts), also of a project in another folder')}
 ${row('-p, --port <number>', 'Port for dev and preview (default: 3000, or the next free one)')}
 ${row('--host [address]', 'Open dev and preview to your network, or listen on one address')}
 ${row('-m, --minify', 'Minify the build (default)')}
