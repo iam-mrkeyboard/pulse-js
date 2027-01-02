@@ -1,6 +1,6 @@
 # 0022 `if` ends what it hides
 
-**Status** Accepted (owner, 2027-01-01), for v0.21. `<Show>` keeps what it hides, until it is removed in the release after v0.21.
+**Status** Accepted (owner, 2027-01-01), for v0.21. `<Show>` keeps what it hides, until it is removed, in v0.23 at the earliest.
 
 **Context.** `if={…}` is new in v0.21 ([0020](0020-plain-javascript-state.md)) and came from `<Show>`, which puts a hidden part aside and keeps it. Effects wait there, but what a component started itself goes on: a timer fires, a connection stays open, and `onCleanup` is never called ([#154](https://github.com/iam-mrkeyboard/pulse-js/issues/154)). `<Chat if={isOpen} />` reads as if the chat is gone when it is closed. In the analysis before the release, the timer of a hidden component fired about 20 times in the next 60 ms. After a release this could not change without breaking apps.
 

@@ -49,6 +49,6 @@ export async function oldNames({ root, srcDir, pages }: SokudoConfig, used: Iter
   if (!first) return;
   return {
     file: path.relative(root, first),
-    message: `this name ${others.length ? `and ${others.length} more end` : 'ends'} in .pulse, which stops working in the release after v0.21. Change it to .soku with: bunx sokudo convert`,
+    message: `this name ${others.length ? `and ${others.length} more end` : 'ends'} in .pulse, which stops working in v0.23. Change it to .soku with: bunx sokudo convert`,
   };
 }

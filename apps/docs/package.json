@@ -1,6 +1,6 @@
 {
   "name": "@sokudo/docs",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "private": true,
   "description": "Sokudo documentation and example site (built with Sokudo).",
   "type": "module",
@@ -12,7 +12,7 @@
     "clean": "sokudo clean"
   },
   "dependencies": {
-    "sokudo": "^0.21.1"
+    "sokudo": "^0.22.0"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",

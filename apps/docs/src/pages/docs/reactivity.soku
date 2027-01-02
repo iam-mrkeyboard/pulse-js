@@ -275,7 +275,7 @@
       <p>
         The pages show the same as before. Where your code needs a look, such as a <code>focus()</code> right after a change, the
         command names the line. A component with a <code>createSignal</code> in it still works as before in v0.21, all of it.
-        So do files that end in <code>.pulse</code>, with a warning. The release after v0.21 only reads <code>.soku</code>.
+        So do files that end in <code>.pulse</code>, with a warning. From v0.23 on, only <code>.soku</code> works.
       </p>
     </section>
 </DocsPage>

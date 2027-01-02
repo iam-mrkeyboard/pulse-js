@@ -54,7 +54,7 @@ objects count too: `todos.push(todo)` updates the page. For TypeScript, write `<
 | share state between components | `export let user = null` in a `.soku` file with only a script |
 
 **Coming from v0.20?** `bunx sokudo convert` writes your components in this syntax. Components with
-`createSignal` keep working, and so do `.pulse` files in v0.21.
+`createSignal` keep working, and so do `.pulse` files in v0.22.
 
 ## Commands
 

@@ -18,6 +18,7 @@ These documents describe what Sokudo is, how it works, why it is built this way,
 | Research | [research/feature-gaps.md](research/feature-gaps.md), [research/benchmarks.md](research/benchmarks.md), [research/bun-vs-vite.md](research/bun-vs-vite.md) | What rivals have that Sokudo lacks, how speed and size are measured, and why Bun is the toolchain |
 | Development | [development/setup.md](development/setup.md) | How to install, test, build, benchmark and release |
 | Reviews | [reviews/2026-12-audit.md](reviews/2026-12-audit.md) | What the December 2026 audit checked, and what it found |
+| | [reviews/0.22.0.md](reviews/0.22.0.md) | Release review of v0.22.0: named slots, and the issues that came in after v0.21.1 |
 | | [reviews/0.21.1.md](reviews/0.21.1.md) | Release review of v0.21.1: fourteen fixes, for events, spaces, forms, names, dates and builds |
 | | [reviews/0.21.0.md](reviews/0.21.0.md) | Release review of v0.21.0: state as plain variables, TypeScript and `sokudo convert` |
 | | [reviews/0.20.4.md](reviews/0.20.4.md) | Release review of v0.20.4: twenty fixes, for imports, styles, error messages and the docs |
