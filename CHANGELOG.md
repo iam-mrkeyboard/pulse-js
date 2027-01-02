@@ -26,6 +26,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **The message for `</script>` in text says what to write** ([#279](https://github.com/iam-mrkeyboard/pulse-js/issues/279)). It ends the script there, as in a page, also in a comment. The error only spoke of an unterminated string, and now says: write `<\/script>`.
 - **A linked package can have `.soku` and `.pulse` next to each other** ([#274](https://github.com/iam-mrkeyboard/pulse-js/issues/274)). An installed one could, but in a workspace the build asked to delete one of them.
 - **An import that only code between quotes uses stays, with TypeScript** ([#275](https://github.com/iam-mrkeyboard/pulse-js/issues/275)). `<List each="items">` stopped the build, and the handler of `onclick="n = add(n)"` failed in the browser, because the import of `items` and `add` was taken out as if it were a type.
+- **A prop that is called but holds no function is named** ([#273](https://github.com/iam-mrkeyboard/pulse-js/issues/273)): `value is a prop, and holds 1, not a function. Write value, without ()`. The build and `sokudo dev` showed 20 lines of compiled code. It fails in the same way in v0.19 and v0.20.
 
 ## [0.21.0] - 2027-01-02
 
