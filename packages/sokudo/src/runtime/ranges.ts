@@ -25,6 +25,13 @@ export function rangeEnd(start: Node): Node {
   return node;
 }
 
+/** The two comments of a List or Show, and what holds them: the page, or for code that is not compiled, a new fragment. */
+export function range({ start, end }: { start?: Node; end?: Node }): [start: Node, end: Node, holder: DocumentFragment] {
+  if (start && end) return [start, end, end.parentNode as DocumentFragment];
+  const holder = document.createDocumentFragment(), [first, last] = ['[', ']'].map((mark) => holder.appendChild(document.createComment(mark)));
+  return [first!, last!, holder];
+}
+
 /** Put the nodes from `first` to `last` before `ref` in `parent`, or take them off the page. */
 export function moveRange(first: Node, last: Node, parent?: Node | null, ref: Node | null = null) {
   for (let node: Node | null = first, next; node; node = next) {

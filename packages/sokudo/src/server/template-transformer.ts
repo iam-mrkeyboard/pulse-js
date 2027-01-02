@@ -496,7 +496,7 @@ export interface Row extends Unit {
 }
 
 /** As an attribute, a URL that must not be `javascript:`, a form field's state, a property, or an option's value. */
-export type WrittenAs = 'attribute' | 'url' | 'field' | 'property' | 'option' | 'select';
+export type WrittenAs = 'attribute' | 'word' | 'url' | 'field' | 'property' | 'option' | 'select';
 
 /**
  * A component's prop: an expression, or literal text. For `class`, `also` are classes that are
@@ -676,13 +676,16 @@ const FIELDS: Record<string, string[]> = {
   value: ['input', 'textarea', 'select'], checked: ['input'], selected: ['option'], muted: ['video', 'audio'],
 };
 
+/** Attributes where true and false are words. In all others they mean present and absent. */
+const WORDS = /^(aria-|data-|(contenteditable|draggable|spellcheck|writingsuggestions|focusable|preserveAlpha|autoReverse|externalResourcesRequired)$)/i;
+
 function writtenAs(tag: string, name: string): WrittenAs {
   if (FIELDS[name]?.includes(tag)) return tag === 'select' ? 'select' : 'field';
   if (name === 'value' && tag === 'option') return 'option';
   if (name === 'indeterminate' && tag === 'input') return 'property';
   // Custom elements take rich values as properties.
   if (tag.includes('-') && (name === 'value' || name === 'checked')) return 'property';
-  return URL_ATTRIBUTES.has(name.toLowerCase()) ? 'url' : 'attribute';
+  return URL_ATTRIBUTES.has(name.toLowerCase()) ? 'url' : WORDS.test(name) ? 'word' : 'attribute';
 }
 
 /** Why `bind:…` cannot work on this element. */

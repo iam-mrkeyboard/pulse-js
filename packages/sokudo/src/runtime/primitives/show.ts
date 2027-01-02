@@ -1,5 +1,5 @@
 import { createBranch, createEffect, hideBranch, logError, reset, runBranch } from '../core.js';
-import { moveRange } from '../ranges.js';
+import { moveRange, range } from '../ranges.js';
 
 export type ShowProps = {
   when: () => any;
@@ -16,16 +16,11 @@ export type ShowProps = {
 const enum Branch { None = -1, Fallback = 0, When = 1 }
 
 export function Show(props: ShowProps) {
-  let { start, end } = props;
-  let result = end?.parentNode as Node;
-  if (!start || !end) {
-    result = document.createDocumentFragment();
-    (result as DocumentFragment).append((start = document.createComment('[')), (end = document.createComment(']')));
-  }
+  const [start, end, result] = range(props);
 
   /** Take what is shown off the page, and put it in `to`. A List in it can have changed the number of nodes. */
   const clear = (to?: Node) => {
-    if (start!.nextSibling !== end) moveRange(start!.nextSibling!, end!.previousSibling!, to);
+    if (start.nextSibling !== end) moveRange(start.nextSibling!, end.previousSibling!, to);
   };
 
   // They belong to the Show, and not to the effect below: a condition that goes from 1 to 2 must
@@ -47,7 +42,7 @@ export function Show(props: ShowProps) {
     const next = when ? Branch.When : Branch.Fallback;
     if (next === shown) return;
     const render = next ? props.children : props.fallback;
-    const parent = end!.parentNode;
+    const parent = end.parentNode;
     if (!parent) return;
 
     if (hydrating) {
@@ -55,7 +50,7 @@ export function Show(props: ShowProps) {
       // The opening comment says which branch the server rendered.
       if (((start as Comment).data === '[1') === !!next) {
         shown = next;
-        if (render) runBranch(branches[next], () => render(start!.nextSibling!));
+        if (render) runBranch(branches[next], () => render(start.nextSibling!));
         return;
       }
       // The server rendered the other branch: start over.
@@ -81,8 +76,8 @@ export function Show(props: ShowProps) {
         shown = Branch.None; // Try again next time.
       }
     }
-    if (nodes) parent.insertBefore(nodes, end!);
+    if (nodes) parent.insertBefore(nodes, end);
   });
 
-  return result as DocumentFragment;
+  return result;
 }
