@@ -141,6 +141,11 @@ describe('served', () => {
     expect(await get('/assets/page-index-abcd1234.js', 'gzip, br')).toEqual([200, 'application/javascript', forever, 'Accept-Encoding', 'br', 'br']);
     expect(await get('/assets/page-index-abcd1234.js', 'gzip')).toEqual([200, 'application/javascript', forever, 'Accept-Encoding', 'gzip', 'gz']);
     expect(await get('/assets/page-index-abcd1234.js')).toEqual([200, 'application/javascript', forever, 'Accept-Encoding', null, 'let a']);
+    // What a browser refuses is not sent, and of two the one it prefers (#307).
+    for (const [accept, encoding] of [
+      ['br;q=0, gzip;q=0', null], ['br;q=0.000, gzip', 'gzip'], ['gzip, br; q=0', 'gzip'], ['GZIP;Q=0, BR', 'br'], ['identity', null], ['*', 'br'], ['*;q=0', null], ['*;q=0, gzip', 'gzip'],
+      ['br;q=0, *', 'gzip'], ['br;q=0.5, gzip;q=1.0', 'gzip'], ['br;q=0.5, gzip;q=0.5', 'br'], ['gzip, deflate, br, zstd', 'br'], ['brotli, x-br', null], ['gzip;q=x', null], [' , ', null],
+    ] as const) expect([accept, (await get('/assets/page-index-abcd1234.js', accept))[4]]).toEqual([accept, encoding]);
     expect(await get('/robots.txt')).toEqual([200, 'text/plain', 'no-cache', null, null, 'User-']);
     for (const url of ['/', '/blog/v0.9', '/blog/v0.9/']) expect((await get(url)).slice(0, 3)).toEqual([200, 'text/html', 'no-cache']);
     for (const url of ['/nothing', '/.sokudo-files.json']) expect((await get(url))[0]).toBe(404);

@@ -12,7 +12,7 @@ Requirements are numbered `CLI-FR-n`.
 | --- | --- |
 | `sokudo dev` | Starts the development server ([specs 07](07-dev-server.md)) on port 3000 |
 | `sokudo build` | Builds the site into `dist/` ([specs 05](05-build-output.md)) |
-| `sokudo preview` | Serves `dist/` as a static site, with compressed files, on the dev port |
+| `sokudo preview` | Serves `dist/` as a static site, with compressed files for a client that accepts them, on the dev port |
 | `sokudo analyze` | Prints the size of each page and of its JavaScript, from `dist/manifest.json` |
 | `sokudo check` | Finds type errors, also in templates. Needs `tsrs` in the project, and one line in `tsconfig.json`. New apps have both, and `bun run check`. |
 | `sokudo convert` | Writes components from before v0.21 in the new syntax, and gives their files names that end in `.soku` |
