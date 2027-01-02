@@ -185,11 +185,12 @@ ${server ? `export default ${server.component(name)};\n` : ''}`;
   }
 
   /** What a component reads of its props, and what it gives to others. */
-  private noteProps(filePath: string, ast: ComponentAST, script: CompiledScript, { expressions, readProps, givenProps }: TransformedTemplate) {
+  private noteProps(filePath: string, ast: ComponentAST, script: CompiledScript, { expressions, readProps, givenProps, slots }: TransformedTemplate) {
     const reads = propsIn([...script.references, ...expressions.flatMap(({ references }) => references)]);
-    this.props.add(path.resolve(filePath), reads && new Set([...reads, ...readProps]), givenProps.flatMap(({ tag, prop, at }) => {
-      const to = script.componentFiles.get(tag);
-      return to ? { tag, prop, to, warn: (message: string) => this.warn(ast.metadata.locate(new SourceError(message, at)) as Error) } : [];
+    if ([...script.bindings.values()].some((binding) => binding.kind === 'prop' && binding.prop === 'children') || reads?.has('children')) slots.add('');
+    this.props.add(path.resolve(filePath), { props: reads && new Set([...reads, ...readProps]), slots }, givenProps.flatMap(({ at, ...given }) => {
+      const to = script.componentFiles.get(given.tag);
+      return to ? { ...given, to, warn: (message: string) => this.warn(ast.metadata.locate(new SourceError(message, at)) as Error) } : [];
     }));
   }
 
@@ -305,7 +306,7 @@ function assignHelpers(code: string, bindings: Bindings): string {
 
 /** Whether the template gives a component something that could be an object, or markup, which can show one. */
 function passesValues({ ops }: Block): boolean {
-  return ops.some((op) => (op.type === 'component' && (!!op.children || op.props.some(({ code }) => code && !constantText(code))))
+  return ops.some((op) => (op.type === 'component' && (!!op.children || !!op.slots || op.props.some(({ code }) => code && !constantText(code))))
     || (op.type === 'list' && passesValues(op.row)) || (op.type === 'show' && (passesValues(op.branch) || (!!op.otherwise && passesValues(op.otherwise))))
     || (op.type === 'slot' && !!op.fallback && passesValues(op.fallback)));
 }
