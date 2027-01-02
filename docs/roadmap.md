@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2027-01-02.** v0.21 is ready: state is a plain `let`, changes inside objects update the page, and components can be written in TypeScript, in files that end in `.soku` ([review](reviews/0.21.0.md)). `sokudo convert` moves an app to the new syntax, and `sokudo check` finds type errors in the script and in the HTML. In js-framework-benchmark it is ahead of Solid 2 ([progress](#progress)).
+**2027-01-02.** v0.21 is on npm: state is a plain `let`, changes inside objects update the page, and components can be written in TypeScript, in files that end in `.soku` ([review](reviews/0.21.0.md)). `sokudo convert` moves an app to the new syntax, and `sokudo check` finds type errors in the script and in the HTML. In js-framework-benchmark it is ahead of Solid 2 ([progress](#progress)). v0.21.1 has fourteen fixes ([review](reviews/0.21.1.md)).
 
 - **What works today:**
   - `.soku` components with plain state, shared state, `if` and List, in JavaScript or TypeScript
@@ -16,7 +16,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
   - no pages with a parameter in their address ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)), and no titles and meta tags per page ([#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41))
   - no way to load data while the site is built ([#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71))
   - one interactive component makes its whole page load as JavaScript ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77))
-- **Next:** v0.21.1 with fixes, and then v0.22, App features.
+- **Next:** v0.22, App features.
 
 ## Milestones
 
@@ -44,10 +44,11 @@ Where we come from and where we are going, on the same benchmark. Every release 
 | **v0.20.3** (2026-12-29) | **1.06×**, v0.20.2 in the same run 1.06× | 1.10× (2.0.6) | 5,629 B | 2,913 B | **A normal `.pulse` component** |
 | **v0.20.4** (2026-12-30) | **1.07×**, v0.20.3 in the same run 1.06× | 1.12× (2.0.6) | 5,928 B | 2,934 B | **A normal `.pulse` component** |
 | **v0.21** (2027-01-02) | **1.06×**, v0.20.4 in the same run 1.08× | 1.11× (2.0.6) | 7,517 B | 2,895 B | **A normal `.soku` component** |
+| **v0.21.1** (2027-01-02) | **1.04×**, v0.21 in the same run 1.04× | 1.09× (2.0.6) | 7,536 B | 2,886 B | **A normal `.soku` component** |
 | v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.soku` component |
 | **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.soku` component |
 
-v0.20.1 and v0.20.2 have no row: the code of the benchmark is the same as in v0.20. It is the same in v0.20.3 too, so the step from 1.05× to 1.06× is chance. The step from 1.06× to 1.07× in v0.20.4 is smaller than the difference between two identical copies in that run, and a longer test of only the two versions found no test more than 1.1% apart.
+v0.20.1 and v0.20.2 have no row: the code of the benchmark is the same as in v0.20. It is the same in v0.20.3 too, so the step from 1.05× to 1.06× is chance. The step from 1.06× to 1.07× in v0.20.4 is smaller than the difference between two identical copies in that run, and a longer test of only the two versions found no test more than 1.1% apart. The step from 1.06× to 1.04× in v0.21.1 is the calmer laptop, and not the code: v0.21 is at 1.04× in that run too.
 
 Compare the speed of two rows only when they were measured in the same run: Chrome and the machine's state change the ratios. v0.18 and v0.19 were, and so were v0.19 and v0.20. The results per test are in [benchmarks](research/benchmarks.md#js-framework-benchmark).
 
@@ -83,8 +84,7 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 
 ### v0.21.1 Fixes (0)
 
-Older problems that the test of v0.21 found. They are in v0.20.4 too, so v0.21 does not wait for them.
-
+Six older problems that the test of v0.21 found, and one that the random tests found, all fixed ([review](reviews/0.21.1.md)): [#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252), [#253](https://github.com/iam-mrkeyboard/pulse-js/issues/253), [#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254), [#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255), [#256](https://github.com/iam-mrkeyboard/pulse-js/issues/256), [#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257). Seven more came in after v0.21 was out, and are fixed too: [#273](https://github.com/iam-mrkeyboard/pulse-js/issues/273), [#274](https://github.com/iam-mrkeyboard/pulse-js/issues/274), [#275](https://github.com/iam-mrkeyboard/pulse-js/issues/275), [#277](https://github.com/iam-mrkeyboard/pulse-js/issues/277), [#278](https://github.com/iam-mrkeyboard/pulse-js/issues/278), [#279](https://github.com/iam-mrkeyboard/pulse-js/issues/279), [#280](https://github.com/iam-mrkeyboard/pulse-js/issues/280).
 
 ### v0.22 App features (14)
 
@@ -144,10 +144,10 @@ If the review fails, fix the failures and repeat the failed parts.
 
 | Budget | 1.0 target | Now | Measured |
 | --- | --- | --- | --- |
-| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.06× vanilla (Solid 2.0.6: 1.11× in the same run) | 2027-01-02 |
-| All runtime modules, min + gzip | ≤ 6 KB | 7,517 B (18,420 B minified). v0.20.4: 5,928 B. The limit for v0.21 is 7,600 B | 2027-01-02 |
+| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.04× vanilla (Solid 2.0.6: 1.09× in the same run) | 2027-01-02 |
+| All runtime modules, min + gzip | ≤ 6 KB | 7,536 B (18,468 B minified). v0.21.0: 7,517 B. The limit for v0.21 is 7,600 B | 2027-01-02 |
 | JS on a static page | 0 bytes | 0 bytes (27 of 36 docs pages) | 2027-01-02 |
-| JS on `examples/counter`'s counter page | Tracked, no target | 6,808 B (2,895 B gzip) | 2027-01-02 |
+| JS on `examples/counter`'s counter page | Tracked, no target | 6,835 B (2,886 B gzip) | 2027-01-02 |
 | Docs site build time, 36 pages | Tracked, no target | 1.5 s (1.4 to 1.6 in 4 runs) | 2027-01-02 |
 
 How each number is measured is in [benchmarks](research/benchmarks.md).

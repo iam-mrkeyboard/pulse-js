@@ -58,6 +58,11 @@
         shows it, and reloads when you have corrected it.
       </p>
       <p>
+        What does nothing gives a warning with its line and what to write instead: a component that is not imported or has
+        a letter wrong, or a name from another framework, such as <code>className</code> or <code>v-if</code>. So does a
+        page that shows <code>[object Object]</code>.
+      </p>
+      <p>
         An error while a page renders stops the build too. For a page that can only run in a browser, see
         <a href="/docs/configuration#build"><code>build.ssrErrors</code></a>.
       </p>

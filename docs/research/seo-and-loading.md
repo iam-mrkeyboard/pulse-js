@@ -15,7 +15,7 @@
 | Server-rendered HTML for every page | Met | — |
 | Pages without interactivity ship no JS | Met (17 of 30 docs pages) | — |
 | Per-page `<title>`, meta, canonical, Open Graph | Gap: a `<head>` in a page lands inside `<body>` | [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) |
-| JSON-LD structured data | Works in the markup of a page (unreleased) | [#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67) |
+| JSON-LD structured data | Works in the markup of a page (v0.19) | [#67](https://github.com/iam-mrkeyboard/pulse-js/issues/67) |
 | `sitemap.xml`, `robots.txt` | Gap | None yet |
 | 404 page, dynamic routes, base path | Gap | [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) |
 | `public/` copied to the site root (favicons, `robots.txt`) | Gap | [#42](https://github.com/iam-mrkeyboard/pulse-js/issues/42) |

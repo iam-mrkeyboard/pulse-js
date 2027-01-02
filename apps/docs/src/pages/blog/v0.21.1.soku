@@ -1,0 +1,212 @@
+<script>
+  import Navbar from '../../components/Navbar.soku';
+  import Footer from '../../components/Footer.soku';
+</script>
+
+<Navbar />
+
+<main class="page">
+  <div class="header">
+    <span class="date">January 2027</span>
+    <h1>Sokudo v0.21.1: no more silent mistakes</h1>
+    <p class="subtitle">Fourteen fixes. Every event runs, spaces stay, forms and state agree, and a mistake in a template tells you what to write. You do not need to change anything to upgrade.</p>
+  </div>
+
+  <div class="body">
+    <h2>A mistake tells you what to write</h2>
+    <p>
+      A misspelled component, or a name from another framework, did nothing, and nothing told you. Now
+      <code>sokudo dev</code> and a build say where it is:
+    </p>
+    <pre><code is:raw>⚠ there is no component Crad here, so the page has an empty &lt;crad&gt;.
+  Did you mean &lt;Card&gt;? (src/pages/index.soku:6:1)
+⚠ className on &lt;p&gt; does nothing. Write class="intro"
+  (src/pages/index.soku:7:4)
+⚠ v-if on &lt;p&gt; does nothing. Write if={open}
+  (src/pages/index.soku:7:22)</code></pre>
+    <p>
+      A page that shows <code>[object Object]</code> gives a warning too. These are warnings, so your build still works.
+    </p>
+
+    <h2>Every event runs</h2>
+    <p>
+      Some events did not reach their handler, such as the end of a video or the closing of a dialog. All of them do now,
+      also events of your own.
+    </p>
+    <pre><code is:raw>&lt;script&gt;
+  let isOver = false;
+&lt;/script&gt;
+
+&lt;video src="/intro.mp4" controls onEnded={() =&gt; isOver = true}&gt;&lt;/video&gt;
+&lt;p if={isOver}&gt;Thanks for watching.&lt;/p&gt;</code></pre>
+
+    <h2>Forms and state agree</h2>
+    <p>
+      <code>form.reset()</code> and a reset button now put the state back too, and not only the fields. And a
+      <code>&lt;select&gt;</code> whose options come from a request shows the option that your state asks for, as soon as it
+      is there.
+    </p>
+
+    <h2>Smaller fixes</h2>
+    <ul>
+      <li><code is:raw>&lt;b&gt;Hello &lt;/b&gt;&lt;b&gt;world&lt;/b&gt;</code> keeps its space. It showed "Helloworld".</li>
+      <li>A component can be called <code>Link</code>, <code>Input</code> or <code>Title</code>, like a tag of HTML.</li>
+      <li><code>sokudo build</code> always ends. A page that opened a <code>WebSocket</code> kept it running for ever.</li>
+      <li><code is:raw>let [x, y] = [1, 2]</code> works with any names. <code>x</code>, <code>text</code> and <code>state</code> stopped the build.</li>
+      <li>A <code>const</code> made with <code>date.getUTCFullYear()</code> follows the date, as with every other method that reads.</li>
+      <li><code>bind:value</code> also works with test tools that only send a <code>change</code> event.</li>
+      <li>With TypeScript, <code is:raw>&lt;List each="items"&gt;</code> and <code is:raw>onclick="n = add(n)"</code> keep the imports that they use.</li>
+      <li>A page with a changing attribute loads about 85 bytes less JavaScript.</li>
+    </ul>
+
+    <h2>Is it as fast as before?</h2>
+    <p>
+      Yes. We measured both versions again, together with the newest Solid, Svelte and Astro, in js-framework-benchmark.
+      1.00× is as fast as plain JavaScript, and lower is better.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>All nine tests together</th><th>Time</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Astro 7.5.8</td><td>1.01×</td></tr>
+          <tr><td><strong>Sokudo v0.21.1</strong></td><td><strong>1.04×</strong></td></tr>
+          <tr><td>Sokudo v0.21</td><td>1.04×</td></tr>
+          <tr><td>Solid 2.0.6</td><td>1.09×</td></tr>
+          <tr><td>Svelte 5.64.0</td><td>1.20×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The v0.21 post says 1.06×. The code did not get faster since then: the laptop was calmer this time, and v0.21 got
+      1.04× too. Solid 2 takes about 5% more time than Sokudo, and Svelte about 16%.
+    </p>
+    <p>
+      Astro has no components of its own that run in the browser, so its version of this test is plain JavaScript,
+      written by hand.
+    </p>
+    <p class="note">
+      Measured on 2 January 2027 on one laptop (Intel i5-5300U, Linux, Chrome 159), with 15 runs per test and 45 for
+      selecting a row. These are our own measurements, not the official leaderboard.
+    </p>
+
+    <h2>What can look different</h2>
+    <ul>
+      <li>A space that was lost between two words is there now.</li>
+      <li>A build can give new warnings. Each one names something that does nothing.</li>
+    </ul>
+
+    <h2>Upgrade</h2>
+    <pre><code>bun add sokudo@0.21.1</code></pre>
+    <p>The changelog has the full list. If you come from v0.20, read <a href="/blog/v0.21">what is new in v0.21</a> first.</p>
+  </div>
+</main>
+
+<Footer />
+
+<style>
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 80px 20px;
+    font-family: 'Inter', system-ui, sans-serif;
+    color: #1f2937;
+  }
+
+  .header {
+    margin-bottom: 48px;
+  }
+
+  .date {
+    color: #6b46c1;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  h1 {
+    font-size: 2.75rem;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 8px 0 16px;
+    color: #111827;
+  }
+
+  .subtitle {
+    font-size: 1.25rem;
+    line-height: 1.5;
+    color: #4b5563;
+    margin: 0;
+  }
+
+  .body {
+    font-size: 1.1rem;
+    line-height: 1.75;
+  }
+
+  h2 {
+    font-size: 1.6rem;
+    margin: 48px 0 12px;
+    color: #111827;
+  }
+
+  .body code {
+    background: #f3f4f6;
+    color: #5b21b6;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 0.9em;
+  }
+
+  .body pre {
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+
+  .body pre code {
+    background: none;
+    color: #e5e7eb;
+    padding: 0;
+    font-size: 0.95rem;
+  }
+
+  .body li {
+    margin-bottom: 10px;
+  }
+
+  .scroll {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td {
+    text-align: right;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+  }
+
+  th:first-child, td:first-child {
+    text-align: left;
+  }
+
+  .total td {
+    font-weight: 700;
+    border-top: 2px solid #111827;
+  }
+
+  .note {
+    font-size: 0.95rem;
+    color: #4b5563;
+  }
+</style>

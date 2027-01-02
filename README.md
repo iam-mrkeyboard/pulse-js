@@ -87,10 +87,10 @@ Open `http://localhost:3000`, and edit `src/pages/index.soku`.
 
 | | Time |
 | --- | ---: |
-| Astro 7.5.8, a script written by hand | 1.02× |
-| **Sokudo 0.21.0** | **1.06×** |
-| Solid 2.0.6 | 1.11× |
-| Svelte 5.64.0 | 1.22× |
+| Astro 7.5.8, a script written by hand | 1.01× |
+| **Sokudo 0.21.1** | **1.04×** |
+| Solid 2.0.6 | 1.09× |
+| Svelte 5.64.0 | 1.20× |
 
 **Size.** Minified and compressed with gzip.
 
