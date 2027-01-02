@@ -105,7 +105,7 @@ The script runs once per component instance. The template reads its top-level na
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| SFC-FR-50 | `<List each={array}>` renders its children once per item. `as="name"` names the item (default `item`), and `index` is available in rows. | Met |
+| SFC-FR-50 | `<List each={array}>` renders its children once per item. `as="name"` names the item (default `item`), and `index` is available in rows. `index="i"` gives that another name, so that a list in a list can read both. Any other attribute gives a warning. | Met. `index`: unreleased |
 | SFC-FR-51 | `key={expr}` identifies rows, and `key="id"` is shorthand for `key={item.id}`. Rows with the same key are reused and moved, never rebuilt. | Met. A row keeps its nodes and state when its item is replaced by a newer version (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
 | SFC-FR-52 | Without `key`, a row follows its item, and an item replaced in the same place updates the row there. Repeated values are separate rows. `each` accepts an array or any other iterable. | Met (v0.19, [0017](../decisions/0017-list-updates-in-place.md)) |
 | SFC-FR-53 | Lists nest, and inner rows can read outer row items by name. | Met (v0.18) |

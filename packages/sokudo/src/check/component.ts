@@ -20,7 +20,7 @@ import { parseTypeScript, withoutTypes } from '../bundler/compiler/typescript';
 import { isComponentFile } from '../bundler/component-files';
 import { GLOBALS, ONLY_IN_SCRIPT, RUNTIME, TAKES_SIGNAL, declaredIn, isFunction, outerReferences, parseExpression, type Edit, type Reference } from '../server/scope';
 import { isRuntime } from '../server/sokudo-plugin';
-import { decodeEntities, expressionIn, type Source } from '../server/template-transformer';
+import { decodeEntities, expressionIn, rowNames, type Source } from '../server/template-transformer';
 import { HELPERS, RUNTIME_TYPES } from './helpers';
 
 /** Start and length in the code, and then in the file. 0 is a copy, and 1 is other text that stands for that place. */
@@ -64,7 +64,7 @@ class Code {
 
 /** What is true where something is on the page, and the names in it. */
 interface Known { code: string; names: string[] }
-/** `rows` are the variables of the Lists around it. */
+/** `rows` are the variables of the Lists around it: the item and the index of each. */
 interface Scope { known: Known[]; rows: string[] }
 
 /** After its text, `stands` is for the character at `at`: an error in it is one there. */
@@ -267,7 +267,7 @@ class TemplateCode {
     } catch (error: any) {
       throw at === undefined ? new SourceError(error.message, near) : error;
     }
-    const references = outerReferences(ast).filter(({ name }) => !rows.includes(name) && !(rows.length && name === 'index'));
+    const references = outerReferences(ast).filter(({ name }) => !rows.includes(name));
     const edits: Change[] = [];
     for (const { name, node, parent, write } of references) {
       if (write) this.written.add(name);
@@ -356,14 +356,22 @@ class TemplateCode {
   }
 
   private list(node: ParsedNode, scope: Scope) {
-    const attributes = node.attributes!, as = attributes.get('as'), item = ((typeof as === 'string' ? as : as?.code) || 'item').trim();
+    const attributes = node.attributes!, [item, index] = rowNames(node);
+    const name = (attribute: string, text: string) => {
+      const value = attributes.get(attribute);
+      if (value) this.code.copy(text, this.place(typeof value === 'string' ? this.textAt(node, attribute) : value.at!));
+      else this.code.add(text);
+    };
     this.code.add('for (const [');
-    if (as === undefined) this.code.add(item);
-    else this.code.copy(item, this.place(typeof as === 'string' ? this.textAt(node, 'as') : as.at!));
-    this.code.add(`${item === 'index' ? '' : ', index'}] of _$each(`);
+    name('as', item);
+    if (index !== item) {
+      this.code.add(', ');
+      name('index', index);
+    }
+    this.code.add('] of _$each(');
     this.value(expressionIn(attributes.get('each'), node) ?? { code: '[]' }, scope, '', '\n)) {\n');
     // Another variable with the same name is hidden here, so nothing is known about it.
-    const inside = { rows: [...scope.rows, item], known: scope.known.filter(({ names }) => !names.includes(item) && !names.includes('index')) };
+    const inside = { rows: [...scope.rows, item, index], known: scope.known.filter(({ names }) => !names.includes(item) && !names.includes(index)) };
     const key = attributes.get('key');
     if (typeof key === 'string' && /^[\w$]+$/.test(key.trim())) {
       // key="id" is short for key={item.id}.
@@ -427,7 +435,7 @@ class TemplateCode {
       return;
     }
     // It runs when the event does, and what it gives is called when that is a function.
-    const names = given.map((own) => `const ${own} = ${own === 'row' ? scope.rows.at(-1) : '_$e'}; `).join('');
+    const names = given.map((own) => `const ${own} = ${own === 'row' ? scope.rows.at(-2) : '_$e'}; `).join('');
     this.code.add(`_$run(${event}function (_$e) { ${names}${asked(scope.known)}${ast.type === 'Program' ? '' : 'return ('}`);
     this.write(expression);
     this.code.add(ast.type === 'Program' ? '\n});\n' : '\n); });\n');

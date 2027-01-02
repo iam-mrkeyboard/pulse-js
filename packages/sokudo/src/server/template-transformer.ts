@@ -83,8 +83,7 @@ export class TemplateTransformer {
       const node = parseExpression(code, start, source.trim());
       const fail = (message: string, position: number): never => { throw new SourceError(message, start + position); };
 
-      const rows = scope.rows.map((r) => r.as);
-      const inRow = (name: string) => rows.includes(name) || (rows.length > 0 && name === 'index');
+      const { rows } = scope, inRow = (name: string) => isOfRow(name, scope);
       const given = (name: string) => use === 'handler' && (name === 'e' || name === 'event' || (name === 'row' && rows.length > 0));
       /** What an event of an element runs. What it returns is not used. */
       const run = isBody ? node.expression : use === 'handler' && isFunction(node) ? node : null;
@@ -151,8 +150,7 @@ export class TemplateTransformer {
     };
     /** Compile a handler and return its attribute. */
     const handler = (event: string, source: Source, scope: Scope): string => {
-      const rows = scope.rows.map((r) => r.as);
-      const closure = compileHandler(compile(source, scope, 'handler'), rows, (name) => bindings.has(name));
+      const closure = compileHandler(compile(source, scope, 'handler'), scope.rows, (name) => bindings.has(name));
       const row = scope.rows[scope.rows.length - 1];
       if (row && closure.usesRow) row.context = true;
       if (row && closure.usesOuterRows) row.outer = true;
@@ -170,7 +168,7 @@ export class TemplateTransformer {
     /** An attribute's quoted text. Braces in it are text too, which a name in them says was not meant. */
     const plain = (key: string, text: string, node: ParsedNode, scope: Scope): string => {
       const name = /\{\s*(?:(props)\.)?([A-Za-z_$][\w$]*)[^{}]*\}/.exec(text);
-      if (name && (name[1] || bindings.has(name[2]) || scope.rows.some((r) => r.as === name[2]))) {
+      if (name && (name[1] || bindings.has(name[2]) || isOfRow(name[2], scope))) {
         throw new SourceError(`${key}="${text}" on <${node.tag}> is plain text. For a value in it, write ${key}={\`${text.replaceAll('{', '${')}\`}`, node.at);
       }
       return text;
@@ -251,7 +249,7 @@ export class TemplateTransformer {
     };
 
     const textCode = ({ content = '', at }: ParsedNode, scope: Scope): string => {
-      const kind = scope.rows.some((r) => r.as === content) ? undefined : bindings.get(content)?.kind;
+      const kind = isOfRow(content, scope) ? undefined : bindings.get(content)?.kind;
       if (kind === 'function' || kind === 'selector') throw new SourceError(`${content} is a function. To show its result, write {${content}(${kind === 'function' ? '' : '…'})}`, at);
       return compileShown({ code: content, at }, scope);
     };
@@ -312,18 +310,18 @@ export class TemplateTransformer {
 
     const serializeList = (node: ParsedNode, children: ParsedNode[], scope: Scope, path: number[]): string => {
       const each = expressionIn(node.attributes?.get('each'), node);
-      const asAttr = node.attributes?.get('as');
-      const as = (typeof asAttr === 'string' ? asAttr : asAttr?.code) || 'item';
-      if (!IDENTIFIER.test(as)) {
-        throw new SourceError(`<List as="${as}"> must be an identifier.`, node.at);
+      const [as, index] = rowNames(node);
+      for (const [attribute, name] of [['as', as], ['index', index]]) {
+        if (!IDENTIFIER.test(name)) throw new SourceError(`<List ${attribute}="${name}"> must be an identifier.`, node.at);
       }
+      if (as === index && node.attributes!.has('index')) throw new SourceError(`as and index on this <List> are both ${as}. Give one of them another name`, node.at);
       const keyAttr = node.attributes?.get('key');
       const key = expressionIn(keyAttr, node);
       // key="id" (plain identifier) is shorthand for key={item.id}.
       if (key && !isExpression(keyAttr) && IDENTIFIER.test(key.code.trim())) {
         key.code = `${as}.${key.code.trim()}`;
       }
-      const row: Row = { as, html: '', ops: [], root: 'range', context: false, outer: false, ns: scope.ns };
+      const row: Row = { as, index, html: '', ops: [], root: 'range', context: false, outer: false, ns: scope.ns };
       const rowScope: Scope = { ...scope, ops: row.ops, nested: true, rows: [...scope.rows, row] };
       fill(row, children, rowScope);
       if (each) {
@@ -408,7 +406,7 @@ export class TemplateTransformer {
 
         if (key.startsWith('bind:')) {
           const signal = (expression?.code ?? val as string).trim(), name = key.slice(5);
-          const binding = scope.rows.some((r) => r.as === signal) ? undefined : bindings.get(signal);
+          const binding = isOfRow(signal, scope) ? undefined : bindings.get(signal);
           // Which variables are state is found out from uses such as this one.
           const isLet = !usesSignals && (binding?.kind === 'value' || binding?.kind === 'function') && binding.from === 'let';
           const problem = bindProblem(tagName, key, node.attributes!)
@@ -484,8 +482,9 @@ export interface Unit extends Block {
 }
 
 export interface Row extends Unit {
-  /** The row variable. */
+  /** The row variable, and what its index is called. */
   as: string;
+  index: string;
   /** A handler inside reads the row (or an enclosing row), so the row element must carry it. */
   context: boolean;
   outer: boolean;
@@ -549,6 +548,18 @@ interface Scope {
   ancestors: string[];
   /** In what is passed to a component. `outermost`: no element of it is around. */
   passed?: { outermost: boolean };
+}
+
+/** Whether a List around it gives this name. */
+const isOfRow = (name: string, { rows }: Pick<Scope, 'rows'>) => rows.some((row) => row.as === name || row.index === name);
+
+/** What a <List> calls its item and its index: `<List each={todos} as="todo" index="i">`. */
+export function rowNames({ attributes }: ParsedNode): [as: string, index: string] {
+  const name = (attribute: string, otherwise: string) => {
+    const value = attributes?.get(attribute);
+    return ((typeof value === 'string' ? value : value?.code) || otherwise).trim();
+  };
+  return [name('as', 'item'), name('index', 'index')];
 }
 
 /** The place of a List, a Show or a component's children: its nodes come between two comments. */
@@ -713,34 +724,36 @@ export interface Handler {
 
 /**
  * An event handler as closure source: `(e)` at the top level, and `(e, item, index, $p)` in
- * a List row, where `item` is the innermost row variable and `$p` the enclosing rows' items,
+ * a List row, where `item` is the innermost row variable and `$p` the rows around it,
  * outermost first. `event` is another name for `e`, and `row` for `item`, unless the
  * component or a row uses that name (`declared`).
  * The closure returns the expression's value. The runtime calls it with the event when it
  * is a function, so `onClick={save}` and `onClick={() => save(1)}` both work.
  * Trailing parameters the handler does not use are left out.
  */
-export function compileHandler(code: string, rowVars: string[], declared: (name: string) => boolean = () => false): Handler {
+export function compileHandler(code: string, rows: Pick<Row, 'as' | 'index'>[], declared: (name: string) => boolean = () => false): Handler {
   const isReturnBody = /^return\b/.test(code);
   const uses = (name: string) => IDENT_RE(name).test(code);
-  const free = (name: string) => !rowVars.includes(name) && !declared(name) && uses(name);
-  const cur = rowVars[rowVars.length - 1];
+  const row = rows[rows.length - 1], names = new Set(row && [row.as, row.index]);
   const prelude: string[] = [];
   let usesOuterRows = false;
-  // Enclosing rows' variables (innermost binding of a repeated name wins).
-  for (let i = rowVars.length - 2; i >= 0; i--) {
-    const name = rowVars[i];
-    if (name === cur || rowVars.slice(i + 1, -1).includes(name) || !uses(name)) continue;
-    prelude.push(`const ${name} = $p[${i}];`);
-    usesOuterRows = true;
+  // What the rows around it are called (innermost binding of a repeated name wins).
+  for (let i = rows.length - 2; i >= 0; i--) {
+    for (const [name, part] of [[rows[i].as, 'item'], [rows[i].index, 'index']]) {
+      if (!names.has(name) && uses(name)) {
+        prelude.push(`const ${name} = $p[${i}].${part};`);
+        usesOuterRows = true;
+      }
+      names.add(name);
+    }
   }
-  const event = rowVars.includes('e') || declared('e') ? '_$e' : 'e';
-  const index = rowVars.includes('index') ? '_$i' : 'index';
+  const free = (name: string) => !names.has(name) && !declared(name) && uses(name);
+  const event = names.has('e') || declared('e') ? '_$e' : 'e';
   if (uses(ELEMENT)) prelude.push(`const ${ELEMENT} = ${event}.currentTarget;`);
   if (free('event')) prelude.push(`const event = ${event};`);
-  if (cur && free('row')) prelude.push(`const row = ${cur};`);
+  if (row && free('row')) prelude.push(`const row = ${row.as};`);
 
-  const params = cur ? [event, cur, index, '$p'] : [event];
+  const params = row ? [event, row.as, row.index === row.as ? '_$i' : row.index, '$p'] : [event];
   const pre = prelude.join(' ');
   const needed = (p: string) => (p === '$p' ? usesOuterRows : uses(p) || IDENT_RE(p).test(pre));
   while (params.length && !needed(params[params.length - 1])) params.pop();
