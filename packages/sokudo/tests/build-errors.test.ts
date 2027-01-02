@@ -31,6 +31,11 @@ const cases: [name: string, files: Record<string, string>, error: string][] = [
     `a script${lang} with ${JSON.stringify(value)}`, { 'index.soku': `<script${lang}>\n  const tag = ${value};\n</script>\n<p>{tag}</p>` },
     `If </script> is in it, the script ends there, also in text and in a comment. Write <\\/script> (src/pages/index.soku:2:`])),
   ['a line comment with the end of a script', { 'index.soku': '<script>\n  let a = 1; // until </script>\n</script>\n<p>{a}</p>' }, 'In a script, </script> ends it also in text and in a comment. Write <\\/script> there (src/pages/index.soku:3:1)'],
+  // The same goes for </style> in CSS (#294).
+  ...[['.a::after { content: "', '"; }'], [".a::after { content: '", "'; }"], ['/* ', ' */ .a { color: red }'], ['.a { color: red }\n/* "don\'t"\n ', '\n*/']].map(([before, after]): typeof cases[number] => [
+    `styles with ${JSON.stringify(`${before}</style>${after}`)}`, { 'index.soku': `<p class="a">a</p>\n<style>\n${before}</style>${after}\n</style>` },
+    `</style> ends the styles here, also in text and in a comment. Write <\\/style> (src/pages/index.soku:${2 + before!.split('\n').length}:${before!.split('\n').at(-1)!.length + 1})`]),
+  ['a </style> too many', { 'index.soku': '<p class="a">a</p>\n<style>.a::after { content: "x" } /* y */</style></style>' }, '</style> closes nothing: there is no open <style> here (src/pages/index.soku:2:50)'],
   ['text without an end', { 'index.soku': "<script>\n  const a = 'b;\n  const c = 1;\n</script>\n<p>{a}</p>" }, 'the script is not valid JavaScript: Unterminated string constant (src/pages/index.soku:2:13)'],
   ['a signal in one', { 'index.pulse': '<script>\n  const [a, setA] = createSignal(;\n</script>\n<p>{a}</p>' }, 'src/pages/index.pulse: Sokudo Error: the script is not valid JavaScript: Unexpected token (src/pages/index.pulse:2:34)'],
   ['a component that is not there', { 'index.pulse': `<script>\n  import Nope from '../Nope.pulse';\n  ${live}\n</script>\n<Nope />{n}` }, 'src/pages/index.pulse: there is no ../Nope.pulse (src/pages/index.pulse:2:21)'],
@@ -60,5 +65,10 @@ test('in a page without a script, markup that a browser changes gives a warning'
 
 test('the end of a script can be in text, as the message says', async () => {
   const { success, errors } = await tryBuild({ 'src/pages/index.soku': '<script>\n  const tag = "<\\/script>"; // also <\\/script> here\n</script>\n<p>{tag}</p>' });
+  expect([success, errors]).toEqual([true, []]);
+});
+
+test('the end of the styles can be in text and in a comment, as the message says', async () => {
+  const { success, errors } = await tryBuild({ 'src/pages/index.soku': '<p class="a">a</p>\n<style>/* <\\/style> */ .a::after { content: "<\\/style>" }</style>\n<p>b</p>' });
   expect([success, errors]).toEqual([true, []]);
 });

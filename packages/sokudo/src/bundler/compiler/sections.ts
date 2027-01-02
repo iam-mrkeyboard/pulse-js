@@ -105,6 +105,12 @@ export function scriptProblem(code: string, error: { message?: string; pos?: num
   return isCut ? `${message}. If </script> is in it, the script ends there, also in text and in a comment. Write <\\/script>` : message;
 }
 
+/** What can hold any text in CSS. */
+const CSS_TEXT = /\/\*[^]*?\*\/|"(?:\\[^]|[^"\\\n])*"|'(?:\\[^]|[^'\\\n])*'/g;
+
+/** Whether `</style>` ended these styles inside text or a comment. `after` has the rest then, and the tag that was meant. */
+const isCutStyle = (css: string, after: string): boolean => /\/\*|["'][^\n]*$/.test(css.replace(CSS_TEXT, ' ')) && /^<\/style/i.test(/<\/?style\b/i.exec(after)?.[0] ?? '');
+
 /** Every style and setup script in `source` that is not inside another element. */
 function findBlocks(source: string): Block[] {
   const blocks: Block[] = [];
@@ -245,6 +251,9 @@ export function splitSections(file: string): Sections {
     ({ code } = withoutTypes(code, { isUsed: (name) => (inTemplate ??= namesIn(markup)).has(name) }));
   } catch (error: any) {
     problem = new SourceError(`the script is not valid TypeScript: ${scriptProblem(code, error)}`, error.pos ?? 0, 'script');
+  }
+  if (style && isCutStyle(style.content, source.slice(style.end))) {
+    problem ??= new SourceError('</style> ends the styles here, also in text and in a comment. Write <\\/style>', style.content.length, 'style');
   }
   return {
     script: code, written: script.text, template: markup, styles: style?.content ?? '', isTypeScript: !!setup?.isTypeScript, problem,

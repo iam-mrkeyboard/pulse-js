@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+### Fixed
+
+- **The message for `</style>` in CSS says what to write** ([#294](https://github.com/iam-mrkeyboard/pulse-js/issues/294)). In text and in a comment it ends the styles, as in a page. The error was at the last `</style>` of the file and said that it closes nothing. Now it is at the right place: write `<\/style>` there.
+
 ## [0.21.1] - 2027-01-02
 
 Fourteen fixes, and nothing to change in your code. Most of them are for mistakes that v0.20.4 had too. What can look different: a space that was lost between two words is there now, and a build can give new warnings. Each one names something in a template that does nothing.
