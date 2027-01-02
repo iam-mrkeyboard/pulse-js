@@ -1,6 +1,6 @@
 # Benchmarks: method and results
 
-**Updated** 2026-12-30. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
+**Updated** 2027-01-02. Every number here was measured on this project's development machine unless a source is linked. Leaderboard numbers are never copied in as Sokudo results.
 
 ## Rules
 
@@ -58,7 +58,7 @@ The page of `examples/counter` (a heading, two buttons, the count and its double
 
 ## Size: the whole runtime, by release
 
-Every module and export in one bundle, measured on 2026-12-23, v0.20.3 and v0.20.4 on 2026-12-30, and v0.21 on 2027-01-02, with Bun 1.5.0 (`bun benchmarks/runtime-size.ts`).
+Every module and export in one bundle, measured on 2026-12-23, v0.20.3 and v0.20.4 on 2026-12-30, and v0.21 and v0.21.1 on 2027-01-02, with Bun 1.5.0 (`bun benchmarks/runtime-size.ts`).
 
 | Release | Minified | gzip |
 | --- | ---: | ---: |
@@ -68,6 +68,7 @@ Every module and export in one bundle, measured on 2026-12-23, v0.20.3 and v0.20
 | v0.20.3 | 13,576 B | 5,629 B |
 | v0.20.4 | 14,242 B | 5,928 B |
 | v0.21 | 18,420 B | 7,517 B |
+| v0.21.1 | 18,468 B | 7,536 B |
 
 The new reactive core and List are larger. Pages load less, because they no longer carry code that interprets the markup: `examples/counter`'s page went from 4,657 to 3,432 B gzip.
 
@@ -76,6 +77,8 @@ In v0.20 the islands loader, helpers and options that nothing used are gone, `hy
 v0.20.4 adds 299 B gzip, for objects and arrays in `class` and `style` ([#70](https://github.com/iam-mrkeyboard/pulse-js/issues/70), [#198](https://github.com/iam-mrkeyboard/pulse-js/issues/198)) and for hidden parts that wait ([#189](https://github.com/iam-mrkeyboard/pulse-js/issues/189)). `examples/counter`'s page uses neither, and is 2,934 B gzip (6,961 B minified), 21 B more.
 
 v0.21 adds 1,589 B gzip, for changes inside objects, effects that compare what they read, `when` and shared state ([review](../reviews/0.21.0.md#size)). A page loads only the parts that it uses: `examples/counter`'s page is 2,895 B gzip, 39 B less.
+
+v0.21.1 adds 19 B gzip, and the counter page became 10 B smaller ([review](../reviews/0.21.1.md#size)).
 
 ## Size: runtime modules
 
@@ -108,6 +111,40 @@ The structural fix (compile only the paths a page uses) is larger and is describ
 ## js-framework-benchmark
 
 Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark).
+
+### v0.21.1 against v0.21, Solid 2, Svelte 5 and Astro
+
+**Setup.** 2027-01-02, in the afternoon, the same machine, browser, harness, entries and versions as [v0.21 below](#v021-against-v0204-solid-2-svelte-5-and-astro), on mains power. Three rounds of 5 runs per test (15 for select), in an order that changes with every test and round. A second, identical copy of v0.21.1 ran along, to show how exact the run is. No run failed. A first try stopped after 10 results, and none of them is used.
+
+| Test, median ms | Vanilla JS | Sokudo v0.21.1 | v0.21.1, identical copy | Sokudo v0.21 | Solid 2.0.6 | Svelte 5.64.0 | Astro 7.5.8, script by hand |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 rows | 121.1 | 121.8 (1.01×) | 121.6 (1.00×) | 122.7 (1.01×) | 128.2 (1.06×) | 134.2 (1.11×) | 122.0 (1.01×) |
+| Replace all rows | 126.7 | 131.3 (1.04×) | 132.2 (1.04×) | 130.9 (1.03×) | 140.0 (1.10×) | 159.0 (1.25×) | 130.5 (1.03×) |
+| Update every 10th row | 61.7 | 66.2 (1.07×) | 65.3 (1.06×) | 64.8 (1.05×) | 67.9 (1.10×) | 70.9 (1.15×) | 66.3 (1.07×) |
+| Select a row | 15.5 | 16.6 (1.07×) | 16.6 (1.07×) | 16.9 (1.09×) | 16.4 (1.06×) | 27.5 (1.77×) | 14.3 (0.92×) |
+| Swap two rows | 72.0 | 75.9 (1.05×) | 75.5 (1.05×) | 75.8 (1.05×) | 79.5 (1.10×) | 81.3 (1.13×) | 71.6 (0.99×) |
+| Remove a row | 62.9 | 63.1 (1.00×) | 63.0 (1.00×) | 64.0 (1.02×) | 66.9 (1.06×) | 67.4 (1.07×) | 61.8 (0.98×) |
+| Create 10,000 rows | 1229.4 | 1258.0 (1.02×) | 1263.1 (1.03×) | 1255.8 (1.02×) | 1313.8 (1.07×) | 1378.8 (1.12×) | 1245.9 (1.01×) |
+| Append 1,000 rows | 129.0 | 134.0 (1.04×) | 133.9 (1.04×) | 132.2 (1.02×) | 140.8 (1.09×) | 147.1 (1.14×) | 133.6 (1.04×) |
+| Clear all rows | 42.1 | 44.1 (1.05×) | 43.1 (1.02×) | 42.8 (1.02×) | 47.2 (1.12×) | 49.4 (1.17×) | 42.7 (1.01×) |
+| **Geometric mean** | **1.00×** | **1.04×** | **1.03×** | **1.04×** | **1.09×** | **1.20×** | **1.01×** |
+| Each round alone | 1.00× | 1.04, 1.04, 1.04× | 1.04, 1.03, 1.03× | 1.03, 1.03, 1.03× | 1.09, 1.07, 1.09× | 1.20, 1.19, 1.21× | 1.00, 1.00, 1.01× |
+
+Both copies of v0.21.1 together, which is 30 runs per test and 90 for select, are at **1.04×** (95% range: 1.03 to 1.04×). That is the number to use for v0.21.1.
+
+| Median of 3 runs | Vanilla JS | Sokudo v0.21.1 | Sokudo v0.21 |
+| --- | ---: | ---: | ---: |
+| Memory, page ready | 0.57 MB | 0.60 MB | 0.60 MB |
+| Memory, 1,000 rows | 1.86 MB | 2.12 MB | 2.11 MB |
+| Memory, rows cleared | 0.65 MB | 0.75 MB | 0.75 MB |
+
+**What it shows.**
+
+- **v0.21.1 is as fast as v0.21:** 0.1% apart (95% range: 0.6% faster to 1.0% slower). With both copies together, no test is more than 1.8% apart.
+- **v0.21.1 did not make anything faster.** v0.21 was at 1.06× this morning, and is at 1.04× in this run. The laptop was calmer, and the two identical copies are 0.4% apart, against 2% this morning.
+- **Solid 2 takes 5% more time than Sokudo** (95% range: 4 to 5%), and more in every round.
+- **Svelte takes 16% more time than Sokudo** (95% range: 15 to 17%).
+- **The script by hand of Astro's entry is ahead of Sokudo**, by 3% (95% range: 2 to 4%).
 
 ### v0.21 against v0.20.4, Solid 2, Svelte 5 and Astro
 

@@ -17,7 +17,7 @@
     <div class="hero-content">
       <div class="badge">
         <span class="live-dot"></span>
-        v0.21.0 • Built with Bun
+        v0.21.1 • Built with Bun
       </div>
       <h1>Build <span class="gradient">Blazing Fast</span> Web Apps</h1>
       <p class="tagline">The modern web framework with fine-grained reactivity, and no JavaScript on pages that don't need any.</p>
@@ -57,7 +57,7 @@ bun run dev</code></pre>
       <div class="feature-card">
         <div class="feature-icon">⚡</div>
         <h3>Fast Updates</h3>
-        <p>In <a href="/blog/v0.21">js-framework-benchmark</a>, v0.21 takes 1.06 times as long as plain JavaScript. In the same run Solid 2.0.6 takes 1.11 times as long, and Svelte 5.64 takes 1.22 times.</p>
+        <p>In <a href="/blog/v0.21.1">js-framework-benchmark</a>, v0.21.1 takes 1.04 times as long as plain JavaScript. In the same run Solid 2.0.6 takes 1.09 times as long, and Svelte 5.64 takes 1.20 times.</p>
       </div>
 
       <div class="feature-card">

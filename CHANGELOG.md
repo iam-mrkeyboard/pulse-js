@@ -10,6 +10,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.21.1] - 2027-01-02
+
+Fourteen fixes, and nothing to change in your code. Most of them are for mistakes that v0.20.4 had too. What can look different: a space that was lost between two words is there now, and a build can give new warnings. Each one names something in a template that does nothing.
+
 ### Fixed
 
 - **Every event reaches its handler** ([#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252)). Those that do not bubble and were not on a list never did: `onEnded` and `onPlay` of a video, `onClose` of a dialog, `onBeforeToggle`, `onScrollEnd`, and a `CustomEvent` without `bubbles`. There is no list any more, and a page with a button loads 14 bytes less.
@@ -18,7 +22,6 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **`sokudo build` always ends** ([#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254)). A page that opened a `BroadcastChannel`, a `WebSocket` or a `Worker` kept it running for ever, and so did a `setInterval()` in a `.js` file. `alert()`, `confirm()` and `prompt()` waited for a key in the terminal. Like timers and `fetch`, none of these does anything now while a page renders, also in `sokudo dev`, so no build connects to your server. `new EventSource()` and `navigator.sendBeacon()` no longer stop the build.
 - **`<select value={city}>` shows its value when the options come later** ([#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255)), for example from a request. It showed the first option, and the state still had the other one. What a visitor chooses stays.
 - **A reset of a form reaches the state** ([#256](https://github.com/iam-mrkeyboard/pulse-js/issues/256)). The fields were emptied, and the state behind `bind:value` and `bind:checked` still had what was typed. Both go back to what the state was when the field was made, also for a field that was not on the page from the start.
-- **Every page with a dynamic attribute loads about 85 bytes less.** Whether `false` is a word in an attribute, as in `aria-expanded`, is known when the page is built.
 - **A message for what does nothing** ([#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257)), with the line and what to write instead: a component that is not imported or has a letter wrong (`<Crad />`), names from React, Vue, Svelte and Angular (`className`, `v-if`, `@click`, `class:open`, `strokeWidth`), `elseif`, `{{ name }}`, `<>`, `key` on an element in a `<List>`, and a `<List>` without `each`. `{#if}` and `{#each}` still stop the build, and now say what to write. A page that shows `[object Object]` or `[object Promise]` is named, in a build, in `sokudo dev` and in the browser's console.
 - **`let [x, y] = [1, 2]` can have any names** ([#277](https://github.com/iam-mrkeyboard/pulse-js/issues/277)). As state, a name such as `x`, `text`, `state` or `str` in a list or an object stopped the build, because compiled code used the same name.
 - **A `const` follows every method that reads** ([#278](https://github.com/iam-mrkeyboard/pulse-js/issues/278)). `const year = date.getUTCFullYear()` kept its first value after `date.setUTCFullYear(2030)`. So did 16 other methods, of dates, sets and `URLSearchParams`, such as `toDateString`, `getMilliseconds`, `isSupersetOf` and `getAll`.
@@ -27,6 +30,10 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **A linked package can have `.soku` and `.pulse` next to each other** ([#274](https://github.com/iam-mrkeyboard/pulse-js/issues/274)). An installed one could, but in a workspace the build asked to delete one of them.
 - **An import that only code between quotes uses stays, with TypeScript** ([#275](https://github.com/iam-mrkeyboard/pulse-js/issues/275)). `<List each="items">` stopped the build, and the handler of `onclick="n = add(n)"` failed in the browser, because the import of `items` and `add` was taken out as if it were a type.
 - **A prop that is called but holds no function is named** ([#273](https://github.com/iam-mrkeyboard/pulse-js/issues/273)): `value is a prop, and holds 1, not a function. Write value, without ()`. The build and `sokudo dev` showed 20 lines of compiled code. It fails in the same way in v0.19 and v0.20.
+
+### Changed
+
+- **Every page with a dynamic attribute loads about 85 bytes less.** Whether `false` is a word in an attribute, as in `aria-expanded`, is known when the page is built.
 
 ## [0.21.0] - 2027-01-02
 
@@ -681,7 +688,8 @@ Reconstructed from blog post *Sokudo v0.6 Initial*.
 Only **v0.16.0** is expected to receive a Git tag when this release is cut.
 Older versions (**v0.6.0–v0.15.0**) were never tagged on this repository; compare links for them are omitted.
 
-[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.21.1...HEAD
+[0.21.1]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.4...v0.21.0
 [0.20.4]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.3...v0.20.4
 [0.20.3]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.2...v0.20.3

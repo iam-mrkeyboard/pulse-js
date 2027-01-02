@@ -72,7 +72,8 @@
 &lt;/style&gt;</code></pre>
       </div>
       <p>
-        The name in a tag starts with a capital letter, as in <code>&lt;Button /&gt;</code>. For shorter imports, set
+        The name in a tag starts with a capital letter, as in <code>&lt;Button /&gt;</code>, so a component can also be called
+        <code>Link</code> or <code>Input</code>, like a tag of HTML. For shorter imports, set
         <a href="/docs/configuration#aliases">an alias</a>.
       </p>
     </section>

@@ -42,7 +42,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| RN-FR-20 | Every `on*` handler in the markup runs for its event, also for one that does not bubble, and for an event of its own. | Met (unreleased). Tests: `tests/events.test.ts` compares 40 random pages with listeners of the browser |
+| RN-FR-20 | Every `on*` handler in the markup runs for its event, also for one that does not bubble, and for an event of its own. | Met (v0.21.1). Tests: `tests/events.test.ts` compares 40 random pages with listeners of the browser |
 | RN-FR-21 | A bubbling event runs the handlers on the target and on each ancestor, innermost first, until one calls `stopPropagation()`. | Met (v0.19) |
 | RN-FR-22 | `event.currentTarget` is the element that declared the handler. | Met (v0.19) |
 | RN-FR-23 | A non-bubbling event (`focus`, `blur`, `mouseenter`, …) runs only the handler on the element it happened to. | Met (v0.19) |
@@ -59,7 +59,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | RN-FR-32 | Server output for `bind:value`, `checked={false}` and boolean attributes matches what the browser would render. | Met (v0.19) |
 | RN-FR-33 | A render error fails the build with the page and the error ([XCUT-6](00-overview.md#requirements-for-every-feature)). | Met (v0.19) |
 | RN-FR-34 | Pages can set their `<head>` (title, meta, canonical, JSON-LD). | Planned for 1.0: [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41). JSON-LD works in the page body. |
-| RN-FR-35 | The script runs on the server like in the browser, effects included. While a page renders, timers do not start, `fetch` never answers, and connections (`WebSocket`, `EventSource`, `XMLHttpRequest`, `BroadcastChannel`, `Worker`) never open. `confirm()` is `false` and `prompt()` is `null`. So none of them can hold up or change the HTML. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md); connections and questions unreleased). Tests: `tests/opens-nothing.test.ts` |
+| RN-FR-35 | The script runs on the server like in the browser, effects included. While a page renders, timers do not start, `fetch` never answers, and connections (`WebSocket`, `EventSource`, `XMLHttpRequest`, `BroadcastChannel`, `Worker`) never open. `confirm()` is `false` and `prompt()` is `null`. So none of them can hold up or change the HTML. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md); connections and questions v0.21.1). Tests: `tests/opens-nothing.test.ts` |
 
 ## Hydration
 

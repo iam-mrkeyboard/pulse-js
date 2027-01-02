@@ -118,7 +118,8 @@
       <h2>Choices</h2>
       <p>
         <code>bind:value</code> works on a <code>&lt;select&gt;</code> too. An option with a number, such as
-        <code is:raw>value={2}</code>, gives that number.
+        <code is:raw>value={2}</code>, gives that number. The options may come later, for example from a request: the one that
+        the state asks for is chosen when it is there.
       </p>
 
       <div class="demo-box">
@@ -207,6 +208,10 @@
       <p>
         Let the browser do what it can: <code>required</code>, <code>type="email"</code> and <code>minlength</code> need no code.
         For the rest, use a <code>const</code>.
+      </p>
+      <p>
+        <code>form.reset()</code> and <code>&lt;button type="reset"&gt;</code> put the fields of <code>bind:</code> and their state
+        back to what they were at first.
       </p>
 
       <div class="demo-box">
