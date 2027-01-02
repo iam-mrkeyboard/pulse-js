@@ -112,6 +112,40 @@ The structural fix (compile only the paths a page uses) is larger and is describ
 
 Sokudo has a keyed entry in `benchmarks/js-framework-benchmark` for [krausest/js-framework-benchmark](https://github.com/krausest/js-framework-benchmark).
 
+### v0.22 against v0.21.1, Solid 2, Svelte 5 and Astro
+
+**Setup.** 2027-01-02, in the evening, the same machine, browser, harness, entries and versions as [v0.21.1 below](#v0211-against-v021-solid-2-svelte-5-and-astro), on mains power. Three rounds of 5 runs per test (15 for select), in an order that changes with every test and round. A second, identical copy of v0.22 ran along, to show how exact the run is. No run failed. Another Chrome window was open, and idle.
+
+| Test, median ms | Vanilla JS | Sokudo v0.22 | v0.22, identical copy | Sokudo v0.21.1 | Solid 2.0.6 | Svelte 5.64.0 | Astro 7.5.8, script by hand |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 rows | 120.9 | 125.2 (1.04×) | 124.5 (1.03×) | 127.2 (1.05×) | 131.2 (1.09×) | 135.4 (1.12×) | 124.7 (1.03×) |
+| Replace all rows | 127.4 | 131.2 (1.03×) | 132.2 (1.04×) | 131.6 (1.03×) | 143.9 (1.13×) | 152.1 (1.19×) | 130.5 (1.02×) |
+| Update every 10th row | 62.7 | 65.1 (1.04×) | 66.2 (1.06×) | 66.0 (1.05×) | 69.5 (1.11×) | 72.3 (1.15×) | 66.1 (1.05×) |
+| Select a row | 15.9 | 17.1 (1.08×) | 17.2 (1.08×) | 17.2 (1.08×) | 17.1 (1.08×) | 28.1 (1.77×) | 15.0 (0.94×) |
+| Swap two rows | 73.1 | 76.6 (1.05×) | 76.1 (1.04×) | 78.0 (1.07×) | 79.9 (1.09×) | 84.5 (1.16×) | 72.3 (0.99×) |
+| Remove a row | 63.0 | 64.7 (1.03×) | 63.1 (1.00×) | 65.4 (1.04×) | 66.7 (1.06×) | 68.4 (1.09×) | 63.1 (1.00×) |
+| Create 10,000 rows | 1229.4 | 1280.8 (1.04×) | 1284.7 (1.04×) | 1270.6 (1.03×) | 1337.5 (1.09×) | 1367.6 (1.11×) | 1252.1 (1.02×) |
+| Append 1,000 rows | 128.9 | 133.4 (1.03×) | 136.6 (1.06×) | 137.1 (1.06×) | 142.2 (1.10×) | 148.2 (1.15×) | 135.1 (1.05×) |
+| Clear all rows | 41.5 | 44.4 (1.07×) | 44.2 (1.07×) | 44.7 (1.08×) | 47.6 (1.15×) | 50.1 (1.21×) | 42.7 (1.03×) |
+| **Geometric mean** | **1.00×** | **1.04×** | **1.05×** | **1.06×** | **1.10×** | **1.20×** | **1.01×** |
+| Each round alone | 1.00× | 1.03, 1.04, 1.04× | 1.04, 1.05, 1.05× | 1.04, 1.05, 1.06× | 1.08, 1.11, 1.09× | 1.19, 1.21, 1.20× | 1.03, 1.01, 1.02× |
+
+Both copies of v0.22 together, which is 30 runs per test and 90 for select, are at **1.05×** (95% range: 1.04 to 1.06×). That is the number to use for v0.22.
+
+| Median of 3 runs | Vanilla JS | Sokudo v0.22 | Sokudo v0.21.1 |
+| --- | ---: | ---: | ---: |
+| Memory, page ready | 0.57 MB | 0.55 MB | 0.60 MB |
+| Memory, 1,000 rows | 1.86 MB | 2.11 MB | 2.11 MB |
+| Memory, rows cleared | 0.66 MB | 0.75 MB | 0.75 MB |
+
+**What it shows.**
+
+- **v0.22 is as fast as v0.21.1.** It was 0.8% faster in this run (95% range: 0.1 to 1.7%), but nothing in v0.22 was made to be faster, so do not count on it. With both copies together, no test is more than 1.0% slower or 2.2% faster.
+- **Compare versions only within a run.** v0.21.1 was at 1.04× this afternoon and is at 1.06× here, with the same code.
+- **Solid 2 takes 5% more time than Sokudo** (95% range: 4 to 6%).
+- **Svelte takes 15% more time than Sokudo** (95% range: 14 to 16%). Selecting a row alone is more than a third of that.
+- **The script by hand of Astro's entry is ahead of Sokudo**, by 3% (95% range: 2 to 4%).
+
 ### v0.21.1 against v0.21, Solid 2, Svelte 5 and Astro
 
 **Setup.** 2027-01-02, in the afternoon, the same machine, browser, harness, entries and versions as [v0.21 below](#v021-against-v0204-solid-2-svelte-5-and-astro), on mains power. Three rounds of 5 runs per test (15 for select), in an order that changes with every test and round. A second, identical copy of v0.21.1 ran along, to show how exact the run is. No run failed. A first try stopped after 10 results, and none of them is used.

@@ -4,7 +4,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 
 ## Where we are
 
-**2027-01-02.** v0.21 is on npm: state is a plain `let`, changes inside objects update the page, and components can be written in TypeScript, in files that end in `.soku` ([review](reviews/0.21.0.md)). `sokudo convert` moves an app to the new syntax, and `sokudo check` finds type errors in the script and in the HTML. In js-framework-benchmark it is ahead of Solid 2 ([progress](#progress)). v0.21.1 has fourteen fixes ([review](reviews/0.21.1.md)).
+**2027-01-02.** v0.21 is on npm: state is a plain `let`, changes inside objects update the page, and components can be written in TypeScript, in files that end in `.soku` ([review](reviews/0.21.0.md)). `sokudo convert` moves an app to the new syntax, and `sokudo check` finds type errors in the script and in the HTML. In js-framework-benchmark it is ahead of Solid 2 ([progress](#progress)). v0.21.1 has fourteen fixes ([review](reviews/0.21.1.md)). v0.22 is ready: named slots, a name for the index of a list, and the issues that came in after v0.21.1 ([review](reviews/0.22.0.md)).
 
 - **What works today:**
   - `.soku` components with plain state, shared state, `if` and List, in JavaScript or TypeScript
@@ -16,7 +16,7 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
   - no pages with a parameter in their address ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)), and no titles and meta tags per page ([#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41))
   - no way to load data while the site is built ([#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71))
   - one interactive component makes its whole page load as JavaScript ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77))
-- **Next:** v0.22, App features.
+- **Next:** v0.23, complete websites.
 
 ## Milestones
 
@@ -25,10 +25,11 @@ Sokudo reaches 1.0 through five milestones. Each one ends with an exit check and
 | **v0.19 Correctness** | Everything the specs say works today, works: script compiler, reactivity, events, lists, hydration, server output, build errors. | Every gap in specs 01–05 linked to a v0.19 issue is Met and has a test. The docs site and `examples/counter` hydrate with 0 errors and 0 CSP violations in an automated browser test. The js-framework-benchmark geometric mean is no worse than v0.18's in the same run (1.17× vanilla). |
 | **v0.20 Published as Sokudo** | Components work inside tables and lists, and their CSS stays inside. Anyone can run `bun create sokudo my-app`. No Pulse names remain except the `.pulse` extension. The docs site, README and SECURITY.md are true. CI is hardened and runs a real-browser test. | On a clean machine with only Bun installed: scaffold from npm, build, preview, and see the counter work. `grep -ri pulse` on the built output finds only `.pulse` file names. Every config option is honored or removed. |
 | **v0.21 Developer experience** | State as plain variables instead of signals, component files that end in `.soku`, TypeScript in them with `sokudo check`, hot reload that keeps state, an error overlay for every compile error, and a working VS Code extension. | Edit a component while a counter shows 5: the change appears and the count stays 5. A type error in a page fails `sokudo check` with file and line, and shows in the editor. Every compile error from the [SFC spec](specs/01-sfc-format.md) shows in the overlay. |
-| **v0.22 App features** | File-based routing with layouts and dynamic routes, build-time data loading, `<head>` management, and server rendering without fake browser globals. | The docs site's blog uses `[slug].pulse`, a layout, `load()` and per-page `<title>` and meta tags. `typeof window` is `'undefined'` during server rendering. |
+| **v0.22 Named slots and fixes** | A component has a place for each part, a list names its index, and mistakes that were silent say what to write. Kept small on purpose (2027-01-02): three changes can affect an app, and those who wait for the fixes should not wait for v0.23. | Every issue that came in after v0.21.1 is fixed, with a test that fails without the fix. |
+| **v0.23 Complete websites** | One file for many pages, data loaded while the site is built, `<head>`, server rendering without fake browser globals, and a router that learns from the others: state in the address, and parts that stay between pages. | The docs site's blog uses `[slug].soku`, a layout, `<script build>`, and a title and description for each page. `typeof window` is `'undefined'` while a page is built. A search in the address works with the back button, and a player goes on when another page opens, in Chrome, Firefox and Safari. |
 | **1.0** | Islands, and the speed and size targets met. | Only interactive components hydrate, with `hydrate="visible"` working. js-framework-benchmark geomean at or below Solid 2's in the same run. All runtime modules together ≤ 6 KB gzip. The release review gate passes with no open bug of crash, data-loss or security severity. |
 
-After 1.0: the Vite plugin and Node.js support ([research](research/bun-vs-vite.md)), client-side navigation, and the ecosystem.
+After 1.0: the Vite plugin and Node.js support ([research](research/bun-vs-vite.md)), and the ecosystem.
 
 ## Progress
 
@@ -45,10 +46,11 @@ Where we come from and where we are going, on the same benchmark. Every release 
 | **v0.20.4** (2026-12-30) | **1.07×**, v0.20.3 in the same run 1.06× | 1.12× (2.0.6) | 5,928 B | 2,934 B | **A normal `.pulse` component** |
 | **v0.21** (2027-01-02) | **1.06×**, v0.20.4 in the same run 1.08× | 1.11× (2.0.6) | 7,517 B | 2,895 B | **A normal `.soku` component** |
 | **v0.21.1** (2027-01-02) | **1.04×**, v0.21 in the same run 1.04× | 1.09× (2.0.6) | 7,536 B | 2,886 B | **A normal `.soku` component** |
-| v0.22 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.soku` component |
+| **v0.22** (2027-01-02) | **1.05×**, v0.21.1 in the same run 1.06× | 1.10× (2.0.6) | 7,498 B | 2,848 B | **A normal `.soku` component** |
+| v0.23 | No test more than 5% slower than the release before | | No growth without a stated reason | Tracked | A normal `.soku` component |
 | **1.0 target** | **At or below Solid 2, same run** | | **≤ 6 KB** | Tracked | A normal `.soku` component |
 
-v0.20.1 and v0.20.2 have no row: the code of the benchmark is the same as in v0.20. It is the same in v0.20.3 too, so the step from 1.05× to 1.06× is chance. The step from 1.06× to 1.07× in v0.20.4 is smaller than the difference between two identical copies in that run, and a longer test of only the two versions found no test more than 1.1% apart. The step from 1.06× to 1.04× in v0.21.1 is the calmer laptop, and not the code: v0.21 is at 1.04× in that run too.
+v0.20.1 and v0.20.2 have no row: the code of the benchmark is the same as in v0.20. It is the same in v0.20.3 too, so the step from 1.05× to 1.06× is chance. The step from 1.06× to 1.07× in v0.20.4 is smaller than the difference between two identical copies in that run, and a longer test of only the two versions found no test more than 1.1% apart. The step from 1.06× to 1.04× in v0.21.1 is the calmer laptop, and not the code: v0.21 is at 1.04× in that run too. The step back to 1.05× in v0.22 is chance again: v0.21.1 got 1.06× in that run.
 
 Compare the speed of two rows only when they were measured in the same run: Chrome and the machine's state change the ratios. v0.18 and v0.19 were, and so were v0.19 and v0.20. The results per test are in [benchmarks](research/benchmarks.md#js-framework-benchmark).
 
@@ -86,7 +88,11 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 
 Six older problems that the test of v0.21 found, and one that the random tests found, all fixed ([review](reviews/0.21.1.md)): [#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252), [#253](https://github.com/iam-mrkeyboard/pulse-js/issues/253), [#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254), [#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255), [#256](https://github.com/iam-mrkeyboard/pulse-js/issues/256), [#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257). Seven more came in after v0.21 was out, and are fixed too: [#273](https://github.com/iam-mrkeyboard/pulse-js/issues/273), [#274](https://github.com/iam-mrkeyboard/pulse-js/issues/274), [#275](https://github.com/iam-mrkeyboard/pulse-js/issues/275), [#277](https://github.com/iam-mrkeyboard/pulse-js/issues/277), [#278](https://github.com/iam-mrkeyboard/pulse-js/issues/278), [#279](https://github.com/iam-mrkeyboard/pulse-js/issues/279), [#280](https://github.com/iam-mrkeyboard/pulse-js/issues/280).
 
-### v0.22 App features (9)
+### v0.22 Named slots and fixes (0)
+
+All done ([review](reviews/0.22.0.md)): [#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157), [#165](https://github.com/iam-mrkeyboard/pulse-js/issues/165), [#192](https://github.com/iam-mrkeyboard/pulse-js/issues/192), [#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201), [#204](https://github.com/iam-mrkeyboard/pulse-js/issues/204), [#294](https://github.com/iam-mrkeyboard/pulse-js/issues/294), [#295](https://github.com/iam-mrkeyboard/pulse-js/issues/295), [#298](https://github.com/iam-mrkeyboard/pulse-js/issues/298), [#299](https://github.com/iam-mrkeyboard/pulse-js/issues/299), [#300](https://github.com/iam-mrkeyboard/pulse-js/issues/300), [#301](https://github.com/iam-mrkeyboard/pulse-js/issues/301), [#302](https://github.com/iam-mrkeyboard/pulse-js/issues/302), [#303](https://github.com/iam-mrkeyboard/pulse-js/issues/303), [#304](https://github.com/iam-mrkeyboard/pulse-js/issues/304), [#305](https://github.com/iam-mrkeyboard/pulse-js/issues/305), [#306](https://github.com/iam-mrkeyboard/pulse-js/issues/306), [#307](https://github.com/iam-mrkeyboard/pulse-js/issues/307), [#308](https://github.com/iam-mrkeyboard/pulse-js/issues/308).
+
+### v0.23 Complete websites (9)
 
 - [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41) No head management: page <title>/<meta> can't be set; <head> in a page lands inside <body>
 - [#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44) Routing: dynamic routes, 404 page, _-prefixed non-page files, base path, layouts
@@ -139,11 +145,11 @@ If the review fails, fix the failures and repeat the failed parts.
 
 | Budget | 1.0 target | Now | Measured |
 | --- | --- | --- | --- |
-| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.04× vanilla (Solid 2.0.6: 1.09× in the same run) | 2027-01-02 |
-| All runtime modules, min + gzip | ≤ 6 KB | 7,536 B (18,468 B minified). v0.21.0: 7,517 B. The limit for v0.21 is 7,600 B | 2027-01-02 |
-| JS on a static page | 0 bytes | 0 bytes (27 of 36 docs pages) | 2027-01-02 |
-| JS on `examples/counter`'s counter page | Tracked, no target | 6,835 B (2,886 B gzip) | 2027-01-02 |
-| Docs site build time, 36 pages | Tracked, no target | 1.5 s (1.4 to 1.6 in 4 runs) | 2027-01-02 |
+| js-framework-benchmark keyed geomean | ≤ Solid 2, same run | 1.05× vanilla (Solid 2.0.6: 1.10× in the same run) | 2027-01-02 |
+| All runtime modules, min + gzip | ≤ 6 KB | 7,498 B (18,271 B minified). v0.21.1: 7,536 B. The limit is 7,600 B | 2027-01-02 |
+| JS on a static page | 0 bytes | 0 bytes (29 of 38 docs pages) | 2027-01-02 |
+| JS on `examples/counter`'s counter page | Tracked, no target | 6,790 B (2,848 B gzip) | 2027-01-02 |
+| Docs site build time, 38 pages | Tracked, no target | 1.6 s (1.4 to 1.7 in 4 runs) | 2027-01-02 |
 
 How each number is measured is in [benchmarks](research/benchmarks.md).
 
@@ -172,7 +178,7 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 | --- | --- | --- | --- |
 | The scheduler fix (glitch-free, owned effects) slows the hot paths | Loses the speed lead it is meant to protect | Benchmark before merge; keep `createSelector` and direct DOM writes; study Solid 2 and Preact signals | v0.19 |
 | Rewriting the script compiler (#80) breaks existing components | Regressions across the docs site | Compile every docs page and example before and after and compare the output; add conformance tests from spec 01 | v0.19 |
-| Building SSR on happy-dom hides bugs (fake globals, foster parenting) | Server and client disagree | Decide string SSR vs DOM SSR before v0.22 ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75)) | v0.22 |
+| Building SSR on happy-dom hides bugs (fake globals, foster parenting) | Server and client disagree | Decide string SSR vs DOM SSR before v0.23 ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75)) | v0.23 |
 | Bun-only toolchain limits adoption | Node teams cannot try Sokudo | Keep compiler and runtime Bun-free; Vite plugin after 1.0 ([decision 0014](decisions/0014-bun-now-vite-plugin-later.md)) | After 1.0 |
 | A breaking Bun release | Builds fail for users | CI runs on the minimum and on one pinned version. Moving to a new Bun is a pull request of its own | In place |
 | Islands add JS and complexity per page | Larger pages, harder hydration | Islands only where interactive; measure page JS before and after on the docs site | 1.0 |
@@ -183,8 +189,8 @@ How each number is measured is in [benchmarks](research/benchmarks.md).
 
 | Question | Decides | Needed by |
 | --- | --- | --- |
-| Islands: automatic for every interactive component, or opt-in? Which `hydrate=` values? | Owner, from the developer-flow mockups | 1.0 design, before v0.22 ends |
-| `load()`: build time only, or also per request on a server? | Owner | v0.22 |
-| Layouts by folder (`_layout.pulse`) or named per page? | Owner | v0.22 |
-| Server rendering: keep happy-dom or move to string rendering ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75))? | Maintainers, with measurements | v0.22 |
+| Islands: automatic for every interactive component, or opt-in? Which `hydrate=` values? | Owner, from the developer-flow mockups | 1.0 design, before v0.23 ends |
+| `load()`: build time only, or also per request on a server? | Owner | v0.23 |
+| Layouts by folder (`_layout.pulse`) or named per page? | Owner | v0.23 |
+| Server rendering: keep happy-dom or move to string rendering ([#75](https://github.com/iam-mrkeyboard/pulse-js/issues/75))? | Maintainers, with measurements | v0.23 |
 | A strict-CSP mode for `sokudo dev` ([ST-FR-32](specs/04-styling-and-csp.md#csp-guarantees))? | Maintainers | v0.21 |

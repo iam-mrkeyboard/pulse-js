@@ -6,7 +6,7 @@
 
 **Decision.** `Counter.pulse` becomes `Counter.soku`.
 
-- **Both work in v0.21.** `.pulse` gives a warning there, and stops working in the release after it. `sokudo build` and `sokudo dev` give one warning for all files, and not for those in packages, which only their authors can change.
+- **Both work in v0.21.** `.pulse` gives a warning there, and stops working in v0.23. That was to be v0.22, which became a small release (2027-01-02). `sokudo build` and `sokudo dev` give one warning for all files, and not for those in packages, which only their authors can change.
 - **One command changes an app**: the names of the files, the imports of them, and the new syntax of 0020. People change their files once.
 - **Two files that differ only in the ending**, such as `Card.pulse` and `Card.soku` in one folder, stop the build. An old copy that stays behind would be changed, or shown, by mistake. A package can have both, for apps on an older version.
 - **What is in the file does not change with its name.** It stays HTML with a `<script>` and a `<style>`.

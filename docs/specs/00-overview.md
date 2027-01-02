@@ -70,7 +70,7 @@ Every spec, decision record and code review is checked against these.
 
 The framework, npm packages, CLI and config file are **Sokudo** ([decision 0012](../decisions/0012-rename-to-sokudo.md)). The owner decided on 2026-12-18, and on the file extension on 2026-12-29:
 
-- Component files end in **`.soku`** ([decision 0021](../decisions/0021-soku-file-extension.md)). `.pulse` still works in v0.21, and not in the release after.
+- Component files end in **`.soku`** ([decision 0021](../decisions/0021-soku-file-extension.md)). `.pulse` still works in v0.22, and not in v0.23.
 - The repository is renamed to `sokudo` ([#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86)).
 - The DOM wrapper tags `pulse-list` and `pulse-show` and the `pulse-component-*` classes are gone, because nothing is added around a component any more ([0019](../decisions/0019-no-wrapper-elements.md)). No other emitted name says `pulse` either.
 

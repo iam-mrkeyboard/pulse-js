@@ -2,6 +2,7 @@
   import Navbar from '../components/Navbar.soku';
   
   const posts = [
+    { title: 'Sokudo v0.22: a place for each part', date: '2027-01-02', excerpt: 'Named slots, lists in lists, several styles in a component, and development in a monorepo. And what comes next.', link: '/blog/v0.22' },
     { title: 'Sokudo v0.21.1: no more silent mistakes', date: '2027-01-02', excerpt: 'A mistake in a template tells you what to write, every event runs, and forms and state agree. Fourteen fixes, and nothing to change when you upgrade.', link: '/blog/v0.21.1' },
     { title: 'Sokudo v0.21: state is plain JavaScript', date: '2027-01-02', excerpt: 'A variable is state, and changing it changes the page. Components can be written in TypeScript, and one command moves your app to the new syntax.', link: '/blog/v0.21' },
     { title: 'Sokudo v0.20.4: fewer surprises', date: '2026-12-30', excerpt: 'Images can be imported, styles can be objects, and a mistake says where it is. Twenty issues fixed, and nothing to change when you upgrade.', link: '/blog/v0.20.4' },

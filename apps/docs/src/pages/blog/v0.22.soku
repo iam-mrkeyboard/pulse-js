@@ -1,0 +1,227 @@
+<script>
+  import Navbar from '../../components/Navbar.soku';
+  import Footer from '../../components/Footer.soku';
+</script>
+
+<Navbar />
+
+<main class="page">
+  <div class="header">
+    <span class="date">January 2027</span>
+    <h1>Sokudo v0.22: a place for each part</h1>
+    <p class="subtitle">Named slots, lists in lists, several styles in a component, and development in a monorepo. Three changes can affect your app.</p>
+  </div>
+
+  <div class="body">
+    <h2>A place for each part</h2>
+    <p>
+      A component could show what you put between its tags in one place. Now it can have several, each with a name:
+    </p>
+    <pre><code is:raw>&lt;article&gt;
+  &lt;header&gt;&lt;slot name="title"&gt;No title&lt;/slot&gt;&lt;/header&gt;
+  &lt;slot /&gt;
+&lt;/article&gt;</code></pre>
+    <p>Who uses the component says what goes where. The rest goes to the slot without a name:</p>
+    <pre><code is:raw>&lt;Card&gt;
+  &lt;h2 slot="title"&gt;Opening hours&lt;/h2&gt;
+  &lt;p&gt;Every day from 8 to 18.&lt;/p&gt;
+&lt;/Card&gt;</code></pre>
+    <p>For text alone, or for several elements, write <code is:raw>&lt;template slot="title"&gt;</code> around it.</p>
+
+    <h2>A list in a list</h2>
+    <p>Give the index of a row a name, and the inner list can use both:</p>
+    <pre><code is:raw>&lt;List each={rows} as="row" index="y"&gt;
+  &lt;List each={row} as="cell" index="x"&gt;
+    &lt;span&gt;{y}, {x}: {cell}&lt;/span&gt;
+  &lt;/List&gt;
+&lt;/List&gt;</code></pre>
+
+    <h2>Mistakes that say what to write</h2>
+    <ul>
+      <li>A prop that the component never reads gives a warning, such as an <code>onClick</code> that nobody puts on an element.</li>
+      <li>So does a component that is imported with a small letter: <code is:raw>&lt;card /&gt;</code> is an element of HTML.</li>
+      <li><code>sokudo check</code> finds <code is:raw>onClick={123}</code>, which is no function.</li>
+      <li>A prop that is called, and is not a function, now says so in the browser too, by its name.</li>
+    </ul>
+
+    <h2>Smaller changes</h2>
+    <ul>
+      <li><code>sokudo dev</code> works when a page imports a file outside the project, as in a monorepo. The page follows when you save that file.</li>
+      <li>An object in quotes, such as <code is:raw>data-options='{"a": 1}'</code>, is text, as in HTML. It stopped the build.</li>
+      <li><code is:raw>a&lt;b</code> works in a file without <code is:raw>&lt;script&gt;</code>.</li>
+      <li>A page without a script has no markers for one in its HTML.</li>
+    </ul>
+
+    <h2>Is it as fast as before?</h2>
+    <p>
+      Yes. We measured both versions again, together with the newest Solid, Svelte and Astro, in js-framework-benchmark.
+      1.00× is as fast as plain JavaScript, and lower is better.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>All nine tests together</th><th>Time</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Astro 7.5.8</td><td>1.01×</td></tr>
+          <tr><td><strong>Sokudo v0.22</strong></td><td><strong>1.05×</strong></td></tr>
+          <tr><td>Sokudo v0.21.1</td><td>1.06×</td></tr>
+          <tr><td>Solid 2.0.6</td><td>1.10×</td></tr>
+          <tr><td>Svelte 5.64.0</td><td>1.20×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The v0.21.1 post says 1.04×, and here the same code gets 1.06×. A laptop is never equally quiet twice, so only
+      compare numbers of one run. We do not call v0.22 faster: nothing in it was made for that.
+    </p>
+    <p>
+      Astro has no components of its own that run in the browser, so its version of this test is plain JavaScript,
+      written by hand.
+    </p>
+    <p>A page with a counter loads 40 bytes less JavaScript than before.</p>
+    <p class="note">
+      Measured on 2 January 2027 on one laptop (Intel i5-5300U, Linux, Chrome 159), with 30 runs per test for v0.22, 15
+      for the others, and three times as many for selecting a row. These are our own measurements, not the official
+      leaderboard.
+    </p>
+
+    <h2>What can affect your app</h2>
+    <ul>
+      <li>
+        <strong>A second <code is:raw>&lt;style&gt;</code> is only for its component now.</strong> It styled the whole page. If you
+        want that, move it to a <code>.css</code> file and import it.
+      </li>
+      <li>
+        <strong>Names that start with <code>_$</code> stop the build.</strong> They are for compiled code. Rename the variable.
+      </li>
+      <li>
+        <strong><code>-c</code> finds the project of the config.</strong>
+        <code>sokudo build -c app/sokudo.config.ts</code> builds the project in <code>app</code>. If several apps share one
+        config, set <code>root: process.cwd()</code> in it.
+      </li>
+    </ul>
+    <p>
+      Files that end in <code>.pulse</code> still work, with a warning. They stop working in v0.23.
+      <code>bunx sokudo convert</code> changes your app.
+    </p>
+
+    <h2>What comes next</h2>
+    <p>
+      v0.22 is small, so that these fixes do not wait. v0.23 is about complete websites: one file for many pages, data
+      loaded while the site is built, a title for each page, and a router.
+    </p>
+
+    <h2>Upgrade</h2>
+    <pre><code>bun add sokudo@0.22.0</code></pre>
+    <p>The changelog has the full list. If you come from v0.20, read <a href="/blog/v0.21">what is new in v0.21</a> first.</p>
+  </div>
+</main>
+
+<Footer />
+
+<style>
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 80px 20px;
+    font-family: 'Inter', system-ui, sans-serif;
+    color: #1f2937;
+  }
+
+  .header {
+    margin-bottom: 48px;
+  }
+
+  .date {
+    color: #6b46c1;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  h1 {
+    font-size: 2.75rem;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 8px 0 16px;
+    color: #111827;
+  }
+
+  .subtitle {
+    font-size: 1.25rem;
+    line-height: 1.5;
+    color: #4b5563;
+    margin: 0;
+  }
+
+  .body {
+    font-size: 1.1rem;
+    line-height: 1.75;
+  }
+
+  h2 {
+    font-size: 1.6rem;
+    margin: 48px 0 12px;
+    color: #111827;
+  }
+
+  .body code {
+    background: #f3f4f6;
+    color: #5b21b6;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Fira Code', ui-monospace, monospace;
+    font-size: 0.9em;
+  }
+
+  .body pre {
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+
+  .body pre code {
+    background: none;
+    color: #e5e7eb;
+    padding: 0;
+    font-size: 0.95rem;
+  }
+
+  .body li {
+    margin-bottom: 10px;
+  }
+
+  .scroll {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td {
+    text-align: right;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+  }
+
+  th:first-child, td:first-child {
+    text-align: left;
+  }
+
+  .total td {
+    font-weight: 700;
+    border-top: 2px solid #111827;
+  }
+
+  .note {
+    font-size: 0.95rem;
+    color: #4b5563;
+  }
+</style>

@@ -88,8 +88,8 @@ Open `http://localhost:3000`, and edit `src/pages/index.soku`.
 | | Time |
 | --- | ---: |
 | Astro 7.5.8, a script written by hand | 1.01× |
-| **Sokudo 0.21.1** | **1.04×** |
-| Solid 2.0.6 | 1.09× |
+| **Sokudo 0.22.0** | **1.05×** |
+| Solid 2.0.6 | 1.10× |
 | Svelte 5.64.0 | 1.20× |
 
 **Size.** Minified and compressed with gzip.
@@ -97,7 +97,7 @@ Open `http://localhost:3000`, and edit `src/pages/index.soku`.
 | | JavaScript |
 | --- | ---: |
 | A static page | 0 KB |
-| A page with a counter | 2.9 KB |
+| A page with a counter | 2.8 KB |
 | The whole runtime, every feature | 7.5 KB |
 
 <sub>Our own measurements, not the official leaderboard: 2 January 2027, Intel i5-5300U, Linux, Chrome 159, Bun 1.5.0, all frameworks in the same run. Astro has no components of its own that run in the browser, so its entry is plain JavaScript. <a href="docs/research/benchmarks.md">Every test and the method</a>.</sub>
@@ -110,9 +110,9 @@ What is not there yet:
 
 | | Planned for |
 | --- | --- |
-| Layouts and dynamic routes ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)) | v0.22 |
-| Titles and meta tags for each page ([#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41)), and loading data ([#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71)) | v0.22 |
-| A way to get hold of an element ([#258](https://github.com/iam-mrkeyboard/pulse-js/issues/258)), and to show HTML from Markdown ([#259](https://github.com/iam-mrkeyboard/pulse-js/issues/259)) | v0.22 |
+| Layouts and dynamic routes ([#44](https://github.com/iam-mrkeyboard/pulse-js/issues/44)) | v0.23 |
+| Titles and meta tags for each page ([#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41)), and loading data ([#71](https://github.com/iam-mrkeyboard/pulse-js/issues/71)) | v0.23 |
+| A way to get hold of an element ([#258](https://github.com/iam-mrkeyboard/pulse-js/issues/258)), and to show HTML from Markdown ([#259](https://github.com/iam-mrkeyboard/pulse-js/issues/259)) | v0.23 |
 | Islands: only the interactive components of a page load ([#77](https://github.com/iam-mrkeyboard/pulse-js/issues/77)) | 1.0 |
 | Editing a component without losing its state ([#78](https://github.com/iam-mrkeyboard/pulse-js/issues/78)) | 1.0 |
 

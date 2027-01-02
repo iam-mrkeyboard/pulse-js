@@ -133,7 +133,7 @@ test('a mistake that Bun finds has its place in the file', async () => {
 });
 
 test('names that end in .pulse give one warning, in a build and in sokudo dev', async () => {
-  const advice = 'in .pulse, which stops working in the release after v0.21. Change it to .soku with: bunx sokudo convert', message = `this name ends ${advice}`;
+  const advice = 'in .pulse, which stops working in v0.23. Change it to .soku with: bunx sokudo convert', message = `this name ends ${advice}`;
   const warnings = async (root: string) => (await new SokudoBundler(config(root)).build()).warnings;
   // Old.pulse and pages/old.pulse, and not Badge.pulse of the package.
   const root = project();

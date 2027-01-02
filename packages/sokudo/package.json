@@ -1,6 +1,6 @@
 {
   "name": "sokudo",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "description": "A web framework that sends HTML, and only the JavaScript a page needs. Single-file components with plain variables as state, compiled to direct DOM updates, on Bun.",
   "type": "module",
   "license": "MIT",

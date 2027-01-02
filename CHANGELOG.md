@@ -10,29 +10,36 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 ## [Unreleased]
 
+## [0.22.0] - 2027-01-02
+
+Named slots, and every issue that came in after v0.21.1. Three changes can affect an app: they are the first three under Changed. Files that end in `.pulse` still work, with a warning, and stop working in v0.23.
+
+### Added
+
+- **Named slots** ([#165](https://github.com/iam-mrkeyboard/pulse-js/issues/165)). A component has a place for each part, `<slot name="title">Default</slot>`, and who uses it says what goes where: `<h1 slot="title">News</h1>`. `<template slot="title">` is for text, or for several elements. Content for a slot that the component does not have gives a warning.
+- **`<List index="i">` names the index of a row** ([#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201)), so that a list in a list can show both: `<List each={rows} as="row" index="y">`. Any other attribute on a `<List>` or `<Show>`, such as `class`, now gives a warning.
+- **A prop that the component never reads gives a warning** ([#192](https://github.com/iam-mrkeyboard/pulse-js/issues/192)): an `onClick` or `class` that nobody puts on an element, or a name with a letter wrong. So does a component that is imported with a small letter, as `<card />` is an element of HTML.
+
 ### Changed
 
+- **Every `<style>` of a component works** ([#298](https://github.com/iam-mrkeyboard/pulse-js/issues/298)). The second one was written into the page, where it styled everything and a strict security policy blocked it. Now all of them are for this component only, and go in the CSS file. If you used a second one to style the whole page, move it to a `.css` file and import that. `<style media="print">` is only for paper: its `media` was lost.
 - **Names that start with `_$` are for compiled code** ([#300](https://github.com/iam-mrkeyboard/pulse-js/issues/300)). A variable, parameter or `<List as>` with such a name stops the build, which says where it is. `_$x` did that before too, without the place, and `_$in` broke the page. Rename it if you have one. Properties such as `item._$id` can stay.
-- **A page's script has no code any more that only the build runs:** about 30 B less (gzip) for a page with a counter, and 80 B for one that uses everything.
 - **`-c` finds the project of the config** ([#306](https://github.com/iam-mrkeyboard/pulse-js/issues/306)): `sokudo build -c app/sokudo.config.ts` builds the project in `app`, from any folder. It looked for the pages where you are. If several apps share one config in a folder with a `package.json`, set `root: process.cwd()` in it.
+- **A page's script has no code any more that only the build runs:** about 30 B less (gzip) for a page with a counter, and 80 B for one that uses everything.
+- **A page without a script has no markers in its HTML** ([#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157)): no `<!--[-->`, no `<!---->` and no `data-p-key`. They are for the script that takes over a page.
 
 ### Fixed
 
+- **An object in quotes is text** ([#303](https://github.com/iam-mrkeyboard/pulse-js/issues/303)) in an attribute such as `data-options='{"a": 1}'` or `x-data="{ open: false }"`, as in HTML. It stopped the build. For `class="{ on: open }"` the message says what to write: `class={{ on: open }}`.
 - **The message for `</style>` in CSS says what to write** ([#294](https://github.com/iam-mrkeyboard/pulse-js/issues/294)). In text and in a comment it ends the styles, as in a page. The error was at the last `</style>` of the file and said that it closes nothing. Now it is at the right place: write `<\/style>` there.
 - **A prop that is called, and is not a function, says so in the browser too** ([#295](https://github.com/iam-mrkeyboard/pulse-js/issues/295)). Chrome said `_$in(...) is not a function`. In `sokudo dev` it now says the same as a build: `value is a prop, and holds 1, not a function. Write value, without ()`. For a prop that was not passed, the message says to write `onPick?.()`. The script that visitors get is the same as before.
-- **Every `<style>` of a component works** ([#298](https://github.com/iam-mrkeyboard/pulse-js/issues/298)). The second one was written into the page, where it styled everything and a strict security policy blocked it. Now all of them are for this component only, and go in the CSS file. `<style media="print">` is only for paper: its `media` was lost.
 - **The same tag can be inside an element with `is:raw`** ([#299](https://github.com/iam-mrkeyboard/pulse-js/issues/299)): `<div is:raw><div>{text}</div></div>` stopped the build.
 - **`a<b` in a file without `<script>`** ([#301](https://github.com/iam-mrkeyboard/pulse-js/issues/301)) is a comparison, and not the start of the HTML. The same goes for a tag in text, such as `const note = '<b>new</b>'`.
 - **`<UI.Badge />` says what to write** ([#302](https://github.com/iam-mrkeyboard/pulse-js/issues/302)). A component in an object shows nothing, and the advice was wrong, or there was none for `<ui.Badge />`. Import the component by its own name: `import Badge from '…/Badge.soku'`.
-- **Objects in the attributes of other libraries** ([#303](https://github.com/iam-mrkeyboard/pulse-js/issues/303)): `x-data="{ open: false }"` of Alpine, `hx-vals` of htmx and JSON in `data-options` stopped the build. They are text now, as in HTML. For `class="{ on: open }"` the message says what to write: `class={{ on: open }}`.
 - **`sokudo dev` in a monorepo** ([#305](https://github.com/iam-mrkeyboard/pulse-js/issues/305)). A page that imports a file outside the project, such as `../../../shared/util`, had no working buttons in development. It works now as in a build, and the page follows when you save such a file or its CSS.
 - **`sokudo preview` and `Accept-Encoding`** ([#307](https://github.com/iam-mrkeyboard/pulse-js/issues/307)). A client that refuses an encoding with `q=0` no longer gets it, and one that prefers gzip gets gzip.
 - **`sokudo check` finds a handler that is no function** ([#308](https://github.com/iam-mrkeyboard/pulse-js/issues/308)): `onClick={123}` and `onClick={'save'}` are errors now, as `onClick={name}` with a text in it was.
 - **Nothing of a `<List>` goes on after it is gone** ([#204](https://github.com/iam-mrkeyboard/pulse-js/issues/204)). When something in a row removed the whole List while it was still adding rows, the effects of those rows ran for as long as the page was open.
-- **`<List index="i">` names the index of a row** ([#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201)), so that a list in a list can show both: `<List each={rows} as="row" index="y">`. Any other attribute on a `<List>` or `<Show>`, such as `class`, now gives a warning.
-- **A prop that the component never reads gives a warning** ([#192](https://github.com/iam-mrkeyboard/pulse-js/issues/192)): an `onClick` or `class` that nobody puts on an element, or a name with a letter wrong. So does a component that is imported with a small letter, as `<card />` is an element of HTML.
-- **A page without a script has no markers in its HTML** ([#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157)): no `<!--[-->`, no `<!---->` and no `data-p-key`. They are for the script that takes over a page.
-- **Named slots** ([#165](https://github.com/iam-mrkeyboard/pulse-js/issues/165)). A component has a place for each part, `<slot name="title">Default</slot>`, and who uses it says what goes where: `<h1 slot="title">News</h1>`. `<template slot="title">` is for text, or for several elements. Content for a slot that the component does not have gives a warning.
 
 ## [0.21.1] - 2027-01-02
 
@@ -712,7 +719,8 @@ Reconstructed from blog post *Sokudo v0.6 Initial*.
 Only **v0.16.0** is expected to receive a Git tag when this release is cut.
 Older versions (**v0.6.0–v0.15.0**) were never tagged on this repository; compare links for them are omitted.
 
-[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.21.1...HEAD
+[Unreleased]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.21.1...v0.22.0
 [0.21.1]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.4...v0.21.0
 [0.20.4]: https://github.com/iam-mrkeyboard/pulse-js/compare/v0.20.3...v0.20.4

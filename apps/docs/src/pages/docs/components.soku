@@ -150,6 +150,11 @@ const {
 } = props;</code></pre>
       </div>
       <p>The names stay live: when the parent passes a new value, the component shows it. Use <code>let</code> instead of <code>const</code> for a copy that the component changes itself.</p>
+      <p>
+        A prop that the component never reads does nothing, and gives a warning. That is often a name with a letter wrong, or
+        an <code>onClick</code> that the component puts on no element.
+      </p>
+      <p>Names that start with <code>_$</code> are for compiled code. A variable with such a name stops the build.</p>
 
       <div class="info-box">
         <p class="box-title">💡 Props Best Practices</p>
