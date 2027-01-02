@@ -24,7 +24,7 @@ A component is a file that ends in `.soku`, or in the older `.pulse`, which give
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| SFC-FR-1 | Setup code is the first inline JavaScript or TypeScript `<script>` that is not inside another element. Component CSS is the first such `<style>`. Everything else is the template, including other scripts and styles, which stay as written. Setup code can also stand before the first tag, without a `<script>`. | Met |
+| SFC-FR-1 | Setup code is the first inline JavaScript or TypeScript `<script>` that is not inside another element. Component CSS is every such `<style>`, in their order, and `media="print"` on one goes around its rules. Everything else is the template, including other scripts and styles, which stay as written. Setup code can also stand before the first tag, without a `<script>`. | Met |
 | SFC-FR-2 | Comments before the first markup (`// …`, `/* … */`, `<!-- … -->`) are file headers and never render. HTML comments inside the template never render. | Met (v0.17) |
 | SFC-FR-3 | A file under `src/pages/` is a page. Any other component file is used by importing it. The same name with both endings in one folder stops the build, except in a package. | Met (`.soku` in v0.21). Tests: `tests/soku-files.test.ts` |
 | SFC-FR-4 | Whitespace collapses the way HTML does, keeping one space next to inline content, also at the edge inside an inline element, a component, `<List>`, `<Show>` or `<slot>`. Other than in HTML, a line break at such an edge only lays out the source and shows no space. `<pre>` and `<textarea>` keep it verbatim. | Met (v0.21.1). Tests: `tests/inline-spaces.test.ts` |
