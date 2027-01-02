@@ -179,7 +179,7 @@ export class HTMLParser {
       const tag = name && htmlName(name), current = this.open[this.open.length - 1];
       if (slash) {
         if (this.open.includes(tag!)) break;
-        this.fail(`</${name}> closes nothing: there is no open <${name}> here`);
+        this.fail(`</${name}> closes nothing: there is no open <${name}> here${tag === 'script' ? '. In a script, </script> ends it also in text and in a comment. Write <\\/script> there' : ''}`);
       }
       if (tag && OPTIONAL_END[current]?.includes(tag)) break;
       const node = this.parseNode();

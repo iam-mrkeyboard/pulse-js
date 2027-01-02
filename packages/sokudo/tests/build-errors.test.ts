@@ -26,6 +26,12 @@ const live = 'const [n, setN] = createSignal(0);';
 
 const cases: [name: string, files: Record<string, string>, error: string][] = [
   ['a script that is not JavaScript', { 'index.pulse': '<script>\n  const x = ;\n</script>\n<p>{x}</p>' }, 'src/pages/index.pulse: Sokudo Error: the script is not valid JavaScript: Unexpected token (src/pages/index.pulse:2:13)'],
+  // As in a page, </script> ends a script wherever it is (#279).
+  ...['"</script>"', "'a </script> b'", '`</script>`', '`\n</script>`', '1; /* </script> */'].flatMap((value): typeof cases => ['', ' lang="ts"'].map((lang) => [
+    `a script${lang} with ${JSON.stringify(value)}`, { 'index.soku': `<script${lang}>\n  const tag = ${value};\n</script>\n<p>{tag}</p>` },
+    `If </script> is in it, the script ends there, also in text and in a comment. Write <\\/script> (src/pages/index.soku:2:`])),
+  ['a line comment with the end of a script', { 'index.soku': '<script>\n  let a = 1; // until </script>\n</script>\n<p>{a}</p>' }, 'In a script, </script> ends it also in text and in a comment. Write <\\/script> there (src/pages/index.soku:3:1)'],
+  ['text without an end', { 'index.soku': "<script>\n  const a = 'b;\n  const c = 1;\n</script>\n<p>{a}</p>" }, 'the script is not valid JavaScript: Unterminated string constant (src/pages/index.soku:2:13)'],
   ['a signal in one', { 'index.pulse': '<script>\n  const [a, setA] = createSignal(;\n</script>\n<p>{a}</p>' }, 'src/pages/index.pulse: Sokudo Error: the script is not valid JavaScript: Unexpected token (src/pages/index.pulse:2:34)'],
   ['a component that is not there', { 'index.pulse': `<script>\n  import Nope from '../Nope.pulse';\n  ${live}\n</script>\n<Nope />{n}` }, 'src/pages/index.pulse: there is no ../Nope.pulse (src/pages/index.pulse:2:21)'],
   ['a file that is not there', { 'index.pulse': `<!-- A page -->\n\n<script>\n  ${live}\n  import {\n    a } from '../lib/a';\n</script>\n<p>{n}{a}</p>` }, 'src/pages/index.pulse: Could not resolve: "../lib/a" (src/pages/index.pulse:6:14)'],
@@ -50,4 +56,9 @@ test('in a page without a script, markup that a browser changes gives a warning'
   const { success, printed } = await tryBuild({ 'src/pages/index.pulse': '<main>\n  <p>a <div>x</div></p>\n  <p><b>fine</b></p>\n</main>' });
   expect(success).toBe(true);
   expect(printed).toEqual(['⚠ <div> cannot be inside <p>. Browsers move or drop it (src/pages/index.pulse:2:8)']);
+});
+
+test('the end of a script can be in text, as the message says', async () => {
+  const { success, errors } = await tryBuild({ 'src/pages/index.soku': '<script>\n  const tag = "<\\/script>"; // also <\\/script> here\n</script>\n<p>{tag}</p>' });
+  expect([success, errors]).toEqual([true, []]);
 });
