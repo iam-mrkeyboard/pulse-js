@@ -106,10 +106,9 @@ export class ComponentCompiler {
     const code = [script.body, ...compiled.handlers, root.code, ...codegen.templates].join('\n');
     const start = codegen.useIn(code);
 
-    // The page listens for these. Those that do not bubble are listed apart.
-    const [bubbling, others] = [false, true].map((other) => JSON.stringify([...events].filter((event) => NOT_BUBBLING.has(event) === other)));
+    // The page listens for these.
     const around = eventsInRanges ? `, ${codegen.use('_$around')}` : '';
-    const delegate = events.size ? `${codegen.use('_$delegate')}(${bubbling}${others !== '[]' || around ? `, ${others}` : ''}${around});\n` : '';
+    const delegate = events.size ? `${codegen.use('_$delegate')}(${JSON.stringify([...events])}${around});\n` : '';
 
     const runtime = new Set([...script.runtime, ...compiled.runtime]);
     const imports = [...(runtime.size ? [`import { ${[...runtime].join(', ')} } from 'sokudo/runtime';`] : []), ...script.imports];
@@ -291,9 +290,6 @@ function passesValues({ ops }: Block): boolean {
     || (op.type === 'list' && passesValues(op.row)) || (op.type === 'show' && (passesValues(op.branch) || (!!op.otherwise && passesValues(op.otherwise))))
     || (op.type === 'slot' && !!op.fallback && passesValues(op.fallback)));
 }
-
-/** Events that stay on their own element. */
-const NOT_BUBBLING = new Set(['focus', 'blur', 'mouseenter', 'mouseleave', 'pointerenter', 'pointerleave', 'load', 'error', 'scroll', 'toggle', 'invalid']);
 
 /** Whether a function can have this name: a page can be called new.soku. */
 function isFunctionName(name: string): boolean {

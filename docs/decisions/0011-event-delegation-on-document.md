@@ -6,6 +6,8 @@
 
 **Decision.** The runtime adds one listener per event type to `document`, once per document: click, input, change, submit, keydown, keyup, focus and blur by default. A compiled component registers any other type its markup uses (`delegate()`). Non-bubbling events are listened for in the capture phase. When an event arrives, the runtime walks up from the target to the nearest element with `data-on-<type>`, finds the component that owns the closure by its expression tag, and calls it with the event. Inside a List row it also passes the row item, the index and the enclosing rows.
 
+**Since v0.21.1** there is no list of events that do not bubble. The runtime listens twice for each type: on the way down it takes only events that do not bubble, and on the way up all others. The browser says which is which (`event.bubbles`), also for a `CustomEvent`, which comes in both kinds ([#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252)).
+
 **Consequence.**
 
 - No per-element listeners: hydration and row creation attach nothing. Rows added later work automatically.

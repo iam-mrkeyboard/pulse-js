@@ -81,11 +81,10 @@ Plain JavaScript state ([0020](decisions/0020-plain-javascript-state.md)) comes 
 
 - [#86](https://github.com/iam-mrkeyboard/pulse-js/issues/86) Repo-level Pulse leftovers (LICENSE 'Pulse Team', benchmarks) + decide: .pulse extension, pulse-js repo name, legacy specifiers
 
-### v0.21.1 Fixes (6)
+### v0.21.1 Fixes (5)
 
 Older problems that the test of v0.21 found. They are in v0.20.4 too, so v0.21 does not wait for them.
 
-- [#252](https://github.com/iam-mrkeyboard/pulse-js/issues/252) Handlers of events that do not bubble never run: onEnded, onPlay, onClose of a dialog, custom events
 - [#253](https://github.com/iam-mrkeyboard/pulse-js/issues/253) A space at the edge of an inline element is lost: `<b>Hello </b><b>world</b>` shows "Helloworld"
 - [#254](https://github.com/iam-mrkeyboard/pulse-js/issues/254) sokudo build never ends when a page opens a BroadcastChannel
 - [#255](https://github.com/iam-mrkeyboard/pulse-js/issues/255) `<select value={x}>` shows the wrong option when the options come later
