@@ -3,7 +3,9 @@
 // Proper HTML parser using state machine
 // ============================================================================
 
-import { readExpression } from './braces';
+import * as acorn from 'acorn';
+import { decodeEntities } from '../../server/template-transformer';
+import { afterBraces, readExpression } from './braces';
 import { groupConditions } from './conditions';
 import { SourceError } from './errors';
 import { withoutTypes } from './typescript';
@@ -37,10 +39,21 @@ export interface ParsedExpression {
   type: 'expression';
   code: string;
   at?: number;
+  /** What is between the quotes, when that is an object as text. */
+  quoted?: string;
 }
 
 /** `{…}` as the value of an attribute, also between quotes. */
-export const isExpression = (value: string | ParsedExpression | undefined) => typeof value === 'string' ? /^\{[\s\S]*\}$/.test(value.trim()) : value !== undefined;
+export const isExpression = (value: string | ParsedExpression | undefined) => typeof value === 'string' ? inBraces(value.trim()) : value !== undefined;
+
+/** Whether the first brace ends at the last one. In "{a} and {b}" it does not. */
+const inBraces = (text: string) => /^\{[^]*\}$/.test(text) && [-1, text.length].includes(afterBraces(text, 0));
+
+/** Whether `{ open: false }` or `{"a": 1}` in quotes can only be an object, and not an expression in braces. */
+function isObject(text: string): boolean {
+  const parses = (code: string) => { try { return acorn.parse(`(${code}\n)`, { ecmaVersion: 'latest' }) as any; } catch { return null; } };
+  return inBraces(text) && !parses(text.slice(1, -1)) && parses(text)?.body[0].expression.type === 'ObjectExpression';
+}
 
 /** What HTML calls this tag. Capitals make no difference to it: `<DIV>` is a div. `<Link>` is a component, and not its `<link>`. */
 export const htmlName = (tag: string) => /^[A-Z].*[a-z]/.test(tag) ? tag : tag.toLowerCase();
@@ -339,9 +352,13 @@ export class HTMLParser {
     if (quote === '"' || quote === "'") {
       const end = this.input.indexOf(quote, this.pos + 1);
       if (end === -1) this.fail(`the ${quote} that starts the value of ${name} has no partner`);
-      const value = this.input.slice(this.pos + 1, end);
+      const value = this.input.slice(this.pos + 1, end), at = this.indent + this.pos + 1;
       this.pos = end + 1;
-      return value;
+      const text = decodeEntities(value).trim();
+      if (!isObject(text) || /^(?:on|bind:)/i.test(name)) return value;
+      // Alpine, htmx and data-* have objects in their attributes. They are text here, as in HTML.
+      if (/[^a-z]/i.test(name)) return { type: 'expression', code: JSON.stringify(decodeEntities(value)), at, quoted: value };
+      throw new SourceError(`${name}="${value}" has an object in quotes. Write ${name}={${text}}${/^(class|style)$/i.test(name) ? '' : `, or for the text ${name}={${JSON.stringify(text)}}`}`, at);
     }
     if (quote === '{') return { type: 'expression', ...this.readBraces(true) };
     const value = this.match(/(?:(?!\/>)[^\s>])*/y)![0];
