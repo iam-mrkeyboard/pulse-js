@@ -21,7 +21,7 @@ import { findState, type PlainState, type TemplateExpression, type TemplateUse }
 import { canRunLater } from './later';
 import { resolveFile } from './packages';
 import { PropsRead, propsIn } from './props-read';
-import { OLD, TARGETS, declaredIn, isImported, isShared, runtimeApi, type Bindings } from './scope';
+import { CALLED, OLD, TARGETS, declaredIn, isImported, isShared, runtimeApi, type Bindings } from './scope';
 import { sharedModule, sharedNames, usedOutside, type SharedFile } from './shared-state';
 import { isRuntime } from './sokudo-plugin';
 import type { ComponentAST } from '../bundler/types/ast';
@@ -40,7 +40,8 @@ export class ComponentCompiler {
   /** What the files that others import from share, with the content that this is for. */
   private readonly shared = new Map<string, { content: string; names: SharedFile['names'] }>();
 
-  constructor(config: SokudoConfig, templateTransformer = new TemplateTransformer()) {
+  /** `isDev`: what it compiles for the browser is not what visitors get, and can be larger to say more. */
+  constructor(config: SokudoConfig, templateTransformer = new TemplateTransformer(), private readonly isDev = false) {
     this.config = config;
     this.templateTransformer = templateTransformer;
     this.unifiedParser = new UnifiedParser();
@@ -69,7 +70,7 @@ export class ComponentCompiler {
   private generate(filePath: string, content: string, ast: ComponentAST, server?: ServerCode): string {
     const baseName = withoutEnding(path.basename(filePath)).replace(/[^a-zA-Z0-9_$]/g, '_').replace(/^(?=\d)/, '_');
     const source = ast.script.type === 'valid' ? ast.script : { code: '', ast: { type: 'Program', start: 0, end: 0, body: [] } };
-    const files: OtherFiles = { shares: sharedNames(ast), from: (statement) => this.sharedBy(statement, filePath) };
+    const files: OtherFiles = { shares: sharedNames(ast), from: (statement) => this.sharedBy(statement, filePath), checksCalls: this.isDev || !!server };
     if (files.shares) return this.generateShared(filePath, ast, files, server);
     let script = compileScript(source.code, source.ast, undefined, files);
     const from = script.usesSignals && [...script.bindings].find(([, binding]) => isShared(binding));
@@ -297,11 +298,19 @@ export interface ServerCode {
   shared: string;
 }
 
-/** What assignments to state inside a pattern or a larger expression need. */
+/** A prop is its value, so `value()` calls what is in it (#273). The error of a browser would show compiled code. */
+const CHECK = `const ${CALLED} = (_$v, _$p) => {
+  if (typeof _$v === 'function') return _$v;
+  const _$h = _$v == null ? _$v : typeof _$v === 'string' ? JSON.stringify(_$v.length > 40 ? _$v.slice(0, 40) + '…' : _$v) : Array.isArray(_$v) ? 'a list' : typeof _$v === 'object' ? 'an object' : String(_$v);
+  throw new TypeError(_$p + ' is a prop, and holds ' + _$h + ', not a function. ' + (_$v == null ? 'If it does not have to be passed, write ' + _$p + '?.()' : 'Write ' + _$p + ', without ()'));
+};
+`;
+
+/** What calls of props, and assignments to state inside a pattern or a larger expression, need. */
 function assignHelpers(code: string, bindings: Bindings): string {
   const targets = new Set(Array.from(code.matchAll(/_\$to\.([\w$]+)/g), (match) => match[1]!));
   const setters = [...targets].map((target) => `set ${target}(_$v) { ${(bindings.get(target) as { setter: string }).setter}(_$v); }`);
-  return `${code.includes(OLD) ? `let ${OLD};\n` : ''}${setters.length ? `const ${TARGETS} = { ${setters.join(', ')} };\n` : ''}`;
+  return `${code.includes(`${CALLED}(`) ? CHECK : ''}${code.includes(OLD) ? `let ${OLD};\n` : ''}${setters.length ? `const ${TARGETS} = { ${setters.join(', ')} };\n` : ''}`;
 }
 
 /** Whether the template gives a component something that could be an object, or markup, which can show one. */

@@ -55,6 +55,8 @@ export interface OtherFiles {
   shares: SharedNames | null;
   /** The file that an import is from, when that is a component or shares state. */
   from(statement: any): SharedFile | undefined;
+  /** For a page that is rendered now, and for `sokudo dev`: a prop that is called says so when it is not a function. */
+  checksCalls?: boolean;
 }
 
 /** `plain` says which plain variables are state. Without it, none are. */
@@ -118,14 +120,14 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
     const { id, init } = declaration;
     if (declaresProps(declaration)) {
       fromProps.push(declaration);
-      for (const p of init.properties) if (p.type === 'Property' && !p.computed) bindings.set(keyOf(p), { kind: 'prop', prop: keyOf(p) });
+      for (const p of init.properties) if (p.type === 'Property' && !p.computed) bindings.set(keyOf(p), { kind: 'prop', prop: keyOf(p), isChecked: files.checksCalls });
       continue;
     }
     if (id.type === 'ObjectPattern' && init?.type === 'Identifier' && init.name === 'props' && kind === 'const') {
       fromProps.push(declaration);
       for (const p of id.properties) {
         const target = p.value?.left ?? p.value;
-        for (const name of declaredIn(p.value ?? p)) declare(name, { kind: 'prop', prop: name === target && !p.computed ? keyOf(p) : '' });
+        for (const name of declaredIn(p.value ?? p)) declare(name, { kind: 'prop', prop: name === target && !p.computed ? keyOf(p) : '', isChecked: files.checksCalls });
       }
       continue;
     }

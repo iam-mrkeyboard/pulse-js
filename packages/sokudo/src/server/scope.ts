@@ -22,7 +22,8 @@ export type Binding =
   | { kind: 'selector' }
   | { kind: 'import'; type?: Type }
   /** From `const { label } = props`. */
-  | { kind: 'prop'; prop: string }
+  /** `isChecked`: a call of it says what is wrong when it holds no function. */
+  | { kind: 'prop'; prop: string; isChecked?: boolean }
   /** Imported from sokudo/runtime. */
   | { kind: 'runtime'; api: string };
 export type Bindings = Map<string, Binding>;
@@ -255,6 +256,8 @@ function howToWrite(name: string, binding: Binding): string {
 export const OLD = '_$old';
 /** Reads something that can change inside. */
 export const INSIDE = '_$in';
+/** Gives the function in a prop that is called, or says that there is none. */
+export const CALLED = '_$called';
 /** Assigning to a property of it sets the state with that name, in patterns such as `[a, b] = [b, a]`. */
 export const TARGETS = '_$to';
 
@@ -323,7 +326,9 @@ export function readEdits(references: Reference[], bindings: Bindings, section: 
       if (parent.arguments[0] === node && outer.has(parent.callee) && TAKES_SIGNAL.has(runtimeApi(parent.callee, bindings)!)) continue;
     }
     const key = binding.kind === 'signal' && binding.plain ? comparedWith(reference) : '';
-    edits.push(...newEdits(reference), { start: node.start, end: node.end, text: `${shorthand ? `${name}: ` : ''}${key ? `${name}(${key})` : inside(`${name}()`)}` });
+    const isCalled = binding.kind === 'prop' && binding.isChecked && parent?.type === 'CallExpression' && parent.callee === node && !parent.optional;
+    const read = key ? `${name}(${key})` : inside(`${name}()`);
+    edits.push(...newEdits(reference), { start: node.start, end: node.end, text: `${shorthand ? `${name}: ` : ''}${isCalled ? `${CALLED}(${read}, '${name}')` : read}` });
   }
   return edits;
 }
