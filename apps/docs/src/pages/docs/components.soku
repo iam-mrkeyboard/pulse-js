@@ -381,6 +381,17 @@ const {
         The text of a <code>&lt;script&gt;</code> or <code>&lt;style&gt;</code> is not.
       </p>
       <p>
+        In an attribute, <code>null</code> and <code>undefined</code> leave it out. So does <code>false</code> for an
+        attribute that is there or not, such as <code>hidden</code> or <code>disabled</code>. In
+        <code>data-*</code> and <code>aria-*</code>, <code>true</code> and <code>false</code> are words, because both
+        say something there: <code is:raw>data-open={isOpen}</code> gives <code>data-open="false"</code>. In CSS that is
+        <code>[data-open="true"]</code>. To have the attribute only when it is true, write
+        <code is:raw>data-open={isOpen || null}</code>.
+      </p>
+      <p>
+        JSON in quotes is text, as in HTML: <code is:raw>data-options='{"zoom": 3}'</code>.
+      </p>
+      <p>
         Your setup code is the first <code>&lt;script&gt;</code> that is not inside another element, and your
         component CSS is every such <code>&lt;style&gt;</code>. Any other script or style is part of the page
         and stays as you wrote it. That includes a script with <code>src</code> and data such as
