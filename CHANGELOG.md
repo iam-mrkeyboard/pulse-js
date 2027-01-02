@@ -25,6 +25,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **`bind:value` also hears `change`** ([#280](https://github.com/iam-mrkeyboard/pulse-js/issues/280)). Browsers say `input` and then `change`, but test tools, scripts and some date pickers only say `change`, and the state kept its old value. `bind:checked` hears both too.
 - **The message for `</script>` in text says what to write** ([#279](https://github.com/iam-mrkeyboard/pulse-js/issues/279)). It ends the script there, as in a page, also in a comment. The error only spoke of an unterminated string, and now says: write `<\/script>`.
 - **A linked package can have `.soku` and `.pulse` next to each other** ([#274](https://github.com/iam-mrkeyboard/pulse-js/issues/274)). An installed one could, but in a workspace the build asked to delete one of them.
+- **An import that only code between quotes uses stays, with TypeScript** ([#275](https://github.com/iam-mrkeyboard/pulse-js/issues/275)). `<List each="items">` stopped the build, and the handler of `onclick="n = add(n)"` failed in the browser, because the import of `items` and `add` was taken out as if it were a type.
 
 ## [0.21.0] - 2027-01-02
 

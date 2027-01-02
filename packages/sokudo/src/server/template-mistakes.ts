@@ -88,11 +88,7 @@ export function templateMistakes(root: ParsedNode, source: string, components: s
       const advice = !other ? `Import it: import ${tag} from '…/${tag}.soku'` : other.toLowerCase() === tag.toLowerCase() ? `It is imported as ${other}` : `Did you mean <${other}>?`;
       found.push(new SourceError(`there is no component ${tag} here, so the page has an empty <${tag.toLowerCase()}>. ${advice}`, at));
     }
-    if (isList) {
-      const each = attributes?.get('each');
-      if (each === undefined) found.push(new SourceError('<List> shows nothing without each. Write <List each={items} as="item">', at));
-      else if (typeof each === 'string' && !/^\s*\{/.test(each)) found.push(new SourceError(`each="${each}" on <List> is text, and its letters are the items. Write each={${each}}`, node.places?.get('each')?.[0] ?? at));
-    }
+    if (isList && attributes?.get('each') === undefined) found.push(new SourceError('<List> shows nothing without each. Write <List each={items} as="item">', at));
     // A custom element can have any attribute.
     if (!attributes || others || builtIn || tag.includes('-')) continue;
     for (const [name, value] of attributes) {

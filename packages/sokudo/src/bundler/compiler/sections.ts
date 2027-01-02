@@ -9,6 +9,7 @@ import { afterBraces } from './braces';
 import { SourceError, type Section } from './errors';
 import { htmlName, RAW_ATTRIBUTE } from './html-parser';
 import { withoutTypes } from './typescript';
+import { decodeEntities } from '../../server/template-transformer';
 
 export interface Sections {
   /** JavaScript, also when it was written in TypeScript. */
@@ -166,16 +167,23 @@ function isJavaScript(code: string): boolean {
   }
 }
 
+/** Attributes whose text is code, also without braces: `<List each="items">` and `onclick="save()"`. */
+const QUOTED_CODE = /\s(?:each|when|key|on[a-z][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+
 /** The names that a template with types uses as values: components, and what its expressions read. */
 function namesIn(template: string): Set<string> {
   const names = new Set(Array.from(template.matchAll(/<([A-Z][\w$]*)/g), ([, name]) => name!));
+  const read = (code: string) => {
+    try {
+      withoutTypes(code.trim(), { isExpression: true }).values.forEach((name) => names.add(name));
+    } catch { /* It is text, or the template parser says what is wrong. */ }
+  };
   for (let i = template.indexOf('{'); i !== -1;) {
     const end = afterBraces(template, i);
-    try {
-      if (end !== -1) withoutTypes(template.slice(i + 1, end - 1).trim(), { isExpression: true }).values.forEach((name) => names.add(name));
-    } catch { /* It is text, or the template parser says what is wrong. */ }
+    if (end !== -1) read(template.slice(i + 1, end - 1));
     i = template.indexOf('{', end === -1 ? i + 1 : end);
   }
+  for (const [, text, other] of template.matchAll(QUOTED_CODE)) read(decodeEntities(text ?? other!));
   return names;
 }
 
