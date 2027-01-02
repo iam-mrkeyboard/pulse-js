@@ -30,15 +30,26 @@ export function previewResponse(outDir: string, manifest: Parameters<typeof page
     ...pageCsp(manifest, pathname),
   };
   const accepted = req.headers.get('accept-encoding') ?? '';
-  let sent = file;
-  for (const [encoding, end] of [['gzip', '.gz'], ['br', '.br']]) {
+  let sent = file, best = 0;
+  for (const [encoding, end] of [['br', '.br'], ['gzip', '.gz']]) {
     if (!fs.existsSync(file + end)) continue;
     headers.Vary = 'Accept-Encoding';
-    if (!new RegExp(`\\b${encoding}\\b`).test(accepted)) continue;
+    const wish = wishFor(encoding, accepted);
+    if (wish <= best) continue;
+    best = wish;
     headers['Content-Encoding'] = encoding;
     sent = file + end;
   }
   return new Response(Bun.file(sent), { headers });
+}
+
+/** How much a browser wants an encoding, from 0 (not at all) to 1: `gzip;q=0.5, *;q=0`. */
+function wishFor(encoding: string, accepted: string): number {
+  const wishes = new Map(accepted.toLowerCase().split(',').map((item) => {
+    const [name, ...rest] = item.split(';').map((part) => part.trim()), q = rest.find((part) => /^q\s*=/.test(part));
+    return [name, q ? Number(q.slice(q.indexOf('=') + 1)) || 0 : 1];
+  }));
+  return wishes.get(encoding) ?? wishes.get('*') ?? 0;
 }
 
 const isHashed = (name: string) => /^assets\/.*-[a-z0-9]{8}\.\w+(\.map)?$/.test(name);
