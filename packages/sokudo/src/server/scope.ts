@@ -333,6 +333,23 @@ export function readEdits(references: Reference[], bindings: Bindings, section: 
   return edits;
 }
 
+/** Names that start with `_$` are for compiled code. One of the component could hide what that needs, also in a function. */
+export const isCompilerName = (name: string): boolean => /^_\$./.test(name);
+export const compilerName = (name: string): string => `names that start with _$ are for the code that Sokudo makes. Call ${name} something else`;
+
+/** The first name in this code that is for compiled code. Properties and the names of another file can be anything. */
+export function findCompilerName(ast: any): any {
+  let found: any;
+  walk(ast, { enter(node: any, parent: any) {
+    if (found) return this.skip();
+    if (node.type !== 'Identifier' || !isCompilerName(node.name)) return;
+    const isProperty = (parent?.type === 'MemberExpression' && parent.property === node && !parent.computed) || (/^(Property|MethodDefinition|PropertyDefinition)$/.test(parent?.type) && parent.key === node && !parent.computed && !parent.shorthand);
+    const isOfOther = (parent?.type === 'ImportSpecifier' && parent.local !== node) || (parent?.type === 'ExportSpecifier' && parent.exported === node && parent.local !== node);
+    if (!isProperty && !isOfOther) found = node;
+  } });
+  return found;
+}
+
 /** Parse one JavaScript expression, or throw an error that shows it as `shown`. */
 export function parseExpression(code: string, at?: number, shown = code): any {
   const options = { ecmaVersion: 'latest', sourceType: 'module', preserveParens: true } as const;
