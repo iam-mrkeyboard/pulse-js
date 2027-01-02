@@ -1,8 +1,8 @@
 /**
  * Splits a component file into setup code, component CSS and markup.
  *
- * The component's own blocks are the first inline script and the first style that are not
- * inside another element. Everything else, such as JSON-LD in the page, is markup.
+ * The component's own blocks are the first inline script, and every style, that are not inside
+ * another element. Everything else, such as JSON-LD in the page, is markup.
  */
 import * as acorn from 'acorn';
 import { afterBraces } from './braces';
@@ -57,6 +57,8 @@ interface Block {
   end: number;
   content: string;
   isTypeScript: boolean;
+  /** `<style media="print">`. */
+  media?: string;
   /** Where the content starts. */
   from: number;
   /** The elements that were open around it. */
@@ -155,7 +157,7 @@ function findBlocks(source: string): Block[] {
       if (length === -1) break;
       const content = source.slice(i, i + length), from = i;
       i = source.indexOf('>', i + length) + 1;
-      if (own && (tag === 'style' || isSetup(attributes))) blocks.push({ tag, start, end: i, content, isTypeScript: tag === 'script' && isTypeScript(attributes), from, inside: [...open] });
+      if (own && (tag === 'style' || isSetup(attributes))) blocks.push({ tag, start, end: i, content, isTypeScript: tag === 'script' && isTypeScript(attributes), media: valueOf('media', attributes), from, inside: [...open] });
       continue;
     }
     open.push({ tag, closed: false });
@@ -227,10 +229,10 @@ export function splitSections(file: string): Sections {
 
   const blocks = findBlocks(source);
   const setup = blocks.find((block) => block.tag === 'script');
-  const style = blocks.find((block) => block.tag === 'style');
+  const styles = blocks.filter((block) => block.tag === 'style');
   let from = 0;
   for (const block of blocks) {
-    if (block !== setup && block !== style) continue;
+    if (block !== setup && block.tag !== 'style') continue;
     template.add(source.slice(from, block.start), start + from);
     from = block.end;
   }
@@ -252,12 +254,19 @@ export function splitSections(file: string): Sections {
   } catch (error: any) {
     problem = new SourceError(`the script is not valid TypeScript: ${scriptProblem(code, error)}`, error.pos ?? 0, 'script');
   }
-  if (style && isCutStyle(style.content, source.slice(style.end))) {
-    problem ??= new SourceError('</style> ends the styles here, also in text and in a comment. Write <\\/style>', style.content.length, 'style');
+  const css = new Pieces();
+  for (const { content, from, end, media } of styles) {
+    if (media?.startsWith('{')) problem ??= new SourceError('the media of a <style> cannot change. Write it as text: media="print"', css.text.length, 'style');
+    else if (media) css.add(`@media ${media} {`, start + from);
+    css.add(content, start + from);
+    if (isCutStyle(content, source.slice(end))) problem ??= new SourceError('</style> ends the styles here, also in text and in a comment. Write <\\/style>', css.text.length, 'style');
+    // The end of a <style> closes what is open in it, and nothing of it goes on in the next one.
+    const rest = content.replace(CSS_TEXT, ' '), open = rest.split('{').length - rest.split('}').length + (media ? 1 : 0);
+    if (styles.length > 1 || media) css.add(`${rest.includes('/*') ? '*/' : ''}${'}'.repeat(Math.max(open, 0))}\n`, start + from + content.length);
   }
   return {
-    script: code, written: script.text, template: markup, styles: style?.content ?? '', isTypeScript: !!setup?.isTypeScript, problem,
-    offsetIn: (section, at) => (section === 'script' ? script.offset(at) : section === 'style' ? start + (style?.from ?? 0) + at : template.offset(skipped + at)),
+    script: code, written: script.text, template: markup, styles: css.text, isTypeScript: !!setup?.isTypeScript, problem,
+    offsetIn: (section, at) => (section === 'script' ? script.offset(at) : section === 'style' ? css.offset(at) : template.offset(skipped + at)),
   };
 }
 

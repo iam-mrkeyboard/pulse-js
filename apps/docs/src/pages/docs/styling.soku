@@ -16,7 +16,8 @@
 
     <section id="scoped">
       <h2>Scoped Styles</h2>
-      <p>By default, all styles in a <code>&lt;style&gt;</code> block are scoped to the component.</p>
+      <p>By default, all styles in a <code>&lt;style&gt;</code> block are scoped to the component. A component can have more than one, such as
+        <code is:raw>&lt;style media="print"&gt;</code> for paper.</p>
       
       <div class="demo-box">
         <div class="demo-label">Component A</div>
