@@ -259,10 +259,17 @@ export type UserConfig = {
   [Key in keyof SokudoConfig]?: SokudoConfig[Key] extends object ? Partial<SokudoConfig[Key]> : SokudoConfig[Key];
 };
 
+/**
+ * Where the project is, when `-c` names a config file somewhere else. The command sets it, and createDefaultConfig in
+ * that file reads it, and the two have their own copy of this module.
+ */
+const PLACE = Symbol.for('sokudo.root');
+export const setDefaultRoot = (folder: string) => { (globalThis as any)[PLACE] = folder; };
+
 /** The defaults with the options of `user`. Warns about an option that does not exist or has the wrong type. */
 export function createDefaultConfig(user: UserConfig = {}): SokudoConfig {
   const config: SokudoConfig = {
-    root: process.cwd(),
+    root: (globalThis as any)[PLACE] ?? process.cwd(),
     srcDir: './src',
     outDir: './dist',
     publicDir: './public',

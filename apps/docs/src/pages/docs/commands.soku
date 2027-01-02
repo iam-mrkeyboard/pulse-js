@@ -40,7 +40,7 @@
           <tr><td><code>--no-minify</code></td><td>build</td><td>Keeps the code readable, to look for a problem</td></tr>
           <tr><td><code>--dry-run</code></td><td>convert</td><td>Only shows what would change</td></tr>
           <tr><td><code>--force</code></td><td>convert</td><td>Changes files also when git cannot bring them back</td></tr>
-          <tr><td><code>-c</code>, <code>--config other.config.ts</code></td><td>all</td><td>Uses another config file</td></tr>
+          <tr><td><code>-c</code>, <code>--config other.config.ts</code></td><td>all</td><td>Uses another config file. Its project can be in another folder: <code>sokudo build -c app/sokudo.config.ts</code></td></tr>
           <tr><td><code>-d</code>, <code>--debug</code></td><td>all</td><td>Shows where in the code an error comes from, and what each component contains</td></tr>
           <tr><td><code>-v</code>, <code>--version</code></td><td></td><td>Prints the version</td></tr>
         </tbody>
