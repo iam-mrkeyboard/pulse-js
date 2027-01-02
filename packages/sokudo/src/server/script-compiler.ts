@@ -179,14 +179,14 @@ export function compileScript(code: string, ast: any, plain?: PlainState, files:
       }
       return;
     }
-    // `[a, b] = pair` with a as state: `[_$a, b] = pair, [a, _$set_a] = _$state(_$a)`.
+    // `[a, b] = pair` with a as state: `[_$new_a, b] = pair, [a, _$set_a] = _$state(_$new_a)`.
     const isState = (name: string) => state.some((s) => s.name === name), shorthand = shorthandIn(id);
-    for (const { name, start: at, end: to } of state) edits.push({ start: at, end: to, text: `${shorthand.has(at) ? `${name}: ` : ''}_$${name}` });
+    for (const { name, start: at, end: to } of state) edits.push({ start: at, end: to, text: `${shorthand.has(at) ? `${name}: ` : ''}_$new_${name}` });
     for (const r of own()) {
       inPattern.add(r);
-      if (isState(r.name)) edits.push({ start: r.node.start, end: r.node.end, text: `${r.shorthand ? `${r.name}: ` : ''}_$${r.name}` });
+      if (isState(r.name)) edits.push({ start: r.node.start, end: r.node.end, text: `${r.shorthand ? `${r.name}: ` : ''}_$new_${r.name}` });
     }
-    add(end, state.map(({ name }) => `, [${name}, _$set_${name}] = _$state(_$${name})`).join(''));
+    add(end, state.map(({ name }) => `, [${name}, _$set_${name}] = _$state(_$new_${name})`).join(''));
   });
   const whens = whenCalls(ast, bindings), isIn = (node: any, place: any) => node.start >= place.start && node.end <= place.end;
   for (const { name, node, parent } of references) if (runtimeApi(node, bindings) === 'when') {
