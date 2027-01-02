@@ -18,6 +18,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 
 - **Nothing of a `<List>` goes on after it is gone** ([#204](https://github.com/iam-mrkeyboard/pulse-js/issues/204)). When something in a row removed the whole List while it was still adding rows, the effects of those rows ran for as long as the page was open.
 - **`<List index="i">` names the index of a row** ([#201](https://github.com/iam-mrkeyboard/pulse-js/issues/201)), so that a list in a list can show both: `<List each={rows} as="row" index="y">`. Any other attribute on a `<List>` or `<Show>`, such as `class`, now gives a warning.
+- **A prop that the component never reads gives a warning** ([#192](https://github.com/iam-mrkeyboard/pulse-js/issues/192)): an `onClick` or `class` that nobody puts on an element, or a name with a letter wrong. So does a component that is imported with a small letter, as `<card />` is an element of HTML.
 
 ## [0.21.1] - 2027-01-02
 

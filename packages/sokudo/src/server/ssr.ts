@@ -409,6 +409,7 @@ export class SSRRenderer {
       throw new PageBuildError(buildResult.logs.map((l) => l.message));
     }
 
+    this.compiler.props.check();
     const files = importOrder(buildResult.metafile!, pagePath).filter((file) => isComponentFile(file) || file.endsWith('.css'));
     const rules = files.map((file) => this.compiler.cssByFile.get(file) ?? '');
     const stylesheet = async () => {

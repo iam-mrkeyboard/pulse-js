@@ -60,8 +60,11 @@ const TAKES = { List: ['each', 'as', 'index', 'key'], Show: ['when', 'fallback']
 /** The component that `tag` was meant to be: one with another capital, or with a letter wrong. */
 const closest = (tag: string, components: string[]) => components.find((name) => name.toLowerCase() === tag.toLowerCase()) ?? components.find((name) => isTypo(tag, name));
 
-/** What does nothing in this template, and what to write instead. `components` are the names that the script has for them. */
-export function templateMistakes(root: ParsedNode, source: string, components: string[]): SourceError[] {
+/**
+ * What does nothing in this template, and what to write instead. `components` are the names that the script
+ * has for them, and `small` are those of components that start with a small letter.
+ */
+export function templateMistakes(root: ParsedNode, source: string, components: string[], small: string[] = []): SourceError[] {
   const found: SourceError[] = [], all: ParsedNode[] = [];
   const isBuiltIn = ({ builtIn, tag = '' }: ParsedNode, name: string) => builtIn === name || (tag === name && !components.includes(name));
   const visit = (node: ParsedNode, list?: ParsedNode) => {
@@ -91,6 +94,9 @@ export function templateMistakes(root: ParsedNode, source: string, components: s
       const advice = !other ? `Import it: import ${tag} from '…/${tag}.soku'` : other.toLowerCase() === tag.toLowerCase() ? `It is imported as ${other}` : `Did you mean <${other}>?`;
       found.push(new SourceError(`there is no component ${tag} here, so the page has an empty <${tag.toLowerCase()}>. ${advice}`, at));
     }
+    // `import card from './card.soku'` and <card />.
+    const name = isComponent ? undefined : small.find((other) => other.toLowerCase() === tag.toLowerCase());
+    if (name) found.push(new SourceError(`<${name}> is an element of HTML here, and not the component. The name of a component starts with a capital letter: import ${capital(name)}, and write <${capital(name)}>`, at));
     if (isList && attributes?.get('each') === undefined) found.push(new SourceError('<List> shows nothing without each. Write <List each={items} as="item">', at));
     if (builtIn) {
       const own = isList ? 'List' : 'Show', takes = TAKES[own];

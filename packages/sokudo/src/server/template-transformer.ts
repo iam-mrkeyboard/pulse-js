@@ -57,6 +57,7 @@ export class TemplateTransformer {
     /** Runtime functions the template calls. */
     const runtime = new Set<string>();
     /** Script names whose value the page shows, names that handlers use, and plain ones they change. */
+    const readProps = new Set<string>(), givenProps: TransformedTemplate['givenProps'] = [];
     const shown = new Set<string>(), handlerNames = new Set<string>(), changed = new Map<string, number>(), uses: TemplateUse[] = [], expressions: TemplateExpression[] = [];
 
     /**
@@ -116,6 +117,7 @@ export class TemplateTransformer {
         }
         if (parent?.type === 'UnaryExpression' && parent.operator === 'typeof') continue;
         if (namesAreProps && !write) {
+          readProps.add(name);
           const prop = state?.followsInside && isSeen ? `${INSIDE}(props.${name})` : `props.${name}`;
           const value = !handler || id === node ? prop : `("${name}" in props ? ${prop} : ${name})`;
           edits.push(...newEdits(reference), { start: id.start, end: id.end, text: parent?.type === 'Property' && parent.shorthand ? `${name}: ${value}` : value });
@@ -352,6 +354,7 @@ export class TemplateTransformer {
         if (key.startsWith('bind:')) {
           throw new SourceError(`${key} on <${node.tag}>: bind: works on form fields. Pass the signal and its setter as props.`, node.at);
         }
+        givenProps.push({ tag: node.tag!, prop: key, at: node.places?.get(key)?.[0] ?? node.at });
         // The child puts the class on an element of its own, where rules of this component must reach it.
         const suffix = key === 'class' && scopeClass ? ` ${scopeClass}` : '';
         if (node.bare?.has(key) && key !== 'class') {
@@ -464,7 +467,7 @@ export class TemplateTransformer {
       if (root.ops.length) throw new SourceError(`${message}, so the page would not match this component`, misplaced.at);
       warnings.push(new SourceError(message, misplaced.at));
     }
-    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, shown, handlerNames, changed, uses, expressions };
+    return { ...root, warnings, handlers, events, eventsInRanges, styleRules, runtime, readProps, givenProps, shown, handlerNames, changed, uses, expressions };
   }
 }
 
@@ -523,6 +526,10 @@ export interface TransformedTemplate extends Unit {
   styleRules: string[];
   /** Runtime functions it uses. */
   runtime: Set<string>;
+  /** Props it reads by their name alone: `{title}`. */
+  readProps: Set<string>;
+  /** Props it gives to other components. */
+  givenProps: { tag: string; prop: string; at?: number }[];
   /** Names of the script whose value the page shows. */
   shown: Set<string>;
   /** Names of the script that handlers use. */
