@@ -118,7 +118,7 @@ The script runs once per component instance. The template reads its top-level na
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| SFC-FR-60 | `<Name attr="text" other={expr} />` renders an imported component. `{expr}` props are live values: a signal passed in stays reactive. | Met (v0.18) |
+| SFC-FR-60 | `<Name attr="text" other={expr} />` renders an imported component. `{expr}` props are live values: a signal passed in stays reactive. A prop is the value itself, so the component reads `value`. Calling it runs a function that is in it, and the build says so when there is none (`called-props.test.ts`). | Met (v0.18) |
 | SFC-FR-61 | A component reads props as `props.name`, or as `{name}` when its script declares nothing. A page has no parent, so an unknown name there is an error. | Met (v0.19) |
 | SFC-FR-62 | `class` and `style` given to a component are props like any other. The component puts them on an element of its own (`class={props.class}`), and the CSS of the component that gave the class applies there. | Met (v0.20) |
 | SFC-FR-63 | Children passed between a component's tags render where the component puts `<slot />`. Named slots are supported. | Partly met: one `<slot />`, or `{props.children}`, works (v0.19, [0016](../decisions/0016-templates-as-dom-code.md)). Named slots are missing |
