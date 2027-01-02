@@ -97,6 +97,17 @@ export function checkedFile(source: string): CheckedFile {
   }
 }
 
+/** `123`, `'save'` or `{ a: 1 }`: code that does nothing when an event runs it. `count++` and `save()` are values too, and do something. */
+function isOnlyValue(ast: any): boolean {
+  if (!/^(Literal|TemplateLiteral|ObjectExpression|ArrayExpression|UnaryExpression|BinaryExpression)$/.test(ast.type)) return false;
+  let acts = false;
+  walk(ast, { enter(node: any) {
+    if (isFunction(node)) this.skip();
+    else if (/^(Call|New|Assignment|Update|Await|Import|TaggedTemplate)Expression$/.test(node.type) || node.operator === 'delete') acts = true;
+  } });
+  return !acts;
+}
+
 /** A file without `lang="ts"`: what others import from it can be anything. */
 function withoutChecks({ script, template }: Sections): string {
   let names: string[] = [];
@@ -428,7 +439,7 @@ class TemplateCode {
     const expression = this.read(source, scope, true), { ast, code, references } = expression, direct = bare(ast);
     const event = `${JSON.stringify(name.slice(2).toLowerCase())}, ${JSON.stringify(node.tag)}, `;
     const given = ['e', 'event', ...(scope.rows.length ? ['row'] : [])].filter((own) => this.isOurs(own) && references.some((reference) => reference.name === own));
-    if (!given.length && !/\bthis\b/.test(code) && (isFunction(direct) || /^(Identifier|MemberExpression)$/.test(direct.type))) {
+    if (!given.length && !/\bthis\b/.test(code) && (isFunction(direct) || /^(Identifier|MemberExpression)$/.test(direct.type) || isOnlyValue(direct))) {
       this.code.add(`_$on(${event}`);
       this.write(expression);
       this.code.add('\n);\n');

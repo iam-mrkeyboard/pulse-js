@@ -140,6 +140,9 @@ const mistakes: [file: string, right: string, wrong: string, pointsAt: string, m
   [A, 'onClick={click}', 'onClick={pick}', 'pick}>x'],
   [A, 'onClick={(click)}', 'onClick={(pick)}', 'pick)}>y'],
   [A, 'pick(row)', 'pick(row.id)', 'row.id'],
+  // A value is no handler (#308).
+  ...['123', "'click'", '`a ${age}`', '[click]', 'true', '-age', "age + 'a'"].map((value): (typeof mistakes)[number] => [A, 'onClick={click}', `onClick={${value}}`, `${value}}>x`]),
+  [A, 'onClick={click}', 'onClick={{ click }}', 'click }}>x'],
   [A, 'onClick={handlers.click}', 'onClick={handlers.clik}', 'clik'],
   [A, 'event.target.value} />', 'event.target.valeu} />', 'valeu'],
   [A, '() => { text = this.value; }', '() => { text = this.valeu; }', 'valeu'],
