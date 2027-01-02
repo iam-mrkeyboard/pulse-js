@@ -50,8 +50,13 @@ export const prop = (props: any, name: string, fallback: () => any) => () => {
 /** An object as text. It can be the same object, with other text. `value + ''` fails for a `Temporal` date. */
 export const now = (value: any) => value && typeof value === 'object' ? String(value) : value;
 
+/** In development, an object without a text of its own is named in the browser's console. */
+function withoutText(value: object) {
+  if (/^\[object \w+\]$/.test(`${value}`) && !(globalThis as any).__SOKUDO_SSR__) console.warn(`[Sokudo] The page shows "${value}" for this. Show something in it, as in {user.name}:`, value);
+}
+
 /** What `{value}` shows: nothing for null, undefined and false, so `{open && 'Yes'}` works. */
-export const str = (value: any) => value == null || value === false ? '' : typeof value === 'object' ? `${value}` : value;
+export const str = (value: any) => value == null || value === false ? '' : typeof value === 'object' ? (process.env.NODE_ENV !== 'production' && withoutText(value), `${value}`) : value;
 
 /** Report an error in a template expression. Returns it, so the next value counts as new. */
 export function fail(error: unknown, text?: Text) {

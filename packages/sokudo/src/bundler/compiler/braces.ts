@@ -37,11 +37,22 @@ function matchBrace(source: string, at: number): { end: number; code: boolean; p
  */
 export const afterBraces = (source: string, at: number): number => matchBrace(source, at).end;
 
+/** What to write instead of a block such as `{#if open}`, of Svelte. */
+const BLOCKS: Record<string, string> = {
+  if: 'Put the condition on the element: <p if={open}>, and <p else> after it', each: 'Write <List each={items} as="item"> around what is repeated',
+  await: 'Keep what comes later in a let, and show it with if={…}',
+};
+
 /**
- * The first element in code that is not JavaScript, like `open && <b>Hi</b>`, and what to write. The
- * error of a JavaScript parser is about regular expressions there, and does not help.
+ * What to write in the place of code that is not JavaScript: of the first element in it, as in
+ * `open && <b>Hi</b>`, or of something from another framework. The error of a JavaScript parser is
+ * about regular expressions there, and does not help.
  */
 export function elementIn(code: string): { at: number; message: string } | null {
+  const [, mark, block] = /^\s*([#:@]|\/(?=[a-z]+\s*\}?\s*$|[a-z]+\s*\}))(if|else|each|await|then|catch|key|html|const|render|snippet|debug)\b/.exec(code) ?? [];
+  if (block) return { at: 0, message: `Sokudo has no {${mark === '/' ? '#' : mark}${block}}. ${BLOCKS[block === 'else' ? 'if' : block] ?? 'Braces take JavaScript'}` };
+  const double = /^\{([^{}:,]*)\}$/.exec(code.trim());
+  if (double) return { at: 0, message: `one pair of braces is enough: {${double[1]!.trim()}}` };
   const tag = /^[^<]*(?:&&|\|\||\?|:|=>|^)[\s(]*<([A-Za-z][\w.-]*)/.exec(code)?.[1];
   return tag ? { at: code.indexOf('<'), message: `braces take JavaScript, and not elements. Write <${tag} if={…}> for a condition, and <List each={…}> for the items of a list` } : null;
 }

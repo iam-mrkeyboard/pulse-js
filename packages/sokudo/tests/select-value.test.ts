@@ -32,7 +32,10 @@ describe('the select shows its value when', () => {
   afterAll(() => fx?.cleanup());
   test.each(names)('%s', async (name) => {
     const [, , steps, shown] = CASES[name]!;
-    expect((await fx.hydrate(`s${names.indexOf(name)}`)).errors).toEqual([]);
+    const page = `s${names.indexOf(name)}`;
+    // Also before its script runs.
+    if (CASES[name]![0] === ABC) expect(fx.html(page)).toMatch(/<option value="b" selected="">/);
+    expect((await fx.hydrate(page)).errors).toEqual([]);
     const select = $('select') as HTMLSelectElement;
     for (const step of steps) {
       if (step.startsWith('pick ')) {

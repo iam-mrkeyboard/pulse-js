@@ -152,6 +152,7 @@ export class SokudoBundler {
             if (page.interactive) errors.push({ file, message: `${message}, so the page would not match its components.` });
             else warnings.push({ file, message: `${message}.` });
           }
+          for (const message of result.withoutText ?? []) warnings.push({ file: path.relative(this.ctx.config.root, page.file), message });
         } catch (error: any) {
           const file = path.relative(this.ctx.config.root, page.file);
           if (error instanceof PageBuildError) {

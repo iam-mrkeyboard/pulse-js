@@ -286,6 +286,23 @@ function misplaced(root: Element): string[] {
   return [...found];
 }
 
+/** What a value without a text of its own gives: `{user}`, or a promise that nobody waited for. */
+const NO_TEXT = /\[object (\w+)\]/;
+
+/** Where the page shows one of those, and what to write instead. */
+function withoutText(root: Element): string[] {
+  const found = new Set<string>();
+  const check = (text: string, where: string) => {
+    const [shown, type] = NO_TEXT.exec(text) ?? [];
+    if (shown) found.add(`${where} ${shown}. ${type === 'Promise' ? 'A promise has no value yet. Wait for it: load().then((answer) => { name = answer; })' : 'Show something in it, as in {user.name}'}`);
+  };
+  for (const el of root.querySelectorAll('*')) {
+    for (const { name, value } of el.attributes) check(value, `${name} of <${el.localName}> is`);
+    for (const node of el.childNodes) if (node.nodeType === 3) check((node as Text).data, `<${el.localName}> shows`);
+  }
+  return [...found];
+}
+
 export interface RenderedPage {
   /** The page's markup, with hydration markers. */
   html: string;
@@ -298,6 +315,8 @@ export interface RenderedPage {
   restyle?: () => Promise<string>;
   /** Elements that a browser would put elsewhere, so the page's script would not find them. */
   misplaced?: string[];
+  /** Places that show `[object Object]`. */
+  withoutText?: string[];
 }
 
 /** The images, fonts and other files that pages use. */
@@ -415,7 +434,10 @@ export class SSRRenderer {
       rules.push(...this.extractInlineStyles(holder));
       page.html = holder.innerHTML;
       page.misplaced = misplaced(holder);
+      if (NO_TEXT.test(page.html)) page.withoutText = withoutText(holder);
     });
+    // A page can also be about that text.
+    if (page.withoutText && (await Promise.all(files.map((file) => Bun.file(file).text()))).some((source) => NO_TEXT.test(source))) page.withoutText = undefined;
     page.css = await stylesheet();
     return page;
   }
