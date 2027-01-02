@@ -60,6 +60,7 @@ Handlers are not attached per element. The runtime listens once per event type o
 | RN-FR-33 | A render error fails the build with the page and the error ([XCUT-6](00-overview.md#requirements-for-every-feature)). | Met (v0.19) |
 | RN-FR-34 | Pages can set their `<head>` (title, meta, canonical, JSON-LD). | Planned for 1.0: [#41](https://github.com/iam-mrkeyboard/pulse-js/issues/41). JSON-LD works in the page body. |
 | RN-FR-35 | The script runs on the server like in the browser, effects included. While a page renders, timers do not start, `fetch` never answers, and connections (`WebSocket`, `EventSource`, `XMLHttpRequest`, `BroadcastChannel`, `Worker`) never open. `confirm()` is `false` and `prompt()` is `null`. So none of them can hold up or change the HTML. | Met (v0.19, [0018](../decisions/0018-scripts-as-javascript.md); connections and questions v0.21.1). Tests: `tests/opens-nothing.test.ts` |
+| RN-FR-36 | The HTML of a page without a script has no markers: no `data-p-key`, and no comments around what a List, an `if` or a slot shows. Nothing would read them. | Met (unreleased), [#157](https://github.com/iam-mrkeyboard/pulse-js/issues/157). Tests: `static-html.test.ts` |
 
 ## Hydration
 
