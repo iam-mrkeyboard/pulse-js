@@ -72,7 +72,8 @@ test('a component that is not there', async () => {
 
 test('a <List> without its items, and a key in the wrong place', async () => {
   expect(await said('<List as="x">{x}</List>')).toEqual(['<List> shows nothing without each. Write <List each={items} as="item"> (src/A.soku:8:1)']);
-  expect(await said('<List each="items" as="x">{x}</List>')).toEqual(['each="items" on <List> is text, and its letters are the items. Write each={items} (src/A.soku:8:7)']);
+  // Code between quotes is code (quoted-code.test.ts).
+  expect(await said('<List each="items" as="x">{x}</List>')).toEqual([]);
   expect(await said('<List each={items} as="x"><li key={x.id}>a</li></List>')).toEqual(['key on <li> does nothing. It belongs on the <List>: <List … key="id"> (src/A.soku:8:31)']);
 });
 
