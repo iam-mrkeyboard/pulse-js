@@ -1,7 +1,7 @@
 {
   "name": "sokudo",
-  "version": "0.20.4",
-  "description": "Compile-to-DOM signals UI framework: .pulse single-file components, SSR + hydration, Bun-powered dev server and build.",
+  "version": "0.21.0",
+  "description": "A web framework that sends HTML, and only the JavaScript a page needs. Single-file components with plain variables as state, compiled to direct DOM updates, on Bun.",
   "type": "module",
   "license": "MIT",
   "author": "Ibrahim Keyboard",
