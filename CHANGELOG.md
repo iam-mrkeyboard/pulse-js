@@ -21,6 +21,7 @@ Historical entries for **v0.6.0–v0.15.0** are reconstructed from the project's
 - **Every page with a dynamic attribute loads about 85 bytes less.** Whether `false` is a word in an attribute, as in `aria-expanded`, is known when the page is built.
 - **A message for what does nothing** ([#257](https://github.com/iam-mrkeyboard/pulse-js/issues/257)), with the line and what to write instead: a component that is not imported or has a letter wrong (`<Crad />`), names from React, Vue, Svelte and Angular (`className`, `v-if`, `@click`, `class:open`, `strokeWidth`), `elseif`, `{{ name }}`, `<>`, `key` on an element in a `<List>`, and a `<List>` without `each`. `{#if}` and `{#each}` still stop the build, and now say what to write. A page that shows `[object Object]` or `[object Promise]` is named, in a build, in `sokudo dev` and in the browser's console.
 - **`let [x, y] = [1, 2]` can have any names** ([#277](https://github.com/iam-mrkeyboard/pulse-js/issues/277)). As state, a name such as `x`, `text`, `state` or `str` in a list or an object stopped the build, because compiled code used the same name.
+- **A `const` follows every method that reads** ([#278](https://github.com/iam-mrkeyboard/pulse-js/issues/278)). `const year = date.getUTCFullYear()` kept its first value after `date.setUTCFullYear(2030)`. So did 16 other methods, of dates, sets and `URLSearchParams`, such as `toDateString`, `getMilliseconds`, `isSupersetOf` and `getAll`.
 
 ## [0.21.0] - 2027-01-02
 
