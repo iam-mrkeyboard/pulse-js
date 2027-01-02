@@ -26,6 +26,8 @@ export async function buildCommand(config: SokudoConfig): Promise<void> {
   }
   if (success) {
     const folder = path.relative(config.root, path.resolve(config.root, config.outDir)) || '.';
+    // A .js file can start something that never ends, such as setInterval(). Only then does this timer fire.
+    setTimeout(() => process.exit(0), 1000).unref();
     return console.log(`\n  ${pc.green('✓')} ${pc.bold(`Built in ${formatTime(duration)}`)} ${pc.dim(`to ${folder}. Look at it with sokudo preview`)}\n`);
   }
 
