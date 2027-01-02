@@ -39,8 +39,8 @@ const SCRIPTS: Record<string, [before: string, after: string]> = {
   'setters in an expression': ['function go(a) { a && setN(1); a ? setN(2) : setText(`b`); const b = [setN(3)]; }', 'function go(a) { a && (n = 1); a ? (n = 2) : (text = `b`); const b = [n = 3]; }'],
   'a setter without a value': ['const go = () => setText();', 'const go = () => text = undefined;'],
   'a setter that other code gets': ["fetch('/a').then((r) => r.json()).then(setList);", "fetch('/a').then((r) => r.json()).then((value) => { list = value; });"],
-  'an effect gives nothing': ['createEffect(() => setN(list().length));', 'createEffect(() => { n = list.length; });'],
-  'untrack of a signal': ['createEffect(() => { console.log(untrack(n), untrack(() => text())); });', 'createEffect(() => { console.log(untrack(() => n), untrack(() => text)); });'],
+  'an effect gives nothing': ['createEffect(() => setN(list().length));', 'always(() => { n = list.length; });'],
+  'untrack of a signal': ['createEffect(() => { console.log(untrack(n), untrack(() => text())); });', 'always(() => { console.log(untrack(() => n), untrack(() => text)); });'],
   'a selector': ['const isOn = createSelector(n); const a = (x) => isOn(x) || !isOn(x.id) || (isOn(x ? 1 : 2) + 1);', 'const a = (x) => x === n || x.id !== n || (((x ? 1 : 2) === n) + 1);'],
   'a selector of something in a signal': ['const isOn = createSelector(() => list()[0]?.id);\nconst a = { isOn };', 'const a = { isOn: (key) => key === list[0]?.id };'],
   'batch in a function': ['function go() {\n  batch(() => {\n    setN(1);\n\n    setText("a");\n  });\n}', 'function go() {\n  n = 1;\n\n  text = "a";\n}'],
@@ -73,11 +73,29 @@ describe('a script', () => {
     expect(convert(code)).toEqual({ code, remarks: [], kept: undefined });
   });
 
+  test('createEffect becomes always', () => {
+    const script = (code: string) => convert(`<script>${code}</script><p>x</p>`).code.slice(8, -17);
+    for (const [before, after] of [
+      ['const [n] = createSignal(0); createEffect(() => { log(n()); });', 'let n = 0; always(() => { log(n); });'],
+      // Also in a component without signals, and under another name.
+      ['createEffect(() => { go(); });', 'always(() => { go(); });'],
+      ["import { createEffect } from 'sokudo/runtime'; createEffect(go);", "import { always } from 'sokudo/runtime'; always(go);"],
+      ["import { createEffect as run } from 'sokudo'; run(go);", "import { always as run } from 'sokudo'; run(go);"],
+      ['give({ createEffect });', 'give({ createEffect: always });'],
+      // Where the name means something else, nothing changes.
+      ['const always = 1; createEffect(() => { log(always); });', null],
+      ['function go(always) { createEffect(() => { log(always); }); }', null],
+      ["import { createEffect } from './mine.js'; createEffect(go);", null],
+      ['const createEffect = (f) => f(); createEffect(go);', null],
+      ['function go(createEffect) { createEffect(1); }', null],
+    ] as const) expect(script(before)).toBe(after ?? before);
+  });
+
   test('imports that nothing uses any more go', () => {
     const imports = (names: string, rest = '') => convert(`<script>\n  import { ${names} } from 'sokudo/runtime';\n  const [a, setA] = createSignal(1);${rest}\n</script>\n<p>{a}</p>`).code.split('\n').slice(1, -3);
     expect(imports('createSignal')).toEqual([]);
-    expect(imports('createSignal, createEffect', '\n  createEffect(() => a());')).toEqual(["  import { createEffect } from 'sokudo/runtime';", '  let a = 1;']);
-    expect(imports('batch, createEffect, createSignal', '\n  createEffect(() => a());')).toEqual(["  import { createEffect } from 'sokudo/runtime';", '  let a = 1;']);
+    expect(imports('createSignal, createEffect', '\n  createEffect(() => a());')).toEqual(["  import { always } from 'sokudo/runtime';", '  let a = 1;']);
+    expect(imports('batch, createEffect, createSignal', '\n  createEffect(() => a());')).toEqual(["  import { always } from 'sokudo/runtime';", '  let a = 1;']);
     expect(convert("<script>import * as all from 'sokudo/runtime'; const [a] = createSignal(1);</script><p>{a}</p>").code).toBe("<script>import * as all from 'sokudo/runtime'; let a = 1;</script><p>{a}</p>");
     expect(imports('createSignal, batch', '\n  const go = () => { batch(() => { let b = 1; setA(b); }); };')).toEqual(["  import { batch } from 'sokudo/runtime';", '  let a = 1;']);
   });

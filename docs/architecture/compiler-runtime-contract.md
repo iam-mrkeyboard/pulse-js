@@ -161,7 +161,7 @@ What the first part reads is followed, also in a function that only a handler ca
 | `followErrors()` | Every file with `touch` or `calling` in it calls this when it is loaded. After an error that nobody caught, the page then looks at objects again: the code can have failed after half of a change. A page that only reads objects does not need `touch`, and so does not load it. |
 | `calling(handler)` | A handler that is not a function of the component, with `touch` after it, also when it fails. It gets the same `this`. |
 | `createMade(made, fn)` | `createConst`, for a `const` that can stay the same after a change inside an object. `made` says how it was made: see `Made` in `core.ts`. |
-| `createWritten(fn)` | `createEffect`, for one that somebody wrote. At the end of a run it makes one memo for everything it read with `see`, which gives a number that goes up when the content is different (`listOf`). The effect follows those numbers. In `sokudo/runtime/when`. |
+| `createWritten(fn)` | `createEffect`, for one that somebody wrote, as `always(fn)`. At the end of a run it makes one memo for everything it read with `see`, which gives a number that goes up when the content is different (`listOf`). The effect follows those numbers. In `sokudo/runtime/when`. |
 | `see(get, from)` | `get(from)`, and an effect that somebody wrote remembers it. |
 | `starter()`, `workFor(by, fn, ...args)` | What started the work that runs now, and `fn(...args)` as a part of the work of `by`. |
 | `when(watch, run)` | Makes one list of everything in the value (`listOf`), and compares it with the list from after the last run. When it differs, `run` waits until no effect waits any more. Then all that wait run, and the page is updated again. In `sokudo/runtime/when`. |

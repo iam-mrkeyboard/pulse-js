@@ -288,7 +288,7 @@ export function findChanges(ast: any, names: Names, bindings: Bindings, use: 'sc
     return root?.type === 'Identifier' && names.isLocal(root) && isNew(localOf(root.name)?.init, names);
   };
 
-  /** Functions that `createEffect` and `when` get. What they give is not used, unless it is a function. */
+  /** Functions that `always` and `when` get. What they give is not used, unless it is a function. */
   const effects = new Set<any>();
   /** Calls of own functions. */
   const ownCalls: any[] = [];

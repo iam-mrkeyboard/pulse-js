@@ -16,6 +16,7 @@ declare const _$field: { string: string; number: number; boolean: boolean; any: 
 /** What a script can use without an import. */
 export const RUNTIME_TYPES: Record<string, string> = {
   when: '<T extends string | number | bigint | boolean | symbol | object | null | undefined | []>(value: T, run: (now: T, signal: AbortSignal) => unknown): void',
+  always: '(run: () => unknown): void',
   createEffect: '(run: () => unknown): void',
   onCleanup: '(run: () => unknown): void',
   batch: '(run: () => unknown): void',

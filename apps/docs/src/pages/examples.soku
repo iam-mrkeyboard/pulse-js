@@ -60,11 +60,11 @@
       <div class="card-icon">🔢</div>
       <div class="card-content">
         <h2>Interactive Counter</h2>
-        <p>State, values that follow it, and an effect in one small component</p>
+        <p>State, values that follow it, and code that runs at each change</p>
         <div class="tags">
           <span>let</span>
           <span>const</span>
-          <span>createEffect</span>
+          <span>always</span>
         </div>
       </div>
       <div class="card-arrow">→</div>

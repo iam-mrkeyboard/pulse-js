@@ -25,7 +25,7 @@ import { resolveFile } from '../server/packages';
 
 /** Reactive / client-only APIs: calling any of them means the component must hydrate. */
 const REACTIVE_CALLS = new Set([
-  'createSignal', 'createMemo', 'createEffect', 'createSelector', 'createRoot', 'onCleanup', 'batch', 'untrack',
+  'always', 'createSignal', 'createMemo', 'createEffect', 'createSelector', 'createRoot', 'onCleanup', 'batch', 'untrack',
 ]);
 /** Browser globals whose use in a component script is a client-side side effect. */
 const CLIENT_GLOBALS = new Set([
@@ -347,10 +347,10 @@ export class DependencyAnalyzer {
             }
           }
 
-          // 2. Detect effects: createEffect(() => { ... })
+          // 2. Detect effects: always(() => { ... })
           if (
             node.type === 'CallExpression' &&
-            node.callee.name === 'createEffect'
+            /^(always|createEffect)$/.test(node.callee.name)
           ) {
             const effectBody = node.arguments[0];
             if (effectBody) {

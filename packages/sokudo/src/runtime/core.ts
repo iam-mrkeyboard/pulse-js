@@ -598,6 +598,8 @@ export const calling = (handler: any) => function (this: any, ...given: any[]) {
 export function createEffect(fn: () => void | (() => void)) {
   start(createComputation(fn, Kind.Effect));
 }
+/** The name of `createEffect` in a component, since v0.21. */
+export { createEffect as always };
 
 /** A read-only value computed from others. Computes when read, then only after a change. */
 export function createMemo<T>(fn: () => T): Accessor<T> {

@@ -13,7 +13,7 @@ All of these are exported from `sokudo/runtime`. They are also available in a `.
 | Function | Purpose |
 | --- | --- |
 | `createSignal(initial)` | Returns `[read, write]`. `write(value)` or `write(prev => next)`. |
-| `createEffect(fn)` | Runs `fn` now and again whenever a signal it read changes. If `fn` returns a function, it is called before the next run and on disposal. |
+| `always(fn)` | An effect: runs `fn` now, and again when something that it read is different. Its name before v0.21, `createEffect`, still works ([0023](../decisions/0023-always.md)). If `fn` returns a function, it is called before the next run and on disposal. |
 | `createMemo(fn)` | A read-only signal holding the value of `fn`. It computes when read, then again only after an input changed. |
 | `createRoot(fn)` | Runs `fn(dispose)` and collects the effects created inside it. `dispose()` stops them all. A rerun of the surrounding effect does not, and reads inside `fn` do not subscribe that effect. |
 | `createSelector(source, equals?)` | Returns `isSelected(key)`. When `source` changes, only the readers whose result changed rerun (typically 2 rows out of 1,000). |

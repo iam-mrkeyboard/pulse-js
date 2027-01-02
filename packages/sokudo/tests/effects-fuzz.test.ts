@@ -24,7 +24,7 @@ export let version = 0;
 export const size = () => store.list.length + version;
 export const add = (n) => { store.list.push({ n, tags: [] }); version++; };
 </script>`,
-  'Watch.soku': `<script>import { seen } from './lib.js'; const id = props.id; createEffect(() => { seen(id, [props.of.n, props.of.tags]); }); createEffect(() => { seen('read', props.read()); });</script><i>{props.of.n}</i>`,
+  'Watch.soku': `<script>import { seen } from './lib.js'; const id = props.id; always(() => { seen(id, [props.of.n, props.of.tags]); }); always(() => { seen('read', props.read()); });</script><i>{props.of.n}</i>`,
 };
 
 /** What an effect reads: the code, and what it may look at for that when it is more. */
@@ -82,7 +82,7 @@ function program(seed: number) {
     const work = !late ? '' : pick([`await wait(1); ${done}`, `await shop.load(); ${done}`, `await null; [1].forEach(() => { ${done} });`, `await wait(2); await wait(3); ${done}`]);
     const then = !late ? '' : pick([`wait(1).then(() => { ${done} });`, `(async () => { ${work} })();`, `go${id}();`]);
     if (then.startsWith('go')) script.push(`async function go${id}() { ${work} }`);
-    script.push(`createEffect(${late && chance(0.5) ? `async () => { seen(${id}, [${list}]); ${after} ${work} }` : `() => { ${chance(0.3) ? `const all = [${list}]; seen(${id}, all);` : `seen(${id}, [${list}]);`} ${after} ${then} }`});`);
+    script.push(`always(${late && chance(0.5) ? `async () => { seen(${id}, [${list}]); ${after} ${work} }` : `() => { ${chance(0.3) ? `const all = [${list}]; seen(${id}, all);` : `seen(${id}, [${list}]);`} ${after} ${then} }`});`);
   }
   const shown = pick(objects.filter((o) => !o.startsWith('{'))), given = pick(reads);
   plain.push(`const effects = [${[...effects.map(({ id, reads: mine, after, late }) => `{ id: ${id}, read: () => [${mine.map((r) => r.code).join(', ')}], all: () => [${mine.map((r) => r.all ?? r.code).join(', ')}], run() { ${after} }, late() { ${late} } }`),

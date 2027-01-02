@@ -16,7 +16,7 @@ function samples(file: string, text: string): string[] {
     if (files.length > 1) return files.slice(1);
     if (/^\s*</.test(sample)) return [sample];
     // Only a script. Settings (`export default`) are not for a component.
-    return /^\s*(?:\/\/|const|let|import|when|createEffect)/.test(sample) && !/^export /m.test(sample) ? [`<script>\n${sample}\n</script>\n<p></p>`] : [];
+    return /^\s*(?:\/\/|const|let|import|when|always)/.test(sample) && !/^export /m.test(sample) ? [`<script>\n${sample}\n</script>\n<p></p>`] : [];
   });
 }
 

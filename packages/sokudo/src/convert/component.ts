@@ -139,15 +139,35 @@ class ScriptConverter {
 
   run(): Edit[] {
     this.readImports();
-    if (!this.script.references().some(({ node }) => CREATES.test(runtimeApi(node, this.bindings) ?? ''))) return [];
+    if (!this.script.references().some(({ node }) => CREATES.test(runtimeApi(node, this.bindings) ?? ''))) {
+      if (this.source.startsWith(this.script.code, this.script.from)) this.nameEffects();
+      return this.edits();
+    }
     if (!this.source.startsWith(this.script.code, this.script.from)) throw new CannotConvert('the script is in two parts of the file. Put all of it in the <script>', 0);
     this.readDeclarations();
     this.readTemplate(this.root, []);
     for (const piece of this.pieces) for (const reference of piece.references()) this.convert(piece, reference);
     this.selectors.forEach((write) => write());
     for (const piece of this.pieces) this.readsAfterEffects(piece);
+    this.nameEffects();
     this.removeImports();
+    return this.edits();
+  }
+
+  private edits(): Edit[] {
     return this.pieces.flatMap(({ edits, from }) => edits.map((edit) => ({ ...edit, start: from + edit.start, end: from + edit.end })));
+  }
+
+  /** `createEffect` is called `always` now. It keeps its name in a component that has an `always` of its own. */
+  private nameEffects() {
+    const binding = this.bindings.get('createEffect'), isOurs = !binding || (binding.kind === 'runtime' && binding.api === 'createEffect');
+    const uses = this.pieces.flatMap((piece) => piece.references().filter(({ name }) => isOurs && name === 'createEffect').map((reference) => ({ piece, ...reference })));
+    if (this.bindings.has('always') || uses.some(({ piece, node }) => piece.isHidden('always', node))) return;
+    for (const { piece, node, shorthand } of uses) piece.replace(node.start, node.end, shorthand ? 'createEffect: always' : 'always');
+    for (const node of this.statements) {
+      if (node.type !== 'ImportDeclaration' || !isRuntime(node.source.value)) continue;
+      for (const { imported } of node.specifiers) if (imported?.name === 'createEffect') this.script.replace(imported.start, imported.end, 'always');
+    }
   }
 
   /**
@@ -329,7 +349,7 @@ class ScriptConverter {
     if (call) return piece.replace(node.end, call.end, '');
     // `untrack(count)` gets the signal itself.
     const outer = parent?.type === 'CallExpression' && parent.arguments[0] === node ? runtimeApi(parent.callee, this.bindings) : null;
-    if (/^(untrack|createEffect)$/.test(outer ?? '')) piece.replace(node.start, node.end, `() => ${name}`);
+    if (/^(untrack|always)$/.test(outer ?? '')) piece.replace(node.start, node.end, `() => ${name}`);
     else if (reference.write) piece.fail(`${name} is assigned here, and it is a signal`, node);
     else if (shorthand) return;
   }
@@ -492,7 +512,7 @@ class ScriptConverter {
 
   private isInEffect(piece: Piece, fn: any): boolean {
     const user = piece.parentOf(fn);
-    return user?.type === 'CallExpression' && user.arguments[0] === fn && runtimeApi(user.callee, this.bindings) === 'createEffect';
+    return user?.type === 'CallExpression' && user.arguments[0] === fn && runtimeApi(user.callee, this.bindings) === 'always';
   }
 
   /** An effect ran in the middle of a function that set what it reads. Now it does when the event ends. */

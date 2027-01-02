@@ -175,7 +175,7 @@ function program(seed: number) {
       const s = name('s'), note = name('note');
       both(`let ${s} = '';\nlet ${note} = 0;`);
       const seen = value();
-      script.push(`createEffect(() => { ${note}++; ${s} = 'e' + ${seen} + (${note} > 99 ? 'endless' : ''); });`);
+      script.push(`always(() => { ${note}++; ${s} = 'e' + ${seen} + (${note} > 99 ? 'endless' : ''); });`);
       plain.push(`effects.push(() => { const before = ${s}; ${s} = 'e' + ${seen}; return ${s} !== before; }); effects.at(-1)();`);
       readable.push(s);
     },

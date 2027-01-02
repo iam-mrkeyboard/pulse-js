@@ -6,7 +6,7 @@
     ['follows', 'Values That Follow'],
     ['objects', 'Objects and Lists'],
     ['when', 'After a Change'],
-    ['effects', 'createEffect'],
+    ['effects', 'Always in Step'],
     ['shared', 'Shared State'],
     ['upgrade', 'Coming From v0.20'],
   ];
@@ -170,15 +170,15 @@
     </section>
 
     <section id="effects">
-      <h2>createEffect</h2>
+      <h2>Always in Step</h2>
       <p>
-        Runs a function now, and again when something that it read is different. You need it for what is outside the page's HTML,
-        such as the title of the tab or a timer. It follows what it reads, so there is no list to keep.
+        <code>always</code> runs a function now, and again when something that it read is different. You need it for what is
+        outside the page's HTML, such as the title of the tab or a timer. It follows what it reads, so there is no list to keep.
       </p>
       <div class="code-block">
         <pre><code is:raw>&lt;script&gt;
   let unread = 2;
-  createEffect(() =&gt; {
+  always(() =&gt; {
     document.title = `${unread} new messages`;
   });
 &lt;/script&gt;
@@ -196,7 +196,7 @@
   let seconds = 0;
   let isRunning = true;
 
-  createEffect(() =&gt; {
+  always(() =&gt; {
     if (!isRunning) return;
     const timer = setInterval(() =&gt; seconds++, 1000);
     return () =&gt; clearInterval(timer);
@@ -206,15 +206,15 @@
 &lt;button onClick={() =&gt; isRunning = !isRunning}&gt;{seconds} s&lt;/button&gt;</code></pre>
       </div>
       <p>
-        Outside an effect, <code is:raw>onCleanup(() =&gt; clearInterval(timer))</code> does the same when the component is removed.
+        What it changes itself does not run it again. Outside <code>always</code>, <code is:raw>onCleanup(() =&gt; clearInterval(timer))</code> does the same when the component is removed.
         To read something without following it, write <code is:raw>untrack(() =&gt; seconds)</code>.
       </p>
 
       <div class="warning-box">
-        <p class="box-title">A value does not need an effect</p>
+        <p class="box-title">You need it rarely</p>
         <p>
-          To work out one value from others, use a <code>const</code>. To do something after one value has changed, use
-          <code>when</code>. Two effects that change each other's values forever are stopped, with an error in the console.
+          To work out one value from others, use a <code>const</code>. To do something after one value has changed, and not at
+          the start, use <code>when</code>. Two that change each other's values forever are stopped, with an error in the console.
         </p>
       </div>
     </section>
@@ -267,6 +267,7 @@
           <tr><td><code>setCount((c) =&gt; c + 1)</code></td><td><code>count++</code></td></tr>
           <tr><td><code>createMemo(() =&gt; count * 2)</code></td><td><code>count * 2</code></td></tr>
           <tr><td><code>isSelected(row.id)</code></td><td><code>row.id === selected</code></td></tr>
+          <tr><td><code>createEffect(() =&gt; …)</code></td><td><code>always(() =&gt; …)</code></td></tr>
           <tr><td><code>&lt;Show when={open}&gt;&lt;p&gt;</code></td><td><code>&lt;p if={open}&gt;</code></td></tr>
           <tr><td><code>Card.pulse</code></td><td><code>Card.soku</code></td></tr>
         </tbody>

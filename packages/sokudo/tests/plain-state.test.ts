@@ -14,7 +14,7 @@ const CASES: Record<string, [script: string, template: string, shown: string]> =
   'through a function in an object that another function gets': ["let n = 0; const run = (o) => 'v' + o.get(); const v = run({ get: () => n });", '<b>{v}</b><button onClick={() => n++}>+</button>', 'v0 v1 v2 v3'],
   'through a function that a function gives': ["let n = 0; function make() { return () => n; } const get = make(); const v = get() + '!';", '<b>{v}</b><button onClick={() => n++}>+</button>', '0! 1! 2! 3!'],
   'through a function that was stored later': ["let n = 0; let get = () => 'none'; function use() { get = () => 'n' + n; }", '<b>{get()}</b><button onClick={() => { use(); n++; }}>+</button>', 'none n1 n2 n3'],
-  'through a function that only an effect calls': ["let n = 0, seen = ''; function get() { return n; } createEffect(() => { seen = 'e' + get(); });", '<b>{seen}</b><button onClick={() => n++}>+</button>', 'e0 e1 e2 e3'],
+  'through a function that only an effect calls': ["let n = 0, seen = ''; function get() { return n; } always(() => { seen = 'e' + get(); });", '<b>{seen}</b><button onClick={() => n++}>+</button>', 'e0 e1 e2 e3'],
   'through a getter': ['let n = 0; const o = { get now() { return n; } }; const v = o.now;', '<b>{v}</b><button onClick={() => n++}>+</button>', '0 1 2 3'],
   'through a let that got a function later in the script': ['let n = 0, get = null; get = () => n; const v = get();', '<b>{v}</b><button onClick={() => n++}>+</button>', '0 1 2 3'],
   'through a function that a handler stores': ["let n = 0, get = () => 'none';", "<b>{get()}</b><button onClick={() => { if (!n) get = () => 'n' + n; n++; }}>+</button>", 'none n1 n2 n3'],
@@ -44,12 +44,12 @@ const CASES: Record<string, [script: string, template: string, shown: string]> =
   'a let without a value': ['let n;', '<b>{n === undefined ? "-" : n}</b><button onClick={() => { n = (n ?? 0) + 1; }}>+</button>', '- 1 2 3'],
   'a name that is declared again inside': ['let n = 0; const add = (n) => n + 1;', '<b>{n}{[7].map((n) => n)}</b><button onClick={() => { n = add(n); { let n = 5; n++; } }}>+</button>', '07 17 27 37'],
   // Effects.
-  'an effect does not run again for what it changes itself': ["let n = 0, runs = 0, out = ''; createEffect(() => { runs++; out = `${n}:${runs}`; });", '<b>{out}</b><button onClick={() => n++}>+</button>', '0:1 1:2 2:3 3:4'],
-  'also when it reads it': ['let n = 1, total = 0; createEffect(() => { total = total + n; });', '<b>{total}</b><button onClick={() => n++}>+</button>', '1 3 6 10'],
-  'but it does when something else changes that': ["let last = 0, seen = ''; createEffect(() => { seen = 'e' + last; last = last * 2; }); function jump() { last += 3; }", '<b>{seen}</b><button onClick={jump}>+</button>', 'e0 e3 e9 e21'],
-  'an effect does not follow what it only adds to': ['let n = 1, total = 0, runs = 0; createEffect(() => { total += n; runs++; });', '<b>{total}/{runs}</b><button onClick={() => { total = 0; runs = 10; }}>+</button>', '1/1 0/10 0/10 0/10'],
-  'one event is one change': ["let a = 0, b = 0, seen = ''; createEffect(() => { seen += `${a}${b} `; });", '<b>{seen.trim().replaceAll(" ", ",")}</b><button onClick={() => { a++; b++; }}>+</button>', '00 00,11 00,11,22 00,11,22,33'],
-  'also when the handler reads a const in between': ["let a = 0, b = 0, seen = ''; const sum = a + b; createEffect(() => { seen += `${a}${b} `; });", '<b>{seen.trim().replaceAll(" ", ",")}</b><button onClick={() => { a++; if (sum) b++; }}>+</button>', '00 00,11 00,11,22 00,11,22,33'],
+  'an effect does not run again for what it changes itself': ["let n = 0, runs = 0, out = ''; always(() => { runs++; out = `${n}:${runs}`; });", '<b>{out}</b><button onClick={() => n++}>+</button>', '0:1 1:2 2:3 3:4'],
+  'also when it reads it': ['let n = 1, total = 0; always(() => { total = total + n; });', '<b>{total}</b><button onClick={() => n++}>+</button>', '1 3 6 10'],
+  'but it does when something else changes that': ["let last = 0, seen = ''; always(() => { seen = 'e' + last; last = last * 2; }); function jump() { last += 3; }", '<b>{seen}</b><button onClick={jump}>+</button>', 'e0 e3 e9 e21'],
+  'an effect does not follow what it only adds to': ['let n = 1, total = 0, runs = 0; always(() => { total += n; runs++; });', '<b>{total}/{runs}</b><button onClick={() => { total = 0; runs = 10; }}>+</button>', '1/1 0/10 0/10 0/10'],
+  'one event is one change': ["let a = 0, b = 0, seen = ''; always(() => { seen += `${a}${b} `; });", '<b>{seen.trim().replaceAll(" ", ",")}</b><button onClick={() => { a++; b++; }}>+</button>', '00 00,11 00,11,22 00,11,22,33'],
+  'also when the handler reads a const in between': ["let a = 0, b = 0, seen = ''; const sum = a + b; always(() => { seen += `${a}${b} `; });", '<b>{seen.trim().replaceAll(" ", ",")}</b><button onClick={() => { a++; if (sum) b++; }}>+</button>', '00 00,11 00,11,22 00,11,22,33'],
   'a const is new at once in a handler': ["let n = 1, log = ''; const double = n * 2;", '<b>{double}{log}</b><button onClick={() => { n++; log += `,${double}`; }}>+</button>', '2 4,4 6,4,6 8,4,6,8'],
 };
 
@@ -236,7 +236,7 @@ test('it works with objects for class and style, hidden parts, fields, and in .s
     'src/Box.soku': `<script>
   let open = true, size = 1, name = 'Ana', runs = 0;
   const wide = size > 2, look = { width: size + 'px', color: wide ? 'red' : null };
-  createEffect(() => { runs++; props.onSize(size); });
+  always(() => { runs++; props.onSize(size); });
 </script>
 <p class="box" class={{ wide, [name]: open }} style="gap: 1px" style={look}>{size}</p>
 <section if={open}><input bind:value={name} /><i>{name}/{size}</i><button id="in" onClick={() => size++}>in</button></section>
@@ -279,7 +279,7 @@ test('the default of a prop, read in a handler, does not end the event either', 
     'src/pages/index.pulse': `<script>
   import Child from '../Child.pulse';
   let n = 0, seen = '';
-  createEffect(() => { seen += n; });
+  always(() => { seen += n; });
 </script>
 <main><Child n={n} onAdd={() => n++} /><b>{seen}</b></main>`,
   });
@@ -301,7 +301,7 @@ describe('what becomes state', () => {
   test('only a let that changes later, and that something other than a handler reads', async () => {
     expect(await declared(`let shown = 0, never = 1, start = 2, drag = 3, timer; start++;
       const text = 'a', double = never * 2, label = shown + text;
-      createEffect(() => { clearTimeout(timer); timer = setTimeout(() => {}, shown); });
+      always(() => { clearTimeout(timer); timer = setTimeout(() => {}, shown); });
       function go() { shown++; drag++; }
       function reset() { return () => { shown = 0; }; }
       const clear = reset(), tools = { get: () => shown };`,
