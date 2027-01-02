@@ -5,7 +5,7 @@
 
 import * as acorn from 'acorn';
 import { HTMLParser } from './html-parser';
-import { splitSections } from './sections';
+import { scriptProblem, splitSections } from './sections';
 import { withoutTypes } from './typescript';
 import { declaredIn } from '../../server/scope';
 import {
@@ -85,8 +85,7 @@ export class UnifiedParser {
     try {
       ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true, ranges: true });
     } catch (error: any) {
-      const message = String(error.message).replace(/ \(\d+:\d+\)$/, '');
-      throw new SourceError(`the script is not valid JavaScript: ${message}${hasTypes(code) ? '. This is TypeScript: put it in <script lang="ts">' : ''}`, error.pos, 'script');
+      throw new SourceError(`the script is not valid JavaScript: ${scriptProblem(code, error)}${hasTypes(code) ? '. This is TypeScript: put it in <script lang="ts">' : ''}`, error.pos, 'script');
     }
 
     const imports: Import[] = [];

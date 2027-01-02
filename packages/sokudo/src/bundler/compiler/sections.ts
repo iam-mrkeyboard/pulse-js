@@ -94,6 +94,16 @@ function isSetup(attributes: string): boolean {
 /** `lang="ts"`, or a type that says the same. */
 const isTypeScript = (attributes: string): boolean => /^(ts|typescript)$/i.test(valueOf('lang', attributes) ?? '') || /(^ts|typescript)$/i.test(valueOf('type', attributes) ?? '');
 
+/**
+ * What the parser says about a script, with the reason when it stops inside text or a comment. As in a
+ * page, `</script>` ends the script there too.
+ */
+export function scriptProblem(code: string, error: { message?: string; pos?: number }): string {
+  const message = String(error.message).replace(/ \(\d+:\d+\)$/, '');
+  const isCut = /^Unterminated (string|template|comment)/.test(message) && (message.includes('string') ? !code.slice(error.pos).includes('\n') : true);
+  return isCut ? `${message}. If </script> is in it, the script ends there, also in text and in a comment. Write <\\/script>` : message;
+}
+
 /** Every style and setup script in `source` that is not inside another element. */
 function findBlocks(source: string): Block[] {
   const blocks: Block[] = [];
@@ -226,7 +236,7 @@ export function splitSections(file: string): Sections {
     let inTemplate: Set<string>;
     ({ code } = withoutTypes(code, { isUsed: (name) => (inTemplate ??= namesIn(markup)).has(name) }));
   } catch (error: any) {
-    problem = new SourceError(`the script is not valid TypeScript: ${String(error.message).replace(/ \(\d+:\d+\)$/, '')}`, error.pos ?? 0, 'script');
+    problem = new SourceError(`the script is not valid TypeScript: ${scriptProblem(code, error)}`, error.pos ?? 0, 'script');
   }
   return {
     script: code, written: script.text, template: markup, styles: style?.content ?? '', isTypeScript: !!setup?.isTypeScript, problem,
